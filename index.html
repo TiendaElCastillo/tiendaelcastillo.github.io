@@ -2218,6 +2218,7 @@ body{min-width:0}
    <div id="castleTurnstile" aria-label="Verificación de seguridad"></div>
    <p class="auth-captcha-help" id="castleCaptchaHelp">Completa la comprobación para proteger tu cuenta.</p>
    <button class="secondary-btn auth-captcha-retry hidden" id="castleCaptchaRetry" type="button" onclick="retryCastleCaptcha()">Volver a comprobar</button>
+   <button class="secondary-btn auth-captcha-retry hidden" id="castleCaptchaOpenBrowser" type="button" onclick="copyCastleStoreLinkForBrowser()">Copiar enlace para abrir en Chrome</button>
   </div>
   <button class="primary-btn block-btn auth-submit-btn" id="authSubmit" type="button" onclick="login()">Iniciar sesión</button>
   <button class="auth-register-link" id="authRegisterLink" type="button" onclick="setAuthMode('register')">¿No tienes cuenta? <strong>Regístrate</strong></button>
@@ -2891,6 +2892,39 @@ function setCastleCaptchaRetryVisible(visible){
  const button=document.getElementById("castleCaptchaRetry");
  if(button)button.classList.toggle("hidden",!visible);
 }
+function setCastleCaptchaBrowserHelpVisible(visible){
+ const button=document.getElementById("castleCaptchaOpenBrowser");
+ if(button)button.classList.toggle("hidden",!visible);
+}
+async function copyCastleStoreLinkForBrowser(){
+ const link=location.origin+location.pathname+location.search;
+ let copied=false;
+ try{
+  if(navigator.clipboard?.writeText){
+   await navigator.clipboard.writeText(link);
+   copied=true;
+  }
+ }catch(error){}
+ if(!copied){
+  const field=document.createElement("textarea");
+  field.value=link;
+  field.setAttribute("readonly","");
+  field.style.position="fixed";
+  field.style.left="-9999px";
+  field.style.opacity="0";
+  document.body.appendChild(field);
+  field.select();
+  try{copied=document.execCommand("copy")}catch(error){}
+  field.remove();
+ }
+ const help=document.getElementById("castleCaptchaHelp");
+ if(help){
+  help.textContent=copied
+   ?"Enlace copiado. Abre Chrome, pégalo en la barra de direcciones y pulsa «Ir». Si usas iPhone, también puedes abrirlo en Safari."
+   :"No se pudo copiar automáticamente. Copia este enlace y ábrelo en Chrome: "+link;
+ }
+ return copied;
+}
 window.onCastleCaptchaSuccess=function(token){
  window.castleCaptchaToken=token;
  window.castleCaptchaTokenCreatedAt=Date.now();
@@ -2903,6 +2937,7 @@ window.onCastleCaptchaSuccess=function(token){
  });
  resolveCastleCaptchaTokenWaiter(token);
  setCastleCaptchaRetryVisible(false);
+ setCastleCaptchaBrowserHelpVisible(false);
  const help=document.getElementById("castleCaptchaHelp");
  if(help)help.textContent="Verificación completada. Ya puedes continuar.";
  const message=document.getElementById("authmsg");
@@ -2915,8 +2950,9 @@ window.onCastleCaptchaExpired=function(){
  window.castleTurnstileInteractionRequired=false;
  castleTurnstileNeedsRecovery=true;
  setCastleCaptchaRetryVisible(true);
+ setCastleCaptchaBrowserHelpVisible(true);
  const help=document.getElementById("castleCaptchaHelp");
- if(help)help.textContent="La comprobación caducó. Vuelve a completarla.";
+ if(help)help.textContent="La comprobación caducó. Vuelve a completarla. Si abriste la tienda desde otra aplicación, puedes abrirla en Chrome.";
 };
 window.onCastleCaptchaTimeout=function(){
  window.castleCaptchaToken=null;
@@ -2925,8 +2961,9 @@ window.onCastleCaptchaTimeout=function(){
  window.castleTurnstileInteractionRequired=false;
  castleTurnstileNeedsRecovery=true;
  setCastleCaptchaRetryVisible(true);
+ setCastleCaptchaBrowserHelpVisible(true);
  const help=document.getElementById("castleCaptchaHelp");
- if(help)help.textContent="La comprobación tardó demasiado. Puedes volver a intentarlo.";
+ if(help)help.textContent="La comprobación tardó demasiado. Puedes volver a intentarlo o abrir la tienda en Chrome si llegaste desde otra aplicación.";
 };
 window.onCastleCaptchaError=function(errorCode){
  window.castleCaptchaToken=null;
@@ -2951,12 +2988,13 @@ window.onCastleCaptchaError=function(errorCode){
  castleTurnstileNeedsRecovery=!permanentError;
  const knownMessage=messages[code];
  const message=knownMessage||(retryableChallenge
-  ?"Cloudflare no pudo terminar el reto de seguridad ("+code+"). No es un error de tu cuenta ni de tu contraseña. Es un fallo genérico de la comprobación: puede ocurrir por una conexión inestable o por restricciones del navegador o de la red. Espera a que internet esté estable y pulsa «Volver a comprobar» una sola vez. Si se repite, prueba Chrome actualizado y sin VPN ni bloqueadores."
+  ?"Cloudflare no pudo completar el reto de seguridad ("+code+"). No es un error de tu cuenta ni de tu contraseña; puede deberse a señales del navegador, a una conexión inestable o a restricciones de la aplicación desde la que abriste la tienda. Si llegaste desde WhatsApp, Facebook u otra aplicación, pulsa «Copiar enlace para abrir en Chrome» y pega el enlace en Chrome (o Safari en iPhone). Comprueba que JavaScript y las cookies estén permitidos; desactiva temporalmente VPN o bloqueadores y vuelve a intentarlo. Si se repite, prueba otra red o dispositivo."
   :code
    ?"Cloudflare no pudo completar la comprobación (código "+code+"). Comprueba la conexión y vuelve a intentarlo."
    :"Cloudflare no pudo completar la comprobación. Comprueba la conexión y vuelve a intentarlo.");
  if(permanentError)rejectCastleCaptchaTokenWaiter(message);
  setCastleCaptchaRetryVisible(!permanentError);
+ setCastleCaptchaBrowserHelpVisible(retryableChallenge||code==="200500");
  const help=document.getElementById("castleCaptchaHelp");
  if(help){
   help.textContent=message;
@@ -3006,6 +3044,7 @@ function reportCastleTurnstileRenderFailure(error){
   help.dataset.errorCode="render_failed";
  }
  setCastleCaptchaRetryVisible(true);
+ setCastleCaptchaBrowserHelpVisible(true);
  window.castleAnalytics?.capture?.("store_turnstile_error",{
   provider:"cloudflare_turnstile",
   error_code:"render_failed",
@@ -3029,6 +3068,7 @@ function renderCastleTurnstile(){
    "timeout-callback":()=>window.onCastleCaptchaTimeout(),
    theme:"light",
    language:"es",
+   size:"flexible",
    execution:"render",
    appearance:"interaction-only",
    "before-interactive-callback":()=>{window.castleTurnstileInteractionRequired=true;},
@@ -3101,6 +3141,7 @@ function loadCastleTurnstile(){
   let finished=false;
   const showLoadFailure=()=>{
    setCastleCaptchaRetryVisible(true);
+   setCastleCaptchaBrowserHelpVisible(true);
    const help=$("castleCaptchaHelp");
    if(help){
     help.textContent="No se pudo descargar el módulo de seguridad de Cloudflare. Comprueba tu conexión y que la red permita challenges.cloudflare.com; al recuperar internet volveremos a intentarlo. También puedes pulsar «Volver a comprobar».";
