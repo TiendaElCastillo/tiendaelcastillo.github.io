@@ -28,6 +28,19 @@ test("Turnstile reintenta automáticamente con el intervalo rápido documentado"
   assert.match(widget, /"retry-interval":8000/);
 });
 
+
+test("La recuperación móvil permite abrir la tienda en un navegador externo sin desactivar Turnstile", () => {
+  assert.match(html, /id="castleCaptchaOpenBrowser"/);
+  assert.match(html, /onclick="copyCastleStoreLinkForBrowser\(\)"/);
+  assert.match(html, /navigator\.clipboard\?\.writeText/);
+  assert.match(html, /document\.execCommand\("copy"\)/);
+  const handler = section("window.onCastleCaptchaError=function(errorCode){", "let castleTurnstileWidgetId=null;");
+  assert.match(handler, /setCastleCaptchaBrowserHelpVisible\(retryableChallenge\|\|code==="200500"\)/);
+  const widget = section("function renderCastleTurnstile(){", "function resetCastleCaptcha(){");
+  assert.match(widget, /size:"flexible"/);
+  assert.match(widget, /execution:"render"/);
+});
+
 test("El envío espera el token y continúa automáticamente sin pedir otro toque", () => {
   const getter = section("async function getCastleAuthCaptchaToken(){", "function showEmailConfirmationHelp");
   const callback = section("window.onCastleCaptchaSuccess=function(token){", "window.onCastleCaptchaExpired=function(){");
@@ -61,8 +74,8 @@ test("El acceso, el registro y la recuperación siguen enviando el token a Supab
 });
 
 test("El service worker renueva su caché para distribuir el flujo de acceso actualizado", () => {
-  assert.match(serviceWorker, /shell-v211/);
-  assert.doesNotMatch(serviceWorker, /shell-v210/);
+  assert.match(serviceWorker, /shell-v212/);
+  assert.doesNotMatch(serviceWorker, /shell-v211/);
 });
 
 test("Supabase JS usa una versión estable fijada y mantiene el CDN alternativo", () => {
