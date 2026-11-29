@@ -151,5 +151,5 @@ test("PostHog elimina caracteres de control y acepta métricas numéricas y bool
 test("La analítica se publica con la misma versión en portada y caché precargada", () => {
   assert.ok(html.includes("./assets/posthog.js?v=4"));
   assert.ok(serviceWorker.includes("./assets/posthog.js?v=4"));
-  assert.ok(serviceWorker.includes("shell-v211"));
+  assert.ok(serviceWorker.includes("shell-v212"));
 });
