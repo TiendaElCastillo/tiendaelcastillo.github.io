@@ -73,7 +73,7 @@ test("Los errores recuperables de Cloudflare renuevan la espera del cliente", ()
   assert.match(waiter, /clearTimeout\(waiter\.timer\)/);
   assert.match(waiter, /castleCaptchaTokenWaiter!==waiter/);
   assert.match(handler, /else if\(retryableChallenge\)renewCastleCaptchaTokenWaiterWait/);
-  assert.match(handler, /La comprobación de seguridad\. Espera a que termine/);
+  assert.match(handler, /comprobación de seguridad\. Espera a que termine/);
   assert.match(html, /renewCastleCaptchaTokenWaiterWait\([\s\S]*?45000/);
 });
 
