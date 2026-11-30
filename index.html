@@ -2884,6 +2884,7 @@ body{min-width:0}
 <script src="./assets/customer-orders-view.js?v=2"></script>
 <script>
 let castleTurnstileNeedsRecovery=false;
+let castleTurnstileRetryableErrorCount=0;
 window.castleCaptchaToken=null;
 window.castleCaptchaTokenCreatedAt=0;
 window.castleTurnstileStartedAt=0;
@@ -2929,6 +2930,7 @@ window.onCastleCaptchaSuccess=function(token){
  window.castleCaptchaToken=token;
  window.castleCaptchaTokenCreatedAt=Date.now();
  castleTurnstileNeedsRecovery=false;
+ castleTurnstileRetryableErrorCount=0;
  const startedAt=Number(window.castleTurnstileStartedAt||0);
  window.castleAnalytics?.capture?.("store_turnstile_completed",{
   elapsed_ms:startedAt?Math.max(0,Date.now()-startedAt):null,
@@ -2953,6 +2955,7 @@ window.onCastleCaptchaExpired=function(){
  setCastleCaptchaBrowserHelpVisible(true);
  const help=document.getElementById("castleCaptchaHelp");
  if(help)help.textContent="La comprobación caducó. Vuelve a completarla. Si abriste la tienda desde otra aplicación, puedes abrirla en Chrome.";
+ rejectCastleCaptchaTokenWaiter("La comprobación de seguridad caducó. Pulsa «Volver a comprobar»; tus datos siguen escritos.");
 };
 window.onCastleCaptchaTimeout=function(){
  window.castleCaptchaToken=null;
@@ -2964,6 +2967,7 @@ window.onCastleCaptchaTimeout=function(){
  setCastleCaptchaBrowserHelpVisible(true);
  const help=document.getElementById("castleCaptchaHelp");
  if(help)help.textContent="La comprobación tardó demasiado. Puedes volver a intentarlo o abrir la tienda en Chrome si llegaste desde otra aplicación.";
+ rejectCastleCaptchaTokenWaiter("La comprobación de seguridad expiró. Pulsa «Volver a comprobar»; tus datos siguen escritos.");
 };
 window.onCastleCaptchaError=function(errorCode){
  window.castleCaptchaToken=null;
@@ -2976,7 +2980,7 @@ window.onCastleCaptchaError=function(errorCode){
   "110200":"El dominio "+host+" no está autorizado por Cloudflare (110200). Añádelo en Turnstile → tu widget → Hostname Management. Después comprueba que Supabase tenga la clave secreta de ese mismo widget.",
   "110600":"La comprobación de seguridad tardó demasiado (110600). Vuelve a intentarlo.",
   "110620":"La comprobación interactiva caducó (110620). Pulsa «Volver a comprobar» y complétala.",
-  "200100":"La fecha/hora del teléfono o una caché intermedia está impidiendo la comprobación (200100). Activa fecha y hora automáticas y vuelve a cargar la página.",
+  "200100":"La fecha/hora del teléfono o una caché intermedia está impidiendo la comprobación (200100). Activa fecha y hora automáticas. Si abriste la tienda desde Facebook u otra aplicación, ábrela directamente en Chrome y vuelve a comprobar.",
   "200500":"No se pudo cargar el marco de seguridad de Cloudflare (200500). La red o el navegador puede estar bloqueando challenges.cloudflare.com.",
   "400020":"La clave pública de Turnstile no es válida (400020). Revisa el widget activo en Cloudflare.",
   "400021":"La configuración regional de la clave no coincide con el dominio de la página (400021). Revisa la configuración del widget en Cloudflare.",
@@ -2985,6 +2989,9 @@ window.onCastleCaptchaError=function(errorCode){
  const permanentCodes=new Set(["110100","110110","110200","200100","400020","400021","400070"]);
  const permanentError=permanentCodes.has(code);
  const retryableChallenge=/^(300|600)/.test(code);
+ if(retryableChallenge)castleTurnstileRetryableErrorCount++;
+ else if(permanentError)castleTurnstileRetryableErrorCount=0;
+ const retryLimitReached=retryableChallenge&&castleTurnstileRetryableErrorCount>=3;
  castleTurnstileNeedsRecovery=!permanentError;
  const knownMessage=messages[code];
  const message=knownMessage||(retryableChallenge
@@ -2992,12 +2999,15 @@ window.onCastleCaptchaError=function(errorCode){
   :code
    ?"Cloudflare no pudo completar la comprobación (código "+code+"). Comprueba la conexión y vuelve a intentarlo."
    :"Cloudflare no pudo completar la comprobación. Comprueba la conexión y vuelve a intentarlo.");
- if(permanentError)rejectCastleCaptchaTokenWaiter(message);
- setCastleCaptchaRetryVisible(!permanentError);
- setCastleCaptchaBrowserHelpVisible(retryableChallenge||code==="200500");
+ const finalMessage=retryLimitReached
+  ?message+" La comprobación no se completó tras varios intentos. Pulsa «Volver a comprobar» o abre la tienda directamente en Chrome."
+  :message;
+ if(permanentError||retryLimitReached)rejectCastleCaptchaTokenWaiter(finalMessage);
+ setCastleCaptchaRetryVisible(!permanentError||retryLimitReached);
+ setCastleCaptchaBrowserHelpVisible(retryableChallenge||code==="200500"||code==="200100");
  const help=document.getElementById("castleCaptchaHelp");
  if(help){
-  help.textContent=message;
+  help.textContent=finalMessage;
   help.dataset.errorCode=code||"unknown";
  }
  const category=permanentError?"configuration":/^200100$/.test(code)?"clock_or_cache":/^(110600|110620|200500|300|600)/.test(code)?"retryable":"unknown";
@@ -3008,9 +3018,10 @@ window.onCastleCaptchaError=function(errorCode){
   hostname:host
  });
  console.warn("Turnstile error:",code||"sin código");
- // Falsish return lets Cloudflare perform its automatic retry for recoverable errors.
- // Non-retryable configuration errors are reported in the form without offering a useless retry.
- return permanentError;
+ // Cloudflare reintenta automáticamente los dos primeros errores recuperables.
+ // En el tercero detenemos el ciclo y dejamos al cliente reiniciar manualmente.
+ // Los errores permanentes de configuración se muestran sin reintentos inútiles.
+ return permanentError||retryLimitReached;
 };
 let castleTurnstileWidgetId=null;
 let castleCaptchaTokenWaiter=null;
@@ -3093,6 +3104,7 @@ function resetCastleCaptcha(){
 }
 async function retryCastleCaptcha(){
  castleTurnstileNeedsRecovery=false;
+ castleTurnstileRetryableErrorCount=0;
  window.castleTurnstileStartedAt=Date.now();
  window.castleTurnstileInteractionRequired=false;
  const button=$("castleCaptchaRetry");
@@ -3438,6 +3450,11 @@ async function register(){
 
 async function getCastleAuthCaptchaToken(){
  if(isCastleCaptchaTokenFresh())return window.castleCaptchaToken;
+ if(castleTurnstileRetryableErrorCount>=3){
+  setCastleCaptchaRetryVisible(true);
+  setCastleCaptchaBrowserHelpVisible(true);
+  throw new Error("Cloudflare no pudo completar la comprobación tras varios intentos. Pulsa «Volver a comprobar» o abre la tienda directamente en Chrome; tus datos siguen escritos.");
+ }
  if(castleCaptchaTokenWaiter)throw new Error("Ya estamos completando otra comprobación de seguridad. Espera un momento y vuelve a intentarlo.");
  if(window.castleCaptchaToken)resetCastleCaptcha();
  const loaded=await loadCastleTurnstile();
