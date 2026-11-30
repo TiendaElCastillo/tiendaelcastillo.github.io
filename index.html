@@ -2951,6 +2951,7 @@ window.onCastleCaptchaExpired=function(){
  window.castleTurnstileStartedAt=Date.now();
  window.castleTurnstileInteractionRequired=false;
  castleTurnstileNeedsRecovery=true;
+ castleTurnstileRetryableErrorCount=3;
  setCastleCaptchaRetryVisible(true);
  setCastleCaptchaBrowserHelpVisible(true);
  const help=document.getElementById("castleCaptchaHelp");
@@ -2963,6 +2964,7 @@ window.onCastleCaptchaTimeout=function(){
  window.castleTurnstileStartedAt=Date.now();
  window.castleTurnstileInteractionRequired=false;
  castleTurnstileNeedsRecovery=true;
+ castleTurnstileRetryableErrorCount=3;
  setCastleCaptchaRetryVisible(true);
  setCastleCaptchaBrowserHelpVisible(true);
  const help=document.getElementById("castleCaptchaHelp");
