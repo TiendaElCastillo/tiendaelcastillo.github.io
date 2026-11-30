@@ -63,8 +63,18 @@ test("La descarga y la espera del token tienen un límite y ofrecen recuperació
   const loader = section("function loadCastleTurnstile(){", "function recoverCastleTurnstileOnConnectionRestore(){");
   const getter = section("async function getCastleAuthCaptchaToken(){", "function showEmailConfirmationHelp");
   assert.match(loader, /setTimeout\(\(\)=>finish\(false,"load"\),30000\)/);
-  assert.match(getter, /\},30000\)/);
+  assert.match(getter, /armCastleCaptchaTokenWaiterTimer\([\s\S]*?45000/);
   assert.match(getter, /no necesitas recargar la página/);
+});
+
+test("Los errores recuperables de Cloudflare renuevan la espera del cliente", () => {
+  const waiter = section("function armCastleCaptchaTokenWaiterTimer(", "function isCastleCaptchaTokenFresh(){");
+  const handler = section("window.onCastleCaptchaError=function(errorCode){", "let castleTurnstileWidgetId=null;");
+  assert.match(waiter, /clearTimeout\(waiter\.timer\)/);
+  assert.match(waiter, /castleCaptchaTokenWaiter!==waiter/);
+  assert.match(handler, /else if\(retryableChallenge\)renewCastleCaptchaTokenWaiterWait/);
+  assert.match(handler, /comprobación de seguridad\. Espera a que termine/);
+  assert.match(html, /renewCastleCaptchaTokenWaiterWait\([\s\S]*?45000/);
 });
 
 test("El acceso, el registro y la recuperación siguen enviando el token a Supabase", () => {
