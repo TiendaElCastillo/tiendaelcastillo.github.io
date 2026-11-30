@@ -3006,6 +3006,10 @@ window.onCastleCaptchaError=function(errorCode){
   :message;
  if(permanentError)rejectCastleCaptchaTokenWaiter(message);
  if(retryLimitReached)rejectCastleCaptchaTokenWaiter(finalMessage);
+ else if(retryableChallenge)renewCastleCaptchaTokenWaiterWait(
+  "Cloudflare está repitiendo la comprobación de seguridad. Espera a que termine; tus datos siguen escritos. Si no avanza, pulsa «Volver a comprobar».",
+  45000
+ );
  setCastleCaptchaRetryVisible(!permanentError);
  setCastleCaptchaBrowserHelpVisible(retryableChallenge||code==="200500");
  if(code==="200100")setCastleCaptchaBrowserHelpVisible(true);
@@ -3048,6 +3052,26 @@ function rejectCastleCaptchaTokenWaiter(message){
  castleCaptchaTokenWaiter=null;
  clearTimeout(waiter.timer);
  waiter.reject(new Error(message));
+}
+function armCastleCaptchaTokenWaiterTimer(waiter,timeoutMs,message){
+ if(!waiter)return;
+ clearTimeout(waiter.timer);
+ waiter.timer=setTimeout(()=>{
+  if(castleCaptchaTokenWaiter!==waiter)return;
+  castleCaptchaTokenWaiter=null;
+  window.castleAnalytics?.capture?.("store_turnstile_wait_timeout",{
+   elapsed_ms:Math.max(0,Date.now()-Number(waiter.startedAt||Date.now())),
+   hostname:String(location.hostname||"")
+  });
+  setCastleCaptchaRetryVisible(true);
+  setCastleCaptchaBrowserHelpVisible(true);
+  waiter.reject(new Error(message));
+ },timeoutMs);
+}
+function renewCastleCaptchaTokenWaiterWait(message,timeoutMs=45000){
+ const waiter=castleCaptchaTokenWaiter;
+ if(!waiter)return;
+ armCastleCaptchaTokenWaiterTimer(waiter,timeoutMs,message);
 }
 function isCastleCaptchaTokenFresh(){
  return Boolean(window.castleCaptchaToken&&window.castleCaptchaTokenCreatedAt&&Date.now()-Number(window.castleCaptchaTokenCreatedAt)<240000);
@@ -3116,6 +3140,10 @@ async function retryCastleCaptcha(){
  if(button){button.disabled=true;button.textContent="Comprobando…";}
  window.castleCaptchaToken=null;
  setAuthMessage("Reiniciando la comprobación de seguridad…","info");
+ renewCastleCaptchaTokenWaiterWait(
+  "La comprobación se reinició. Espera a que Cloudflare termine; tus datos siguen escritos.",
+  45000
+ );
  try{
   if(window.turnstile&&castleTurnstileWidgetId){
    try{
@@ -3474,17 +3502,13 @@ async function getCastleAuthCaptchaToken(){
   hostname:String(location.hostname||"")
  });
  return await new Promise((resolve,reject)=>{
-  const startedAt=Date.now();
-  const timer=setTimeout(()=>{
-   if(castleCaptchaTokenWaiter?.resolve===resolve)castleCaptchaTokenWaiter=null;
-   window.castleAnalytics?.capture?.("store_turnstile_wait_timeout",{
-    elapsed_ms:Math.max(0,Date.now()-startedAt),
-    hostname:String(location.hostname||"")
-   });
-   setCastleCaptchaRetryVisible(true);
-   reject(new Error("La comprobación de seguridad está tardando más de lo habitual. Pulsa «Volver a comprobar»; no necesitas recargar la página ni volver a escribir tus datos."));
-  },30000);
-  castleCaptchaTokenWaiter={resolve,reject,timer,startedAt};
+  const waiter={resolve,reject,timer:null,startedAt:Date.now()};
+  castleCaptchaTokenWaiter=waiter;
+  armCastleCaptchaTokenWaiterTimer(
+   waiter,
+   45000,
+   "La comprobación de seguridad no avanzó durante 45 segundos. Pulsa «Volver a comprobar»; tus datos siguen escritos y no necesitas recargar la página."
+  );
   if(isCastleCaptchaTokenFresh())resolveCastleCaptchaTokenWaiter(window.castleCaptchaToken);
  });
 }
