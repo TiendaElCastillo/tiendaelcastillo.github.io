@@ -3004,9 +3004,11 @@ window.onCastleCaptchaError=function(errorCode){
  const finalMessage=retryLimitReached
   ?message+" La comprobación no se completó tras varios intentos. Pulsa «Volver a comprobar» o abre la tienda directamente en Chrome."
   :message;
- if(permanentError||retryLimitReached)rejectCastleCaptchaTokenWaiter(finalMessage);
- setCastleCaptchaRetryVisible(!permanentError||retryLimitReached);
- setCastleCaptchaBrowserHelpVisible(retryableChallenge||code==="200500"||code==="200100");
+ if(permanentError)rejectCastleCaptchaTokenWaiter(message);
+ if(retryLimitReached)rejectCastleCaptchaTokenWaiter(finalMessage);
+ setCastleCaptchaRetryVisible(!permanentError);
+ setCastleCaptchaBrowserHelpVisible(retryableChallenge||code==="200500");
+ if(code==="200100")setCastleCaptchaBrowserHelpVisible(true);
  const help=document.getElementById("castleCaptchaHelp");
  if(help){
   help.textContent=finalMessage;
@@ -3023,7 +3025,8 @@ window.onCastleCaptchaError=function(errorCode){
  // Cloudflare reintenta automáticamente los dos primeros errores recuperables.
  // En el tercero detenemos el ciclo y dejamos al cliente reiniciar manualmente.
  // Los errores permanentes de configuración se muestran sin reintentos inútiles.
- return permanentError||retryLimitReached;
+ if(retryLimitReached)return true;
+ return permanentError;
 };
 let castleTurnstileWidgetId=null;
 let castleCaptchaTokenWaiter=null;
