@@ -151,3 +151,10 @@
 @media(prefers-reduced-motion:reduce){
   #auth .auth-submit-btn{transition:none!important}
 }
+
+/* El rótulo de mantenimiento conserva la misma jerarquía visual aunque sea un H2
+   para que el documento tenga un solo H1 principal mientras la tienda está en pausa. */
+#maintenanceScreen .maintenance-card h2{
+  margin:0;color:#172d50;font-size:clamp(29px,6vw,39px);
+  line-height:1.08;letter-spacing:-.045em;
+}
