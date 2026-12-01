@@ -10,7 +10,7 @@
   "description": "Tienda El Castillo: más que una tienda. Productos, servicios y soluciones para nuestros clientes.",
   "icons": [
     {
-      "src": "./assets/corona-crown.svg",
+      "src": "./assets/corona-coin.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
