@@ -606,16 +606,15 @@ test("el checkout directo no solicita un importe declarado y conserva el importe
   const fields = extractNamedFunction(indexHtml, "updatePaymentFields");
   const retry = extractNamedFunction(indexHtml, "renderOrderProofRetryForm");
   assert.doesNotMatch(validation, /reportedAmount/);
-  assert.match(fields, /reportedAmountWrap/);
-  assert.match(fields, /reportedAmount"\\)\\.required=false/);
-  assert.match(fields, /reportedAmountWrap"\\)\\?\\.classList\\.add\\("hidden"\\)/);
-  assert.match(indexHtml, /p_reported_amount:null/);
+  assert.ok(fields.includes('$("reportedAmount").required=false;'));
+  assert.ok(fields.includes('$("reportedAmountWrap")?.classList.add("hidden");'));
+  assert.ok(indexHtml.includes("p_reported_amount:null"));
   assert.doesNotMatch(retry, /data-order-retry-amount/);
-  assert.match(indexHtml, /Importe esperado \\(CUP\\)/);
-  assert.match(indexHtml, /id="walletDepositAmount"/);
-  assert.match(indexHtml, /walletMobileUnitsPerCorona/);
-  assert.match(directPaymentProofMigrationSource, /payment_reported_amount = NULL/);
-  assert.match(directPaymentProofMigrationSource, /NEW\\.payment_reported_amount IS DISTINCT FROM OLD\\.payment_reported_amount/);
+  assert.ok(indexHtml.includes("Importe esperado (CUP)"));
+  assert.ok(indexHtml.includes('id="walletDepositAmount"'));
+  assert.ok(indexHtml.includes("walletMobileUnitsPerCorona"));
+  assert.ok(directPaymentProofMigrationSource.includes("payment_reported_amount = NULL"));
+  assert.ok(directPaymentProofMigrationSource.includes("NEW.payment_reported_amount IS DISTINCT FROM OLD.payment_reported_amount"));
 });
 
 test("dos toques rápidos no pueden crear dos pedidos desde el mismo checkout", async () => {
