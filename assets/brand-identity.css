@@ -159,3 +159,197 @@
 
 /* Fuera de la cartera personal, los estados de entrega también mantienen la paleta azul. */
 .order-delivery-success-kicker{color:#2b68b7!important}
+
+/* Profundidad y respuesta táctil: superficies con luz, borde y sombra coherentes. */
+:root{
+  --castle-shadow-card:0 10px 26px rgba(18,47,86,.075),0 2px 6px rgba(18,47,86,.035);
+  --castle-shadow-raised:0 8px 18px rgba(27,83,157,.16),inset 0 1px 0 rgba(255,255,255,.28);
+  --castle-shadow-pressed:0 2px 5px rgba(18,47,86,.12),inset 0 2px 4px rgba(18,47,86,.08);
+}
+
+/* Encabezado y controles: se sienten elevados sobre la superficie clara. */
+.site-header{
+  box-shadow:0 7px 22px rgba(20,49,89,.075);
+}
+.header-btn{
+  border-color:#dce6f2;
+  background:linear-gradient(180deg,#fff 0%,#f7faff 100%);
+  box-shadow:0 3px 9px rgba(25,54,91,.055),inset 0 1px 0 #fff;
+  transition:transform .16s ease,box-shadow .16s ease,filter .16s ease;
+}
+.header-btn.primary{
+  box-shadow:0 7px 16px rgba(32,101,202,.23),inset 0 1px 0 rgba(255,255,255,.22)!important;
+}
+
+/* Botones principales: luz superior, sombra de apoyo y presión al tocar. */
+#store .primary-btn,.primary-btn,.plan-buy,.bs-plan-buy,.mlbb-plan-buy,
+.coronas-promo-cta,.auth-submit-btn,.header-btn.primary{
+  position:relative;
+  isolation:isolate;
+  border-radius:14px;
+  box-shadow:0 7px 16px rgba(32,101,202,.2),inset 0 1px 0 rgba(255,255,255,.24)!important;
+  transition:transform .16s ease,box-shadow .16s ease,filter .16s ease;
+}
+#store .primary-btn:active,.primary-btn:active,.plan-buy:active,
+.bs-plan-buy:active,.mlbb-plan-buy:active,.coronas-promo-cta:active,
+.auth-submit-btn:active,.header-btn:active{
+  transform:translateY(1px) scale(.99);
+  box-shadow:var(--castle-shadow-pressed)!important;
+}
+.secondary-btn{
+  border:1px solid #d8e5f5;
+  background:linear-gradient(180deg,#fff 0%,#edf5ff 100%);
+  box-shadow:0 3px 9px rgba(23,55,94,.07),inset 0 1px 0 #fff;
+}
+.secondary-btn:active{transform:translateY(1px);box-shadow:var(--castle-shadow-pressed)}
+
+/* Portada: tarjetas con un segundo plano suave sin aumentar el peso de carga. */
+#homeView .home-intro{
+  border:1px solid rgba(220,237,255,.22);
+  box-shadow:0 17px 34px rgba(16,53,102,.19),inset 0 1px 0 rgba(255,255,255,.12);
+}
+#homeGames .game-tile,#homeView #homeFeaturedProducts .catalog-product,
+#gamesView .game-tile,#gamesView #gamesTiles .game-tile{
+  border:1px solid #dce7f4;
+  box-shadow:0 8px 19px rgba(20,48,88,.075),0 2px 5px rgba(20,48,88,.035);
+  transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease;
+}
+#homeGames .game-tile:active,#homeView #homeFeaturedProducts .catalog-product:active,
+#gamesView .game-tile:active{
+  transform:translateY(1px);
+  box-shadow:var(--castle-shadow-pressed);
+}
+#homeGames .game-art,#gamesView .game-art{
+  background-color:#eaf3ff;
+}
+
+/* Carrusel: marco exterior, escenario de cada pieza y navegación con relieve. */
+.coronas-promo-carousel{
+  border:1.5px solid #d1e0f2!important;
+  box-shadow:0 14px 32px rgba(21,55,98,.10),0 3px 8px rgba(21,55,98,.045),inset 0 1px 0 #fff!important;
+}
+.coronas-promo-heading{
+  box-shadow:inset 0 1px 0 #fff;
+}
+.coronas-promo-slide{
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.12);
+}
+.coronas-promo-art img{
+  filter:drop-shadow(0 13px 16px rgba(7,31,68,.22));
+}
+.coronas-promo-art:before{
+  box-shadow:inset 0 0 26px rgba(255,255,255,.23),0 12px 26px rgba(10,34,72,.14);
+}
+.coronas-promo-cta{
+  min-height:42px;
+  padding-inline:17px;
+}
+.coronas-promo-control{
+  background:linear-gradient(180deg,#fff,#f2f7fd);
+  border-color:#d7e3f1;
+  box-shadow:0 3px 8px rgba(21,53,90,.075),inset 0 1px 0 #fff;
+}
+.coronas-promo-control:active{transform:translateY(1px);box-shadow:var(--castle-shadow-pressed)}
+
+/* Cartera: la moneda es una pieza propia, con contraste y sombra física. */
+#walletView .wallet-hero{
+  border:1px solid rgba(210,231,255,.26);
+  box-shadow:0 18px 34px rgba(16,55,106,.2),inset 0 1px 0 rgba(255,255,255,.2);
+}
+#walletView .wallet-coin-art{
+  transform:none;
+  border:1px solid rgba(226,240,255,.42);
+  border-radius:50%;
+  background:radial-gradient(circle at 35% 25%,rgba(255,255,255,.3),rgba(255,255,255,.06) 65%);
+  box-shadow:inset 0 2px 5px rgba(255,255,255,.28),0 13px 25px rgba(4,19,47,.26);
+}
+#walletView .wallet-coin-art img{
+  display:block;width:100%;height:100%;padding:7px;object-fit:contain;
+  filter:drop-shadow(0 8px 11px rgba(4,20,48,.27));
+}
+#walletView .wallet-panel{
+  border-color:#e0e9f4;
+  box-shadow:0 10px 25px rgba(20,48,88,.065),0 2px 5px rgba(20,48,88,.025),inset 0 1px 0 #fff;
+}
+#walletView .wallet-preview,#walletView .wallet-instructions{
+  border-color:#dce8f6;
+  background:linear-gradient(145deg,#fff,#f4f8fe);
+  color:#314967;
+  box-shadow:inset 0 1px 0 #fff;
+}
+
+/* Elección del método: botones-card con borde y respuesta clara al seleccionar. */
+.game-method,.checkout-method-choice,.product-pay-choice{
+  border:1px solid #d9e5f3;
+  background:linear-gradient(180deg,#fff 0%,#f7faff 100%);
+  box-shadow:0 4px 10px rgba(19,48,87,.055),inset 0 1px 0 #fff;
+  transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease,background .16s ease;
+}
+.game-method:active,.checkout-method-choice:active,.product-pay-choice:active{
+  transform:translateY(1px);
+  box-shadow:var(--castle-shadow-pressed);
+}
+.game-method.active,.checkout-method-choice.active,.product-pay-choice.active{
+  border-color:#7eafea!important;
+  background:linear-gradient(145deg,#f4f9ff,#e5f1ff)!important;
+  box-shadow:0 5px 13px rgba(34,102,195,.12),inset 0 0 0 1px rgba(40,104,200,.12)!important;
+}
+.game-method .method-icon,.checkout-method-icon{
+  border:1px solid #dfebf8;
+  box-shadow:0 3px 7px rgba(24,60,104,.07),inset 0 1px 0 #fff;
+}
+
+/* Checkout y formularios: separar visualmente cada etapa sin modificar sus datos. */
+#checkoutView>.panel,#gamesView .panel,#profileView .panel,
+#ordersView .panel,#notificationsView .panel{
+  border-color:#e0e8f2;
+  box-shadow:0 10px 25px rgba(20,48,88,.06),0 2px 5px rgba(20,48,88,.025);
+}
+#checkoutView .checkout-stepper li{
+  box-shadow:0 3px 8px rgba(20,48,88,.04),inset 0 1px 0 #fff;
+}
+#checkoutView .checkout-stage-title{
+  border:1px solid #e1ebf7;
+  background:linear-gradient(145deg,#f6faff,#edf4fc);
+}
+
+/* Navegación móvil: selección elevada, base blanca y sombra ligera. */
+.bottom-nav{
+  box-shadow:0 -7px 20px rgba(18,46,83,.075);
+}
+.nav-item{
+  transition:background .16s ease,transform .16s ease,color .16s ease;
+}
+.nav-item.active{
+  border:1px solid #dbe8f7;
+  background:linear-gradient(145deg,#f7fbff,#eaf3ff);
+  box-shadow:0 4px 10px rgba(30,85,155,.10),inset 0 1px 0 #fff;
+}
+.nav-item:active{transform:translateY(1px)}
+
+@media(hover:hover) and (pointer:fine){
+  #homeGames .game-tile:hover,#gamesView .game-tile:hover,
+  #homeView #homeFeaturedProducts .catalog-product:hover{
+    transform:translateY(-2px);
+    border-color:#c5d9f2;
+    box-shadow:0 13px 24px rgba(20,48,88,.11),0 4px 8px rgba(20,48,88,.04);
+  }
+  #store .primary-btn:hover,.primary-btn:hover,.plan-buy:hover,
+  .bs-plan-buy:hover,.mlbb-plan-buy:hover,.coronas-promo-cta:hover,
+  .header-btn:hover{
+    transform:translateY(-1px);
+    filter:brightness(1.025);
+    box-shadow:0 10px 21px rgba(32,101,202,.23),inset 0 1px 0 rgba(255,255,255,.25)!important;
+  }
+  .game-method:hover,.checkout-method-choice:hover,.product-pay-choice:hover{
+    transform:translateY(-1px);
+    border-color:#b9d0ec;
+    box-shadow:0 8px 16px rgba(19,48,87,.09);
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  .header-btn,.primary-btn,.secondary-btn,.plan-buy,.bs-plan-buy,.mlbb-plan-buy,
+  .coronas-promo-cta,.game-method,.checkout-method-choice,.product-pay-choice,
+  .nav-item,#homeGames .game-tile,#gamesView .game-tile,
+  #homeView #homeFeaturedProducts .catalog-product{transition:none!important;transform:none!important}
+}
