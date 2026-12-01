@@ -16,6 +16,7 @@ const coronasPromoCssSource = fs.readFileSync(path.join(root, "assets/coronas-pr
 const serviceWorker = fs.readFileSync(path.join(root, "sw.js"), "utf8");
 const checkoutReliabilitySource = fs.readFileSync(path.join(root, "assets/checkout-reliability.js"), "utf8");
 const checkoutGuardMigrationSource = fs.readFileSync(path.join(root, "supabase/migrations/20261123170000_harden_checkout_proof_transition.sql"), "utf8");
+const directPaymentProofMigrationSource = fs.readFileSync(path.join(root, "supabase/migrations/20261201213000_remove_declared_amount_from_direct_checkout.sql"), "utf8");
 const playerValidationEdgeSource = fs.readFileSync(path.join(root, "supabase/functions/central-one-player-validate/index.ts"), "utf8");
 const centralOneOrderEdgeSource = fs.readFileSync(path.join(root, "supabase/functions/central-one-order/index.ts"), "utf8");
 const providerRejectionStatusMigrationSource = fs.readFileSync(path.join(root, "supabase/migrations/20261126031514_map_provider_rejection_to_terminal_order_status.sql"), "utf8");
@@ -243,16 +244,16 @@ test("los juegos que usan un solo ID conservan la validación sin Zone ID", () =
 test("la actualización de los bloqueos se descarga también en teléfonos con caché anterior", () => {
   assert.ok(indexHtml.includes("./assets/offline-guard.js?v=3"));
   assert.ok(indexHtml.includes("./assets/admin-panel.js?v=25"));
-  assert.ok(serviceWorker.includes("shell-v213"));
+  assert.ok(serviceWorker.includes("shell-v214"));
   assert.ok(serviceWorker.includes('./assets/coronas-promotions.css?v=6'));
   assert.ok(serviceWorker.includes("./assets/offline-guard.js?v=3"));
   assert.ok(serviceWorker.includes("./assets/admin-panel.js?v=25"));
   assert.match(serviceWorker, /keys\.filter\(key =>[\s\S]*key !== CACHE_NAME[\s\S]*key.startsWith\(CACHE_PREFIX\)/);
-  assert.ok(indexHtml.includes("./assets/checkout-reliability.js?v=1"));
+  assert.ok(indexHtml.includes("./assets/checkout-reliability.js?v=2"));
   assert.ok(indexHtml.includes("./assets/customer-orders-view.js?v=2"));
   assert.ok(serviceWorker.includes("./assets/customer-orders-view.js?v=2"));
   assert.ok(indexHtml.includes('id="proofUploadCircuit"'));
-  assert.ok(serviceWorker.includes("./assets/checkout-reliability.js?v=1"));
+  assert.ok(serviceWorker.includes("./assets/checkout-reliability.js?v=2"));
   assert.ok(serviceWorker.includes("./assets/checkout-reliability.css?v=1"));
 });
 
@@ -573,35 +574,48 @@ test("Free Fire bloquea un comprobante incompleto y acepta Transferencia CUP com
   assert.equal(await promise, "ok");
 });
 
-test("Blood Strike exige TxID y cantidad exacta al pagar con USDT", async () => {
-  const incomplete = makeReliableCheckoutFixture({ game: "Blood Strike", method: "USDT", reference: "ABC", amount: 1.25 });
+test("USDT exige TxID y captura, sin pedir al cliente que declare el importe", async () => {
+  const incomplete = makeReliableCheckoutFixture({ game: "Blood Strike", method: "USDT", reference: "ABC" });
   await incomplete.window.placeOrder();
   assert.equal(incomplete.placeOrderCalls, 0);
   assert.match(incomplete.elements.ordermsg.textContent, /64 caracteres/i);
 
-  const valid = makeReliableCheckoutFixture({ game: "Blood Strike", method: "USDT", reference: "a".repeat(64), amount: 1.25 });
+  const valid = makeReliableCheckoutFixture({ game: "Blood Strike", method: "USDT", reference: "a".repeat(64) });
   const promise = valid.window.placeOrder();
   assert.equal(valid.placeOrderCalls, 1);
   valid.finish();
   assert.equal(await promise, "ok");
 });
 
-test("Mobile Legends exige ID, Zone ID, móvil, importe y captura antes de enviar", async () => {
-  const incomplete = makeReliableCheckoutFixture({ game: "Mobile Legends: Bang Bang", method: "Saldo móvil", amount: "", senderPhone: "55886764", zoneId: "" });
+test("Mobile Legends exige ID, Zone ID, móvil remitente y captura, sin importe manual", async () => {
+  const incomplete = makeReliableCheckoutFixture({ game: "Mobile Legends: Bang Bang", method: "Saldo móvil", senderPhone: "55886764", zoneId: "" });
   await incomplete.window.placeOrder();
   assert.equal(incomplete.placeOrderCalls, 0);
   assert.match(incomplete.elements.ordermsg.textContent, /Zone ID/i);
 
-  const missingAmount = makeReliableCheckoutFixture({ game: "Mobile Legends: Bang Bang", method: "Saldo móvil", amount: "", senderPhone: "55886764", zoneId: "5394" });
-  await missingAmount.window.placeOrder();
-  assert.equal(missingAmount.placeOrderCalls, 0);
-  assert.match(missingAmount.elements.ordermsg.textContent, /importe declarado/i);
-
-  const valid = makeReliableCheckoutFixture({ game: "Mobile Legends: Bang Bang", method: "Saldo móvil", amount: 120, senderPhone: "55886764", zoneId: "5394" });
+  const valid = makeReliableCheckoutFixture({ game: "Mobile Legends: Bang Bang", method: "Saldo móvil", senderPhone: "55886764", zoneId: "5394" });
   const promise = valid.window.placeOrder();
   assert.equal(valid.placeOrderCalls, 1);
   valid.finish();
   assert.equal(await promise, "ok");
+});
+
+
+test("el checkout directo no solicita un importe declarado y conserva el importe calculado del paquete", () => {
+  const validation = extractNamedFunction(checkoutReliabilitySource, "validateCheckout");
+  const fields = extractNamedFunction(indexHtml, "updatePaymentFields");
+  const retry = extractNamedFunction(indexHtml, "renderOrderProofRetryForm");
+  assert.doesNotMatch(validation, /reportedAmount/);
+  assert.match(fields, /reportedAmountWrap/);
+  assert.match(fields, /reportedAmount"\\)\\.required=false/);
+  assert.match(fields, /reportedAmountWrap"\\)\\?\\.classList\\.add\\("hidden"\\)/);
+  assert.match(indexHtml, /p_reported_amount:null/);
+  assert.doesNotMatch(retry, /data-order-retry-amount/);
+  assert.match(indexHtml, /Importe esperado \\(CUP\\)/);
+  assert.match(indexHtml, /id="walletDepositAmount"/);
+  assert.match(indexHtml, /walletMobileUnitsPerCorona/);
+  assert.match(directPaymentProofMigrationSource, /payment_reported_amount = NULL/);
+  assert.match(directPaymentProofMigrationSource, /NEW\\.payment_reported_amount IS DISTINCT FROM OLD\\.payment_reported_amount/);
 });
 
 test("dos toques rápidos no pueden crear dos pedidos desde el mismo checkout", async () => {
@@ -637,11 +651,9 @@ test("todos los juegos publicados admiten los tres métodos con sus campos corre
         details.reference = "ABC123";
         details.senderPhone = "55886764";
       } else if (method === "Saldo móvil") {
-        details.amount = 120;
         details.senderPhone = "55886764";
       } else {
         details.reference = "a".repeat(64);
-        details.amount = 1.25;
       }
       const fixture = makeReliableCheckoutFixture({ game, method, ...details });
       const pending = fixture.window.placeOrder();
@@ -1140,10 +1152,10 @@ test("las miniaturas conservan el escudo pequeño y la cartera muestra una sola 
   assert.match(indexHtml, /Tu solicitud quedará pendiente mientras la tienda verifica que el pago se haya recibido correctamente/);
   assert.match(indexHtml, /Cuando confirmemos la recepción del dinero, acreditaremos las Coronas en tu cartera/);
   assert.doesNotMatch(indexHtml, /cuando tú lo apruebes|hasta que revises y apruebes la recepción real del pago/i);
-  assert.ok(serviceWorker.includes("shell-v213"));
+  assert.ok(serviceWorker.includes("shell-v214"));
   assert.match(storefrontPolishSource, /\.coronas-referral-share/);
   assert.ok(indexHtml.includes("./assets/storefront-polish.css?v=29"));
-  assert.ok(serviceWorker.includes("shell-v213"));
+  assert.ok(serviceWorker.includes("shell-v214"));
   assert.ok(serviceWorker.includes("./assets/storefront-polish.css?v=29"));
   assert.ok(serviceWorker.includes("./assets/el-castillo-icon.webp"));
 });
@@ -1170,7 +1182,7 @@ test("Gestión de Coronas se separa en apartados y solo carga la pestaña abiert
   assert.match(adminPanelSource, /if\(loadData&&activeWalletAdminSection==="deposits"/);
   assert.match(adminPanelSource, /if\(loadData&&activeWalletAdminSection==="referrals"/);
   assert.match(adminPanelSource, /if\(loadData&&activeWalletAdminSection==="purchases"/);
-  assert.ok(serviceWorker.includes("shell-v213"));
+  assert.ok(serviceWorker.includes("shell-v214"));
   assert.ok(indexHtml.includes("./assets/admin-panel.css?v=34"));
   assert.ok(indexHtml.includes("./assets/admin-panel.js?v=25"));
 });
@@ -1245,7 +1257,7 @@ test("el historial de recargas del cliente usa tarjetas desplegables ligeras", (
   assert.match(coronasPromoCssSource, /\.wallet-customer-deposit-list/);
   assert.match(coronasPromoCssSource, /\.wallet-customer-deposit-card\[open\]/);
   assert.ok(indexHtml.includes("./assets/coronas-promotions.css?v=6"));
-  assert.ok(serviceWorker.includes("shell-v213"));
+  assert.ok(serviceWorker.includes("shell-v214"));
   assert.ok(serviceWorker.includes("./assets/coronas-promotions.css?v=6"));
 });
 
@@ -1390,8 +1402,8 @@ test("los avisos de pedidos se entregan por Realtime y se recuperan al volver a 
   assert.ok(indexHtml.includes('table:"user_notifications",filter:"user_id=eq."+userId'));
   assert.ok(indexHtml.includes('event:"INSERT"'));
   assert.ok(indexHtml.includes('Promise.resolve(loadNotifications())'));
-  assert.ok(indexHtml.includes("shell-v213") || serviceWorker.includes("shell-v213"));
-  assert.ok(serviceWorker.includes("shell-v213"));
+  assert.ok(indexHtml.includes("shell-v214") || serviceWorker.includes("shell-v214"));
+  assert.ok(serviceWorker.includes("shell-v214"));
 });
 
 
@@ -1464,7 +1476,7 @@ test("Turnstile en español permite reintento manual y bloquea envíos duplicado
 });
 
 test("el nuevo aspecto de acceso actualiza la caché sin tocar pagos ni pedidos", () => {
-  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v213"'));
+  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v214"'));
   assert.ok(indexHtml.includes("auth-mobile-conversion-refresh-v1"));
   assert.ok(indexHtml.includes("function login()"));
   assert.ok(indexHtml.includes("function register()"));
@@ -1484,7 +1496,7 @@ test("la portada de acceso se oculta por completo al iniciar sesión en móviles
   assert.ok(openSource.includes('$("store").classList.remove("hidden")'));
   assert.ok(logoutSource.includes('$("store").classList.add("hidden")'));
   assert.ok(logoutSource.includes('$("auth").classList.remove("hidden")'));
-  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v213"'));
+  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v214"'));
 });
 
 
@@ -1517,7 +1529,7 @@ test("Turnstile identifica errores de clave, dominio, widget desactivado y conex
 });
 
 test("la nueva versión de caché incluye el diagnóstico actualizado de Turnstile", () => {
-  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v213"'));
+  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v214"'));
   assert.ok(indexHtml.includes("store_turnstile_error"));
   assert.ok(indexHtml.includes("Turnstile error:"));
 });
