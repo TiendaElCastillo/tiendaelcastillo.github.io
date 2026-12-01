@@ -156,3 +156,6 @@
   margin:0;color:#172d50;font-size:clamp(29px,6vw,39px);
   line-height:1.08;letter-spacing:-.045em;
 }
+
+/* Fuera de la cartera personal, los estados de entrega también mantienen la paleta azul. */
+.order-delivery-success-kicker{color:#2b68b7!important}
