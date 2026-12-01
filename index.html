@@ -3964,11 +3964,11 @@ function isPaymentMethodReady(name){
  if(name==="Transferencia CUP"){
   const card=raw.match(/tarjeta\s*:?\s*([0-9][0-9\s-]{8,})/i)?.[1]||"";
   const confirm=raw.match(/m[oó]vil\s+a\s+confirmar[^+0-9]*([+]?[0-9][0-9\s-]{7,})/i)?.[1]||"";
-  return Boolean(card&&confirm.replace(/\D/g,"").length>=8);
+  return Boolean(card&&cubaMobileNational(confirm));
  }
  if(name==="Saldo móvil"){
   const phone=raw.match(/n[uú]mero\s*:?\s*([+]?[0-9][0-9\s-]{7,})/i)?.[1]||"";
-  return phone.replace(/\D/g,"").length>=8;
+  return Boolean(cubaMobileNational(phone));
  }
  return true;
 }
@@ -5136,11 +5136,11 @@ function updatePaymentInstructions(){
   const confirm=digits.match(/m[oó]vil\s+a\s+confirmar[^+0-9]*([+]?[0-9][0-9\s-]{7,})/i)?.[1]?.trim().replace(/[.\s]+$/,"")||"";
   rows+=paymentCopyCard("Tarjeta para transferir",card,"payment-card-number");
   rows+=paymentCopyCard("Importe exacto a pagar",moneyText,"payment-card-amount");
-  rows+=paymentCopyCubaPhoneCard("Móvil a confirmar en Transfermóvil",confirm,"payment-card-confirm","En Transfermóvil pega solo los 8 dígitos, sin escribir +53. No es tu teléfono de origen.");
+  rows+=paymentCopyCubaPhoneCard("Móvil a confirmar en Transfermóvil",confirm,"payment-card-confirm","En Transfermóvil escribe estos 8 dígitos en «Móvil a confirmar». Es obligatorio: ahí llega a la tienda el SMS que confirma la transferencia. No es tu teléfono de origen.");
   if(!card||!cubaMobileNational(confirm))warning='<div class="payment-unavailable"><strong>Datos bancarios incompletos</strong><span>No hagas la transferencia todavía. La tienda debe completar la tarjeta y el móvil de confirmación.</span></div>';
  }else if(name==="Saldo móvil"){
   const phone=digits.match(/n[uú]mero\s*:?\s*([+]?[0-9][0-9\s-]{7,})/i)?.[1]?.trim().replace(/[.\s]+$/,"")||"";
-  rows+=paymentCopyCubaPhoneCard("Número al que debes enviar el saldo",phone,"payment-card-number","Copia únicamente los 8 dígitos del número cubano; el +53 se muestra por separado.");
+  rows+=paymentCopyCubaPhoneCard("Número al que debes enviar el saldo",phone,"payment-card-number","Envía exactamente el importe que aparece arriba. No tienes que escribirlo de nuevo. Después indica tu número remitente y adjunta la captura de la confirmación.");
   rows+=paymentCopyCard("Importe exacto a enviar",moneyText,"payment-card-amount");
   if(!cubaMobileNational(phone))warning='<div class="payment-unavailable"><strong>Número receptor incompleto</strong><span>No envíes el saldo hasta que la tienda configure el número receptor.</span></div>';
  }else if(name==="USDT"){
@@ -5194,12 +5194,13 @@ function updatePaymentFields(){
  const isWallet=method==="Saldo de Tienda El Castillo",isTransfer=method==="Transferencia CUP",isMobile=method==="Saldo móvil",isUsdt=method==="USDT";
  $("referenceWrap")?.classList.toggle("hidden",isWallet||(!isTransfer&&!isUsdt));
  $("senderPhoneWrap")?.classList.toggle("hidden",isWallet||(!isTransfer&&!isMobile));
- $("reportedAmountWrap")?.classList.toggle("hidden",isWallet||(!isMobile&&!isUsdt));
+ $("reportedAmountWrap")?.classList.add("hidden");
  $("proofWrap")?.classList.toggle("hidden",isWallet);
  $("reference").required=!isWallet&&(isTransfer||isUsdt);
  $("reference").minLength=isUsdt?64:isTransfer?3:0;$("reference").maxLength=isUsdt?64:100;
  $("senderPhone").required=!isWallet&&(isTransfer||isMobile);
- $("reportedAmount").required=!isWallet&&(isMobile||isUsdt);
+ $("reportedAmount").required=false;
+ $("reportedAmount").value="";
  $("reportedAmount").min=isUsdt?"0.000001":"1";$("reportedAmount").step=isUsdt?"0.000001":"0.01";
  $("paymentProof").required=!isWallet;
  $("referenceLabel").textContent=isUsdt?"Hash de transacción USDT (64 caracteres)":"N.º de transacción bancaria (obligatorio)";
@@ -5207,9 +5208,9 @@ function updatePaymentFields(){
  $("senderPhoneLabel").textContent=isMobile?"Tu número móvil desde el que enviaste el saldo (obligatorio)":isTransfer?"Número de la línea desde la que hiciste la transferencia (obligatorio)":"¿Desde qué número haces el pago? (obligatorio)";
  $("senderPhoneHelp").textContent=isMobile?"Escribe los 8 dígitos de la línea desde la que enviaste el saldo. La tienda comparará este número con el SMS que recibe al cobrar. Ejemplo: 55886764.":isTransfer?"Tiene que ser la misma línea con la que entras a Transfermóvil. No escribas el número receptor de la tienda.":"Escribe la línea desde la que realizaste el pago.";
  $("senderPhone").placeholder="xxxxxxxx";
- if($("reportedAmount").previousElementSibling)$("reportedAmount").previousElementSibling.textContent=isUsdt?"Cantidad exacta de USDT enviada":"Importe exacto de saldo móvil que vas a enviar (CUP)";
+ if($("reportedAmount").previousElementSibling)$("reportedAmount").previousElementSibling.textContent="El precio del paquete ya muestra el importe que debes enviar.";
  $("proofLabel").textContent=isUsdt?"Captura del envío USDT (obligatoria)":isMobile?"Captura de la confirmación del envío (obligatoria)":"Captura completa de Transfermóvil (obligatoria)";
- $("proofHelp").textContent=isUsdt?"La captura debe mostrar la red, la dirección receptora, el importe y el hash de la transacción. La tienda comprobará el pago manualmente. JPG, PNG o WEBP; máximo 5 MB.":isMobile?"Adjunta una captura de la confirmación que aparece en tu teléfono después de enviar el saldo. Debe verse que el envío se realizó y el importe. La tienda comparará el importe y tu número con el SMS de recepción que llega a su línea, por ejemplo: «Usted ha recibido 340.0 CUP del numero 55886764». No se pide número de transferencia. JPG, PNG o WEBP; máximo 5 MB.":"La captura debe mostrar el importe, la fecha, la tarjeta destinataria y el Nro. de transacción. JPG, PNG o WEBP; máximo 5 MB.";
+ $("proofHelp").textContent=isUsdt?"La captura debe mostrar la red, la dirección receptora, el importe y el hash de la transacción. La tienda comprobará el pago manualmente. JPG, PNG o WEBP; máximo 5 MB.":isMobile?"Adjunta una captura de la confirmación de la transferencia desde tu teléfono. Debe verse el envío realizado y el importe. La tienda comprobará el ingreso con el SMS recibido en su línea, comparando la cantidad esperada y tu número remitente. No se pide número de transacción. JPG, PNG o WEBP; máximo 5 MB.":"La captura debe mostrar el importe, la fecha, la tarjeta destinataria y el Nro. de transacción. JPG, PNG o WEBP; máximo 5 MB.";
  window.updateCheckoutSubmitState?.();
 }
 function renderPaymentMethodAdmin(){
@@ -5226,6 +5227,16 @@ async function savePaymentMethod(){
  const name=$("payMethodName").value,instructions=$("payInstructions").value.trim();
  if(!instructions){$("paymentAdminMsg").textContent="Escribe las instrucciones para este método.";return}
  let usdtAddress="";
+ if(name==="Transferencia CUP"){
+  const card=instructions.match(/tarjeta\s*:?\s*([0-9][0-9\s-]{8,})/i)?.[1]||"";
+  const confirm=instructions.match(/m[oó]vil\s+a\s+confirmar[^+0-9]*([+]?[0-9][0-9\s-]{7,})/i)?.[1]||"";
+  if(!card){$("paymentAdminMsg").textContent="Indica la tarjeta receptora de la transferencia CUP.";return}
+  if(!cubaMobileNational(confirm)){$("paymentAdminMsg").textContent="Indica el móvil cubano que el cliente debe escribir en «Móvil a confirmar» de Transfermóvil. Es obligatorio para recibir el SMS.";return}
+ }
+ if(name==="Saldo móvil"){
+  const phone=instructions.match(/n[uú]mero\s*:?\s*([+]?[0-9][0-9\s-]{7,})/i)?.[1]||"";
+  if(!cubaMobileNational(phone)){$("paymentAdminMsg").textContent="Indica un número móvil cubano válido al que el cliente enviará el saldo.";return}
+ }
  if(name==="USDT"){
   usdtAddress=instructions.match(/0x[a-f0-9]{40}/i)?.[0]||"";
   if(!usdtAddress){
@@ -5334,7 +5345,6 @@ async function uploadProofForOrder(orderId,method,file,reference,senderPhone,rep
  const {data:order,error:orderError}=await db.from("orders").select("id,price,payment_method,status,payment_source").eq("id",orderId).eq("user_id",currentUser.id).maybeSingle();
  if(orderError||!order)throw new Error("No se pudo comprobar el pedido de tu cuenta.");
  if(order.payment_source!=="direct"||order.status!=="pending")throw new Error("Este pedido ya no admite comprobantes.");
- if((method==="Saldo móvil"||method==="USDT")&&(!Number.isFinite(Number(reportedAmount))||Number(reportedAmount)<=0||Math.abs(Number(reportedAmount)-Number(order.price))>(method==="USDT"?0.000001:0.01)))throw new Error("El importe debe coincidir exactamente con el precio del paquete: "+money(order.price)+" "+(method==="USDT"?"USDT":"CUP")+".");
  if(method==="Transferencia CUP"&&reportedAmount!==null&&reportedAmount!==undefined&&reportedAmount!=="")throw new Error("No escribas un importe manual para la transferencia bancaria.");
  window.castleSetProofUploadProgress?.("prepare",0,"Preparando una versión ligera de la captura…");
  const uploadFile=await optimizeProofForUpload(file);
@@ -5358,7 +5368,7 @@ async function uploadProofForOrder(orderId,method,file,reference,senderPhone,rep
   p_proof_path:path,
   p_reference:(method==="Transferencia CUP"||method==="USDT")?tx:null,
   p_sender_phone:method==="USDT"?null:phone,
-  p_reported_amount:(method==="Saldo móvil"||method==="USDT")?Number(reportedAmount):null
+  p_reported_amount:null
  });
  if(result.error){
   window.castleSetProofUploadProgress?.("error",100,"La imagen llegó, pero no se pudo asociar al pedido. Puedes reintentar en el mismo pedido.");
@@ -5515,10 +5525,6 @@ async function placeOrder(){
  const senderPhoneNational=cubaMobileNational($("senderPhone").value);
  if((method==="Transferencia CUP"||method==="Saldo móvil")&&!senderPhoneNational){$("ordermsg").textContent="Escribe los 8 dígitos válidos de tu móvil cubano (empieza por 5).";return;}
  const senderPhone=senderPhoneNational?"+53"+senderPhoneNational:"";
- const reportedAmount=(method==="Saldo móvil"||method==="USDT")?Number($("reportedAmount").value):null;
- if((method==="Saldo móvil"||method==="USDT")&&(!Number.isFinite(reportedAmount)||reportedAmount<=0||Math.abs(reportedAmount-Number(price))>(method==="USDT"?0.000001:0.01))){
-  $("ordermsg").textContent="El importe debe coincidir exactamente con el precio del paquete: "+money(price)+" "+(method==="USDT"?"USDT":"CUP")+".";return;
- }
  if(button){button.disabled=true;button.textContent="Comprobando datos…";}
  window.castleSetProofUploadProgress?.("prepare",0,"Comprobando los datos y preparando la captura…");
  $("ordermsg").textContent="";
@@ -5538,7 +5544,7 @@ async function placeOrder(){
   const data=result.data;
   resetPlayerValidation();
   if(button)button.textContent="Subiendo comprobante…";
-  try{await uploadProofForOrder(data.id,method,file,reference,senderPhone,reportedAmount);}
+  try{await uploadProofForOrder(data.id,method,file,reference,senderPhone,null);}
   catch(uploadError){
    $("ordermsg").textContent="El pedido "+data.order_code+" quedó creado, pero no se pudo asociar el comprobante: "+(uploadError.message||"error de carga")+". En «Mis pedidos» puedes adjuntar los datos y la captura al mismo pedido. No crees otro pedido ni repitas el pago.";
    try{await loadMyOrders();}catch(refreshError){console.warn("El pedido está creado; no se pudo refrescar el historial:",refreshError);}
@@ -5781,21 +5787,20 @@ function renderOrderProofRetryForm(order){
  const unit=method==="USDT"?" USDT":" CUP";
  const phone=(method==="Transferencia CUP"||method==="Saldo móvil")?'<div class="field"><label for="retry-sender-'+id+'">'+(method==="Saldo móvil"?"Tu número móvil desde el que enviaste el saldo":"Teléfono desde el que hiciste la transferencia")+'</label><div class="cuba-phone-control"><span class="cuba-phone-prefix">🇨🇺 +53</span><input id="retry-sender-'+id+'" data-order-retry-sender type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="xxxxxxxx" maxlength="20"></div>'+(method==="Saldo móvil"?'<small>La tienda comparará este número con el SMS que recibe cuando llega el saldo.</small>':'')+'</div>':"";
  const reference=method==="Transferencia CUP"?'<div class="field"><label for="retry-reference-'+id+'">N.º de transacción bancaria</label><input id="retry-reference-'+id+'" data-order-retry-reference maxlength="100" placeholder="Nro. de Transacción"></div>':method==="USDT"?'<div class="field"><label for="retry-reference-'+id+'">Hash / TxID USDT (64 caracteres)</label><input id="retry-reference-'+id+'" data-order-retry-reference maxlength="64" autocapitalize="off" placeholder="Pega el hash completo"></div>':"";
- const amount=(method==="Saldo móvil"||method==="USDT")?'<div class="field"><label for="retry-amount-'+id+'">'+(method==="USDT"?"Cantidad exacta de USDT enviada":"Importe exacto que aparece en el SMS (CUP)")+'</label><input id="retry-amount-'+id+'" data-order-retry-amount type="number" inputmode="decimal" min="0.01" step="'+(method==="USDT"?"0.000001":"0.01")+'" placeholder="Importe exacto"></div>':"";
+ const amount="";
  const proofLabel=method==="Saldo móvil"?"Captura de la confirmación del envío (obligatoria)":method==="USDT"?"Captura del envío USDT (obligatoria)":"Captura completa de Transfermóvil (obligatoria)";
  const proofHelp=method==="Saldo móvil"?"Adjunta la confirmación que aparece en tu teléfono después de enviar saldo. La tienda contrastará el importe y tu número con su SMS de recepción. No se pide número de transferencia.":"Adjunta la captura completa del mismo pago, sin recortar los datos de la operación.";
- return '<details class="order-proof-retry"><summary>Completar comprobante de este pedido</summary><p class="track-note">Importe de este pedido: <strong>'+money(order.price)+unit+'</strong>. Adjunta la prueba de este mismo pago. No repitas la transferencia ni crees otro pedido.</p>'+guidance+phone+reference+amount+'<div class="field proof-field"><label for="retry-proof-'+id+'">'+proofLabel+'</label><input id="retry-proof-'+id+'" data-order-retry-proof type="file" accept="image/jpeg,image/png,image/webp"><small>'+proofHelp+'</small></div><button type="button" class="primary-btn" data-retry-order-proof data-order-id="'+id+'" data-payment-method="'+clean(method)+'">Enviar comprobante al mismo pedido</button><p class="msg" role="status" aria-live="polite"></p></details>';
+ return '<details class="order-proof-retry"><summary>Completar comprobante de este pedido</summary><p class="track-note">Importe de este pedido: <strong>'+money(order.price)+unit+'</strong>. Adjunta la prueba de este mismo pago. No repitas la transferencia ni crees otro pedido.</p>'+guidance+phone+reference+'<div class="field proof-field"><label for="retry-proof-'+id+'">'+proofLabel+'</label><input id="retry-proof-'+id+'" data-order-retry-proof type="file" accept="image/jpeg,image/png,image/webp"><small>'+proofHelp+'</small></div><button type="button" class="primary-btn" data-retry-order-proof data-order-id="'+id+'" data-payment-method="'+clean(method)+'">Enviar comprobante al mismo pedido</button><p class="msg" role="status" aria-live="polite"></p></details>';
 }
 async function retryMissingOrderProof(orderId,button){
  if(!currentUser||!db||!orderId||!button)return;
  const card=button.closest("[data-order-card-id]");if(!card)return;
  const method=button.dataset.paymentMethod||"",file=card.querySelector("[data-order-retry-proof]")?.files?.[0]||null;
  const reference=card.querySelector("[data-order-retry-reference]")?.value?.trim()||"",sender=card.querySelector("[data-order-retry-sender]")?.value?.trim()||"";
- const amountField=card.querySelector("[data-order-retry-amount]"),amount=(method==="Saldo móvil"||method==="USDT")?Number(amountField?.value||0):null;
  const msg=card.querySelector(".msg[role='status']"),original=button.textContent;
  button.disabled=true;button.textContent="Enviando comprobante…";if(msg)msg.textContent="";
  try{
-  await uploadProofForOrder(orderId,method,file,reference,sender,amount);
+  await uploadProofForOrder(orderId,method,file,reference,sender,null);
   await loadMyOrders();
   const note=document.createElement("p");note.className="track-note";note.textContent="Comprobante recibido y asociado al mismo pedido. La tienda revisará el pago antes de autorizar la recarga.";
   $("myorderDetailContent")?.prepend(note);
@@ -6563,11 +6568,11 @@ function updateWalletDepositMethod(resetFields=false){
  const stepTwoTitle=$("walletDepositStep2Title");
  if(stepTwoTitle)stepTwoTitle.textContent="2. Realiza el pago con "+methodTitle+" y completa el formulario";
  const stepTwoHelp=$("walletDepositStep2Help");
- if(stepTwoHelp)stepTwoHelp.textContent=cup?"Revisa los datos bancarios, transfiere el importe exacto y después adjunta la confirmación de la operación.":mobile?"Revisa el número receptor, envía las unidades indicadas y después adjunta el SMS de confirmación de ETECSA.":"Revisa la dirección y la red BEP20, envía el importe exacto y después pega el TxID y adjunta el comprobante.";
+ if(stepTwoHelp)stepTwoHelp.textContent=cup?"Revisa los datos bancarios, transfiere el importe exacto y después adjunta la confirmación de la operación.":mobile?"Revisa el número receptor, envía las unidades indicadas y después adjunta una captura de la confirmación desde tu teléfono.":"Revisa la dirección y la red BEP20, envía el importe exacto y después pega el TxID y adjunta el comprobante.";
  const introTitle=$("walletDepositFormIntroTitle");
  if(introTitle)introTitle.textContent=cup?"Cuando hayas realizado la transferencia":mobile?"Cuando hayas enviado el saldo móvil":"Cuando hayas enviado los USDT";
  const introHelp=$("walletDepositFormIntroHelp");
- if(introHelp)introHelp.textContent=cup?"Completa los datos tal como aparecen en la confirmación bancaria. Las Coronas se acreditan después de verificar el pago.":mobile?"Escribe el número de origen y adjunta el SMS que confirma la recepción. Las Coronas se acreditan después de verificar el pago.":"Pega el TxID completo y adjunta el comprobante. Las Coronas se acreditan después de verificar la transferencia.";
+ if(introHelp)introHelp.textContent=cup?"Completa los datos tal como aparecen en la confirmación bancaria. Las Coronas se acreditan después de verificar el pago.":mobile?"Escribe el número desde el que enviaste el saldo y adjunta la captura de la confirmación en tu teléfono. La tienda contrastará esos datos con el SMS que recibe en su línea.":"Pega el TxID completo y adjunta el comprobante. Las Coronas se acreditan después de verificar la transferencia.";
  const amount=$("walletDepositAmount");
  if(amount){
   const minimum=cup?Math.ceil(Number(walletSettings.cup_per_usd||1)):usdt?1:mobile?Math.ceil(walletMobileUnitsPerCorona()):1;
@@ -6614,7 +6619,7 @@ function updateWalletDepositInstructions(){
   const warning=(!card||!cubaMobileNational(confirm))?'<div class="wallet-warning">Los datos bancarios están incompletos. No envíes dinero.</div>':"";
   const rows=paymentCopyCard("Tarjeta bancaria para transferir",card,"payment-card-number")
    +paymentCopyCard("Importe exacto",money(amount)+" CUP","payment-card-amount")
-   +paymentCopyCubaPhoneCard("Móvil a confirmar en Transfermóvil",confirm,"payment-card-confirm","Pega solo los 8 dígitos, sin +53.");
+   +paymentCopyCubaPhoneCard("Móvil a confirmar en Transfermóvil",confirm,"payment-card-confirm","En Transfermóvil, introduce estos 8 dígitos en «Móvil a confirmar». Es obligatorio para que el SMS de confirmación llegue a la tienda.");
   box.innerHTML='<strong>Datos para realizar la transferencia</strong>'+warning+'<div class="payment-copy-grid">'+rows+'</div><p class="wallet-field-hint">Después del pago, completa el formulario y adjunta el comprobante. La acreditación será manual.</p>';
   return;
  }
@@ -6622,8 +6627,8 @@ function updateWalletDepositInstructions(){
   const phone=raw.match(/n[uú]mero\s*:?\s*([+]?[0-9][0-9\s-]{7,})/i)?.[1]?.trim()||"";
   const number=phone.replace(/\D/g,"");
   const warning=number.length<8?'<div class="wallet-warning">El número receptor no está configurado correctamente. No envíes saldo.</div>':"";
-  const rows=paymentCopyCubaPhoneCard("Número al que enviarás el saldo móvil",phone,"payment-card-confirm","Envía exactamente las unidades indicadas y conserva el SMS de confirmación.");
-  box.innerHTML='<strong>Instrucciones para enviar saldo móvil</strong>'+warning+'<p>'+clean(raw)+'</p><div class="payment-copy-grid">'+rows+paymentCopyCard("Cantidad exacta",money(amount)+" unidades","payment-card-amount")+'</div><p class="wallet-field-hint">Debes adjuntar el SMS de ETECSA. La tienda comprobará la recepción antes de acreditar tus Coronas.</p>';
+  const rows=paymentCopyCubaPhoneCard("Número al que enviarás el saldo móvil",phone,"payment-card-confirm","Envía exactamente las unidades indicadas y conserva la confirmación de tu teléfono.");
+  box.innerHTML='<strong>Instrucciones para enviar saldo móvil</strong>'+warning+'<p>'+clean(raw)+'</p><div class="payment-copy-grid">'+rows+paymentCopyCard("Cantidad exacta",money(amount)+" unidades","payment-card-amount")+'</div><p class="wallet-field-hint">Adjunta una captura de la confirmación del envío desde tu teléfono. La tienda comprobará el ingreso con el SMS que recibe en su línea, comparando el importe y el número remitente antes de acreditar tus Coronas.</p>';
   return;
  }
  const address=String(walletSettings.usdt_address||"").trim(),network=String(walletSettings.usdt_network||"BNB Smart Chain (BEP20)");
@@ -8062,7 +8067,7 @@ function notifyNewPaymentReviews(rows){
  try{localStorage.setItem("castle_payment_reviews_seen",JSON.stringify([...seen,...fresh.map(o=>o.id)].slice(-500)));}catch(e){}
  fresh.forEach(o=>{
   const label="Nuevo pago recibido · Pedido "+String(o.order_code||"");
-  const proofDetail=o.payment_reference?" · Tx "+String(o.payment_reference):o.payment_reported_amount?" · Saldo declarado "+money(o.payment_reported_amount)+" unidades" :"";
+  const proofDetail=o.payment_method==="Saldo móvil"?" · Importe esperado "+money(o.price)+" CUP":o.payment_reference?" · Tx "+String(o.payment_reference):"";
   const detail=String(o.game||"")+" · "+String(o.package_name||"")+" · "+money(o.price)+" "+orderPaymentDisplayName(o)+" · Remitente "+String(o.payment_sender_phone||"sin número")+proofDetail;
   showPaymentAlertToast(label+" — "+detail+". Entra a Pedidos y verifica el dinero.");
   if("Notification" in window&&Notification.permission==="granted"){
@@ -8322,7 +8327,7 @@ async function loadAllOrders(options={}){
     '<div class="admin-order-field"><span>Jugador</span><strong>'+clean(o.player_id)+' '+(o.player_name?"("+clean(o.player_name)+")":"")+'</strong></div>'+
     '<div class="admin-order-field"><span>Precio cobrado</span><strong>'+money(o.price)+' '+clean(orderPaymentDisplayName(o))+'</strong></div>'+
     '<div class="admin-order-field"><span>'+(o.payment_method==="Saldo móvil"?"Remitente del SMS":"Móvil de origen")+'</span><strong>'+clean(o.payment_sender_phone||"No indicado")+'</strong></div>'+
-    (o.payment_method==="Saldo móvil"?'<div class="admin-order-field"><span>Importe enviado (CUP)</span><strong>'+money(o.payment_reported_amount)+' CUP</strong></div><div class="admin-order-field"><span>Compara con el SMS que recibes</span><strong>Usted ha recibido '+money(o.payment_reported_amount)+' CUP del numero '+clean(String(o.payment_sender_phone||"").replace(/^\+?53/,""))+'</strong></div>':"")+
+    (o.payment_method==="Saldo móvil"?'<div class="admin-order-field"><span>Importe esperado (CUP)</span><strong>'+money(o.price)+' CUP</strong></div><div class="admin-order-field"><span>Compara con el SMS que recibes</span><strong>Usted ha recibido '+money(o.price)+' CUP del numero '+clean(String(o.payment_sender_phone||"").replace(/^\+?53/,""))+'</strong></div>':"")+
     ((o.payment_method==="Transferencia CUP"||o.payment_method==="USDT")?'<div class="admin-order-field"><span>'+(o.payment_method==="USDT"?"Hash / TxID":"N.º transacción")+'</span><strong>'+clean(o.payment_reference||"No indicado")+'</strong></div>':"")+
     '<div class="admin-order-field admin-order-proof"><span>Comprobante</span><strong>'+proofLink+'</strong></div>'+
    '</div>'+
@@ -8421,7 +8426,7 @@ if(document.readyState==="loading"){
 <script src="./assets/offline-guard.js?v=3"></script>
 <script src="./assets/admin-panel.js?v=25" defer></script>
 <script src="./assets/customer-center.js?v=6" defer></script>
-<script src="./assets/checkout-reliability.js?v=1" defer></script>
+<script src="./assets/checkout-reliability.js?v=2" defer></script>
 <script src="./assets/coronas-promotions.js?v=2" defer></script>
 </body>
 </html>

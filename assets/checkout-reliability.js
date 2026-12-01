@@ -134,17 +134,14 @@
   const phone=String($("senderPhone")?.value||"").trim();
   const national=typeof cubaMobileNational==="function"?cubaMobileNational(phone):"";
   const reference=String($("reference")?.value||"").trim().toUpperCase().replace(/\\s+/g,"");
-  const amount=Number($("reportedAmount")?.value||0);
   if(method==="Transferencia CUP"){
    if(reference.length<3||reference.length>100)return fail("Escribe el número de transacción bancaria completo.","reference");
    if(!national)return fail("Escribe los 8 dígitos válidos del móvil desde el que pagaste.","senderPhone");
   }else if(method==="Saldo móvil"){
    if(reference)return fail("Saldo móvil no utiliza número de transacción. Borra ese campo y usa el importe del SMS.","reference");
    if(!national)return fail("Escribe los 8 dígitos válidos del móvil desde el que enviaste el saldo.","senderPhone");
-   if(!Number.isFinite(amount)||amount<=0||Math.abs(amount-price)>0.01)return fail("El importe declarado debe coincidir exactamente con el precio del paquete.","reportedAmount");
   }else if(method==="USDT"){
    if(!/^[a-f0-9]{64}$/i.test(reference))return fail("Pega el hash/TxID completo de 64 caracteres.","reference");
-   if(!Number.isFinite(amount)||amount<=0||Math.abs(amount-price)>0.000001)return fail("La cantidad declarada de USDT debe coincidir exactamente con el precio.","reportedAmount");
   }
   return null;
  }
