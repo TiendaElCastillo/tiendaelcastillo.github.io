@@ -196,13 +196,6 @@
   transform:translateY(1px) scale(.99);
   box-shadow:var(--castle-shadow-pressed)!important;
 }
-#store .primary-btn:hover,.primary-btn:hover,.plan-buy:hover,
-.bs-plan-buy:hover,.mlbb-plan-buy:hover,.coronas-promo-cta:hover,
-.header-btn:hover{
-  transform:translateY(-1px);
-  filter:brightness(1.025);
-  box-shadow:0 10px 21px rgba(32,101,202,.23),inset 0 1px 0 rgba(255,255,255,.25)!important;
-}
 .secondary-btn{
   border:1px solid #d8e5f5;
   background:linear-gradient(180deg,#fff 0%,#edf5ff 100%);
@@ -340,6 +333,13 @@
     transform:translateY(-2px);
     border-color:#c5d9f2;
     box-shadow:0 13px 24px rgba(20,48,88,.11),0 4px 8px rgba(20,48,88,.04);
+  }
+  #store .primary-btn:hover,.primary-btn:hover,.plan-buy:hover,
+  .bs-plan-buy:hover,.mlbb-plan-buy:hover,.coronas-promo-cta:hover,
+  .header-btn:hover{
+    transform:translateY(-1px);
+    filter:brightness(1.025);
+    box-shadow:0 10px 21px rgba(32,101,202,.23),inset 0 1px 0 rgba(255,255,255,.25)!important;
   }
   .game-method:hover,.checkout-method-choice:hover,.product-pay-choice:hover{
     transform:translateY(-1px);
