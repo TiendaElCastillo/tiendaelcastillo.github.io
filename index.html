@@ -1865,7 +1865,7 @@ body{min-width:0}
 
 
 
-  <link rel="stylesheet" href="./assets/storefront-polish.css?v=29">
+  <link rel="stylesheet" href="./assets/storefront-polish.css?v=30">
 <link rel="stylesheet" href="./assets/coronas-promotions.css?v=6">
 <script src="./assets/posthog.js?v=4" defer></script>
 
@@ -2926,7 +2926,7 @@ body{min-width:0}
   <div id="orderDeliverySuccessContent"></div>
  </div>
 </div>
-<script src="./assets/customer-orders-view.js?v=2"></script>
+<script src="./assets/customer-orders-view.js?v=3"></script>
 <script>
 let castleTurnstileNeedsRecovery=false;
 let castleTurnstileRetryableErrorCount=0;
@@ -5889,6 +5889,7 @@ let customerOrdersCache = [];
 let customerOrderEventsCache = new Map();
 const customerOrderDeliverySeen = new Set();
 let customerOrderDeliveryPreviousFocus = null;
+let customerOrderDeliveryActiveStorageKey = "";
 
 function orderPaymentDisplayName(order){
  return order?.payment_source==="wallet"||order?.payment_method==="Saldo de Tienda El Castillo"?"Coronas":String(order?.payment_method||"");
@@ -5920,28 +5921,47 @@ function closeCustomerOrderDeliverySuccess(){
  modal.classList.add("hidden");
  modal.setAttribute("aria-hidden","true");
  document.body.classList.remove("order-delivery-open");
+ const activeKey=customerOrderDeliveryActiveStorageKey;
+ if(activeKey){
+  customerOrderDeliverySeen.add(activeKey);
+  try{localStorage.setItem(activeKey,"1");}catch(storageError){}
+ }
+ customerOrderDeliveryActiveStorageKey="";
  const previous=customerOrderDeliveryPreviousFocus;
  customerOrderDeliveryPreviousFocus=null;
  if(previous&&typeof previous.focus==="function"&&previous.isConnected)previous.focus();
+}
+function customerOrderDeliveryStorageKey(order){
+ return "tec_order_delivery_seen_v1:"+String(currentUser?.id||"")+":"+String(order?.id||"");
+}
+function customerOrderDeliveryWasSeen(order){
+ const storageKey=customerOrderDeliveryStorageKey(order);
+ if(!order?.id||customerOrderDeliverySeen.has(storageKey))return true;
+ try{
+  if(localStorage.getItem(storageKey)==="1"){
+   customerOrderDeliverySeen.add(storageKey);
+   return true;
+  }
+ }catch(storageError){}
+ return false;
 }
 function showCustomerOrderDeliverySuccess(order){
  const view=window.CustomerOrdersView;
  if(!view?.isVerifiedDelivery(order)||currentProfile?.role==="admin")return false;
  const modal=$("orderDeliverySuccessModal"),content=$("orderDeliverySuccessContent");
  if(!modal||!content||!modal.classList.contains("hidden"))return false;
- const storageKey="tec_order_delivery_seen_v1:"+String(currentUser?.id||"")+":"+String(order.id);
- if(customerOrderDeliverySeen.has(storageKey))return false;
- try{if(localStorage.getItem(storageKey)==="1"){customerOrderDeliverySeen.add(storageKey);return false;}}catch(storageError){}
+ const storageKey=customerOrderDeliveryStorageKey(order);
+ if(customerOrderDeliveryWasSeen(order))return false;
  const presentation=customerOrderDeliveryPresentation(order);
  const html=view.renderDeliverySuccess(order,presentation);
  if(!html)return false;
  content.innerHTML=html;
+ customerOrderDeliveryActiveStorageKey=storageKey;
+ customerOrderDeliverySeen.add(storageKey);
  modal.classList.remove("hidden");
  modal.setAttribute("aria-hidden","false");
  document.body.classList.add("order-delivery-open");
  customerOrderDeliveryPreviousFocus=document.activeElement;
- customerOrderDeliverySeen.add(storageKey);
- try{localStorage.setItem(storageKey,"1");}catch(storageError){}
  content.querySelectorAll("[data-order-delivery-close]").forEach(button=>
   button.addEventListener("click",closeCustomerOrderDeliverySuccess)
  );
@@ -5958,13 +5978,18 @@ function showCustomerOrderDeliverySuccess(order){
 }
 function hasRecentDeliveryNotification(events){
  const cutoff=Date.now()-7*24*60*60*1000;
+ const now=Date.now();
  return (events||[]).some(event=>{
   const createdAt=Date.parse(event.created_at||"");
-  if(!Number.isFinite(createdAt)||createdAt<cutoff)return false;
-  const title=fold(event.title||""),message=fold(event.message||"");
-  return /recarga.*(entregada|lista)/.test(title)||
-   /recarga completada|confirmo la entrega de la recarga/.test(message);
+  return Number.isFinite(createdAt)&&createdAt>=cutoff&&createdAt<=now+5*60*1000;
  });
+}
+function hasRecentVerifiedDelivery(order,events){
+ const cutoff=Date.now()-7*24*60*60*1000;
+ const now=Date.now();
+ const deliveredAt=Date.parse(order?.central_one_checked_at||order?.completed_at||order?.updated_at||"");
+ const recentTimestamp=Number.isFinite(deliveredAt)&&deliveredAt>=cutoff&&deliveredAt<=now+5*60*1000;
+ return recentTimestamp||hasRecentDeliveryNotification(events);
 }
 $("orderDeliverySuccessClose")?.addEventListener("click",closeCustomerOrderDeliverySuccess);
 $("orderDeliverySuccessModal")?.addEventListener("click",event=>{
@@ -6129,11 +6154,15 @@ async function loadMyOrders(){
   }).join("")+'</div></section>'
  ).join(""):'<div class="customer-empty-state"><span class="customer-empty-crown"><img src="./assets/el-castillo-logo.webp" alt="" width="46" height="46"></span><strong>Tu próxima recarga puede empezar aquí</strong><p>Aún no tienes pedidos. Explora los juegos y encuentra tu próximo paquete favorito.</p><button type="button" class="primary-btn" onclick="showView(&quot;home&quot;)">Explorar juegos</button></div>';
  const deliveredOrder=(customerOrdersCache||[]).filter(order=>{
-  if(!view.isVerifiedDelivery(order))return false;
+  if(!view.isVerifiedDelivery(order)||customerOrderDeliveryWasSeen(order))return false;
   const previous=previousCustomerOrders.get(String(order.id));
   return (previous&&!view.isVerifiedDelivery(previous))||
-   hasRecentDeliveryNotification(customerOrderEventsCache.get(String(order.id)));
- }).sort((a,b)=>Date.parse(b.central_one_checked_at||b.created_at||0)-Date.parse(a.central_one_checked_at||a.created_at||0))[0];
+   hasRecentVerifiedDelivery(order,customerOrderEventsCache.get(String(order.id)));
+ }).sort((a,b)=>{
+  const aDate=Date.parse(a.central_one_checked_at||a.completed_at||a.updated_at||a.created_at||"");
+  const bDate=Date.parse(b.central_one_checked_at||b.completed_at||b.updated_at||b.created_at||"");
+  return (Number.isFinite(bDate)?bDate:0)-(Number.isFinite(aDate)?aDate:0);
+ })[0];
  if(deliveredOrder)showCustomerOrderDeliverySuccess(deliveredOrder);
  if(selectedCustomerOrderId&&customerOrdersCache.some(order=>String(order.id)===selectedCustomerOrderId)){
   openCustomerOrderDetail(selectedCustomerOrderId,false);
