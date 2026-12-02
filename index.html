@@ -6631,16 +6631,17 @@ async function uploadWalletDepositProofs(depositId,method,files,reference,sender
   const token=(typeof crypto!=="undefined"&&crypto.randomUUID)?crypto.randomUUID():"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c==="x"?r:(r&3|8)).toString(16)});
   const path=currentUser.id+"/"+depositId+"/"+token+"."+ext;
   try{
-   setWalletDepositProofUploadProgress("upload",0,"Subiendo el comprobante de forma segura…");
-   if(typeof window.castleUploadProofBinary==="function"){
-    await window.castleUploadProofBinary(path,uploadFile,percent=>{
-     setWalletDepositProofUploadProgress("upload",percent,"Subiendo la captura al servidor…");
-    });
-   }else{
-    const upload=await db.storage.from("payment-proofs").upload(path,uploadFile,{contentType:uploadFile.type,cacheControl:"3600",upsert:false});
-    if(upload.error)throw new Error(upload.error.message);
-    setWalletDepositProofUploadProgress("upload",100,"La captura se subió correctamente.");
+   setWalletDepositProofUploadProgress("upload",5,"Subiendo la captura mediante el cliente seguro de Supabase…");
+   const upload=await db.storage.from("payment-proofs").upload(path,uploadFile,{
+    contentType:uploadFile.type,
+    cacheControl:"3600",
+    upsert:false
+   });
+   if(upload.error){
+    const detail=upload.error.message||"El servidor no aceptó la captura.";
+    throw new Error(detail+(upload.error.statusCode?" (HTTP "+upload.error.statusCode+")":""));
    }
+   setWalletDepositProofUploadProgress("upload",100,"La captura se subió correctamente.");
   }catch(uploadError){
    setWalletDepositProofUploadProgress("error",0,uploadError?.message||"No se pudo completar la subida.");
    throw new Error("No se pudo subir el comprobante: "+(uploadError.message||"error de conexión"));
