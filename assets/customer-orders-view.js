@@ -107,7 +107,7 @@
       '<button class="primary-btn" type="button" data-order-delivery-view data-order-id="' + escapeHtml(orderId) + '">Ver mi pedido</button>' +
       '<button class="secondary-btn" type="button" data-order-delivery-close>Continuar</button>' +
       '</div>' +
-      '<p class="order-delivery-success-note">Gracias por comprar en Tienda El Castillo 💜</p>' +
+      '<p class="order-delivery-success-note">Gracias por confiar en Tienda El Castillo.</p>' +
       '</section>';
   }
 
