@@ -250,29 +250,7 @@ body{background:radial-gradient(ellipse at 50% -15%,#e8effd 0,transparent 48%),v
 .blood-strike-status-card{display:flex;gap:14px;align-items:flex-start;margin:14px 0 22px;padding:20px 18px;border:1px solid #e4dce5;border-radius:18px;background:linear-gradient(135deg,#151c2b 0%,#263448 62%,#4a2430 100%);color:#fff;box-shadow:0 14px 30px rgba(16,28,48,.12)}.blood-strike-status-mark{flex:0 0 42px;width:42px;height:42px;display:grid;place-items:center;border-radius:13px;background:rgba(255,255,255,.13);font-size:24px}.blood-strike-status-copy{min-width:0}.blood-strike-status-kicker{display:block;margin:1px 0 7px;color:#ffbd9c;font-size:10px;font-weight:900;letter-spacing:.12em}.blood-strike-status-copy h2{margin:0 0 8px;color:#fff;font-size:19px;line-height:1.15}.blood-strike-status-copy p{margin:0;color:#e5eaf2;font-size:13px;line-height:1.55}.blood-strike-region-note{display:inline-flex;margin-top:12px;padding:7px 9px;border:1px solid rgba(255,255,255,.16);border-radius:9px;background:rgba(255,255,255,.08);color:#fff;font-size:10px;font-weight:750}.page-view-title{display:block;font-size:2em;font-weight:700;margin-block-start:.67em;margin-block-end:.67em;line-height:normal}
 </style>
 
-<style id="maintenance-screen-styles">
-.maintenance-screen{position:fixed;inset:0;z-index:30000;display:flex;align-items:center;justify-content:center;overflow-y:auto;padding:max(20px,env(safe-area-inset-top)) 16px max(20px,env(safe-area-inset-bottom));background:radial-gradient(circle at 12% 12%,rgba(91,160,255,.15),transparent 35%),radial-gradient(circle at 90% 88%,rgba(117,190,255,.16),transparent 32%),#f2f7ff}
-.maintenance-screen.maintenance-auth-open{display:none!important}
-.maintenance-card{width:min(100%,520px);margin:auto;padding:clamp(24px,5vw,42px);border:1px solid #dce9fb;border-radius:28px;background:rgba(255,255,255,.97);box-shadow:0 24px 70px rgba(29,75,139,.13);text-align:center}
-.maintenance-logo{display:block;width:92px;height:92px;object-fit:contain;margin:0 auto 10px}
-.maintenance-brand{display:block;color:#285caa;font-size:12px;font-weight:900;letter-spacing:.15em;text-transform:uppercase}
-.maintenance-pill{display:inline-flex;align-items:center;gap:8px;margin:22px 0 13px;padding:7px 12px;border:1px solid #d8e8ff;border-radius:30px;background:#f1f7ff;color:#3264a8;font-size:11px;font-weight:800;letter-spacing:.04em}
-.maintenance-pill i{width:7px;height:7px;border-radius:50%;background:#3979dc;box-shadow:0 0 0 4px rgba(57,121,220,.12)}
-.maintenance-card h1{margin:0;color:#172d50;font-size:clamp(29px,6vw,39px);line-height:1.08;letter-spacing:-.045em}
-.maintenance-intro{max-width:410px;margin:13px auto 22px;color:#62738e;font-size:14px;line-height:1.65}
-.maintenance-active-box{display:flex;gap:12px;align-items:flex-start;padding:15px 16px;margin:0 0 19px;border:1px solid #cfe9dc;border-radius:17px;background:#f2fbf6;text-align:left}
-.maintenance-active-icon{display:grid;place-items:center;flex:0 0 31px;width:31px;height:31px;border-radius:10px;background:#dff5e8;color:#16834b;font-size:19px;font-weight:900}
-.maintenance-active-box strong{display:block;color:#17633d;font-size:14px;margin:1px 0 4px}
-.maintenance-active-box p{margin:0;color:#517462;font-size:12px;line-height:1.55}
-.maintenance-whatsapp{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:52px;padding:13px 18px;border:0;border-radius:15px;background:#168b52;color:#fff;text-decoration:none;font-size:14px;font-weight:850;box-shadow:0 9px 20px rgba(22,139,82,.18);transition:background .15s ease,transform .15s ease}
-.maintenance-whatsapp:hover{background:#107b47;transform:translateY(-1px)}
-.maintenance-whatsapp svg{width:21px;height:21px;flex:0 0 21px;fill:currentColor}
-.maintenance-follow-note{margin:11px 0 0;color:#7888a0;font-size:11px;line-height:1.5}
-.maintenance-staff-access{display:inline-block;margin:25px 0 0;padding:7px 10px;border:0;background:transparent;color:#8a98ad;font-size:10px;font-weight:700;text-decoration:underline;text-underline-offset:3px}
-.maintenance-staff-access:focus-visible{outline:3px solid rgba(36,104,242,.22);outline-offset:3px;border-radius:8px}
-@media(max-width:420px){.maintenance-screen{padding-left:12px;padding-right:12px}.maintenance-card{border-radius:23px;padding:24px 19px}.maintenance-logo{width:80px;height:80px}.maintenance-intro{font-size:13px}}
-@media(prefers-reduced-motion:reduce){.maintenance-whatsapp{transition:none}}
-</style><link rel="preload" as="image" href="./assets/el-castillo-logo.webp" type="image/webp"><link rel="stylesheet" href="./assets/admin-panel.css?v=34"><link rel="stylesheet" href="./assets/checkout-reliability.css?v=1">
+<link rel="preload" as="image" href="./assets/el-castillo-logo.webp" type="image/webp"><link rel="stylesheet" href="./assets/admin-panel.css?v=34"><link rel="stylesheet" href="./assets/checkout-reliability.css?v=1">
 <script>
 /* Salvavidas independiente: incluso si falla otro script externo, la pantalla inicial no queda bloqueada. */
 window.addEventListener("DOMContentLoaded",function(){
@@ -2191,25 +2169,7 @@ body{min-width:0}
 </head>
 <body>
 
-<section id="maintenanceScreen" class="maintenance-screen" role="dialog" aria-modal="true" aria-labelledby="maintenanceTitle">
- <div class="maintenance-card">
-  <img class="maintenance-logo" src="./assets/el-castillo-logo.webp" alt="Tienda El Castillo" width="92" height="92">
-  <span class="maintenance-brand">Tienda El Castillo</span>
-  <span class="maintenance-pill"><i aria-hidden="true"></i> Mantenimiento temporal</span>
-  <h2 id="maintenanceTitle">Estamos mejorando la tienda</h2>
-  <p class="maintenance-intro">Estamos renovando nuestro sistema de recargas para ofrecerte un servicio más estable y una mejor experiencia.</p>
-  <div class="maintenance-active-box">
-   <span class="maintenance-active-icon" aria-hidden="true">✓</span>
-   <div><strong>¡Las recargas siguen activas!</strong><p>Mientras terminamos el mantenimiento, seguimos atendiendo los pedidos manualmente por WhatsApp.</p></div>
-  </div>
-  <a class="maintenance-whatsapp" href="https://whatsapp.com/channel/0029Vb8tq5vGufJ4yLhEcS0X" target="_blank" rel="noopener noreferrer" aria-label="Entrar al canal oficial de Tienda El Castillo en WhatsApp">
-   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.03 2C6.52 2 2.04 6.48 2.04 11.99c0 1.76.46 3.48 1.33 4.99L2 22l5.16-1.35c1.49.81 3.16 1.24 4.87 1.24h.01c5.51 0 9.99-4.48 9.99-9.99 0-2.67-1.04-5.18-2.93-7.06A9.93 9.93 0 0012.03 2zm0 18.2h-.01a8.2 8.2 0 01-4.18-1.14l-.3-.18-3.06.8.82-2.99-.2-.31a8.18 8.18 0 01-1.26-4.39c0-4.52 3.68-8.2 8.2-8.2 2.19 0 4.25.85 5.8 2.4a8.15 8.15 0 012.4 5.8c0 4.52-3.68 8.2-8.21 8.2zm4.5-6.14c-.25-.13-1.47-.72-1.7-.8-.23-.08-.4-.13-.57.13-.17.25-.65.8-.8.96-.15.17-.3.19-.55.06-.25-.13-1.06-.39-2.02-1.23-.75-.67-1.26-1.5-1.41-1.75-.15-.25-.02-.39.11-.52.12-.12.25-.3.38-.44.12-.15.16-.25.25-.42.08-.17.04-.32-.02-.45-.06-.13-.57-1.37-.78-1.88-.2-.49-.41-.42-.57-.43-.15-.01-.32-.01-.49-.01-.17 0-.44.06-.67.31-.23.25-.88.86-.88 2.1s.9 2.44 1.03 2.61c.13.17 1.77 2.7 4.29 3.79.6.26 1.07.42 1.44.54.6.19 1.14.16 1.57.1.48-.07 1.47-.6 1.68-1.18.21-.58.21-1.08.15-1.18-.06-.1-.23-.16-.48-.29z"/></svg>
-   Entrar al canal de WhatsApp
-  </a>
-  <p class="maintenance-follow-note">En el canal encontrarás las novedades y las indicaciones para solicitar tu recarga manual.</p>
-  <button class="maintenance-staff-access" type="button" onclick="openMaintenanceStaffAccess()">Acceso del equipo</button>
- </div>
-</section>
+
 <div class="brand-loader" id="brandLoader" role="status" aria-live="polite"><div class="loader-mark"><img src="./assets/el-castillo-logo.webp" alt="" width="62" height="62"></div><strong>Tienda El Castillo</strong><span>Preparando tu tienda digital…</span><i></i></div>
 <header id="siteHeader" class="site-header hidden"><div class="header-inner"><a class="brand" href="./" aria-label="Tienda El Castillo, inicio"><img class="brand-logo" src="./assets/el-castillo-icon.webp" alt="Icono de Tienda El Castillo" width="42" height="42"><span class="brand-name"><strong>Tienda El Castillo</strong><span>Recargas de juegos</span></span></a><div class="header-actions"><button class="header-btn notification-header-btn hidden" id="notificationsButton" type="button" onclick="openNotificationCenter()" aria-label="Mensajes y notificaciones"><span aria-hidden="true"><svg class="messages-line-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20.25 11.25a7.25 7.25 0 0 1-7.25 7.25H7l-3.25 2V11.25A7.25 7.25 0 0 1 11 4h2a7.25 7.25 0 0 1 7.25 7.25Z"/><path d="M8.5 10h7M8.5 13.75h4.75"/></svg></span><span class="notification-label">Mensajes</span><i id="notificationBadge" class="notification-badge hidden" aria-hidden="true"></i></button><button class="header-btn" type="button" onclick="currentUser?showView('profile'):openAccount()">Mi cuenta</button><button class="header-btn primary hidden" id="adminNav" type="button" onclick="showView('admin')">Admin</button></div></div></header>
 <main id="appMain">
@@ -3729,7 +3689,6 @@ async function login(){
 async function openStore(user){
  currentUser=user;
  currentProfile=null;
- $("maintenanceScreen")?.classList.remove("hidden","maintenance-auth-open");
  $("adminNav").classList.add("hidden");
  $("admin").classList.add("hidden");
  $("siteHeader").classList.remove("hidden");
@@ -3753,11 +3712,6 @@ async function openStore(user){
   currentProfile=created.data;
  }
 
- const maintenanceScreen=$("maintenanceScreen");
- if(maintenanceScreen){
-  maintenanceScreen.classList.remove("maintenance-auth-open");
-  maintenanceScreen.classList.toggle("hidden",currentProfile?.role==="admin");
- }
  if(user?.id)window.castleAnalytics?.identify?.(String(user.id),{account_role:currentProfile?.role||"customer"});
  const profileName=String(currentProfile.full_name||"").trim();
  const profileInitialSource=profileName||String(user.email||"EC").split("@")[0];
@@ -4758,11 +4712,6 @@ function setAuthMode(mode){
  setAuthMessage("","info");
  $("resendConfirmationWrap")?.classList.add("hidden");
  if($("resendConfirmationMsg"))$("resendConfirmationMsg").textContent="";
-}
-function openMaintenanceStaffAccess(){
- const screen=$("maintenanceScreen");
- if(screen)screen.classList.add("maintenance-auth-open");
- openAccount();
 }
 function openAccount(){$("siteHeader").classList.add("hidden");$("store").classList.add("hidden");$("bottomNav").classList.add("hidden");$("auth").classList.remove("hidden");setAuthMode("login")}
 function setPlayerValidationDisplay(state,icon,message,placeholder){
@@ -8422,7 +8371,6 @@ async function logout(){
  stopAdminPaymentPolling();
  stopNotificationPolling();
  await db.auth.signOut();window.castleAnalytics?.reset?.();pendingCheckoutAfterLogin=false;currentUser=null;currentProfile=null;
- $("maintenanceScreen")?.classList.remove("hidden","maintenance-auth-open");
  $("siteHeader").classList.add("hidden");$("store").classList.add("hidden");$("bottomNav").classList.add("hidden");$("adminNav").classList.add("hidden");$("notificationsButton")?.classList.add("hidden");$("notificationBadge")?.classList.add("hidden");
  $("auth").classList.remove("hidden");setAuthMode("login");window.scrollTo({top:0,behavior:"smooth"});
 }
