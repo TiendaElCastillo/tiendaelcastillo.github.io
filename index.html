@@ -6846,7 +6846,9 @@ function setWalletDepositWizardLocked(deposit,proofCheckFailed=false){
    const message=document.createElement("p");
    message.textContent=proofCheckFailed
     ?"Hay una recarga pendiente ("+String(deposit.id||"").slice(0,8).toUpperCase()+", "+amount+"), pero ahora no pudimos comprobar el estado de sus archivos. No vuelvas a pagar ni crees otra solicitud. Actualiza el Historial cuando recuperes la conexión."
-    :"Ya existe la recarga "+String(deposit.id||"").slice(0,8).toUpperCase()+" ("+amount+") sin comprobante asociado. No vuelvas a pagar ni crees otra solicitud. Completa esa misma solicitud desde el Historial.";
+    :deposit.status==="payment_review"
+     ?"La recarga "+String(deposit.id||"").slice(0,8).toUpperCase()+" ("+amount+") ya está en revisión. La solicitud está bloqueada: no puedes editar datos ni adjuntar más imágenes. Espera la verificación de la tienda."
+     :"La recarga "+String(deposit.id||"").slice(0,8).toUpperCase()+" ("+amount+") quedó bloqueada para cambios. No puedes completar ni modificar esta solicitud. La tienda comprobará los datos disponibles; no repitas el pago.";
    const action=document.createElement("button");
    action.type="button";
    action.className="secondary-btn";
@@ -6885,7 +6887,7 @@ async function requestWalletDeposit(){
   await loadMyWalletDeposits().catch(error=>console.warn("No se pudo actualizar el historial de recargas:",error));
   $("walletDepositsMine")?.scrollIntoView({behavior:"smooth",block:"start"});
   const message=$("walletDepositMsg");
-  if(message)message.textContent="Ya existe la recarga "+existingPending.data.id.slice(0,8).toUpperCase()+". Completa esa misma solicitud en el Historial; no crees otra ni vuelvas a pagar.";
+  if(message)message.textContent="Ya existe la recarga "+existingPending.data.id.slice(0,8).toUpperCase()+". Esta solicitud está bloqueada para cambios y nuevas imágenes. La tienda comprobará los datos disponibles; no vuelvas a pagar.";
   return;
  }
  const method=$("walletDepositMethod")?.value||"";
@@ -6954,7 +6956,25 @@ async function requestWalletDeposit(){
    await uploadWalletDepositProofs(createdDepositId,method,files,reference,senderPhone,txid);
    proofSubmitted=true;
   }catch(uploadError){
-   showError("La solicitud "+createdDepositId.slice(0,8)+" ya quedó creada, pero no pudimos confirmar el comprobante: "+(uploadError.message||"error de conexión")+". No crees otra. Completa esa misma solicitud desde el Historial.");
+   let lockError=null;
+   try{
+    const lockResult=await db.rpc("lock_wallet_deposit_after_failed_submission",{
+     p_deposit_id:createdDepositId,
+     p_reference:method==="Transferencia CUP"?reference:null,
+     p_sender_phone:needsPhone?senderPhone:null,
+     p_txid:method==="USDT"?txid:null,
+     p_network:method==="USDT"?"BNB Smart Chain (BEP20)":null
+    });
+    if(lockResult.error)lockError=lockResult.error;
+   }catch(lockFailure){lockError=lockFailure;}
+   if(lockError)console.warn("No se pudo confirmar el bloqueo de la recarga tras el fallo de la captura:",lockError);
+   setWalletDepositWizardLocked({
+    id:createdDepositId,amount,currency:walletDepositCurrency(method),
+    payment_method:method,status:lockError?"pending":"payment_review"
+   });
+   showError(lockError
+    ?"La solicitud "+createdDepositId.slice(0,8)+" quedó creada, pero no pudimos guardar la captura ni confirmar el bloqueo en el servidor. Los controles están cerrados en esta pantalla. No repitas el pago; la tienda comprobará el caso."
+    :"La solicitud "+createdDepositId.slice(0,8)+" quedó enviada a revisión, pero la captura no pudo guardarse correctamente. La solicitud está bloqueada: no podrás editar los datos ni adjuntar imágenes. La tienda comprobará el ingreso manualmente.");
    await loadMyWalletDeposits().catch(refreshError=>console.warn("No se pudo actualizar el historial de depósitos:",refreshError));
    return;
   }
@@ -7017,7 +7037,7 @@ async function loadMyWalletDeposits(){
  let data=[];
  for(let from=0;;from+=1000){
   const result=await db.from("wallet_deposits")
-   .select("id,status,amount,currency,payment_method,credited_amount,welcome_bonus_amount,created_at,proof_path")
+   .select("id,status,amount,currency,payment_method,credited_amount,welcome_bonus_amount,created_at,proof_path,payment_reference,sender_phone,txid,network")
    .eq("user_id",currentUser.id)
    .order("created_at",{ascending:false})
    .range(from,from+999);
@@ -7075,20 +7095,18 @@ async function loadMyWalletDeposits(){
   const compact=deposit.status==="approved"
    ?moneyUSD(total)+" Coronas acreditadas"
    :base===null?"Coronas pendientes de cálculo":moneyUSD(base)+" Coronas previstas";
-  const canUpload=deposit.status==="pending"&&!proofResult.error&&!proofIds.has(deposit.id)&&!deposit.proof_path;
+  const canUpload=false; // Las solicitudes creadas se revisan sin permitir reenvíos ni cambios desde el historial.
   const note=deposit.status==="approved"
    ?"Pago confirmado. Las Coronas ya están disponibles en tu Cartera."
    :deposit.status==="rejected"
     ?"Esta recarga fue rechazada. Revisa los mensajes de tu cuenta para consultar la explicación."
     :deposit.status==="payment_review"
-     ?"Estamos comprobando la recepción del pago. No necesitas enviar otra solicitud."
+     ?"Tu pago fue enviado a revisión. Esta solicitud está bloqueada: no puedes editar los datos ni adjuntar nuevas imágenes. La tienda comprobará la información recibida."
      :pendingProofUnknown
-      ?"No pudimos comprobar si los archivos de esta solicitud están asociados. Actualiza el historial cuando tengas conexión; no repitas el pago."
+      ?"No pudimos comprobar el estado del comprobante. La solicitud no admite cambios ni nuevos archivos; la tienda verificará los datos disponibles."
       :missingProof
-       ?"La solicitud existe, pero todavía no recibió el comprobante. No vuelvas a pagar. Completa los datos que faltan y adjunta la captura aquí."
-       :canUpload
-        ?"Adjunta el comprobante dentro de esta solicitud para que podamos revisar el pago."
-        :"Tu solicitud está registrada y pendiente de revisión.";
+       ?"No quedó guardado el comprobante. La solicitud está bloqueada para cambios y nuevas imágenes; la tienda comprobará el ingreso con los datos disponibles."
+       :"Tu solicitud está registrada y no admite modificaciones mientras se comprueba el pago.";
   const card=node("details","wallet-customer-deposit-card");
   card.dataset.walletDepositHistoryId=deposit.id;
   const summary=node("summary","wallet-customer-deposit-summary");
@@ -7105,6 +7123,17 @@ async function loadMyWalletDeposits(){
   row(detail,deposit.status==="pending"?"Importe de la solicitud":"Importe enviado",amountLabel);
   if(deposit.status==="rejected")row(detail,"Coronas acreditadas","0,00 Coronas");
   else row(detail,deposit.status==="approved"?"Coronas base":"Coronas previstas",base===null?"Pendiente de cálculo":moneyUSD(base)+" Coronas");
+  if(deposit.status==="payment_review"||deposit.status==="pending"){
+   if(cup||mobile)row(detail,"Teléfono de origen",deposit.sender_phone||"No registrado");
+   if(cup)row(detail,"Referencia bancaria",deposit.payment_reference||"No registrada");
+   else if(mobile)row(detail,"Referencia del SMS",deposit.payment_reference||"No registrada");
+   if(usdt){
+    row(detail,"TxID",deposit.txid||deposit.payment_reference||"No registrado");
+    row(detail,"Red",deposit.network||"BNB Smart Chain (BEP20)");
+   }
+   const proofSaved=Boolean(deposit.proof_path)||proofIds.has(deposit.id);
+   row(detail,"Captura del pago",proofResult.error?"No se pudo comprobar":proofSaved?"Guardada":"No quedó guardada · verificación manual");
+  }
   if(deposit.status==="approved"&&bonus>0)row(detail,"Bono de primera recarga (3 %)","+"+moneyUSD(bonus)+" Coronas");
   if(deposit.status==="approved")row(detail,"Total acreditado",moneyUSD(total)+" Coronas",true);
   detail.appendChild(node("p","wallet-customer-deposit-status-note",note));
@@ -7210,19 +7239,25 @@ async function loadWalletDepositsAdmin(){
     const dateLabel=d.created_at?new Date(d.created_at).toLocaleString("es-CU"):"Fecha no disponible";
     const proofButtons=proofRows.filter(proof=>Boolean(proof.proof_path)).map((proof,i)=>'<button class="wallet-proof-open" type="button" data-wallet-proof-preview data-proof-path="'+clean(proof.proof_path)+'" data-deposit-id="'+clean(d.id)+'" data-order-code="'+clean("Recarga de Coronas · "+d.id.slice(0,8).toUpperCase())+'" data-payment-reference="'+clean(d.payment_reference||"")+'" data-txid="'+clean(d.txid||"")+'" data-payment-sender-phone="'+clean(d.sender_phone||"")+'" data-payment-method="'+clean(d.payment_method)+'" data-amount-label="'+clean(amountLabel)+'">Ver comprobante '+(i+1)+'</button>');
     const proofsAccessible=proofRows.length>0&&proofRows.every(proof=>Boolean(proof.proof_path)&& (d.status!=="payment_review"||accessiblePaths.has(proof.proof_path)));
-    const canReview=d.status==="payment_review"&&proofsAccessible;
-    const proofWarning=d.status==="payment_review"&&!proofsAccessible?'<p class="wallet-warning"><strong>Revisión bloqueada:</strong> no se pudieron abrir todos los comprobantes. Actualiza el panel y comprueba el acceso antes de decidir.</p>':"";
+    const manualReviewNeeded=proofRows.length===0&&!d.proof_path;
+    const canReview=d.status==="payment_review"&&(proofsAccessible||manualReviewNeeded);
+    const proofWarning=d.status==="payment_review"&&!proofsAccessible
+     ?(manualReviewNeeded
+       ?'<p class="wallet-warning"><strong>Revisión manual:</strong> no se guardó ninguna captura. El cliente ya no puede editar ni volver a enviar archivos. Comprueba directamente en el banco, ETECSA o la red correspondiente que el ingreso llegó antes de aprobar.</p>'
+       :'<p class="wallet-warning"><strong>Revisión bloqueada:</strong> no se pudieron abrir todos los comprobantes. Actualiza el panel y comprueba el acceso antes de decidir.</p>')
+     :"";
     const explorer=d.txid&&/^[a-f0-9]{64}$/i.test(d.txid)?'<p class="wallet-admin-summary">TxID: <code>'+clean(d.txid)+'</code><br><a href="https://bscscan.com/tx/'+encodeURIComponent(d.txid)+'" target="_blank" rel="noopener noreferrer">Abrir transacción en BscScan ↗</a></p>':"";
     const methodDetails=cup
-     ?'Enviado: <strong>'+money(d.amount)+' CUP</strong><br>Teléfono de origen: '+clean(d.sender_phone||"No indicado")+'<br>Referencia bancaria: '+clean(d.payment_reference||"No indicada")+'<br>Tasa guardada: '+money(d.exchange_rate||0)+' CUP por Corona'
+     ?'Enviado: <strong>'+money(d.amount)+' CUP</strong><br>Teléfono de origen: '+clean(d.sender_phone||"No registrado")+'<br>Referencia bancaria: '+clean(d.payment_reference||"No registrada")+'<br>Tasa guardada: '+money(d.exchange_rate||0)+' CUP por Corona'
      :mobile
-      ?'Enviado: <strong>'+money(d.amount)+' unidades de saldo móvil</strong><br>Teléfono de origen: '+clean(d.sender_phone||"No indicado")+'<br>Referencia del SMS: '+clean(d.payment_reference||"No indicada")+'<br>Conversión guardada: '+money(d.exchange_rate||0)+' unidades por Corona'
+      ?'Enviado: <strong>'+money(d.amount)+' unidades de saldo móvil</strong><br>Teléfono de origen: '+clean(d.sender_phone||"No registrado")+'<br>Referencia del SMS: '+clean(d.payment_reference||"No registrada")+'<br>Conversión guardada: '+money(d.exchange_rate||0)+' unidades por Corona'
       :'Enviado: <strong>'+moneyUSD(d.amount)+' USDT</strong><br>Red: '+clean(d.network||"BNB Smart Chain (BEP20)")+'<br>Dirección receptora: '+clean(d.recipient_address||walletSettings.usdt_address);
-    const actions=canReview?'<div class="wallet-admin-actions"><button class="primary-btn" type="button" onclick="reviewWalletDeposit(\''+clean(d.id)+'\',true)">Aprobar y acreditar</button><button class="secondary-btn" type="button" onclick="reviewWalletDeposit(\''+clean(d.id)+'\',false)">Rechazar</button></div>':"";
+    const actions=canReview?'<div class="wallet-admin-actions"><button class="primary-btn" type="button" onclick="reviewWalletDeposit(\''+clean(d.id)+'\',true,'+(manualReviewNeeded?'true':'false')+')">'+(manualReviewNeeded?'Aprobar tras verificar el ingreso':'Aprobar y acreditar')+'</button><button class="secondary-btn" type="button" onclick="reviewWalletDeposit(\''+clean(d.id)+'\',false)">Rechazar</button></div>':"";
     const proofPanel=proofButtons.length
      ?'<div class="wallet-admin-proof-panel"><strong>Comprobantes recibidos · '+proofButtons.length+'</strong><div class="wallet-admin-proof-actions">'+proofButtons.join("")+'</div></div>'
-     :missingProof?'<p class="wallet-warning"><strong>Falta comprobante:</strong> la solicitud se creó, pero no se recibió ninguna captura ni los datos de la operación. No se puede aprobar ni acreditar. El cliente debe completar esta misma solicitud desde su Historial de recargas; no debe pagar otra vez.</p>'
-      :'<p class="track-note">Esta solicitud no tiene comprobantes disponibles.</p>';
+     :manualReviewNeeded?'<p class="wallet-warning"><strong>Sin captura guardada:</strong> el cliente no puede añadir imágenes ni modificar esta solicitud. Comprueba el ingreso directamente en el medio de pago; solo entonces usa la aprobación manual.</p>'
+      :missingProof?'<p class="wallet-warning"><strong>Falta comprobante:</strong> esta solicitud está bloqueada para el cliente. Comprueba los datos disponibles por otra vía; no pidas que vuelva a subir archivos.</p>'
+       :'<p class="track-note">Esta solicitud no tiene comprobantes disponibles.</p>';
     const bonusLine=Number(d.welcome_bonus_amount||0)>0?'<br>Bono de primera recarga del 3 %: +'+moneyUSD(d.welcome_bonus_amount)+' Coronas':"";
     const adminNote=d.admin_notes?'<p class="wallet-warning"><strong>Observación:</strong> '+clean(d.admin_notes)+'</p>':"";
     const summary='<summary class="wallet-admin-deposit-summary"><span class="wallet-admin-deposit-customer"><strong>'+customer+'</strong><small>'+clean(d.payment_method)+' · '+clean(amountLabel)+'</small></span><span class="wallet-status '+statusClass+'">'+status+'</span><span class="wallet-admin-deposit-summary-meta"><strong>'+expectedAmount+'</strong><small>'+dateLabel+'</small><small>'+proofRows.length+' comprobante(s)</small></span><span class="wallet-admin-expand-hint">Ver solicitud y comprobantes <b aria-hidden="true">⌄</b></span></summary>';
@@ -7372,30 +7407,44 @@ async function loadWalletPurchasesAdmin(){
  walletPurchasesAdminLoadPromise=request;
  try{await request;}finally{if(walletPurchasesAdminLoadPromise===request)walletPurchasesAdminLoadPromise=null;}
 }
-async function reviewWalletDeposit(id,approve){
+async function reviewWalletDeposit(id,approve,manualNoProof=false){
  if(currentProfile?.role!=="admin")return;
- const depositResult=await db.from("wallet_deposits").select("payment_method,amount,currency,credited_amount,payment_reference,sender_phone,txid,network,recipient_address").eq("id",id).maybeSingle();
+ const depositResult=await db.from("wallet_deposits").select("payment_method,amount,currency,credited_amount,payment_reference,sender_phone,txid,network,recipient_address,proof_path").eq("id",id).maybeSingle();
  if(depositResult.error||!depositResult.data){
   $("walletAdminMsg").textContent="No pudimos verificar los datos de esta recarga. Actualiza el panel antes de decidir.";
   return;
  }
  const deposit=depositResult.data,method=deposit.payment_method;
  let note=null;
+ let hasProof=Boolean(deposit.proof_path);
+ if(!hasProof){
+  const proofCheck=await db.from("wallet_deposit_proofs").select("deposit_id").eq("deposit_id",id).limit(1);
+  if(proofCheck.error){
+   $("walletAdminMsg").textContent="No pudimos comprobar si hay capturas asociadas. Actualiza el panel antes de decidir.";
+   return;
+  }
+  hasProof=(proofCheck.data||[]).length>0;
+ }
+ const manualApproval=Boolean(approve&&manualNoProof&&!hasProof);
  if(approve){
   const verification=method==="USDT"
    ?"Verifica en BscScan que el TxID esté confirmado en BNB Smart Chain (BEP20), que el importe recibido sea exactamente el solicitado y que el destino coincida con la dirección de la tienda."
    :method==="Saldo móvil"
-    ?"Comprueba en tu línea que recibiste realmente las unidades de saldo móvil indicadas. Verifica que coincidan el número de origen, la referencia y el SMS de ETECSA."
-    :"Comprueba en tu cuenta bancaria que recibiste el importe exacto. Verifica el número de transacción y el teléfono de origen.";
-  const accepted=window.confirm("APROBAR RECARGA DE CORONAS\n\nMétodo: "+method+"\nImporte: "+(method==="USDT"?moneyUSD(deposit.amount)+" USDT":money(deposit.amount)+" "+(method==="Transferencia CUP"?"CUP":"unidades de saldo móvil"))+"\nCoronas calculadas: "+moneyUSD(deposit.credited_amount)+"\n\n"+verification+"\n\nSolo después de confirmar la recepción real se acreditarán las Coronas y, si corresponde, el bono de primera recarga del 3 %. ¿Confirmas la aprobación manual?");
+    ?"Comprueba directamente en tu línea que recibiste realmente las unidades de saldo móvil y que coinciden con el importe y la fecha."
+    :"Comprueba directamente en tu cuenta bancaria que recibiste el importe exacto y que coincide con la fecha de la solicitud.";
+  const manualWarning=manualApproval
+   ?"\n\nATENCIÓN: no hay captura guardada ni datos completos asociados. El cliente no puede corregirlos. Debes comprobar por tu cuenta el ingreso real antes de aprobar."
+   :"";
+  const accepted=window.confirm("APROBAR RECARGA DE CORONAS\n\nMétodo: "+method+"\nImporte: "+(method==="USDT"?moneyUSD(deposit.amount)+" USDT":money(deposit.amount)+" "+(method==="Transferencia CUP"?"CUP":"unidades de saldo móvil"))+"\nCoronas calculadas: "+moneyUSD(deposit.credited_amount)+"\n\n"+verification+manualWarning+"\n\nSolo después de confirmar la recepción real se acreditarán las Coronas y, si corresponde, el bono de primera recarga del 3 %. ¿Confirmas la aprobación?");
   if(!accepted)return;
+  if(manualApproval)note="VERIFICADO_MANUALMENTE: El administrador comprobó directamente la recepción real del pago.";
  }else{
   note=window.prompt("Escribe el motivo concreto del rechazo. El cliente podrá verlo en su historial:");
   if(note===null)return;
   if(note.trim().length<5){window.alert("El motivo debe tener al menos 5 caracteres.");return;}
  }
  const result=await db.rpc("admin_review_wallet_deposit",{p_deposit_id:id,p_approve:approve,p_note:note});
- $("walletAdminMsg").textContent=result.error?"No se pudo procesar: "+result.error.message:(approve?"Recarga aprobada. Se acreditaron "+moneyUSD(Number(result.data?.credited_amount||0)+Number(result.data?.welcome_bonus_amount||0))+" Coronas"+(Number(result.data?.welcome_bonus_amount||0)>0?" (incluye "+moneyUSD(result.data.welcome_bonus_amount)+" Coronas de bono).":"."):"Recarga rechazada. El motivo quedó guardado para el cliente.");
+ $("walletAdminMsg").textContent=result.error?"No se pudo procesar: "+result.error.message:(approve?"Recarga aprobada. Se acreditaron "+moneyUSD(Number(result.data?.credited_amount||0)+Number(result.data?.welcome_bonus_amount||0))+" Coronas"+(Number(result.data?.welcome_bonus_amount||0)>0?" (incluye "+moneyUSD(result.data.welcome_bonus_amount)+" Coronas de bono).":"." ):"Recarga rechazada. El motivo quedó guardado para el cliente.");
  if(!result.error){await loadWalletDepositsAdmin({force:true,silent:true});await loadWalletData();await loadMyWalletDeposits();}
 }
 async function loadAdminProducts(){
