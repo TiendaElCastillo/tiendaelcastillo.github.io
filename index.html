@@ -6749,6 +6749,11 @@ function walletDepositCreditedAmount(method,amount){
 }
 function goWalletDepositStep(step){
  if(!currentUser){openAccount();return;}
+ if(document.querySelector(".wallet-deposit-wizard")?.dataset.incompleteDeposit==="1"){
+  const notice=$("walletDepositPendingLock");
+  if(notice)notice.textContent="Ya tienes una recarga incompleta. Termina esa misma solicitud desde el Historial de recargas; no puedes iniciar otra mientras siga pendiente.";
+  return;
+ }
  const target=Math.max(1,Math.min(3,Number(step)||1));
  const method=$("walletDepositMethod")?.value||"";
  const amount=Number($("walletDepositAmount")?.value||0);
@@ -6802,7 +6807,10 @@ function resetWalletDepositWizard(options){
  ["walletDepositAmount","walletDepositSenderPhone","walletDepositReference","walletDepositTxid","walletDepositProof"].forEach(id=>{const field=$(id);if(field)field.value="";});
  previewWalletDepositProof();
  previewWalletDeposit();
- goWalletDepositStep(1);
+ const stillLocked=document.querySelector(".wallet-deposit-wizard")?.dataset.incompleteDeposit==="1";
+ if(stillLocked){
+  ["walletDepositStepper","walletDepositStep1","walletDepositStep2","walletDepositStep3"].forEach(id=>$(id)?.classList.add("hidden"));
+ }else goWalletDepositStep(1);
  if(!keepMessage&&$("walletDepositMsg"))$("walletDepositMsg").textContent="";
 }
 function scheduleWalletDepositConfirmationReset(){
@@ -6831,7 +6839,18 @@ function setWalletDepositWizardLocked(deposit){
    const method=deposit.payment_method||"";
    const unit=method==="Transferencia CUP"?"CUP":method==="USDT"?"USDT":"unidades de saldo móvil";
    const amount=(method==="USDT"?moneyUSD(deposit.amount):money(deposit.amount))+" "+unit;
-   notice.textContent="Ya existe la recarga "+String(deposit.id||"").slice(0,8).toUpperCase()+" ("+amount+") sin comprobante asociado. No vuelvas a pagar ni crees otra solicitud. Abre el Historial de recargas: la misma solicitud está desplegada para completar solo los datos de la operación y adjuntar la captura.";
+   notice.replaceChildren();
+   notice.append(document.createTextNode("Ya existe la recarga "+String(deposit.id||"").slice(0,8).toUpperCase()+" ("+amount+") sin comprobante asociado. No vuelvas a pagar ni crees otra solicitud. Completa la misma solicitud desde el Historial; aquí no debes volver a introducir datos de pago. "));
+   const historyButton=document.createElement("button");
+   historyButton.type="button";
+   historyButton.className="secondary-btn";
+   historyButton.textContent="Completar esta recarga";
+   historyButton.addEventListener("click",()=>{
+    const card=Array.from(document.querySelectorAll("details[data-wallet-deposit-history-id]")).find(item=>item.dataset.walletDepositHistoryId===String(deposit.id));
+    if(card){card.open=true;card.scrollIntoView({behavior:"smooth",block:"center"});}
+    else $("walletDepositsMine")?.scrollIntoView({behavior:"smooth",block:"start"});
+   });
+   notice.appendChild(historyButton);
    notice.classList.remove("hidden");
   }
  }else{
@@ -6968,13 +6987,26 @@ async function requestWalletDeposit(){
  }
 }
 async function attachWalletDepositProof(id,method){
- const input=$("wallet-retry-proof-"+id),files=Array.from(input?.files||[]),reference=$("wallet-retry-reference-"+id)?.value||"",sender=$("wallet-retry-sender-"+id)?.value||"",txid=$("wallet-retry-txid-"+id)?.value||"",button=$("wallet-retry-button-"+id);
- if(!files.length){const msg=$("wallet-retry-msg-"+id);if(msg)msg.textContent="Selecciona al menos un comprobante.";return;}
- if(files.length!==1||Number(input?.dataset.maxFiles||1)!==1){const msg=$("wallet-retry-msg-"+id);if(msg)msg.textContent="Selecciona una sola captura para completar esta solicitud pendiente.";return;}
- if(button){button.disabled=true;button.textContent="Enviando…";}
- try{await uploadWalletDepositProofs(id,method,files,reference,sender,txid);await loadMyWalletDeposits();if(currentProfile?.role==="admin")await loadWalletDepositsAdmin({force:true,silent:true});}
- catch(e){const msg=$("wallet-retry-msg-"+id);if(msg)msg.textContent=e.message||"No se pudo enviar el comprobante.";}
- finally{const current=$("wallet-retry-button-"+id);if(current){current.disabled=false;current.textContent="Enviar comprobantes";}}
+ const input=$("wallet-retry-proof-"+id),files=Array.from(input?.files||[]),reference=String($("wallet-retry-reference-"+id)?.value||"").trim(),sender=String($("wallet-retry-sender-"+id)?.value||"").trim(),txid=String($("wallet-retry-txid-"+id)?.value||"").trim().toLowerCase(),button=$("wallet-retry-button-"+id),message=$("wallet-retry-msg-"+id);
+ const fail=(text,fieldId)=>{if(message)message.textContent=text;const field=fieldId?$(fieldId):null;if(field){field.focus();field.scrollIntoView({behavior:"smooth",block:"center"});}};
+ if(files.length!==1||Number(input?.dataset.maxFiles||1)!==1){fail("Selecciona una sola captura del comprobante.","wallet-retry-proof-"+id);return;}
+ const fileError=validateProofFile(files[0]);if(fileError){fail(fileError,"wallet-retry-proof-"+id);return;}
+ if(method==="Transferencia CUP"||method==="Saldo móvil"){
+  if(!cubaMobileNational(sender)){fail("Escribe los 8 dígitos de tu teléfono de origen, no el número receptor de la tienda.","wallet-retry-sender-"+id);return;}
+ }
+ if(method==="Transferencia CUP"&&(reference.length<3||reference.length>100)){
+  fail("Escribe el código de la operación bancaria que aparece en el comprobante. No introduzcas el número de tarjeta.","wallet-retry-reference-"+id);return;
+ }
+ if(method==="USDT"&&!/^[a-f0-9]{64}$/i.test(txid)){
+  fail("Pega el TxID completo de 64 caracteres de la transferencia USDT.","wallet-retry-txid-"+id);return;
+ }
+ if(button){button.disabled=true;button.textContent="Enviando comprobante…";}
+ try{
+  await uploadWalletDepositProofs(id,method,files,reference,sender,txid);
+  await loadMyWalletDeposits();
+  if(currentProfile?.role==="admin")await loadWalletDepositsAdmin({force:true,silent:true});
+ }catch(e){if(message)message.textContent=e.message||"No se pudo enviar el comprobante. Puedes volver a intentarlo con esta misma solicitud.";}
+ finally{const current=$("wallet-retry-button-"+id);if(current){current.disabled=false;current.textContent="Enviar comprobante";}}
 }
 async function loadMyWalletDeposits(){
  if(!currentUser)return;
@@ -7084,16 +7116,16 @@ async function loadMyWalletDeposits(){
    const proof=addField("wallet-retry-proof-"+deposit.id,"Adjuntar comprobante pendiente (1 imagen)","file");
    proof.accept="image/jpeg,image/png,image/webp";proof.dataset.maxFiles="1";
    if(cup||mobile){
-    const senderInput=addField("wallet-retry-sender-"+deposit.id,"Tu teléfono de origen (no el número receptor de la tienda)","tel","8 dígitos del móvil");
+    const senderInput=addField("wallet-retry-sender-"+deposit.id,"Teléfono desde el que hiciste la transferencia","tel","Tus 8 dígitos de origen");
     senderInput.inputMode="numeric";
     senderInput.autocomplete="tel-national";
     senderInput.maxLength=20;
-    senderInput.parentNode.appendChild(node("small","field-hint","Escribe la línea desde la que hiciste el pago. No introduzcas aquí la tarjeta de destino."));
+    senderInput.parentNode.appendChild(node("small","field-hint","Introduce tu línea de origen (8 dígitos), no el teléfono ni la tarjeta receptora de la tienda."));
    }else addField("wallet-retry-txid-"+deposit.id,"TxID de la transferencia USDT","text","Pega el hash completo",64);
    if(cup){
-    const referenceInput=addField("wallet-retry-reference-"+deposit.id,"N.º de transacción bancaria (código de la operación, no número de tarjeta)","text","Código que aparece en el comprobante",100);
+    const referenceInput=addField("wallet-retry-reference-"+deposit.id,"Código o referencia de la transferencia (no número de tarjeta)","text","Código que aparece en el comprobante",100);
     referenceInput.autocapitalize="characters";
-    referenceInput.parentNode.appendChild(node("small","field-hint","Este dato identifica la transferencia realizada; no es el número de tarjeta de la tienda."));
+    referenceInput.parentNode.appendChild(node("small","field-hint","Es el código de la operación que aparece en el comprobante. La tarjeta de destino ya aparece arriba en las instrucciones; no la copies en este campo."));
    }
    const button=node("button","secondary-btn","Enviar comprobante");
    button.type="button";button.id="wallet-retry-button-"+deposit.id;
