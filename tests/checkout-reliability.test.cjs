@@ -244,7 +244,7 @@ test("los juegos que usan un solo ID conservan la validación sin Zone ID", () =
 test("la actualización de los bloqueos se descarga también en teléfonos con caché anterior", () => {
   assert.ok(indexHtml.includes("./assets/offline-guard.js?v=3"));
   assert.ok(indexHtml.includes("./assets/admin-panel.js?v=25"));
-  assert.ok(serviceWorker.includes("shell-v216"));
+  assert.ok(serviceWorker.includes("shell-v217"));
   assert.ok(serviceWorker.includes('./assets/coronas-promotions.css?v=6'));
   assert.ok(serviceWorker.includes("./assets/offline-guard.js?v=3"));
   assert.ok(serviceWorker.includes("./assets/admin-panel.js?v=25"));
@@ -1151,10 +1151,10 @@ test("las miniaturas conservan el escudo pequeño y la cartera muestra una sola 
   assert.match(indexHtml, /Tu solicitud quedará pendiente mientras la tienda verifica que el pago se haya recibido correctamente/);
   assert.match(indexHtml, /Cuando confirmemos la recepción del dinero, acreditaremos las Coronas en tu cartera/);
   assert.doesNotMatch(indexHtml, /cuando tú lo apruebes|hasta que revises y apruebes la recepción real del pago/i);
-  assert.ok(serviceWorker.includes("shell-v216"));
+  assert.ok(serviceWorker.includes("shell-v217"));
   assert.match(storefrontPolishSource, /\.coronas-referral-share/);
   assert.ok(indexHtml.includes("./assets/storefront-polish.css?v=31"));
-  assert.ok(serviceWorker.includes("shell-v216"));
+  assert.ok(serviceWorker.includes("shell-v217"));
   assert.ok(serviceWorker.includes("./assets/storefront-polish.css?v=31"));
   assert.ok(serviceWorker.includes("./assets/el-castillo-icon.webp"));
 });
@@ -1181,7 +1181,7 @@ test("Gestión de Coronas se separa en apartados y solo carga la pestaña abiert
   assert.match(adminPanelSource, /if\(loadData&&activeWalletAdminSection==="deposits"/);
   assert.match(adminPanelSource, /if\(loadData&&activeWalletAdminSection==="referrals"/);
   assert.match(adminPanelSource, /if\(loadData&&activeWalletAdminSection==="purchases"/);
-  assert.ok(serviceWorker.includes("shell-v216"));
+  assert.ok(serviceWorker.includes("shell-v217"));
   assert.ok(indexHtml.includes("./assets/admin-panel.css?v=34"));
   assert.ok(indexHtml.includes("./assets/admin-panel.js?v=25"));
 });
@@ -1256,7 +1256,7 @@ test("el historial de recargas del cliente usa tarjetas desplegables ligeras", (
   assert.match(coronasPromoCssSource, /\.wallet-customer-deposit-list/);
   assert.match(coronasPromoCssSource, /\.wallet-customer-deposit-card\[open\]/);
   assert.ok(indexHtml.includes("./assets/coronas-promotions.css?v=6"));
-  assert.ok(serviceWorker.includes("shell-v216"));
+  assert.ok(serviceWorker.includes("shell-v217"));
   assert.ok(serviceWorker.includes("./assets/coronas-promotions.css?v=6"));
 });
 
@@ -1401,8 +1401,8 @@ test("los avisos de pedidos se entregan por Realtime y se recuperan al volver a 
   assert.ok(indexHtml.includes('table:"user_notifications",filter:"user_id=eq."+userId'));
   assert.ok(indexHtml.includes('event:"INSERT"'));
   assert.ok(indexHtml.includes('Promise.resolve(loadNotifications())'));
-  assert.ok(indexHtml.includes("shell-v216") || serviceWorker.includes("shell-v216"));
-  assert.ok(serviceWorker.includes("shell-v216"));
+  assert.ok(indexHtml.includes("shell-v217") || serviceWorker.includes("shell-v217"));
+  assert.ok(serviceWorker.includes("shell-v217"));
 });
 
 
@@ -1475,7 +1475,7 @@ test("Turnstile en español permite reintento manual y bloquea envíos duplicado
 });
 
 test("el nuevo aspecto de acceso actualiza la caché sin tocar pagos ni pedidos", () => {
-  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v216"'));
+  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v217"'));
   assert.ok(indexHtml.includes("auth-mobile-conversion-refresh-v1"));
   assert.ok(indexHtml.includes("function login()"));
   assert.ok(indexHtml.includes("function register()"));
@@ -1495,7 +1495,7 @@ test("la portada de acceso se oculta por completo al iniciar sesión en móviles
   assert.ok(openSource.includes('$("store").classList.remove("hidden")'));
   assert.ok(logoutSource.includes('$("store").classList.add("hidden")'));
   assert.ok(logoutSource.includes('$("auth").classList.remove("hidden")'));
-  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v216"'));
+  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v217"'));
 });
 
 
@@ -1528,7 +1528,7 @@ test("Turnstile identifica errores de clave, dominio, widget desactivado y conex
 });
 
 test("la nueva versión de caché incluye el diagnóstico actualizado de Turnstile", () => {
-  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v216"'));
+  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v217"'));
   assert.ok(indexHtml.includes("store_turnstile_error"));
   assert.ok(indexHtml.includes("Turnstile error:"));
 });
@@ -1599,4 +1599,12 @@ test("la tarjeta de Coronas mantiene su estructura y recibe un acabado azul prem
   assert.match(storefrontPolishSource, /#walletView \.wallet-hero::after/);
   assert.match(storefrontPolishSource, /linear-gradient\(128deg,#0d2c58 0%,#174b8d 53%,#2b70c9 100%\)/);
   assert.match(storefrontPolishSource, /#walletView \.wallet-coin\.wallet-coin-art\.coronas-coin-mark/);
+});
+
+
+test("la tienda abre sin la pantalla global de mantenimiento", () => {
+  assert.doesNotMatch(indexHtml, /id="maintenanceScreen"|maintenance-screen-styles|openMaintenanceStaffAccess/);
+  assert.match(indexHtml, /<section id="auth"/);
+  assert.match(indexHtml, /async function openStore\(user\)/);
+  assert.match(indexHtml, /async function logout\(\)/);
 });
