@@ -6817,7 +6817,7 @@ function scheduleWalletDepositConfirmationReset(){
   }
  },15000);
 }
-function setWalletDepositWizardLocked(deposit){
+function setWalletDepositWizardLocked(deposit,proofCheckFailed=false){
  const wizard=document.querySelector(".wallet-deposit-wizard");
  if(!wizard)return;
  const locked=Boolean(deposit);
@@ -6831,7 +6831,17 @@ function setWalletDepositWizardLocked(deposit){
    const method=deposit.payment_method||"";
    const unit=method==="Transferencia CUP"?"CUP":method==="USDT"?"USDT":"unidades de saldo móvil";
    const amount=(method==="USDT"?moneyUSD(deposit.amount):money(deposit.amount))+" "+unit;
-   notice.textContent="Ya existe la recarga "+String(deposit.id||"").slice(0,8).toUpperCase()+" ("+amount+") sin comprobante asociado. No vuelvas a pagar ni crees otra solicitud. Abre el Historial de recargas: la misma solicitud está desplegada para completar solo los datos de la operación y adjuntar la captura.";
+   notice.replaceChildren();
+   const message=document.createElement("p");
+   message.textContent=proofCheckFailed
+    ?"Hay una recarga pendiente ("+String(deposit.id||"").slice(0,8).toUpperCase()+", "+amount+"), pero ahora no pudimos comprobar el estado de sus archivos. No vuelvas a pagar ni crees otra solicitud. Actualiza el Historial cuando recuperes la conexión."
+    :"Ya existe la recarga "+String(deposit.id||"").slice(0,8).toUpperCase()+" ("+amount+") sin comprobante asociado. No vuelvas a pagar ni crees otra solicitud. Completa esa misma solicitud desde el Historial.";
+   const action=document.createElement("button");
+   action.type="button";
+   action.className="secondary-btn";
+   action.textContent="Ir al historial de recargas";
+   action.addEventListener("click",()=> $("walletDepositsMine")?.scrollIntoView({behavior:"smooth",block:"start"}));
+   notice.append(message,action);
    notice.classList.remove("hidden");
   }
  }else{
@@ -7000,8 +7010,8 @@ async function loadMyWalletDeposits(){
  const ids=data.map(row=>row.id);
  const proofResult=await db.from("wallet_deposit_proofs").select("deposit_id").in("deposit_id",ids);
  const proofIds=new Set((proofResult.data||[]).map(row=>row.deposit_id));
- const pendingWithoutProof=data.find(row=>row.status==="pending"&&!row.proof_path&&!proofIds.has(row.id))||null;
- setWalletDepositWizardLocked(pendingWithoutProof);
+ const pendingWithoutProof=data.find(row=>row.status==="pending"&&!row.proof_path)||null;
+ setWalletDepositWizardLocked(pendingWithoutProof,Boolean(proofResult.error));
  const opened=new Set(Array.from(list.querySelectorAll("details[data-wallet-deposit-history-id][open]")).map(card=>card.dataset.walletDepositHistoryId));
  list.replaceChildren();
  if(proofResult.error){
@@ -7029,8 +7039,9 @@ async function loadMyWalletDeposits(){
   const usdt=deposit.payment_method==="USDT";
   const unit=cup?"CUP":usdt?"USDT":"unidades de saldo móvil";
   const amountLabel=(cup||mobile?money(deposit.amount):moneyUSD(deposit.amount))+" "+unit;
-  const missingProof=deposit.status==="pending"&&!deposit.proof_path&&!proofIds.has(deposit.id);
-  const status=deposit.status==="approved"?"Aprobada":deposit.status==="rejected"?"Rechazada":deposit.status==="payment_review"?"En revisión":missingProof?"Falta comprobante":"Pendiente";
+  const missingProof=!proofResult.error&&deposit.status==="pending"&&!deposit.proof_path&&!proofIds.has(deposit.id);
+  const pendingProofUnknown=Boolean(proofResult.error)&&deposit.status==="pending"&&!deposit.proof_path;
+  const status=deposit.status==="approved"?"Aprobada":deposit.status==="rejected"?"Rechazada":deposit.status==="payment_review"?"En revisión":pendingProofUnknown?"Por comprobar":missingProof?"Falta comprobante":"Pendiente";
   const statusClass=deposit.status==="approved"?"approved":deposit.status==="rejected"?"rejected":"";
   const base=deposit.credited_amount==null?null:Number(deposit.credited_amount||0);
   const bonus=Number(deposit.welcome_bonus_amount||0);
@@ -7046,11 +7057,13 @@ async function loadMyWalletDeposits(){
     ?"Esta recarga fue rechazada. Revisa los mensajes de tu cuenta para consultar la explicación."
     :deposit.status==="payment_review"
      ?"Estamos comprobando la recepción del pago. No necesitas enviar otra solicitud."
-     :missingProof&&proofResult.error
-      ?"No pudimos comprobar los archivos de esta solicitud. Actualiza el historial antes de hacer nada; no repitas el pago."
-      :canUpload
+     :pendingProofUnknown
+      ?"No pudimos comprobar si los archivos de esta solicitud están asociados. Actualiza el historial cuando tengas conexión; no repitas el pago."
+      :missingProof
        ?"La solicitud existe, pero todavía no recibió el comprobante. No vuelvas a pagar. Completa los datos que faltan y adjunta la captura aquí."
-       :"Tu solicitud está registrada y pendiente de revisión.";
+       :canUpload
+        ?"Adjunta el comprobante dentro de esta solicitud para que podamos revisar el pago."
+        :"Tu solicitud está registrada y pendiente de revisión.";
   const card=node("details","wallet-customer-deposit-card");
   card.dataset.walletDepositHistoryId=deposit.id;
   const summary=node("summary","wallet-customer-deposit-summary");
