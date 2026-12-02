@@ -138,7 +138,7 @@
    if(reference.length<3||reference.length>100)return fail("Escribe el número de transacción bancaria completo.","reference");
    if(!national)return fail("Escribe los 8 dígitos válidos del móvil desde el que pagaste.","senderPhone");
   }else if(method==="Saldo móvil"){
-   if(reference)return fail("Saldo móvil no utiliza número de transacción. Borra ese campo y usa el importe del SMS.","reference");
+   if(reference)return fail("Saldo móvil no utiliza número de transacción. Deja ese campo vacío y adjunta el SMS de confirmación.","reference");
    if(!national)return fail("Escribe los 8 dígitos válidos del móvil desde el que enviaste el saldo.","senderPhone");
   }else if(method==="USDT"){
    if(!/^[a-f0-9]{64}$/i.test(reference))return fail("Pega el hash/TxID completo de 64 caracteres.","reference");
