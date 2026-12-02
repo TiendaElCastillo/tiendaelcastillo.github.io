@@ -1585,4 +1585,5 @@ test("el cambio entre secciones es fluido, ligero y respeta movimiento reducido"
   assert.match(storefrontPolishSource, /translateY\(9px\)/);
   assert.match(storefrontPolishSource, /prefers-reduced-motion:reduce/);
   assert.match(storefrontPolishSource, /\.bottom-nav \.nav-item/);
+  assert.match(storefrontPolishSource, /to\\{opacity:1;transform:none\\}/);
 });
