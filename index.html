@@ -2542,7 +2542,7 @@ body{min-width:0}
      <div id="walletDepositInstructions" class="wallet-instructions">Cargando las instrucciones de pago…</div>
      <div class="wallet-deposit-form-intro"><strong id="walletDepositFormIntroTitle">Cuando hayas realizado el pago</strong><small id="walletDepositFormIntroHelp">Completa los datos y adjunta el comprobante correspondiente. Las Coronas se acreditan después de verificar el pago.</small></div>
      <div class="field" id="walletDepositSenderPhoneWrap"><label for="walletDepositSenderPhone">Teléfono desde el que hiciste la transferencia</label><div class="cuba-phone-control"><span class="cuba-phone-prefix">🇨🇺 +53</span><input id="walletDepositSenderPhone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="20" placeholder="xxxxxxxx" aria-label="Ocho dígitos del móvil cubano desde el que pagaste"></div><small class="wallet-field-hint">Escribe solo los 8 dígitos de tu línea de origen; el +53 ya aparece separado.</small></div>
-     <div class="field" id="walletDepositReferenceWrap"><label id="walletDepositReferenceLabel" for="walletDepositReference">Número de transacción bancaria</label><input id="walletDepositReference" inputmode="text" maxlength="100" placeholder="Copia la referencia de la operación"></div>
+     <div class="field" id="walletDepositReferenceWrap"><label id="walletDepositReferenceLabel" for="walletDepositReference">Código de la operación bancaria</label><input id="walletDepositReference" inputmode="text" maxlength="100" placeholder="Código que aparece en el comprobante"><small id="walletDepositReferenceHelp" class="wallet-field-hint">Es la referencia de la transferencia, no el número de tarjeta de destino.</small></div>
      <div class="field hidden" id="walletDepositTxidWrap"><label for="walletDepositTxid">TxID de la transferencia USDT (64 caracteres)</label><input id="walletDepositTxid" inputmode="text" maxlength="64" autocapitalize="none" spellcheck="false" placeholder="Pega el hash/TxID completo"></div>
      <div class="field proof-field wallet-proof-field" id="walletDepositProofWrap">
       <label for="walletDepositProof">Captura del mensaje de confirmación (obligatorio)</label>
@@ -6570,7 +6570,9 @@ function updateWalletDepositMethod(resetFields=false){
  const phoneLabel=$("walletDepositSenderPhoneWrap")?.querySelector("label");
  if(phoneLabel)phoneLabel.textContent=cup?"Teléfono desde el que hiciste la transferencia":"Teléfono desde el que enviaste el saldo móvil";
  const referenceLabel=$("walletDepositReferenceLabel");
- if(referenceLabel)referenceLabel.textContent="Número de transacción bancaria";
+ if(referenceLabel)referenceLabel.textContent="Código o referencia de la operación bancaria";
+ const referenceHelp=$("walletDepositReferenceHelp");
+ if(referenceHelp)referenceHelp.textContent="Copia el código de la operación que aparece en el comprobante. No introduzcas el número de tarjeta receptora; esa tarjeta ya aparece arriba en las instrucciones.";
  $("walletDepositMethodHint").textContent=methods.length?"La recarga queda pendiente y solo se acredita después de que el administrador compruebe el pago.":"Los métodos de recarga todavía no están configurados. No envíes dinero.";
  const submit=$("walletDepositSubmit");
  if(submit)submit.disabled=methods.length===0;
@@ -6879,6 +6881,7 @@ async function requestWalletDeposit(){
   return;
  }
  if(existingPending.data){
+  setWalletDepositWizardLocked(existingPending.data);
   await loadMyWalletDeposits().catch(error=>console.warn("No se pudo actualizar el historial de recargas:",error));
   $("walletDepositsMine")?.scrollIntoView({behavior:"smooth",block:"start"});
   const message=$("walletDepositMsg");
@@ -7032,7 +7035,7 @@ async function loadMyWalletDeposits(){
  const ids=data.map(row=>row.id);
  const proofResult=await db.from("wallet_deposit_proofs").select("deposit_id").in("deposit_id",ids);
  const proofIds=new Set((proofResult.data||[]).map(row=>row.deposit_id));
- const pendingWithoutProof=data.find(row=>row.status==="pending"&&!row.proof_path&&!proofIds.has(row.id))||null;
+ const pendingWithoutProof=data.find(row=>row.status==="pending"&&!row.proof_path&&(proofResult.error||!proofIds.has(row.id)))||null;
  setWalletDepositWizardLocked(pendingWithoutProof);
  const opened=new Set(Array.from(list.querySelectorAll("details[data-wallet-deposit-history-id][open]")).map(card=>card.dataset.walletDepositHistoryId));
  list.replaceChildren();
@@ -7061,8 +7064,9 @@ async function loadMyWalletDeposits(){
   const usdt=deposit.payment_method==="USDT";
   const unit=cup?"CUP":usdt?"USDT":"unidades de saldo móvil";
   const amountLabel=(cup||mobile?money(deposit.amount):moneyUSD(deposit.amount))+" "+unit;
-  const missingProof=deposit.status==="pending"&&!deposit.proof_path&&!proofIds.has(deposit.id);
-  const status=deposit.status==="approved"?"Aprobada":deposit.status==="rejected"?"Rechazada":deposit.status==="payment_review"?"En revisión":missingProof?"Falta comprobante":"Pendiente";
+  const proofStateUnknown=deposit.status==="pending"&&!deposit.proof_path&&proofResult.error;
+  const missingProof=deposit.status==="pending"&&!deposit.proof_path&&!proofResult.error&&!proofIds.has(deposit.id);
+  const status=deposit.status==="approved"?"Aprobada":deposit.status==="rejected"?"Rechazada":deposit.status==="payment_review"?"En revisión":proofStateUnknown?"Comprobando comprobante":missingProof?"Falta comprobante":"Pendiente";
   const statusClass=deposit.status==="approved"?"approved":deposit.status==="rejected"?"rejected":"";
   const base=deposit.credited_amount==null?null:Number(deposit.credited_amount||0);
   const bonus=Number(deposit.welcome_bonus_amount||0);
@@ -7078,8 +7082,8 @@ async function loadMyWalletDeposits(){
     ?"Esta recarga fue rechazada. Revisa los mensajes de tu cuenta para consultar la explicación."
     :deposit.status==="payment_review"
      ?"Estamos comprobando la recepción del pago. No necesitas enviar otra solicitud."
-     :missingProof&&proofResult.error
-      ?"No pudimos comprobar los archivos de esta solicitud. Actualiza el historial antes de hacer nada; no repitas el pago."
+     :proofStateUnknown
+      ?"No pudimos consultar el estado del comprobante. Actualiza el historial; no crees otra solicitud ni vuelvas a pagar."
       :canUpload
        ?"La solicitud existe, pero todavía no recibió el comprobante. No vuelvas a pagar. Completa los datos que faltan y adjunta la captura aquí."
        :"Tu solicitud está registrada y pendiente de revisión.";
