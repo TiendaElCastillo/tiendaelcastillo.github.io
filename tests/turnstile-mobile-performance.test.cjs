@@ -84,7 +84,7 @@ test("El acceso, el registro y la recuperación siguen enviando el token a Supab
 });
 
 test("El service worker renueva su caché para distribuir el flujo de acceso actualizado", () => {
-  assert.match(serviceWorker, /shell-v217/);
+  assert.match(serviceWorker, /shell-v218/);
   assert.doesNotMatch(serviceWorker, /shell-v211/);
 });
 
@@ -161,5 +161,5 @@ test("PostHog elimina caracteres de control y acepta métricas numéricas y bool
 test("La analítica se publica con la misma versión en portada y caché precargada", () => {
   assert.ok(html.includes("./assets/posthog.js?v=4"));
   assert.ok(serviceWorker.includes("./assets/posthog.js?v=4"));
-  assert.ok(serviceWorker.includes("shell-v217"));
+  assert.ok(serviceWorker.includes("shell-v218"));
 });

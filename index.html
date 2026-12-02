@@ -2192,7 +2192,7 @@ body{min-width:0}
    <h2 class="auth-showcase-games-heading">Juegos disponibles</h2>
    <article class="auth-game-card">
     <div class="auth-game-art"><img src="./assets/games/free-fire-tienda.webp?v=2" alt="Arte de Free Fire" width="640" height="360" loading="lazy" fetchpriority="low" decoding="async" onerror="this.remove();this.parentElement.classList.add('image-unavailable')"></div>
-    <div class="auth-game-info"><div><strong>Free Fire</strong><span>Diamantes, pases y membresías</span></div><span class="auth-available">Recargas activas</span></div>
+    <div class="auth-game-info"><div><strong>Free Fire</strong><span>Diamantes y Pase Booyah Premium</span></div><span class="auth-available">Recargas activas</span></div>
    </article>
    <article class="auth-game-card">
     <div class="auth-game-art"><img src="./assets/games/mobile-legends-bang-bang.webp?v=2" alt="Arte de Mobile Legends: Bang Bang" width="640" height="360" loading="lazy" fetchpriority="low" decoding="async" onerror="this.remove();this.parentElement.classList.add('image-unavailable')"></div>
@@ -2722,7 +2722,7 @@ body{min-width:0}
   <div id="guideList" class="panel">
    <div class="section-head"><div><h2>Elige tu juego</h2><p>Consulta la guía del juego que vas a recargar.</p></div></div>
    <div class="guide-game-grid">
-    <button class="guide-game-card" type="button" onclick="showGameGuide('Free Fire')"><img src="./assets/games/free-fire-tienda.webp?v=2" alt="" loading="lazy"><span><strong>Free Fire</strong><small>LATAM · Diamantes, membresías y pases</small></span><b>›</b></button>
+    <button class="guide-game-card" type="button" onclick="showGameGuide('Free Fire')"><img src="./assets/games/free-fire-tienda.webp?v=2" alt="" loading="lazy"><span><strong>Free Fire</strong><small>LATAM · Diamantes y Pase Booyah Premium</small></span><b>›</b></button>
     <button class="guide-game-card" type="button" onclick="showGameGuide('Blood Strike')"><img src="./assets/games/blood-strike-cover.webp?v=1" alt="" loading="lazy"><span><strong>Blood Strike</strong><small>GLOBAL · BC, ofertas y pases</small></span><b>›</b></button>
     <button class="guide-game-card" type="button" onclick="showGameGuide('Mobile Legends: Bang Bang')"><img src="./assets/games/mobile-legends-bang-bang.webp?v=2" alt="" loading="lazy"><span><strong>Mobile Legends</strong><small>GLOBAL · ID y Zone ID</small></span><b>›</b></button>
     <button class="guide-game-card" type="button" onclick="showGameGuide('Arena Breakout')"><img src="./assets/games/arena-breakout.webp?v=1" alt="" loading="lazy"><span><strong>Arena Breakout</strong><small>GLOBAL · Bonds, pases y cases</small></span><b>›</b></button>
@@ -4442,7 +4442,7 @@ function gameTile(item,homePreview=false){
  const fallback=item.fallbackImage? ' data-fallback="'+clean(item.fallbackImage)+'" onerror="if(this.dataset.fallback&&this.src!==this.dataset.fallback){this.src=this.dataset.fallback}else{this.remove();this.parentElement.classList.add(\'art-image-unavailable\')}"':' onerror="this.remove();this.parentElement.classList.add(\'art-image-unavailable\')"';
  const image=item.image?'<img class="game-art-image" src="'+clean(item.image)+'" alt="" loading="lazy" fetchpriority="low" decoding="async" width="640" height="360"'+fallback+'><span class="game-art-image-shade" aria-hidden="true"></span>':"";
  const brandBadge=homePreview?"":'<span class="game-art-brand-badge" aria-hidden="true"><img src="./assets/el-castillo-icon.webp" alt="" width="42" height="42" loading="lazy" decoding="async"></span>';
- const homeCopy={"Free Fire":"Diamantes, pases y membresías","Blood Strike":"BC, ofertas y pases · Global","Mobile Legends: Bang Bang":"Diamantes, pases y membresías · Global","Arena Breakout":"Bonds y paquetes · Global","PUBG Mobile":"UC y paquetes · Global"};
+ const homeCopy={"Free Fire":"Diamantes y Pase Booyah Premium","Blood Strike":"BC, ofertas y pases · Global","Mobile Legends: Bang Bang":"Diamantes, pases y membresías · Global","Arena Breakout":"Bonds y paquetes · Global","PUBG Mobile":"UC y paquetes · Global"};
  const meta=loading?"Conectando con el catálogo…":(homePreview?(homeCopy[item.name]||"Recargas disponibles"):(matches.length?matches.length+" paquete(s)":isBloodStrike?"Catálogo GLOBAL en preparación":"Planes en preparación"));
  const status=loading?"Cargando ofertas…":(homePreview?"Recargas disponibles":(matches.length?"Ver paquetes":isBloodStrike?"En preparación":"Próximamente"));
  return '<button class="game-tile" type="button" '+(loading?'disabled aria-busy="true"':'')+' onclick="chooseGame(&quot;'+clean(item.name)+'&quot;)"><div class="game-art art-'+item.art+'" role="img" aria-label="Imagen de '+clean(item.name)+'">'+image+brandBadge+'<span class="art-tag">'+item.tag+'</span></div><div class="tile-info"><div class="tile-title">'+clean(item.name)+'</div><div class="tile-meta">'+meta+'</div><span class="tile-status">'+status+'</span></div></button>';
