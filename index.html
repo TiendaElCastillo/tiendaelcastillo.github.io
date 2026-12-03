@@ -2192,7 +2192,7 @@ body{min-width:0}
    <h2 class="auth-showcase-games-heading">Juegos disponibles</h2>
    <article class="auth-game-card">
     <div class="auth-game-art"><img src="./assets/games/free-fire-tienda.webp?v=2" alt="Arte de Free Fire" width="640" height="360" loading="lazy" fetchpriority="low" decoding="async" onerror="this.remove();this.parentElement.classList.add('image-unavailable')"></div>
-    <div class="auth-game-info"><div><strong>Free Fire</strong><span>Diamantes y Pase Booyah Premium</span></div><span class="auth-available">Recargas activas</span></div>
+    <div class="auth-game-info"><div><strong>Free Fire</strong><span>Diamantes y Pase Booyah</span></div><span class="auth-available">Recargas activas</span></div>
    </article>
    <article class="auth-game-card">
     <div class="auth-game-art"><img src="./assets/games/mobile-legends-bang-bang.webp?v=2" alt="Arte de Mobile Legends: Bang Bang" width="640" height="360" loading="lazy" fetchpriority="low" decoding="async" onerror="this.remove();this.parentElement.classList.add('image-unavailable')"></div>
@@ -2723,7 +2723,7 @@ body{min-width:0}
   <div id="guideList" class="panel">
    <div class="section-head"><div><h2>Elige tu juego</h2><p>Consulta la guía del juego que vas a recargar.</p></div></div>
    <div class="guide-game-grid">
-    <button class="guide-game-card" type="button" onclick="showGameGuide('Free Fire')"><img src="./assets/games/free-fire-tienda.webp?v=2" alt="" loading="lazy"><span><strong>Free Fire</strong><small>LATAM · Diamantes y Pase Booyah Premium</small></span><b>›</b></button>
+    <button class="guide-game-card" type="button" onclick="showGameGuide('Free Fire')"><img src="./assets/games/free-fire-tienda.webp?v=2" alt="" loading="lazy"><span><strong>Free Fire</strong><small>LATAM · Diamantes y Pase Booyah</small></span><b>›</b></button>
     <button class="guide-game-card" type="button" onclick="showGameGuide('Blood Strike')"><img src="./assets/games/blood-strike-cover.webp?v=1" alt="" loading="lazy"><span><strong>Blood Strike</strong><small>GLOBAL · BC, ofertas y pases</small></span><b>›</b></button>
     <button class="guide-game-card" type="button" onclick="showGameGuide('Mobile Legends: Bang Bang')"><img src="./assets/games/mobile-legends-bang-bang.webp?v=2" alt="" loading="lazy"><span><strong>Mobile Legends</strong><small>GLOBAL · ID y Zone ID</small></span><b>›</b></button>
     <button class="guide-game-card" type="button" onclick="showGameGuide('Arena Breakout')"><img src="./assets/games/arena-breakout.webp?v=1" alt="" loading="lazy"><span><strong>Arena Breakout</strong><small>GLOBAL · Bonds, pases y cases</small></span><b>›</b></button>
@@ -3806,6 +3806,21 @@ function gameFor(name){return gameCatalog.find(item=>fold(item.name)===fold(name
 function isLevelUpPackage(p){return /paquete\s+de\s+(?:mejora|subida)\s+de\s+nivel|level\s*up/i.test(fold(String(p.name||"")));}
 function isFreeFireLevelUpPackage(p){return fold(p?.game||"")==="free fire"&&isLevelUpPackage(p);}
 function freeFirePackageGroup(p){const label=fold(String(p.name||"")+" "+String(p.description||""));if(/paquete\s+de\s+(?:mejora|subida)\s+de\s+nivel|level\s*up/.test(label))return "levels";if(/fragmentos.*evo|evo.*fragmentos/.test(label))return "evo";if(/booyah/.test(label))return "booyah";if(/twilight|\bpass\b|\bpase\b|semanal|mensual|weekly|monthly|elite\s+pack/.test(label))return "passes";return "diamonds";}
+function isHiddenFreeFireBasicWeeklyProduct(product){
+ if(fold(product?.game||"")!=="free fire")return false;
+ const name=fold(String(product?.name||""));
+ return /semanal|weekly/.test(name)&&/basica|basico|basic/.test(name);
+}
+function freeFireDisplayName(product){
+ const name=fold(String(product?.name||""));
+ if(fold(product?.game||"")==="free fire"&&/booyah/.test(name)&&/premium/.test(name))return "Pase Booyah";
+ return String(product?.name||"");
+}
+function customerPackageDisplayName(game,name){
+ const label=fold(String(name||""));
+ if(fold(game||"")==="free fire"&&/booyah/.test(label)&&/premium/.test(label))return "Pase Booyah";
+ return String(name||"");
+}
 function packageSortValue(p){
  const amount=Number(p.amount||0);if(Number.isFinite(amount)&&amount>0)return amount;
  const label=fold(String(p.name||"")+" "+String(p.description||""));
@@ -3844,7 +3859,7 @@ function mobileLegendsCatalogCategory(product){
  return null;
 }
 function isStorefrontVisibleProduct(product){
- if(product?.storefront_visible!==true)return false;
+ if(product?.storefront_visible!==true||isHiddenFreeFireBasicWeeklyProduct(product))return false;
  return !fold(product?.game||"").includes("mobile legends")||mobileLegendsCatalogCategory(product)!==null;
 }
 const mobileLegendsDiamondImages={
@@ -3902,7 +3917,7 @@ function gameProductsFor(name){
 }
 function priceForMethod(p,method){return method==="Transferencia CUP"?p.price_transfer:method==="Saldo móvil"?p.price_mobile:(method==="USDT"||method==="Saldo de Tienda El Castillo")?p.price_usdt:0}
 function gameCurrency(item){const n=fold(item?.name||"");if(n.includes("free fire"))return {icon:"💎",unit:"diamantes"};if(n.includes("mobile legends"))return {icon:"💎",unit:"diamantes"};if(n.includes("blood strike"))return {icon:"🪙",unit:"BC"};if(n.includes("arena breakout"))return {icon:"🪙",unit:"Bonds"};if(n.includes("pubg mobile"))return {icon:"🪙",unit:"UC"};if(n.includes("honor of kings"))return {icon:"💎",unit:"tokens"};if(n.includes("genshin"))return {icon:"💠",unit:"cristales génesis"};if(n.includes("wuthering"))return {icon:"💠",unit:"lunites"};if(n.includes("roblox"))return {icon:"R$",unit:"Robux"};return {icon:"✦",unit:"créditos"}}
-function packageQuantity(p,item){const meta=gameCurrency(item);const amount=Number(p.amount||0);return amount>0?money(amount)+" "+meta.unit:p.name}
+function packageQuantity(p,item){const meta=gameCurrency(item);const amount=Number(p.amount||0);return amount>0?money(amount)+" "+meta.unit:freeFireDisplayName(p)}
 function isWalletUsdtConfigured(){
  const address=String(walletSettings?.usdt_address||"").trim();
  const network=String(walletSettings?.usdt_network||"").trim().toLowerCase();
@@ -4011,7 +4026,7 @@ function nexLevelOfferAsset(product,gameNameOverride){
   if(!file)file="caja-8.avif";
  }
  if(!file)return null;
- return {file,alt:(String(product?.game||gameName)+" · "+String(product?.name||"Oferta")).trim()};
+ return {file,alt:(String(product?.game||gameName)+" · "+freeFireDisplayName(product)).trim()};
 }
 function nexLevelOfferImage(asset,productCard=false){
  const src="./assets/games/nex-level/"+asset.file,alt=clean(asset.alt);
@@ -4095,7 +4110,7 @@ function freeFirePlanIcon(p,item){
   else if(amount===341||amount===572){src="ff-diamonds-small-medium.webp";position="100%";alt="Paquete de diamantes"}
   else if(amount===1166||amount===2398||amount===6160){src="ff-diamonds-chest-booyah.webp";alt="Paquete grande de diamantes"}
  }else if(group==="booyah"){
-  src="ff-diamonds-chest-booyah.webp";position="100%";alt="Pase Booyah Premium";
+  src="ff-diamonds-chest-booyah.webp";position="100%";alt="Pase Booyah";
  }else if(group==="passes"){
   if(/mensual|monthly/.test(label)){src="ff-monthly.webp";size="contain";alt="Tarjeta mensual"}
   else if(/semanal|weekly/.test(label)&&/basica|basico|basic/.test(label)){src="ff-weekly-blue-purple.webp";alt="Tarjeta semanal básica"}
@@ -4113,7 +4128,7 @@ function gamePlanCard(p,item,method){
  const isBooyahPremium=productGame==="free fire"&&/booyah/.test(productLabel)&&/premium/.test(productLabel);
  const cardNotice=isBooyahNorth?"Pase Booyah · LATAM Norte · ID obligatorio y verificado antes del pago"
   :isBooyahSouth?"Pase Booyah · LATAM Sur · ID obligatorio y verificado antes del pago"
-  :isBooyahPremium?"Pase Booyah Premium · LATAM · ID obligatorio y verificado antes del pago"
+  :isBooyahPremium?"Pase Booyah · LATAM · ID obligatorio y verificado antes del pago"
   :"Región "+String(p?.provider_region||"").toUpperCase()+" · recarga por ID";
  if(fold(item?.name||"")==="blood strike"){
   const display=bloodStrikeDisplayName(p),kind=bloodStrikeCategoryLabel(p),unit=gamePaymentCatalog.find(x=>x.name===method)?.unit||"";
@@ -4134,7 +4149,7 @@ function gamePlanCard(p,item,method){
    '<button class="primary-btn mlbb-plan-buy" type="button" onclick="return openGamePlanCheckout(this)" data-buy-product="'+id+'" data-payment-method="'+pay+'">Comprar</button></article>';
  }
  return '<article class="game-plan-card game-plan-clickable" data-product-id="'+id+'" data-payment-method="'+pay+'">'+
- '<div class="plan-currency">'+freeFirePlanIcon(p,item)+'</div><div class="plan-info"><strong>'+clean(Number(p.amount||0)>0?packageQuantity(p,item):String(p.name||"").replace(/^(?:PUBG Mobile|Arena Breakout)\s*[·|:-]\s*/i,""))+'</strong><small>'+clean(cardNotice)+'</small></div>'+
+ '<div class="plan-currency">'+freeFirePlanIcon(p,item)+'</div><div class="plan-info"><strong>'+clean(Number(p.amount||0)>0?packageQuantity(p,item):freeFireDisplayName(p).replace(/^(?:PUBG Mobile|Arena Breakout)\s*[·|:-]\s*/i,""))+'</strong><small>'+clean(cardNotice)+'</small></div>'+
  '<div class="plan-price"><strong>'+money(price)+'</strong><small>'+clean(gamePaymentCatalog.find(x=>x.name===method)?.unit||"")+'</small></div>'+
  '<button class="primary-btn plan-buy" type="button" onclick="return openGamePlanCheckout(this)" data-buy-product="'+id+'" data-payment-method="'+pay+'">Comprar <span aria-hidden="true">→</span></button></article>';
 }
@@ -4197,14 +4212,14 @@ function renderGameDetail(){
   const booyahOther=booyah.filter(p=>!booyahNorth.includes(p)&&!booyahSouth.includes(p)&&!booyahPremium.includes(p));
   const booyahContent=subgroup("Pase Booyah · LATAM Norte",booyahNorth)+
    subgroup("Pase Booyah · LATAM Sur",booyahSouth)+
-   subgroup("Pase Booyah Premium",booyahPremium)+
+   subgroup("Pase Booyah",booyahPremium)+
    subgroup("Otros pases Booyah",booyahOther);
   const categories=[
    {id:"diamonds",label:"💎 Diamantes",list:diamonds,content:compartment("diamonds","Diamantes","Paquetes de diamantes para tu cuenta","💎",diamonds,diamonds.length?'<div class="ff-package-list">'+cards(diamonds)+'</div>':empty("No hay paquetes de diamantes para este pago"))},
    {id:"evo",label:"⚔️ Fragmentos Evo",list:evo,content:compartment("evo","Fragmentos Evo","Cajas y fragmentos para tus armas Evo","⚔️",evo,subgroup("Cajas de fragmentos Evo",evoBoxes)+subgroup("Fragmentos de arma Evo",evoWeapons))},
    {id:"levels",label:"🏆 Mejoras de nivel",list:levels,content:compartment("levels","Mejoras de nivel","Paquetes para subir de nivel","🏆",levels,levels.length?'<div class="ff-package-list">'+cards(levels)+'</div>':empty("No hay mejoras de nivel para este pago"))},
    {id:"passes",label:"🎟️ Pases y tarjetas",list:passes,content:compartment("passes","Pases y tarjetas","Tarjetas semanales y mensuales","🎟️",passes,subgroup("Pases semanales y mensuales",passes))},
-   {id:"booyah",label:"👑 Pase Booyah",list:booyah,content:compartment("booyah","Pase Booyah","Ofertas regionales y versión Premium","🎟️",booyah,booyahContent)}
+   {id:"booyah",label:"👑 Pase Booyah",list:booyah,content:compartment("booyah","Pase Booyah","Oferta LATAM con validación de ID","🎟️",booyah,booyahContent)}
   ].filter(category=>category.list.length>0);
   const activeCategory=categories.some(category=>category.id===activeFreeFireCategory)
    ?activeFreeFireCategory:(categories[0]?.id||"diamonds");
@@ -4413,7 +4428,7 @@ function productArtwork(p){
  if(isFreeFire&&group==="booyah"&&/norte|sur/.test(label)){
   return '<div class="product-art product-art-booyah product-art-user-image"><img src="./assets/ff-booyah-latam.webp" alt="Insignia del Pase Booyah LATAM" loading="lazy" decoding="async" width="256" height="256" onerror="this.onerror=null;this.remove()"><span class="product-art-caption">Pase Booyah LATAM</span></div>';
  }else if(isFreeFire&&group==="booyah"){
-  file="ff-diamonds-chest-booyah.webp";position="100%";alt="Pase Booyah Premium de Free Fire";caption="Booyah Pass Premium";
+  file="ff-diamonds-chest-booyah.webp";position="100%";alt="Pase Booyah de Free Fire";caption="Pase Booyah";
  }else if(isFreeFire&&group==="diamonds"){
   caption=amount.toLocaleString("es-ES")+" diamantes";
   if(amount===110){file="ff-diamonds-small-medium.webp";alt="Paquete de 110 diamantes de Free Fire"}
@@ -4434,7 +4449,7 @@ function productCard(p){
  }).join("");
  const regionTag=p.provider_region?'<span class="provider-region-tag">Región '+clean(p.provider_region||"")+'</span>':"";
  const paymentOptions=choices?'<div class="product-payment-options"><strong class="product-payment-prompt">Elige cómo quieres pagar</strong><div class="product-payment-choice-grid">'+choices+'</div></div>':'<p class="empty-note">No hay métodos de pago disponibles para este paquete.</p>';
- return '<article class="catalog-product catalog-product-clickable" data-product-id="'+clean(p.id)+'"><div class="product-head"><span class="product-game">'+clean(p.game)+'</span><span class="product-badge"><span aria-hidden="true">✓</span> Disponible</span></div>'+regionTag+productArtwork(p)+'<h3>'+clean(p.name)+'</h3><p>'+clean(p.description||"Recarga digital por ID. Disponibilidad sujeta a confirmación.")+'</p>'+paymentOptions+'</article>';
+ return '<article class="catalog-product catalog-product-clickable" data-product-id="'+clean(p.id)+'"><div class="product-head"><span class="product-game">'+clean(p.game)+'</span><span class="product-badge"><span aria-hidden="true">✓</span> Disponible</span></div>'+regionTag+productArtwork(p)+'<h3>'+clean(freeFireDisplayName(p))+'</h3><p>'+clean(p.description||"Recarga digital por ID. Disponibilidad sujeta a confirmación.")+'</p>'+paymentOptions+'</article>';
 }
 function availableFor(item){if(fold(item.name)==="blood strike")return products.filter(isBloodStrikeCatalogProduct);const words=item.match||[fold(item.name)];return products.filter(p=>{if(!isGlobalMobileLegendsProduct(p)||!isStorefrontVisibleProduct(p))return false;if(item.kind==="gift"&&!isGiftCard(p))return false;if(item.kind!=="gift"&&(isGiftCard(p)||isFreeFireLevelUpPackage(p)))return false;const label=fold(String(p.game||"")+" "+String(p.name||""));return words.some(w=>label.includes(fold(w)))})}
 function gameTile(item,homePreview=false){
@@ -4443,7 +4458,7 @@ function gameTile(item,homePreview=false){
  const fallback=item.fallbackImage? ' data-fallback="'+clean(item.fallbackImage)+'" onerror="if(this.dataset.fallback&&this.src!==this.dataset.fallback){this.src=this.dataset.fallback}else{this.remove();this.parentElement.classList.add(\'art-image-unavailable\')}"':' onerror="this.remove();this.parentElement.classList.add(\'art-image-unavailable\')"';
  const image=item.image?'<img class="game-art-image" src="'+clean(item.image)+'" alt="" loading="lazy" fetchpriority="low" decoding="async" width="640" height="360"'+fallback+'><span class="game-art-image-shade" aria-hidden="true"></span>':"";
  const brandBadge=homePreview?"":'<span class="game-art-brand-badge" aria-hidden="true"><img src="./assets/el-castillo-icon.webp" alt="" width="42" height="42" loading="lazy" decoding="async"></span>';
- const homeCopy={"Free Fire":"Diamantes y Pase Booyah Premium","Blood Strike":"BC, ofertas y pases · Global","Mobile Legends: Bang Bang":"Diamantes, pases y membresías · Global","Arena Breakout":"Bonds y paquetes · Global","PUBG Mobile":"UC y paquetes · Global"};
+ const homeCopy={"Free Fire":"Diamantes y Pase Booyah","Blood Strike":"BC, ofertas y pases · Global","Mobile Legends: Bang Bang":"Diamantes, pases y membresías · Global","Arena Breakout":"Bonds y paquetes · Global","PUBG Mobile":"UC y paquetes · Global"};
  const meta=loading?"Conectando con el catálogo…":(homePreview?(homeCopy[item.name]||"Recargas disponibles"):(matches.length?matches.length+" paquete(s)":isBloodStrike?"Catálogo GLOBAL en preparación":"Planes en preparación"));
  const status=loading?"Cargando ofertas…":(homePreview?"Recargas disponibles":(matches.length?"Ver paquetes":isBloodStrike?"En preparación":"Próximamente"));
  return '<button class="game-tile" type="button" '+(loading?'disabled aria-busy="true"':'')+' onclick="chooseGame(&quot;'+clean(item.name)+'&quot;)"><div class="game-art art-'+item.art+'" role="img" aria-label="Imagen de '+clean(item.name)+'">'+image+brandBadge+'<span class="art-tag">'+item.tag+'</span></div><div class="tile-info"><div class="tile-title">'+clean(item.name)+'</div><div class="tile-meta">'+meta+'</div><span class="tile-status">'+status+'</span></div></button>';
@@ -4959,12 +4974,12 @@ function openCheckout(productId,preferredMethod){
  checkoutLockedPaymentMethod=method;paymentField.value=method;paymentField.disabled=true;
  resetPlayerValidation();updateCheckoutStage("player");
  if($("checkoutPlayerMsg"))$("checkoutPlayerMsg").textContent="";
- productField.innerHTML='<option value="'+clean(p.id)+'">'+clean(p.game)+' - '+clean(p.name)+'</option>';
+ productField.innerHTML='<option value="'+clean(p.id)+'">'+clean(p.game)+' - '+clean(freeFireDisplayName(p))+'</option>';
  productField.value=String(p.id);productField.disabled=true;
  if($("playerZone"))$("playerZone").value="";
  $("player").value="";$("playername").value="";$("reference").value="";$("senderPhone").value="";
  $("reportedAmount").value="";$("paymentProof").value="";previewPaymentProof();window.castleResetProofUploadProgress?.();
- $("selectedProductText").textContent=p.game+" · "+p.name;$("ordermsg").textContent="";
+ $("selectedProductText").textContent=p.game+" · "+freeFireDisplayName(p);$("ordermsg").textContent="";
  updateCheckoutSummary();syncPlayerRegionUI();showView("checkout");
  window.castleAnalytics?.capture?.("store_checkout_opened",{game:p.game,package:p.name,payment_method:method});
  window.updateCheckoutSubmitState?.();
@@ -4999,7 +5014,7 @@ function updateCheckoutSummary(){
  select.disabled=true;
  const raw=priceForMethod(p,method),isWallet=method==="Saldo de Tienda El Castillo";
  if(Number(raw)<=0||!isPaymentMethodReady(method)){
-  $("checkoutSummary").innerHTML='<div><strong>'+clean(p.game)+' · '+clean(p.name)+'</strong><small>Forma de pago elegida: '+clean(isWallet?"Coronas":method)+'</small></div><div class="checkout-total"><strong>No disponible</strong></div>';
+  $("checkoutSummary").innerHTML='<div><strong>'+clean(p.game)+' · '+clean(freeFireDisplayName(p))+'</strong><small>Forma de pago elegida: '+clean(isWallet?"Coronas":method)+'</small></div><div class="checkout-total"><strong>No disponible</strong></div>';
   $("paymentInstructions").innerHTML='<div class="payment-unavailable"><strong>La forma de pago elegida ya no está disponible</strong><span>Vuelve al catálogo para elegir otra. No se ha creado ningún pedido.</span></div>';
   $("walletCheckoutNote").textContent="";
   renderCheckoutPaymentMethods();updatePaymentFields();window.updateCheckoutSubmitState?.();return;
@@ -5013,7 +5028,7 @@ function updateCheckoutSummary(){
  const unit=isWallet?"Coronas":method==="USDT"?"USDT":"CUP";
  const amount=Number(raw)>0?(isWallet?moneyUSD(raw):money(raw)):"—";
  const regionLine=p.provider_region?'<small>Región de recarga '+clean(p.provider_region)+(requiresPlayerValidation(p)?' · Comprobación de ID obligatoria':'')+'</small>':'<small>Precio final según el método de pago</small>';
- $("checkoutSummary").innerHTML='<div><strong>'+clean(p.game)+' · '+clean(p.name)+'</strong>'+regionLine+'<small class="checkout-locked-method">Forma de pago elegida: '+clean(isWallet?"Coronas":method)+'</small></div><div class="checkout-total"><strong>'+amount+'</strong><small>'+unit+'</small></div>';
+ $("checkoutSummary").innerHTML='<div><strong>'+clean(p.game)+' · '+clean(freeFireDisplayName(p))+'</strong>'+regionLine+'<small class="checkout-locked-method">Forma de pago elegida: '+clean(isWallet?"Coronas":method)+'</small></div><div class="checkout-total"><strong>'+amount+'</strong><small>'+unit+'</small></div>';
  syncPlayerRegionUI();
  const walletNote=$("walletCheckoutNote");
  if(walletNote)walletNote.textContent=isWallet?"Tienes "+moneyUSD(walletBalanceUSD)+" Coronas disponibles. "+(walletBalanceUSD>=Number(raw)?"Tienes Coronas suficientes. El importe se descontará cuando confirmes esta compra.":"Te faltan "+moneyUSD(Number(raw)-walletBalanceUSD)+" Coronas. No se creará el pedido hasta que tengas saldo suficiente."):"";
@@ -5845,7 +5860,7 @@ function orderPaymentDisplayName(order){
  return order?.payment_source==="wallet"||order?.payment_method==="Saldo de Tienda El Castillo"?"Coronas":String(order?.payment_method||"");
 }
 function customerOrderDeliveryPresentation(order){
- const packageName=String(order?.package_name||"Tu recarga");
+ const packageName=customerPackageDisplayName(order?.game,order?.package_name||"Tu recarga");
  const diamondMatch=packageName.match(/(\d[\d.,]*)\s*diamantes?/i);
  const catalogProduct=products.find(product=>String(product.id)===String(order?.product_id));
  let itemLabel=packageName;
@@ -6003,7 +6018,7 @@ function renderCustomerOrderDetailHtml(o, statusEvents) {
  const deliveryConfirmation=deliveryPresentation?window.CustomerOrdersView.renderDeliveryConfirmation(o,deliveryPresentation):"";
  return '<article class="order-card" data-order-card-id="'+clean(o.id)+'"><div class="order-code">Pedido '+clean(o.order_code)+'</div>'+
   deliveryConfirmation+
-  '<strong>'+clean(o.game)+' · '+clean(o.package_name)+'</strong>'+
+  '<strong>'+clean(o.game)+' · '+clean(customerPackageDisplayName(o.game,o.package_name))+'</strong>'+
   (o.provider_region?'<span class="order-region-pill">🌐 Región de recarga · '+clean(o.provider_region)+'</span>':"")+
   '<div class="order-player-box"><span>Cuenta destinataria</span><strong>'+clean(o.player_name||"Nombre no disponible")+'</strong><small>ID de jugador: '+clean(o.player_id||"No disponible")+'</small></div>'+
   '<div class="order-detail">'+money(o.price)+' '+clean(orderPaymentDisplayName(o))+'<br>'+(o.payment_source==="wallet"?"Pagado con Coronas<br>":"")+'Creado: '+new Date(o.created_at).toLocaleString("es-CU")+'</div>'+
@@ -6036,7 +6051,7 @@ function openCustomerOrderDetail(orderId, shouldScroll) {
  selectedCustomerOrderId=String(order.id);
  list.classList.add("hidden");
  detailView.classList.remove("hidden");
- const heading='<div class="order-detail-heading"><span>DETALLE DEL PEDIDO</span><h3>'+clean(order.game)+' · '+clean(order.package_name)+'</h3><p>'+clean(order.order_code)+'</p></div>';
+ const heading='<div class="order-detail-heading"><span>DETALLE DEL PEDIDO</span><h3>'+clean(order.game)+' · '+clean(customerPackageDisplayName(order.game,order.package_name))+'</h3><p>'+clean(order.order_code)+'</p></div>';
  content.innerHTML=heading+renderCustomerOrderDetailHtml(order,customerOrderEventsCache.get(String(order.id))||[]);
  content.querySelectorAll("[data-cancel-unsubmitted]").forEach(button=>{
   button.addEventListener("click",()=>cancelUnsubmittedOrder(button.dataset.orderId,button.dataset.orderCode,button));
@@ -6100,7 +6115,7 @@ async function loadMyOrders(){
   '<section class="order-day-group"><header class="order-day-group-header"><strong>'+clean(group.label)+'</strong><span class="order-day-count">'+group.count+' '+(group.count===1?"pedido":"pedidos")+'</span></header><div class="order-day-items">'+
   group.orders.map(order=>{
    const amountCurrency=order.payment_source==="wallet"?"USD":order.payment_method==="USDT"?"USDT":"CUP";
-   return view.renderSummary(order,{statusLabel:view.shortStatusLabel(order.status),amountLabel:money(order.price)+" "+amountCurrency});
+   return view.renderSummary(order,{statusLabel:view.shortStatusLabel(order.status),amountLabel:money(order.price)+" "+amountCurrency,packageDisplayName:customerPackageDisplayName(order.game,order.package_name)});
   }).join("")+'</div></section>'
  ).join(""):'<div class="customer-empty-state"><span class="customer-empty-crown"><img src="./assets/el-castillo-logo.webp" alt="" width="46" height="46"></span><strong>Tu próxima recarga puede empezar aquí</strong><p>Aún no tienes pedidos. Explora los juegos y encuentra tu próximo paquete favorito.</p><button type="button" class="primary-btn" onclick="showView(&quot;home&quot;)">Explorar juegos</button></div>';
  const deliveredOrder=(customerOrdersCache||[]).filter(order=>{
