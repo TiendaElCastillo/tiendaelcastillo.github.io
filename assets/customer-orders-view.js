@@ -118,7 +118,8 @@
     const dateLabel = date
       ? new Intl.DateTimeFormat("es-CU", { day: "2-digit", month: "short", year: "numeric" }).format(date)
       : "Fecha no disponible";
-    const title = [data.game, data.package_name].filter(Boolean).join(" · ") || "Pedido de la tienda";
+    const packageName = settings.packageDisplayName || data.package_name;
+    const title = [data.game, packageName].filter(Boolean).join(" · ") || "Pedido de la tienda";
     const code = data.order_code || "Sin folio";
     const playerName = data.player_name || "Nombre no disponible";
     const status = statusClass(data.status);
