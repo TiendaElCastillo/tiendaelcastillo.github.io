@@ -1610,14 +1610,18 @@ test("la tienda abre sin la pantalla global de mantenimiento", () => {
 });
 
 
-test("Free Fire anuncia solo diamantes y Pase Booyah Premium", () => {
+test("Free Fire muestra el nombre Pase Booyah sin el término Premium", () => {
   const authStart = indexHtml.indexOf('<section id="auth"');
   const gamesStart = indexHtml.indexOf('<div class="auth-showcase-games"');
   const storeStart = indexHtml.indexOf('<section id="store"');
   const authGames = indexHtml.slice(gamesStart, storeStart);
   assert.ok(authStart >= 0 && gamesStart > authStart && storeStart > gamesStart);
-  assert.ok(authGames.includes("Diamantes y Pase Booyah Premium"));
-  assert.ok(indexHtml.includes('"Free Fire":"Diamantes y Pase Booyah Premium"'));
-  assert.ok(indexHtml.includes("LATAM · Diamantes y Pase Booyah Premium"));
+  assert.ok(authGames.includes("Diamantes y Pase Booyah"));
+  assert.ok(indexHtml.includes('"Free Fire":"Diamantes y Pase Booyah"'));
+  assert.ok(indexHtml.includes("LATAM · Diamantes y Pase Booyah"));
+  assert.doesNotMatch(authGames, /Pase Booyah Premium|Booyah Pass Premium/i);
+  assert.ok(indexHtml.includes('function isHiddenFreeFireBasicWeeklyProduct(product)'));
+  assert.ok(indexHtml.includes('isHiddenFreeFireBasicWeeklyProduct(product))return false;'));
+  assert.ok(indexHtml.includes('return "Pase Booyah";'));
   assert.ok(indexHtml.includes('"Mobile Legends: Bang Bang":"Diamantes, pases y membresías · Global"'));
 });
