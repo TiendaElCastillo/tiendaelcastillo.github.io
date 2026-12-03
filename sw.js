@@ -31,7 +31,7 @@ const APP_SHELL = [
   "./assets/games/arena-breakout.webp?v=1",
   "./assets/games/pubg-mobile.webp?v=1",
   "./assets/customer-center.js?v=6",
-  "./assets/customer-orders-view.js?v=3",
+  "./assets/customer-orders-view.js?v=4",
   "./assets/games/store-offers-sprite.webp",
 
   "./assets/games/mlbb-diamonds.svg",
