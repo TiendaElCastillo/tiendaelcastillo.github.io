@@ -19,7 +19,7 @@ test("Turnstile muestra la verificación desde el inicio y adapta el tamaño en 
   const widget = section("function renderCastleTurnstile(){", "function resetCastleCaptcha(){");
   assert.match(widget, /execution:"render"/);
   assert.match(widget, /appearance:"always"/);
-  assert.match(widget, /size:window\\.innerWidth<=380\\?"compact":"flexible"/);
+  assert.match(widget, /size:window\.innerWidth<=380\?"compact":"flexible"/);
   assert.doesNotMatch(widget, /appearance:"interaction-only"/);
 });
 
@@ -38,7 +38,7 @@ test("La recuperación móvil permite abrir la tienda en un navegador externo si
   const handler = section("window.onCastleCaptchaError=function(errorCode){", "let castleTurnstileWidgetId=null;");
   assert.match(handler, /setCastleCaptchaBrowserHelpVisible\(retryableChallenge\|\|code==="200500"\)/);
   const widget = section("function renderCastleTurnstile(){", "function resetCastleCaptcha(){");
-  assert.match(widget, /size:window\\.innerWidth<=380\\?"compact":"flexible"/);
+  assert.match(widget, /size:window\.innerWidth<=380\?"compact":"flexible"/);
   assert.match(widget, /execution:"render"/);
 });
 
