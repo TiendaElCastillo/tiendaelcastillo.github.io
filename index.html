@@ -2599,7 +2599,7 @@ body{min-width:0}
 <section id="admin" class="store-view hidden">
  <div class="panel"><h2>Conexión con Central One</h2><p class="subtle">Prueba segura de lectura. No crea pedidos ni utiliza saldo.</p><button id="centralOneTestBtn" class="secondary-btn block-btn" type="button" onclick="testCentralOneConnection()">Probar conexión (ping)</button><p id="centralOneTestMsg" class="msg" role="status">La clave se lee desde los secretos de Supabase; nunca se muestra aquí.</p></div>
  <div class="panel"><h2>Catálogo mayorista de Central One</h2><p class="subtle">Consulta los productos y costes reales habilitados para tu cuenta. Esta acción solo lee datos; no crea pedidos ni descuenta saldo.</p><div class="field-row"><button id="centralOneCatalogBtn" class="secondary-btn block-btn" type="button" onclick="loadCentralOneCatalog()">Cargar catálogo</button><button id="centralOneBalanceBtn" class="secondary-btn block-btn" type="button" onclick="loadCentralOneBalance()">Consultar saldo</button></div><p id="centralOneCatalogMsg" class="msg" role="status">Todavía no se ha consultado el catálogo.</p><p id="centralOneAutoSyncMsg" class="msg" role="status">Sincronización automática cada 15 minutos: preparando primera consulta.</p><div id="centralOnePriceProposals" class="order-card"><h3>Precios sugeridos de Free Fire</h3><p class="track-note">Se calculan con el coste más reciente de Central One y tus reglas guardadas. El catálogo publicado se recalcula automáticamente cada 15 minutos con la tasa USDT/CUP y la relación de saldo móvil configuradas. Las propuestas manuales de esta tabla no se aplican por sí solas.</p><div id="centralOnePriceTable" style="overflow:auto"><p class="empty-note">Esperando el primer catálogo sincronizado.</p></div><p class="track-note">Cobertura de Free Fire: la tienda muestra actualmente 10 ofertas LATAM. La última sincronización registra 26 productos LATAM con soporte de validación; solo se publican los que cumplen las reglas de actividad, stock y validación. Los productos de Indonesia se mantienen fuera de la tienda mientras no aparezcan en la cobertura de validación. No hay región USA/EEUU habilitada. Las imágenes originales de monedas, pases y ofertas enviadas ya están integradas en los catálogos correspondientes.</p></div><div class="field"><label>Catálogo y precios más recientes recibidos del proveedor (datos originales del proveedor)</label><pre id="centralOneCatalogRaw" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:420px;overflow:auto;background:#f5f8fd;border:1px solid #e2eaf5;border-radius:12px;padding:12px;font-size:11px;color:#263957">Aún no hay datos guardados.</pre></div><p id="centralOneBalanceMsg" class="msg" role="status"></p></div>
- <div class="panel"><h2>Reglas de precios y cambio diario</h2><p class="subtle">Estas son las reglas activas del catálogo: cada 15 minutos Central One se consulta de nuevo y el sistema recalcula y publica automáticamente los precios de los paquetes compatibles, con esta tasa, coste de saldo móvil y margen. Si cambia el coste mayorista o estas reglas, el precio público se ajusta en la siguiente sincronización.</p><div class="field-row"><div class="field"><label for="pricingUsdtRate">Tu coste de 1 USDT (CUP)</label><input id="pricingUsdtRate" type="number" min="1" step="0.01" value="1230"></div><div class="field"><label for="pricingMarkup">Ganancia sobre coste (%)</label><input id="pricingMarkup" type="number" min="0" step="0.1" value="35"></div></div><div class="field-row"><div class="field"><label for="pricingMobileUnits">Unidades de saldo móvil</label><input id="pricingMobileUnits" type="number" min="1" step="1" value="360"></div><div class="field"><label for="pricingMobileCost">Precio de venta de 360 unidades de saldo móvil (CUP)</label><input id="pricingMobileCost" type="number" min="1" step="0.01" value="1200"></div></div><div class="field"><label for="pricingRounding">Redondear precio CUP hacia arriba a múltiplos de</label><input id="pricingRounding" type="number" min="1" step="1" value="10"></div><button id="savePricingBtn" class="primary-btn block-btn" type="button" onclick="savePricingSettings()">Guardar tasas y reglas</button><p id="pricingSettingsMsg" class="msg" role="status"></p><div id="pricingHistory"></div><div class="section"><h3>Calculadora de precio sugerido</h3><p class="subtle">Introduce el coste exacto del paquete que veas en Central One. La sugerencia no se publica automáticamente.</p><div class="field"><label for="pricingCostUsdt">Coste del paquete en USDT</label><input id="pricingCostUsdt" type="number" min="0" step="0.0001" placeholder="Ej. 1.25"></div><button class="secondary-btn block-btn" type="button" onclick="previewRetailPrice()">Calcular propuesta</button><div id="pricingPreview" class="notice" style="margin-top:12px">Aquí aparecerá el precio sugerido en CUP, saldo móvil y USDT.</div></div></div>
+ <div class="panel"><h2>Reglas de precios y cambio diario</h2><p class="subtle">Estas son las reglas activas del catálogo: cada 15 minutos Central One se consulta de nuevo y el sistema recalcula y publica automáticamente los precios de los paquetes compatibles, con esta tasa, coste de saldo móvil y margen. Si cambia el coste mayorista o estas reglas, el precio público se ajusta en la siguiente sincronización.</p><div class="field-row"><div class="field"><label for="pricingUsdtRate">Tu coste de 1 USDT (CUP)</label><input id="pricingUsdtRate" type="number" min="1" step="0.01" value="1250"></div><div class="field"><label for="pricingMarkup">Margen sobre coste en transferencia CUP y USDT (%)</label><input id="pricingMarkup" type="number" min="0" step="0.1" value="13"></div></div><div class="field-row"><div class="field"><label for="pricingMobileUnitsPerUsdt">Coste de adquisición: unidades de saldo por 1 USDT</label><input id="pricingMobileUnitsPerUsdt" type="number" min="1" step="1" value="320"></div><div class="field"><label for="pricingMobileMarkup">Margen sobre coste en saldo móvil (%)</label><input id="pricingMobileMarkup" type="number" min="0" step="0.1" value="8.75"></div></div><div class="field"><label for="pricingBooyahMarkup">Margen especial del Pase Booyah (%)</label><input id="pricingBooyahMarkup" type="number" min="0" step="0.1" value="7"></div><div class="field"><label for="pricingRounding">Redondear precio CUP hacia arriba a múltiplos de</label><input id="pricingRounding" type="number" min="1" step="1" value="10"></div><button id="savePricingBtn" class="primary-btn block-btn" type="button" onclick="savePricingSettings()">Guardar tasas y reglas</button><p id="pricingSettingsMsg" class="msg" role="status"></p><div id="pricingHistory"></div><div class="section"><h3>Calculadora de precio sugerido</h3><p class="subtle">Introduce el coste exacto del paquete que veas en Central One. La sugerencia no se publica automáticamente.</p><div class="field"><label for="pricingCostUsdt">Coste del paquete en USDT</label><input id="pricingCostUsdt" type="number" min="0" step="0.0001" placeholder="Ej. 1.25"></div><button class="secondary-btn block-btn" type="button" onclick="previewRetailPrice()">Calcular propuesta</button><div id="pricingPreview" class="notice" style="margin-top:12px">Aquí aparecerá el precio sugerido en CUP, saldo móvil y USDT.</div></div></div>
  <div class="panel"><h2>Administrar productos</h2><div class="field"><label>Juego o plataforma</label><input id="game" placeholder="Ej. Free Fire"></div><div class="field"><label>Nombre del paquete</label><input id="pname" placeholder="Ej. 110 diamantes"></div><div class="field"><label>Descripción</label><input id="description" placeholder="Opcional"></div><div class="field-row"><div class="field"><label>Cantidad</label><input id="amount" type="number" placeholder="110"></div></div><div class="field-row"><div class="field"><label>Transferencia CUP</label><input id="transfer" type="number" placeholder="0"></div><div class="field"><label>Saldo móvil</label><input id="mobile" type="number" placeholder="0"></div></div><div class="field"><label>Precio USDT</label><input id="usdt" type="number" step="0.01" placeholder="0"></div><button id="adminProductSubmit" class="primary-btn block-btn" type="button" onclick="addProduct()">Guardar producto</button><button id="cancelProductEdit" class="secondary-btn block-btn hidden" type="button" onclick="cancelProductEdit()">Cancelar edición</button><p id="adminmsg" class="msg" role="status"></p><div id="adminProducts"></div></div>
  <div class="panel"><h2>Instrucciones de pago</h2><p class="subtle">Configura los datos que verá el cliente según el método elegido. Deja desactivado un método que todavía no puedas recibir.</p><div class="field"><label for="payMethodName">Método</label><select id="payMethodName"><option>Transferencia CUP</option><option>Saldo móvil</option><option>USDT</option></select></div><div class="field"><label for="payInstructions">Instrucciones para el cliente</label><textarea id="payInstructions" rows="4" placeholder="Ej. Datos para transferir, número de teléfono o dirección de billetera. Nunca incluyas claves privadas."></textarea></div><button class="primary-btn block-btn" type="button" onclick="savePaymentMethod()">Guardar instrucciones</button><p id="paymentAdminMsg" class="msg" role="status"></p><div id="paymentAdminList"></div></div>
 <div class="panel wallet-admin-panel">
@@ -7870,28 +7870,30 @@ function renderCentralOnePriceProposals(payload){
     && region==="LATAM" && currency==="USD";
  }).sort((a,b)=>Number(a?.reseller_price||0)-Number(b?.reseller_price||0));
  if(!freeFire.length){container.innerHTML='<p class="empty-note">El catálogo guardado no contiene paquetes identificados como Free Fire. No se ha inventado ningún precio.</p>';return;}
- const rate=Number($("pricingUsdtRate")?.value||1230);
- const markup=Number($("pricingMarkup")?.value||35);
- const mobileUnits=Number($("pricingMobileUnits")?.value||360);
- const mobileCost=Number($("pricingMobileCost")?.value||1800);
+ const rate=Number($("pricingUsdtRate")?.value||1250);
+ const markup=Number($("pricingMarkup")?.value||13);
+ const mobileUnitsPerUsdt=Number($("pricingMobileUnitsPerUsdt")?.value||320);
+ const mobileMarkup=Number($("pricingMobileMarkup")?.value||8.75);
+ const booyahMarkup=Number($("pricingBooyahMarkup")?.value||7);
  const rounding=Number($("pricingRounding")?.value||10);
- if(rate<=0||markup<0||mobileUnits<=0||mobileCost<=0||rounding<=0){container.textContent="Revisa las reglas de precios para calcular propuestas.";return;}
+ if(rate<=0||markup<0||mobileUnitsPerUsdt<=0||mobileMarkup<0||booyahMarkup<0||rounding<=0){container.textContent="Revisa las reglas de precios para calcular propuestas.";return;}
  const rows=freeFire.map(item=>{
   const cost=Number(item?.reseller_price);
   if(!Number.isFinite(cost)||cost<=0)return "";
+  const isBooyah=String(item?.name||"").toLowerCase().includes("booyah");
   const costCup=cost*rate;
-  const saleCup=Math.ceil((costCup*(1+markup/100))/rounding)*rounding;
-  const mobile=Math.ceil(saleCup*mobileUnits/mobileCost);
+  const saleCup=isBooyah?Math.round(costCup*(1+booyahMarkup/100)):Math.ceil((costCup*(1+markup/100))/rounding)*rounding;
+  const mobile=Math.ceil(cost*mobileUnitsPerUsdt*(1+mobileMarkup/100));
   const saleUsdt=Math.ceil((saleCup/rate)*100)/100;
   const state=item?.status==="active"?(item?.in_stock===false?"Sin existencias":"Activo"):"No activo";
   const region=[item?.market,item?.region].filter(Boolean).map(clean).join(" / ")||"Sin indicar";
-  return '<tr><td style="padding:9px;border-bottom:1px solid var(--line)"><strong>'+clean(item?.name||item?.sku||"Paquete")+'</strong><br><small>'+clean(item?.sku||"")+' · '+region+' · '+state+'</small></td><td style="padding:9px;text-align:right;border-bottom:1px solid var(--line)">'+money(cost.toFixed(4))+' USD</td><td style="padding:9px;text-align:right;border-bottom:1px solid var(--line)"><strong>'+money(saleCup)+' CUP</strong><br><small>'+money(mobile)+' saldo móvil</small><br><small>'+saleUsdt.toFixed(2)+' USDT</small></td><td style="padding:9px;text-align:right;border-bottom:1px solid var(--line)"><button type="button" class="secondary-btn" onclick="useCentralOneCost('+cost.toFixed(4)+')">Calcular</button></td></tr>';
+  return '<tr><td style="padding:9px;border-bottom:1px solid var(--line)"><strong>'+clean(item?.name||item?.sku||"Paquete")+'</strong><br><small>'+clean(item?.sku||"")+' · '+region+' · '+state+'</small></td><td style="padding:9px;text-align:right;border-bottom:1px solid var(--line)">'+money(cost.toFixed(4))+' USD</td><td style="padding:9px;text-align:right;border-bottom:1px solid var(--line)"><strong>'+money(saleCup)+' CUP</strong><br><small>'+money(mobile)+' saldo móvil</small><br><small>'+saleUsdt.toFixed(2)+' USDT</small></td><td style="padding:9px;text-align:right;border-bottom:1px solid var(--line)"><button type="button" class="secondary-btn" onclick="useCentralOneCost('+cost.toFixed(4)+','+(isBooyah?'true':'false')+')">Calcular</button></td></tr>';
  }).filter(Boolean).join("");
- container.innerHTML=rows?'<table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr><th style="text-align:left;padding:8px">Paquete / región</th><th style="text-align:right;padding:8px">Coste</th><th style="text-align:right;padding:8px">Sugerencia</th><th></th></tr></thead><tbody>'+rows+'</tbody></table><p class="track-note">Cálculo estimado: USD × tu cambio USDT/CUP, más el margen y redondeo guardados. El equivalente en saldo usa tu relación de unidades/coste móvil.</p>':'<p class="empty-note">No hay precios válidos para mostrar.</p>';
+ container.innerHTML=rows?'<table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr><th style="text-align:left;padding:8px">Paquete / región</th><th style="text-align:right;padding:8px">Coste</th><th style="text-align:right;padding:8px">Sugerencia</th><th></th></tr></thead><tbody>'+rows+'</tbody></table><p class="track-note">Cálculo estimado: transferencia/USDT usa su margen y redondeo; saldo móvil usa las unidades directas pagadas por cada USDT más su margen; Booyah LATAM usa su margen promocional independiente.</p>':'<p class="empty-note">No hay precios válidos para mostrar.</p>';
 }
-function useCentralOneCost(cost){
+function useCentralOneCost(cost,isBooyah=false){
  $("pricingCostUsdt").value=Number(cost).toFixed(4);
- previewRetailPrice();
+ previewRetailPrice(isBooyah);
  $("pricingPreview").scrollIntoView({behavior:"smooth",block:"center"});
 }
 async function buildCentralOnePriceSignature(payload){
@@ -7965,61 +7967,74 @@ async function loadCentralOneBalance(){
 }
 async function loadPricingSettings(){
  if(currentProfile?.role!=="admin"||!db)return;
- const result=await db.from("pricing_settings").select("usdt_cup_rate,mobile_credit_units,mobile_cost_cup,markup_percent,rounding_cup,updated_at").eq("id",1).maybeSingle();
+ const result=await db.from("pricing_settings").select("usdt_cup_rate,markup_percent,rounding_cup,mobile_units_per_usdt,mobile_markup_percent,booyah_markup_percent,updated_at").eq("id",1).maybeSingle();
  if(result.error){$("pricingSettingsMsg").textContent="No se pudieron leer las reglas: "+result.error.message;return;}
  const p=result.data;
  if(p){
   $("pricingUsdtRate").value=p.usdt_cup_rate;
-  $("pricingMobileUnits").value=p.mobile_credit_units;
-  $("pricingMobileCost").value=p.mobile_cost_cup;
+  $("pricingMobileUnitsPerUsdt").value=p.mobile_units_per_usdt;
+  $("pricingMobileMarkup").value=p.mobile_markup_percent;
+  $("pricingBooyahMarkup").value=p.booyah_markup_percent;
   $("pricingMarkup").value=p.markup_percent;
   $("pricingRounding").value=p.rounding_cup;
  }
- const history=await db.from("pricing_rate_history").select("usdt_cup_rate,mobile_credit_units,mobile_cost_cup,markup_percent,rounding_cup,changed_at,note").order("changed_at",{ascending:false}).limit(8);
+ const history=await db.from("pricing_rate_history").select("usdt_cup_rate,markup_percent,rounding_cup,mobile_units_per_usdt,mobile_markup_percent,booyah_markup_percent,changed_at,note").order("changed_at",{ascending:false}).limit(8);
  if(history.error){$("pricingHistory").textContent="No se pudo cargar el historial: "+history.error.message;return;}
- $("pricingHistory").innerHTML='<h3>Historial de tasas y reglas</h3>'+(history.data||[]).map(h=>'<article class="order-card"><strong>'+new Date(h.changed_at).toLocaleString("es-ES")+'</strong><p class="order-detail">1 USDT = '+money(h.usdt_cup_rate)+' CUP · '+money(h.mobile_credit_units)+' saldo = '+money(h.mobile_cost_cup)+' CUP · Ganancia sobre coste: '+money(h.markup_percent)+'% · Redondeo: '+money(h.rounding_cup)+' CUP<br>'+clean(h.note||"Cambio guardado")+'</p></article>').join("")||'<p class="empty-note">Todavía no hay cambios registrados.</p>';
+ $("pricingHistory").innerHTML='<h3>Historial de tasas y reglas</h3>'+(history.data||[]).map(h=>'<article class="order-card"><strong>'+new Date(h.changed_at).toLocaleString("es-ES")+'</strong><p class="order-detail">1 USDT = '+money(h.usdt_cup_rate)+' CUP · Margen transferencia/USDT: '+money(h.markup_percent)+'% · Coste móvil: '+(h.mobile_units_per_usdt===null?"—":money(h.mobile_units_per_usdt))+' unidades/USDT · Margen móvil: '+(h.mobile_markup_percent===null?"—":money(h.mobile_markup_percent))+'% · Margen Booyah: '+(h.booyah_markup_percent===null?"—":money(h.booyah_markup_percent))+'% · Redondeo: '+money(h.rounding_cup)+' CUP<br>'+clean(h.note||"Cambio guardado")+'</p></article>').join("")||'<p class="empty-note">Todavía no hay cambios registrados.</p>';
 }
 async function savePricingSettings(){
  if(currentProfile?.role!=="admin")return;
  const values={
   usdt_cup_rate:Number($("pricingUsdtRate").value),
-  mobile_credit_units:Number($("pricingMobileUnits").value),
-  mobile_cost_cup:Number($("pricingMobileCost").value),
   markup_percent:Number($("pricingMarkup").value),
   rounding_cup:Number($("pricingRounding").value),
+  mobile_units_per_usdt:Number($("pricingMobileUnitsPerUsdt").value),
+  mobile_markup_percent:Number($("pricingMobileMarkup").value),
+  booyah_markup_percent:Number($("pricingBooyahMarkup").value),
   updated_at:new Date().toISOString(),
   updated_by:currentUser.id
  };
  if(!Number.isFinite(values.usdt_cup_rate)||values.usdt_cup_rate<=0||
-    !Number.isInteger(values.mobile_credit_units)||values.mobile_credit_units<=0||
-    !Number.isFinite(values.mobile_cost_cup)||values.mobile_cost_cup<=0||
     !Number.isFinite(values.markup_percent)||values.markup_percent<0||
-    !Number.isInteger(values.rounding_cup)||values.rounding_cup<=0){
-  $("pricingSettingsMsg").textContent="Revisa los datos: las tasas y unidades deben ser positivas y la ganancia no puede ser negativa.";return;
+    !Number.isInteger(values.rounding_cup)||values.rounding_cup<=0||
+    !Number.isInteger(values.mobile_units_per_usdt)||values.mobile_units_per_usdt<=0||
+    !Number.isFinite(values.mobile_markup_percent)||values.mobile_markup_percent<0||
+    !Number.isFinite(values.booyah_markup_percent)||values.booyah_markup_percent<0){
+  $("pricingSettingsMsg").textContent="Revisa las tasas: el coste de saldo debe ser un número entero positivo y los márgenes no pueden ser negativos.";return;
  }
  const button=$("savePricingBtn");button.disabled=true;button.textContent="Guardando…";
- const result=await db.from("pricing_settings").update(values).eq("id",1);
- if(result.error){$("pricingSettingsMsg").textContent="No se pudieron guardar las reglas: "+result.error.message;}
- else{$("pricingSettingsMsg").textContent="Reglas guardadas. La tasa USDT se comparte con la wallet y los precios se recalculan con estas reglas en la próxima sincronización automática (cada 15 minutos).";await loadPricingSettings();}
- button.disabled=false;button.textContent="Guardar tasas y reglas";
+ try{
+  const result=await db.from("pricing_settings").update(values).eq("id",1);
+  if(result.error)throw new Error(result.error.message);
+  $("pricingSettingsMsg").textContent="Reglas guardadas. La transferencia/USDT conserva su margen independiente y el saldo móvil usa el coste directo de adquisición. Los precios se recalculan en la próxima sincronización automática (cada 15 minutos).";
+  await loadPricingSettings();
+ }catch(error){
+  $("pricingSettingsMsg").textContent="No se pudieron guardar las reglas: "+(error.message||"error desconocido");
+ }finally{
+  button.disabled=false;button.textContent="Guardar tasas y reglas";
+ }
 }
-function previewRetailPrice(){
+function previewRetailPrice(isBooyah=false){
  const cost=Number($("pricingCostUsdt").value);
  const rate=Number($("pricingUsdtRate").value);
  const markup=Number($("pricingMarkup").value);
- const mobileUnits=Number($("pricingMobileUnits").value);
- const mobileCost=Number($("pricingMobileCost").value);
+ const mobileUnitsPerUsdt=Number($("pricingMobileUnitsPerUsdt").value);
+ const mobileMarkup=Number($("pricingMobileMarkup").value);
+ const booyahMarkup=Number($("pricingBooyahMarkup").value);
  const rounding=Number($("pricingRounding").value);
- if(!Number.isFinite(cost)||cost<=0||rate<=0||mobileUnits<=0||mobileCost<=0||rounding<=0||markup<0){
+ if(!Number.isFinite(cost)||cost<=0||rate<=0||mobileUnitsPerUsdt<=0||rounding<=0||markup<0||mobileMarkup<0||booyahMarkup<0){
   $("pricingPreview").textContent="Introduce un coste USDT válido y comprueba las tasas guardadas.";return;
  }
  const costCup=cost*rate;
- const unrounded=costCup*(1+markup/100);
- const saleCup=Math.ceil(unrounded/rounding)*rounding;
- const mobileAmount=Math.ceil(saleCup*mobileUnits/mobileCost);
+ const selectedCupMarkup=isBooyah?booyahMarkup:markup;
+ const unrounded=costCup*(1+selectedCupMarkup/100);
+ const saleCup=isBooyah?Math.round(unrounded):Math.ceil(unrounded/rounding)*rounding;
+ const mobileCost=cost*mobileUnitsPerUsdt;
+ const mobileAmount=Math.ceil(mobileCost*(1+mobileMarkup/100));
  const retailUsdt=Math.ceil((saleCup/rate)*100)/100;
- const profit=saleCup-costCup;
- $("pricingPreview").innerHTML="<strong>Precio sugerido (todavía no publicado)</strong><br>Coste proveedor: "+money(cost)+" USDT = "+money(costCup.toFixed(2))+" CUP<br>Precio transferencia: <strong>"+money(saleCup)+" CUP</strong><br>Precio en saldo móvil: <strong>"+money(mobileAmount)+" unidades</strong><br>Equivalente USDT: "+retailUsdt.toFixed(2)+" USDT<br>Ganancia bruta estimada: "+money(profit.toFixed(2))+" CUP, antes de otros gastos.";
+ const profitCup=saleCup-costCup;
+ const mobileProfit=mobileAmount-mobileCost;
+ $("pricingPreview").innerHTML="<strong>Precio sugerido (todavía no publicado)</strong><br>Coste proveedor: "+money(cost)+" USDT = "+money(costCup.toFixed(2))+" CUP<br>Precio transferencia: <strong>"+money(saleCup)+" CUP</strong> · margen "+money(selectedCupMarkup)+"%"+(isBooyah?" · Pase Booyah promocional":"") +"<br>Coste móvil directo: "+money(mobileCost.toFixed(2))+" unidades · Precio en saldo móvil: <strong>"+money(mobileAmount)+" unidades</strong> · margen "+money(mobileMarkup)+"%<br>Equivalente USDT: "+retailUsdt.toFixed(2)+" USDT<br>Ganancia bruta estimada: "+money(profitCup.toFixed(2))+" CUP por transferencia, o "+money(mobileProfit.toFixed(2))+" unidades de saldo móvil, antes de otros gastos.";
 }
 
 async function testCentralOneConnection(){
