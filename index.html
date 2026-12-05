@@ -6524,7 +6524,7 @@ function previewWalletDeposit(){
    :firstStatus==="pending"
     ?"Tu primera solicitud está pendiente de revisión. Si se aprueba y corresponde, el bono del 3 % se acreditará una sola vez."
     :"Si esta es tu primera recarga aprobada, recibirás además un 3 % de bonificación sin límite de importe.";
- box.innerHTML='<small>Coronas base estimadas '+(valid?"si se aprueba tu pago":"si cumples el mínimo")+'</small><strong>'+moneyUSD(Math.max(0,credited))+' Coronas</strong><small>Importe: '+money(amount)+' '+unit+'. Mínimo: '+money(minimum)+' '+unit+'. 1 Corona = 1 USD. '+bonusCopy+' El saldo solo se acredita después de la revisión y aprobación del administrador.</small>';
+ box.innerHTML='<small>Coronas base estimadas '+(valid?"si se aprueba tu pago":"si cumples el mínimo")+'</small><strong>'+moneyUSD(Math.max(0,credited))+' Coronas</strong><small>Importe: '+money(amount)+' '+unit+'. Mínimo: '+money(minimum)+' '+unit+'. 1 Corona = 1 USDT. '+bonusCopy+' El saldo solo se acredita después de la revisión y aprobación del administrador.</small>';
  updateWalletDepositInstructions();
 }
 function updateWalletDepositMethod(resetFields=false){

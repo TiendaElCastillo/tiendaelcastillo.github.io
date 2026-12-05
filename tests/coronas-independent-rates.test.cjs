@@ -24,6 +24,7 @@ test("Coronas usa tasas propias y no altera las tasas mayoristas de los juegos",
   assert.match(indexHtml, /walletSettings=\{cup_per_corona:1170,mobile_units_per_corona:310,/);
   assert.match(indexHtml, /walletSettings\.cup_per_corona/);
   assert.match(indexHtml, /walletSettings\.mobile_units_per_corona/);
+  assert.match(indexHtml, /1 Corona = 1 USDT\./);
   assert.doesNotMatch(indexHtml.slice(
     indexHtml.indexOf("async function saveWalletSettings(){"),
     indexHtml.indexOf("async function loadWalletData(){")
