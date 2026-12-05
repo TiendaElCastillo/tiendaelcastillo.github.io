@@ -7887,13 +7887,13 @@ function renderCentralOnePriceProposals(payload){
   const saleUsdt=Math.ceil((saleCup/rate)*100)/100;
   const state=item?.status==="active"?(item?.in_stock===false?"Sin existencias":"Activo"):"No activo";
   const region=[item?.market,item?.region].filter(Boolean).map(clean).join(" / ")||"Sin indicar";
-  return '<tr><td style="padding:9px;border-bottom:1px solid var(--line)"><strong>'+clean(item?.name||item?.sku||"Paquete")+'</strong><br><small>'+clean(item?.sku||"")+' · '+region+' · '+state+'</small></td><td style="padding:9px;text-align:right;border-bottom:1px solid var(--line)">'+money(cost.toFixed(4))+' USD</td><td style="padding:9px;text-align:right;border-bottom:1px solid var(--line)"><strong>'+money(saleCup)+' CUP</strong><br><small>'+money(mobile)+' saldo móvil</small><br><small>'+saleUsdt.toFixed(2)+' USDT</small></td><td style="padding:9px;text-align:right;border-bottom:1px solid var(--line)"><button type="button" class="secondary-btn" onclick="useCentralOneCost('+cost.toFixed(4)+')">Calcular</button></td></tr>';
+  return '<tr><td style="padding:9px;border-bottom:1px solid var(--line)"><strong>'+clean(item?.name||item?.sku||"Paquete")+'</strong><br><small>'+clean(item?.sku||"")+' · '+region+' · '+state+'</small></td><td style="padding:9px;text-align:right;border-bottom:1px solid var(--line)">'+money(cost.toFixed(4))+' USD</td><td style="padding:9px;text-align:right;border-bottom:1px solid var(--line)"><strong>'+money(saleCup)+' CUP</strong><br><small>'+money(mobile)+' saldo móvil</small><br><small>'+saleUsdt.toFixed(2)+' USDT</small></td><td style="padding:9px;text-align:right;border-bottom:1px solid var(--line)"><button type="button" class="secondary-btn" onclick="useCentralOneCost('+cost.toFixed(4)+','+(isBooyah?'true':'false')+')">Calcular</button></td></tr>';
  }).filter(Boolean).join("");
  container.innerHTML=rows?'<table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr><th style="text-align:left;padding:8px">Paquete / región</th><th style="text-align:right;padding:8px">Coste</th><th style="text-align:right;padding:8px">Sugerencia</th><th></th></tr></thead><tbody>'+rows+'</tbody></table><p class="track-note">Cálculo estimado: transferencia/USDT usa su margen y redondeo; saldo móvil usa las unidades directas pagadas por cada USDT más su margen; Booyah LATAM usa su margen promocional independiente.</p>':'<p class="empty-note">No hay precios válidos para mostrar.</p>';
 }
-function useCentralOneCost(cost){
+function useCentralOneCost(cost,isBooyah=false){
  $("pricingCostUsdt").value=Number(cost).toFixed(4);
- previewRetailPrice();
+ previewRetailPrice(isBooyah);
  $("pricingPreview").scrollIntoView({behavior:"smooth",block:"center"});
 }
 async function buildCentralOnePriceSignature(payload){
@@ -8014,25 +8014,27 @@ async function savePricingSettings(){
   button.disabled=false;button.textContent="Guardar tasas y reglas";
  }
 }
-function previewRetailPrice(){
+function previewRetailPrice(isBooyah=false){
  const cost=Number($("pricingCostUsdt").value);
  const rate=Number($("pricingUsdtRate").value);
  const markup=Number($("pricingMarkup").value);
  const mobileUnitsPerUsdt=Number($("pricingMobileUnitsPerUsdt").value);
  const mobileMarkup=Number($("pricingMobileMarkup").value);
+ const booyahMarkup=Number($("pricingBooyahMarkup").value);
  const rounding=Number($("pricingRounding").value);
- if(!Number.isFinite(cost)||cost<=0||rate<=0||mobileUnitsPerUsdt<=0||rounding<=0||markup<0||mobileMarkup<0){
+ if(!Number.isFinite(cost)||cost<=0||rate<=0||mobileUnitsPerUsdt<=0||rounding<=0||markup<0||mobileMarkup<0||booyahMarkup<0){
   $("pricingPreview").textContent="Introduce un coste USDT válido y comprueba las tasas guardadas.";return;
  }
  const costCup=cost*rate;
- const unrounded=costCup*(1+markup/100);
- const saleCup=Math.ceil(unrounded/rounding)*rounding;
- const mobileCost=Math.ceil(cost*mobileUnitsPerUsdt);
+ const selectedCupMarkup=isBooyah?booyahMarkup:markup;
+ const unrounded=costCup*(1+selectedCupMarkup/100);
+ const saleCup=isBooyah?Math.round(unrounded):Math.ceil(unrounded/rounding)*rounding;
+ const mobileCost=cost*mobileUnitsPerUsdt;
  const mobileAmount=Math.ceil(mobileCost*(1+mobileMarkup/100));
  const retailUsdt=Math.ceil((saleCup/rate)*100)/100;
  const profitCup=saleCup-costCup;
  const mobileProfit=mobileAmount-mobileCost;
- $("pricingPreview").innerHTML="<strong>Precio sugerido (todavía no publicado)</strong><br>Coste proveedor: "+money(cost)+" USDT = "+money(costCup.toFixed(2))+" CUP<br>Precio transferencia: <strong>"+money(saleCup)+" CUP</strong> · margen "+money(markup)+"%<br>Coste móvil directo: "+money(mobileCost)+" unidades · Precio en saldo móvil: <strong>"+money(mobileAmount)+" unidades</strong> · margen "+money(mobileMarkup)+"%<br>Equivalente USDT: "+retailUsdt.toFixed(2)+" USDT<br>Ganancia bruta estimada: "+money(profitCup.toFixed(2))+" CUP por transferencia, o "+money(mobileProfit)+" unidades de saldo móvil, antes de otros gastos.";
+ $("pricingPreview").innerHTML="<strong>Precio sugerido (todavía no publicado)</strong><br>Coste proveedor: "+money(cost)+" USDT = "+money(costCup.toFixed(2))+" CUP<br>Precio transferencia: <strong>"+money(saleCup)+" CUP</strong> · margen "+money(selectedCupMarkup)+"%"+(isBooyah?" · Pase Booyah promocional":"") +"<br>Coste móvil directo: "+money(mobileCost.toFixed(2))+" unidades · Precio en saldo móvil: <strong>"+money(mobileAmount)+" unidades</strong> · margen "+money(mobileMarkup)+"%<br>Equivalente USDT: "+retailUsdt.toFixed(2)+" USDT<br>Ganancia bruta estimada: "+money(profitCup.toFixed(2))+" CUP por transferencia, o "+money(mobileProfit.toFixed(2))+" unidades de saldo móvil, antes de otros gastos.";
 }
 
 async function testCentralOneConnection(){
