@@ -2533,7 +2533,7 @@ body{min-width:0}
     <div id="walletDepositStep1" class="wallet-deposit-stage">
      <div class="checkout-stage-title"><strong id="walletDepositStep1Title">1. ¿Cuánto vas a transferir?</strong><small id="walletDepositStep1Help">Indica el importe exacto que enviarás. La unidad y el mínimo cambian según el método seleccionado.</small></div>
      <div class="field"><label for="walletDepositMethod">Método para recargar Coronas</label><select id="walletDepositMethod" onchange="updateWalletDepositMethod(true)"><option value="">Comprobando métodos disponibles…</option></select><small id="walletDepositMethodHint" class="wallet-field-hint">El saldo no se acredita automáticamente: la tienda revisará y aprobará cada recarga.</small></div>
-     <div class="field"><label id="walletDepositAmountLabel" for="walletDepositAmount">Cantidad que vas a transferir (CUP)</label><input id="walletDepositAmount" type="number" inputmode="decimal" min="1" step="1" placeholder="Ej. 2000" oninput="previewWalletDeposit()"><small id="walletDepositAmountHint" class="wallet-field-hint">Mínimo inicial: 1170 CUP, equivalente a 1 Corona.</small></div>
+     <div class="field"><label id="walletDepositAmountLabel" for="walletDepositAmount">Cantidad que vas a transferir (CUP)</label><input id="walletDepositAmount" type="number" inputmode="decimal" min="1" step="1" placeholder="Ej. 2000" oninput="previewWalletDeposit()"><small id="walletDepositAmountHint" class="wallet-field-hint">Mínimo inicial: 1200 CUP, equivalente a 1 Corona.</small></div>
      <div id="walletDepositPreview" class="wallet-preview"><small>Coronas base estimadas antes del posible bono</small><strong>0,00 Coronas</strong><small>Si esta es tu primera recarga aprobada, recibirás un 3 % adicional sin límite de importe. Las Coronas solo se acreditan después de la revisión y aprobación del administrador.</small></div>
      <div class="checkout-stage-actions"><span></span><button class="primary-btn" type="button" onclick="goWalletDepositStep(2)">Continuar →</button></div>
     </div>
@@ -2619,9 +2619,9 @@ body{min-width:0}
  <section class="wallet-panel wallet-admin-settings" data-wallet-admin-section="settings">
   <h3>Configuración de las Coronas</h3>
   <p>Coronas tiene tasas independientes del catálogo mayorista. 1 Corona = 1 USDT. El mínimo de cada recarga es 1 Corona; los cambios solo afectan a solicitudes nuevas y no modifican recargas anteriores.</p>
-  <div class="field"><label for="walletCupRate">CUP por cada 1 Corona</label><input id="walletCupRate" type="number" min="1" step="1" value="1170"></div>
+  <div class="field"><label for="walletCupRate">CUP por cada 1 Corona</label><input id="walletCupRate" type="number" min="1" step="1" value="1200"></div>
   <p class="wallet-field-hint">USDT se recibe por BNB Smart Chain (BEP20) en la dirección común ya configurada en los métodos de pago de la tienda.</p>
-  <div class="field"><label for="walletMobileUnitsPerCorona">Unidades de saldo móvil por cada 1 Corona</label><input id="walletMobileUnitsPerCorona" type="number" min="1" step="1" value="310"></div>
+  <div class="field"><label for="walletMobileUnitsPerCorona">Unidades de saldo móvil por cada 1 Corona</label><input id="walletMobileUnitsPerCorona" type="number" min="1" step="1" value="320"></div>
   <p class="wallet-field-hint">Las tasas de Coronas no cambian el coste de USDT ni los precios automáticos de los juegos.</p>
   <button class="primary-btn" type="button" onclick="saveWalletSettings()">Guardar configuración</button>
   <p id="walletSettingsMsg" class="msg" role="status"></p>
@@ -3264,7 +3264,7 @@ const STORE_SUPABASE_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhY
 function storeFunctionUrl(name){
  return STORE_SUPABASE_URL+"/functions/v1/"+name;
 }
-let db=null, currentUser=null, currentProfile=null, products=[], paymentMethods=[], paymentLoadError=null, editingProductId=null, pendingCheckoutAfterLogin=false, pendingCheckoutProductId="", pendingCheckoutPaymentMethod="", checkoutPaymentMethodPrevious="", checkoutLockedPaymentMethod="", walletBalanceUSD=0, walletRequestMemory={}, walletDepositMethodPrevious="Transferencia CUP", walletSettings={cup_per_corona:1170,mobile_units_per_corona:310,usdt_network:"BNB Smart Chain (BEP20)",usdt_address:""}, validatedPlayerCheckout=null, adminOrderPoll=null, adminOrderChannel=null, customerOrderChannel=null, customerOrderPoll=null, playerValidationRequest=0, playerValidationInFlightKey="", playerValidationDebounceTimer=null, activeFreeFireCategory="diamonds", activeMobileLegendsCategory="diamonds", notificationPoll=null;
+let db=null, currentUser=null, currentProfile=null, products=[], paymentMethods=[], paymentLoadError=null, editingProductId=null, pendingCheckoutAfterLogin=false, pendingCheckoutProductId="", pendingCheckoutPaymentMethod="", checkoutPaymentMethodPrevious="", checkoutLockedPaymentMethod="", walletBalanceUSD=0, walletRequestMemory={}, walletDepositMethodPrevious="Transferencia CUP", walletSettings={cup_per_corona:1200,mobile_units_per_corona:320,usdt_network:"BNB Smart Chain (BEP20)",usdt_address:""}, validatedPlayerCheckout=null, adminOrderPoll=null, adminOrderChannel=null, customerOrderChannel=null, customerOrderPoll=null, playerValidationRequest=0, playerValidationInFlightKey="", playerValidationDebounceTimer=null, activeFreeFireCategory="diamonds", activeMobileLegendsCategory="diamonds", notificationPoll=null;
 
 const $=id=>document.getElementById(id);
 const clean=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
