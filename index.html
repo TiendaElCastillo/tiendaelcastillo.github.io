@@ -2533,7 +2533,7 @@ body{min-width:0}
     <div id="walletDepositStep1" class="wallet-deposit-stage">
      <div class="checkout-stage-title"><strong id="walletDepositStep1Title">1. ¿Cuánto vas a transferir?</strong><small id="walletDepositStep1Help">Indica el importe exacto que enviarás. La unidad y el mínimo cambian según el método seleccionado.</small></div>
      <div class="field"><label for="walletDepositMethod">Método para recargar Coronas</label><select id="walletDepositMethod" onchange="updateWalletDepositMethod(true)"><option value="">Comprobando métodos disponibles…</option></select><small id="walletDepositMethodHint" class="wallet-field-hint">El saldo no se acredita automáticamente: la tienda revisará y aprobará cada recarga.</small></div>
-     <div class="field"><label id="walletDepositAmountLabel" for="walletDepositAmount">Cantidad que vas a transferir (CUP)</label><input id="walletDepositAmount" type="number" inputmode="decimal" min="1" step="1" placeholder="Ej. 2000" oninput="previewWalletDeposit()"><small id="walletDepositAmountHint" class="wallet-field-hint">Mínimo inicial: 1230 CUP, equivalente a 1 Corona.</small></div>
+     <div class="field"><label id="walletDepositAmountLabel" for="walletDepositAmount">Cantidad que vas a transferir (CUP)</label><input id="walletDepositAmount" type="number" inputmode="decimal" min="1" step="1" placeholder="Ej. 2000" oninput="previewWalletDeposit()"><small id="walletDepositAmountHint" class="wallet-field-hint">Mínimo inicial: 1170 CUP, equivalente a 1 Corona.</small></div>
      <div id="walletDepositPreview" class="wallet-preview"><small>Coronas base estimadas antes del posible bono</small><strong>0,00 Coronas</strong><small>Si esta es tu primera recarga aprobada, recibirás un 3 % adicional sin límite de importe. Las Coronas solo se acreditan después de la revisión y aprobación del administrador.</small></div>
      <div class="checkout-stage-actions"><span></span><button class="primary-btn" type="button" onclick="goWalletDepositStep(2)">Continuar →</button></div>
     </div>
@@ -2618,11 +2618,11 @@ body{min-width:0}
  </nav>
  <section class="wallet-panel wallet-admin-settings" data-wallet-admin-section="settings">
   <h3>Configuración de las Coronas</h3>
-  <p>Esta tasa convierte las transferencias CUP a Coronas. 1 Corona = 1 USD. Los cambios se aplican solo a las nuevas solicitudes; cada recarga anterior conserva su tasa.</p>
-  <div class="field"><label for="walletCupRate">CUP por cada 1 Corona</label><input id="walletCupRate" type="number" min="1" step="0.01" value="1230"></div>
-  <p class="wallet-field-hint">USDT utiliza la dirección BEP20 común que ya está configurada en los métodos de pago de la tienda.</p>
-  <div class="field-row"><div class="field"><label for="walletMobileCreditUnits">Unidades de saldo móvil de referencia</label><input id="walletMobileCreditUnits" type="number" min="1" step="1" value="360"></div><div class="field"><label for="walletMobileCostCup">Valor CUP de esas unidades</label><input id="walletMobileCostCup" type="number" min="1" step="0.01" value="1200"></div></div>
-  <p class="wallet-field-hint">Para saldo móvil, la conversión por Corona se calcula con las unidades de referencia, su valor en CUP y la tasa CUP/Corona. La red USDT está fijada en BNB Smart Chain (BEP20).</p>
+  <p>Coronas tiene tasas independientes del catálogo mayorista. 1 Corona = 1 USDT. El mínimo de cada recarga es 1 Corona; los cambios solo afectan a solicitudes nuevas y no modifican recargas anteriores.</p>
+  <div class="field"><label for="walletCupRate">CUP por cada 1 Corona</label><input id="walletCupRate" type="number" min="1" step="1" value="1170"></div>
+  <p class="wallet-field-hint">USDT se recibe por BNB Smart Chain (BEP20) en la dirección común ya configurada en los métodos de pago de la tienda.</p>
+  <div class="field"><label for="walletMobileUnitsPerCorona">Unidades de saldo móvil por cada 1 Corona</label><input id="walletMobileUnitsPerCorona" type="number" min="1" step="1" value="310"></div>
+  <p class="wallet-field-hint">Las tasas de Coronas no cambian el coste de USDT ni los precios automáticos de los juegos.</p>
   <button class="primary-btn" type="button" onclick="saveWalletSettings()">Guardar configuración</button>
   <p id="walletSettingsMsg" class="msg" role="status"></p>
   <p class="wallet-field-hint">El sistema redondea hacia abajo a dos decimales. La recarga mínima es de 1 Corona equivalente.</p>
@@ -3264,7 +3264,7 @@ const STORE_SUPABASE_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhY
 function storeFunctionUrl(name){
  return STORE_SUPABASE_URL+"/functions/v1/"+name;
 }
-let db=null, currentUser=null, currentProfile=null, products=[], paymentMethods=[], paymentLoadError=null, editingProductId=null, pendingCheckoutAfterLogin=false, pendingCheckoutProductId="", pendingCheckoutPaymentMethod="", checkoutPaymentMethodPrevious="", checkoutLockedPaymentMethod="", walletBalanceUSD=0, walletRequestMemory={}, walletDepositMethodPrevious="Transferencia CUP", walletSettings={cup_per_usd:1230,usdt_network:"BNB Smart Chain (BEP20)",usdt_address:"",mobile_credit_units:360,mobile_cost_cup:1200}, validatedPlayerCheckout=null, adminOrderPoll=null, adminOrderChannel=null, customerOrderChannel=null, customerOrderPoll=null, playerValidationRequest=0, playerValidationInFlightKey="", playerValidationDebounceTimer=null, activeFreeFireCategory="diamonds", activeMobileLegendsCategory="diamonds", notificationPoll=null;
+let db=null, currentUser=null, currentProfile=null, products=[], paymentMethods=[], paymentLoadError=null, editingProductId=null, pendingCheckoutAfterLogin=false, pendingCheckoutProductId="", pendingCheckoutPaymentMethod="", checkoutPaymentMethodPrevious="", checkoutLockedPaymentMethod="", walletBalanceUSD=0, walletRequestMemory={}, walletDepositMethodPrevious="Transferencia CUP", walletSettings={cup_per_corona:1170,mobile_units_per_corona:310,usdt_network:"BNB Smart Chain (BEP20)",usdt_address:""}, validatedPlayerCheckout=null, adminOrderPoll=null, adminOrderChannel=null, customerOrderChannel=null, customerOrderPoll=null, playerValidationRequest=0, playerValidationInFlightKey="", playerValidationDebounceTimer=null, activeFreeFireCategory="diamonds", activeMobileLegendsCategory="diamonds", notificationPoll=null;
 
 const $=id=>document.getElementById(id);
 const clean=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -6402,17 +6402,20 @@ async function loadWalletSettings(){
  const result=await db.rpc("get_wallet_deposit_settings");
  if(result.error)throw new Error("No se pudo cargar la configuración segura de recargas: "+result.error.message);
  if(!result.data||typeof result.data!=="object")throw new Error("No encontramos la configuración de Coronas en Supabase.");
+ const legacyRate=Number(result.data.cup_per_usd||0);
+ const cupPerCorona=Number(result.data.cup_per_corona??legacyRate);
+ const legacyUnits=Number(result.data.mobile_credit_units||0);
+ const legacyCost=Number(result.data.mobile_cost_cup||0);
+ const legacyMobileUnits=legacyUnits>0&&legacyCost>0?legacyUnits*legacyRate/legacyCost:0;
  walletSettings={
-  cup_per_usd:Number(result.data.cup_per_usd||0),
+  cup_per_corona:cupPerCorona,
+  mobile_units_per_corona:Number(result.data.mobile_units_per_corona??legacyMobileUnits),
   usdt_network:String(result.data.usdt_network||""),
-  usdt_address:String(result.data.usdt_address||""),
-  mobile_credit_units:Number(result.data.mobile_credit_units||360),
-  mobile_cost_cup:Number(result.data.mobile_cost_cup||1200)
+  usdt_address:String(result.data.usdt_address||"")
  };
  if(currentProfile?.role==="admin"){
-  if($("walletCupRate"))$("walletCupRate").value=walletSettings.cup_per_usd;
-  if($("walletMobileCreditUnits"))$("walletMobileCreditUnits").value=walletSettings.mobile_credit_units;
-  if($("walletMobileCostCup"))$("walletMobileCostCup").value=walletSettings.mobile_cost_cup;
+  if($("walletCupRate"))$("walletCupRate").value=walletSettings.cup_per_corona;
+  if($("walletMobileUnitsPerCorona"))$("walletMobileUnitsPerCorona").value=walletSettings.mobile_units_per_corona;
  }
  updateWalletDepositMethod();
  updatePaymentInstructions();
@@ -6426,31 +6429,24 @@ async function loadWalletSettings(){
 async function saveWalletSettings(){
  if(currentProfile?.role!=="admin"||!currentUser)return;
  const rate=Number($("walletCupRate")?.value);
- const mobileUnits=Number($("walletMobileCreditUnits")?.value);
- const mobileCost=Number($("walletMobileCostCup")?.value);
- if(!Number.isFinite(rate)||rate<=0||!Number.isInteger(mobileUnits)||mobileUnits<=0||!Number.isFinite(mobileCost)||mobileCost<=0){
-  $("walletSettingsMsg").textContent="Revisa la tasa CUP, las unidades de saldo móvil y su valor de referencia.";
+ const mobileUnits=Number($("walletMobileUnitsPerCorona")?.value);
+ if(!Number.isFinite(rate)||rate<=0||!Number.isInteger(mobileUnits)||mobileUnits<=0){
+  $("walletSettingsMsg").textContent="Introduce una tasa CUP positiva y un número entero de unidades móviles por Corona.";
   return;
  }
  const button=document.querySelector("#admin button[onclick='saveWalletSettings()']");
  if(button){button.disabled=true;button.textContent="Guardando…";}
  try{
-  const values={usdt_cup_rate:rate,mobile_credit_units:mobileUnits,mobile_cost_cup:mobileCost,updated_at:new Date().toISOString(),updated_by:currentUser.id};
-  const pricingResult=await db.from("pricing_settings").update(values).eq("id",1).select("id,usdt_cup_rate,mobile_credit_units,mobile_cost_cup").maybeSingle();
-  if(!pricingResult.error&&pricingResult.data){
-   await loadWalletSettings();
-   try{await loadPricingSettings();}catch(pricingError){console.warn("No se pudo actualizar el panel de precios:",pricingError);}
-  }else{
-   // Isolated development project does not include pricing_settings.
-   const fallback=await db.from("wallet_settings").update({
-    cup_per_usd:rate,mobile_credit_units:mobileUnits,mobile_cost_cup:mobileCost,
-    updated_at:new Date().toISOString(),updated_by:currentUser.id
-   }).eq("id",1).select("id").maybeSingle();
-   if(fallback.error)throw new Error(pricingResult.error?.message||fallback.error.message);
-   if(!fallback.data)throw new Error("Supabase no confirmó la actualización de la configuración de pruebas.");
-   await loadWalletSettings();
-  }
-  $("walletSettingsMsg").textContent="Configuración guardada. La tasa CUP y la conversión móvil se mantienen sincronizadas con los métodos de recarga. Cada solicitud conserva la conversión con la que se creó.";
+  const result=await db.from("wallet_settings").update({
+   cup_per_corona:rate,
+   mobile_units_per_corona:mobileUnits,
+   updated_at:new Date().toISOString(),
+   updated_by:currentUser.id
+  }).eq("id",1).select("id,cup_per_corona,mobile_units_per_corona").maybeSingle();
+  if(result.error)throw new Error(result.error.message);
+  if(!result.data)throw new Error("Supabase no confirmó la actualización de la configuración de Coronas.");
+  await loadWalletSettings();
+  $("walletSettingsMsg").textContent="Configuración de Coronas guardada. 1 Corona = 1 USDT; las tasas CUP y saldo móvil son independientes de los precios mayoristas de los juegos. Cada solicitud anterior conserva su tasa.";
   await loadWalletDepositsAdmin({force:true,silent:true});
  }catch(e){
   $("walletSettingsMsg").textContent="No se pudo guardar la configuración: "+(e.message||"error de conexión.");
@@ -6478,11 +6474,8 @@ async function loadWalletData(){
  updateCheckoutSummary();
 }
 function walletMobileUnitsPerCorona(){
- const referenceUnits=Number(walletSettings.mobile_credit_units||0);
- const referenceCup=Number(walletSettings.mobile_cost_cup||0);
- const cupPerCorona=Number(walletSettings.cup_per_usd||0);
- if(!Number.isFinite(referenceUnits)||referenceUnits<=0||!Number.isFinite(referenceCup)||referenceCup<=0||!Number.isFinite(cupPerCorona)||cupPerCorona<=0)return 0;
- return referenceUnits*cupPerCorona/referenceCup;
+ const units=Number(walletSettings.mobile_units_per_corona||0);
+ return Number.isFinite(units)&&units>0?units:0;
 }
 function walletDepositMethodItem(name){
  return paymentMethods.find(item=>item.name===name&&item.active===true&&String(item.instructions||"").trim())||null;
@@ -6510,7 +6503,7 @@ function previewWalletDeposit(){
  const amount=Number($( "walletDepositAmount")?.value||0),box=$("walletDepositPreview");
  if(!box)return;
  const method=$("walletDepositMethod")?.value||walletDepositMethodPrevious;
- const minimum=method==="Transferencia CUP"?Math.ceil(Number(walletSettings.cup_per_usd||0))
+ const minimum=method==="Transferencia CUP"?Math.ceil(Number(walletSettings.cup_per_corona||0))
   :method==="USDT"?1
   :method==="Saldo móvil"?Math.ceil(walletMobileUnitsPerCorona()):1;
  if(!Number.isFinite(amount)||amount<=0){
@@ -6519,7 +6512,7 @@ function previewWalletDeposit(){
   return;
  }
  let credited=0,unit="";
- if(method==="Transferencia CUP"){credited=Math.floor((amount/Number(walletSettings.cup_per_usd||1))*100)/100;unit="CUP";}
+ if(method==="Transferencia CUP"){credited=Math.floor((amount/Number(walletSettings.cup_per_corona||1))*100)/100;unit="CUP";}
  else if(method==="USDT"){credited=Math.floor(amount*10000)/10000;unit="USDT";}
  else if(method==="Saldo móvil"){credited=Math.floor((amount/Math.max(walletMobileUnitsPerCorona(),0.000001))*100)/100;unit="unidades de saldo móvil";}
  const valid=Number.isFinite(credited)&&credited>=1&&amount>=minimum;
@@ -6569,7 +6562,7 @@ function updateWalletDepositMethod(resetFields=false){
  if(introHelp)introHelp.textContent=cup?"Completa los datos tal como aparecen en la confirmación bancaria. Las Coronas se acreditan después de verificar el pago.":mobile?"Escribe el número desde el que enviaste el saldo y adjunta la captura de la confirmación en tu teléfono. La tienda contrastará esos datos con el SMS que recibe en su línea.":"Pega el TxID completo y adjunta el comprobante. Las Coronas se acreditan después de verificar la transferencia.";
  const amount=$("walletDepositAmount");
  if(amount){
-  const minimum=cup?Math.ceil(Number(walletSettings.cup_per_usd||1)):usdt?1:mobile?Math.ceil(walletMobileUnitsPerCorona()):1;
+  const minimum=cup?Math.ceil(Number(walletSettings.cup_per_corona||1)):usdt?1:mobile?Math.ceil(walletMobileUnitsPerCorona()):1;
   amount.type="number";
   amount.inputMode=usdt?"decimal":"numeric";
   amount.min=String(minimum);
@@ -6751,7 +6744,7 @@ function resetWalletDepositProofUploadProgress(){
  panel.querySelectorAll("[data-wallet-proof-step]").forEach(node=>node.classList.remove("is-active","is-done","is-error"));
 }
 function walletDepositMinimum(method){
- if(method==="Transferencia CUP")return Math.ceil(Number(walletSettings.cup_per_usd||0));
+ if(method==="Transferencia CUP")return Math.ceil(Number(walletSettings.cup_per_corona||0));
  if(method==="USDT")return 1;
  if(method==="Saldo móvil")return Math.ceil(walletMobileUnitsPerCorona());
  return Number.POSITIVE_INFINITY;
@@ -6760,7 +6753,7 @@ function walletDepositCurrency(method){
  return method==="Transferencia CUP"?"CUP":method==="USDT"?"USDT":method==="Saldo móvil"?"MOBILE":"";
 }
 function walletDepositCreditedAmount(method,amount){
- if(method==="Transferencia CUP")return Math.floor((amount/Number(walletSettings.cup_per_usd||1))*100)/100;
+ if(method==="Transferencia CUP")return Math.floor((amount/Number(walletSettings.cup_per_corona||1))*100)/100;
  if(method==="USDT")return Math.floor(amount*10000)/10000;
  if(method==="Saldo móvil")return Math.floor((amount/Math.max(walletMobileUnitsPerCorona(),0.000001))*100)/100;
  return 0;
