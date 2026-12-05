@@ -46,8 +46,7 @@ begin
   );
   return new;
 end;
-$function$
-
+$function$;
 
 UPDATE public.pricing_settings
 SET mobile_units_per_usdt = 320,
@@ -277,5 +276,4 @@ begin
     'message', 'Solo quedan activos los productos presentes en la cobertura oficial de validación del proveedor.'
   );
 end;
-$function$
-
+$function$;
