@@ -7870,9 +7870,10 @@ function renderCentralOnePriceProposals(payload){
  const rows=freeFire.map(item=>{
   const cost=Number(item?.reseller_price);
   if(!Number.isFinite(cost)||cost<=0)return "";
-  const retailUsdt=Math.ceil(cost*(1+markup/100)*100)/100;
-  const saleCup=Math.ceil(retailUsdt*rate);
-  const mobile=Math.ceil(retailUsdt*mobileUnitsPerUsdt);
+  const retailUsdtCents=Math.ceil(cost*(1+markup/100)*100-1e-9);
+  const retailUsdt=retailUsdtCents/100;
+  const saleCup=Math.ceil(retailUsdtCents*rate/100-1e-9);
+  const mobile=Math.ceil(retailUsdtCents*mobileUnitsPerUsdt/100-1e-9);
   const state=item?.status==="active"?(item?.in_stock===false?"Sin existencias":"Activo"):"No activo";
   const region=[item?.market,item?.region].filter(Boolean).map(clean).join(" / ")||"Sin indicar";
   return '<tr><td style="padding:9px;border-bottom:1px solid var(--line)"><strong>'+clean(item?.name||item?.sku||"Paquete")+'</strong><br><small>'+clean(item?.sku||"")+' · '+region+' · '+state+'</small></td><td style="padding:9px;text-align:right;border-bottom:1px solid var(--line)">'+money(cost.toFixed(4))+' USD</td><td style="padding:9px;text-align:right;border-bottom:1px solid var(--line)"><strong>'+money(retailUsdt.toFixed(2))+' USDT</strong><br><small>'+money(saleCup)+' CUP</small><br><small>'+money(mobile)+' saldo móvil</small></td><td style="padding:9px;text-align:right;border-bottom:1px solid var(--line)"><button type="button" class="secondary-btn" onclick="useCentralOneCost('+cost.toFixed(4)+')">Calcular</button></td></tr>';
@@ -8008,9 +8009,10 @@ function previewRetailPrice(){
   $("pricingPreview").textContent="Introduce un coste USDT válido y comprueba las tasas.";
   return;
  }
- const retailUsdt=Math.ceil(cost*(1+markup/100)*100)/100;
- const saleCup=Math.ceil(retailUsdt*rate);
- const mobileAmount=Math.ceil(retailUsdt*mobileUnitsPerUsdt);
+ const retailUsdtCents=Math.ceil(cost*(1+markup/100)*100-1e-9);
+ const retailUsdt=retailUsdtCents/100;
+ const saleCup=Math.ceil(retailUsdtCents*rate/100-1e-9);
+ const mobileAmount=Math.ceil(retailUsdtCents*mobileUnitsPerUsdt/100-1e-9);
  const profitUsdt=retailUsdt-cost;
  $("pricingPreview").innerHTML="<strong>Precio sugerido (todavía no publicado)</strong><br>Coste proveedor: "+money(cost)+" USDT<br>Precio principal: <strong>"+retailUsdt.toFixed(2)+" USDT</strong> · margen general "+money(markup)+"%<br>Transferencia CUP: <strong>"+money(saleCup)+" CUP</strong> · equivalente a "+(saleCup/rate).toFixed(4)+" USDT<br>Saldo móvil: <strong>"+money(mobileAmount)+" unidades</strong> · equivalente a "+(mobileAmount/mobileUnitsPerUsdt).toFixed(4)+" USDT (redondeo a unidad entera)<br>Ganancia bruta estimada: "+profitUsdt.toFixed(2)+" USDT antes de otros gastos.";
 }
