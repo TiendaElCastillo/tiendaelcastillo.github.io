@@ -6,7 +6,7 @@ const path = require("node:path");
 const root = path.join(__dirname, "..");
 const indexHtml = fs.readFileSync(path.join(root, "index.html"), "utf8");
 const migration = fs.readFileSync(
-  path.join(root, "supabase/migrations/20261217230000_unify_catalog_prices_by_usdt.sql"),
+  path.join(root, "supabase/migrations/20261217214556_unify_catalog_prices_by_usdt.sql"),
   "utf8"
 );
 
