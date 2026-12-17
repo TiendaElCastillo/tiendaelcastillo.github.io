@@ -11,11 +11,11 @@ const migration = fs.readFileSync(
 );
 
 function unifiedPrices(providerCost, markup = 13, cupPerUsdt = 1200, mobilePerUsdt = 255) {
-  const priceUsdt = Math.ceil(providerCost * (1 + markup / 100) * 100) / 100;
+  const priceUsdtCents = Math.ceil(providerCost * (1 + markup / 100) * 100 - 1e-9);
   return {
-    usdt: Number(priceUsdt.toFixed(2)),
-    cup: Math.ceil(priceUsdt * cupPerUsdt),
-    mobile: Math.ceil(priceUsdt * mobilePerUsdt)
+    usdt: Number((priceUsdtCents / 100).toFixed(2)),
+    cup: Math.ceil(priceUsdtCents * cupPerUsdt / 100 - 1e-9),
+    mobile: Math.ceil(priceUsdtCents * mobilePerUsdt / 100 - 1e-9)
   };
 }
 
