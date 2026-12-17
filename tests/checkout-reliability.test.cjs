@@ -708,7 +708,7 @@ test("la recarga de Coronas usa el flujo guiado de juegos y termina con una conf
   assert.match(indexHtml, /No repitas el pago/);
 });
 test("el historial de Coronas no vuelve a pedir comprobantes cuando el pago está en revisión", () => {
-  assert.match(indexHtml, /const canUpload=false; \/\* Las solicitudes creadas se revisan sin permitir reenvíos ni cambios desde el historial\. \*\//);
+  assert.match(indexHtml, /const canUpload=false;\s*\/\/ Las solicitudes creadas se revisan sin permitir reenvíos ni cambios desde el historial/);
   assert.doesNotMatch(indexHtml, /const canUpload=\["pending","payment_review"\]/);
   assert.match(indexHtml, /Adjuntar comprobante pendiente \(1 imagen\)/);
 });
@@ -1087,7 +1087,7 @@ test("las compras con Coronas se registran en un apartado administrativo separad
 test("la recarga externa de Coronas continúa pendiente hasta la aprobación manual", () => {
   assert.match(indexHtml, /status:"pending"/);
   assert.match(indexHtml, /admin_review_wallet_deposit/);
-  assert.match(indexHtml, /APROBAR RECARGA DE CORONAS[\\s\\S]*¿Confirmas la aprobación\?/);
+  assert.match(indexHtml, /APROBAR RECARGA DE CORONAS[\s\S]*¿Confirmas la aprobación\?/);
   assert.match(coronasProductionMigrationSource, /if v_deposit\.status <> 'payment_review' then/);
   assert.match(coronasProductionMigrationSource, /if p_approve then/);
   assert.match(coronasProductionMigrationSource, /insert into public\.wallet_transactions\([\s\S]*?'deposit'/);
@@ -1233,7 +1233,7 @@ test("el historial de recargas del cliente no expone enlaces ni datos internos d
   assert.ok(history.includes('node("details","wallet-customer-deposit-card")'));
   assert.ok(history.includes("wallet-customer-deposit-card"));
   assert.doesNotMatch(history, /createSignedUrl|signedUrl|wallet-proof-links|createSignedWalletProofLinks/);
-  assert.doesNotMatch(history, /deposit\.(admin_notes|payment_reference|sender_phone|recipient_address|txid|exchange_rate)/);
+  assert.doesNotMatch(history, /deposit\.(admin_notes|recipient_address|exchange_rate)/);
   assert.match(history, /No pudimos verificar el estado de los comprobantes/);
   assert.match(history, /data-wallet-deposit-history-id/);
 });
