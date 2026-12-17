@@ -31,7 +31,11 @@ test("Coronas usa tasas propias y no altera las tasas mayoristas de los juegos",
   assert.match(approvedRatesMigration, /SET cup_per_corona = 1200,[\s\S]*mobile_units_per_corona = 320/);
   assert.match(migration, /'cup_per_corona', v_settings\.cup_per_corona/);
   assert.match(migration, /'mobile_units_per_corona', v_settings\.mobile_units_per_corona/);
-  assert.match(currentRatesMigration, /cup_per_usd SET DEFAULT 1200[\s\S]*cup_per_corona SET DEFAULT 1200[\s\S]*mobile_units_per_corona SET DEFAULT 255/);\n  assert.match(currentRatesMigration, /mobile_credit_units SET DEFAULT 255[\s\S]*mobile_cost_cup SET DEFAULT 1200[\s\S]*mobile_units_per_usdt SET DEFAULT 255/);\n  assert.match(currentRatesMigration, /SET cup_per_usd = 1200,[\s\S]*cup_per_corona = 1200,[\s\S]*mobile_units_per_corona = 255/);\n  assert.match(currentRatesMigration, /SET usdt_cup_rate = 1200,[\s\S]*markup_percent = 13,[\s\S]*mobile_units_per_usdt = 255/);\n  assert.match(indexHtml, /walletSettings=\{cup_per_corona:1200,mobile_units_per_corona:255,/);
+  assert.match(currentRatesMigration, /cup_per_usd SET DEFAULT 1200[\s\S]*cup_per_corona SET DEFAULT 1200[\s\S]*mobile_units_per_corona SET DEFAULT 255/);
+  assert.match(currentRatesMigration, /mobile_credit_units SET DEFAULT 255[\s\S]*mobile_cost_cup SET DEFAULT 1200[\s\S]*mobile_units_per_usdt SET DEFAULT 255/);
+  assert.match(currentRatesMigration, /SET cup_per_usd = 1200,[\s\S]*cup_per_corona = 1200,[\s\S]*mobile_units_per_corona = 255/);
+  assert.match(currentRatesMigration, /SET usdt_cup_rate = 1200,[\s\S]*markup_percent = 13,[\s\S]*mobile_units_per_usdt = 255/);
+  assert.match(indexHtml, /walletSettings=\{cup_per_corona:1200,mobile_units_per_corona:255,/);
   assert.match(indexHtml, /walletSettings\.cup_per_corona/);
   assert.match(indexHtml, /walletSettings\.mobile_units_per_corona/);
   assert.match(indexHtml, /1 Corona = 1 USDT\./);
