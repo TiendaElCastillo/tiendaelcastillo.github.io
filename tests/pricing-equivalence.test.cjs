@@ -43,7 +43,7 @@ test("el Pase Booyah LATAM usa el mismo 13 % que cualquier otro producto", () =>
 
 test("la calculadora administrativa no admite un margen especial para Booyah ni para saldo móvil", () => {
   assert.match(indexHtml, /function previewRetailPrice\(\)/);
-  assert.match(indexHtml, /const retailUsdt=Math\.ceil\(cost\*\(1\+markup\/100\)\*100\)\/100/);
-  assert.match(indexHtml, /const saleCup=Math\.ceil\(retailUsdt\*rate\)/);
-  assert.match(indexHtml, /const mobileAmount=Math\.ceil\(retailUsdt\*mobileUnitsPerUsdt\)/);
+  assert.match(indexHtml, /const retailUsdtCents=Math\.ceil\(cost\*\(1\+markup\/100\)\*100-1e-9\)/);
+  assert.match(indexHtml, /const saleCup=Math\.ceil\(retailUsdtCents\*rate\/100-1e-9\)/);
+  assert.match(indexHtml, /const mobileAmount=Math\.ceil\(retailUsdtCents\*mobileUnitsPerUsdt\/100-1e-9\)/);
 });
