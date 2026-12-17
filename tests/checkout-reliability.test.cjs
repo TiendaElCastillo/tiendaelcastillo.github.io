@@ -243,17 +243,17 @@ test("los juegos que usan un solo ID conservan la validación sin Zone ID", () =
 
 test("la actualización de los bloqueos se descarga también en teléfonos con caché anterior", () => {
   assert.ok(indexHtml.includes("./assets/offline-guard.js?v=3"));
-  assert.ok(indexHtml.includes("./assets/admin-panel.js?v=25"));
-  assert.ok(serviceWorker.includes("shell-v218"));
+  assert.ok(indexHtml.includes("./assets/admin-panel.js?v=26"));
+  assert.ok(serviceWorker.includes("shell-v223"));
   assert.ok(serviceWorker.includes('./assets/coronas-promotions.css?v=6'));
   assert.ok(serviceWorker.includes("./assets/offline-guard.js?v=3"));
-  assert.ok(serviceWorker.includes("./assets/admin-panel.js?v=25"));
+  assert.ok(serviceWorker.includes("./assets/admin-panel.js?v=26"));
   assert.match(serviceWorker, /keys\.filter\(key =>[\s\S]*key !== CACHE_NAME[\s\S]*key.startsWith\(CACHE_PREFIX\)/);
-  assert.ok(indexHtml.includes("./assets/checkout-reliability.js?v=2"));
-  assert.ok(indexHtml.includes("./assets/customer-orders-view.js?v=3"));
-  assert.ok(serviceWorker.includes("./assets/customer-orders-view.js?v=3"));
+  assert.ok(indexHtml.includes("./assets/checkout-reliability.js?v=3"));
+  assert.ok(indexHtml.includes("./assets/customer-orders-view.js?v=4"));
+  assert.ok(serviceWorker.includes("./assets/customer-orders-view.js?v=4"));
   assert.ok(indexHtml.includes('id="proofUploadCircuit"'));
-  assert.ok(serviceWorker.includes("./assets/checkout-reliability.js?v=2"));
+  assert.ok(serviceWorker.includes("./assets/checkout-reliability.js?v=3"));
   assert.ok(serviceWorker.includes("./assets/checkout-reliability.css?v=1"));
 });
 
@@ -708,7 +708,7 @@ test("la recarga de Coronas usa el flujo guiado de juegos y termina con una conf
   assert.match(indexHtml, /No repitas el pago/);
 });
 test("el historial de Coronas no vuelve a pedir comprobantes cuando el pago está en revisión", () => {
-  assert.match(indexHtml, /const canUpload=deposit\.status==="pending"&&!proofResult\.error&&!proofIds\.has\(deposit\.id\)&&!deposit\.proof_path/);
+  assert.match(indexHtml, /const canUpload=false; \/\* Las solicitudes creadas se revisan sin permitir reenvíos ni cambios desde el historial\. \*\//);
   assert.doesNotMatch(indexHtml, /const canUpload=\["pending","payment_review"\]/);
   assert.match(indexHtml, /Adjuntar comprobante pendiente \(1 imagen\)/);
 });
@@ -1087,7 +1087,7 @@ test("las compras con Coronas se registran en un apartado administrativo separad
 test("la recarga externa de Coronas continúa pendiente hasta la aprobación manual", () => {
   assert.match(indexHtml, /status:"pending"/);
   assert.match(indexHtml, /admin_review_wallet_deposit/);
-  assert.match(indexHtml, /¿Confirmas la aprobación manual\?/);
+  assert.match(indexHtml, /APROBAR RECARGA DE CORONAS[\\s\\S]*¿Confirmas la aprobación\?/);
   assert.match(coronasProductionMigrationSource, /if v_deposit\.status <> 'payment_review' then/);
   assert.match(coronasProductionMigrationSource, /if p_approve then/);
   assert.match(coronasProductionMigrationSource, /insert into public\.wallet_transactions\([\s\S]*?'deposit'/);
@@ -1151,10 +1151,10 @@ test("las miniaturas conservan el escudo pequeño y la cartera muestra una sola 
   assert.match(indexHtml, /Tu solicitud quedará pendiente mientras la tienda verifica que el pago se haya recibido correctamente/);
   assert.match(indexHtml, /Cuando confirmemos la recepción del dinero, acreditaremos las Coronas en tu cartera/);
   assert.doesNotMatch(indexHtml, /cuando tú lo apruebes|hasta que revises y apruebes la recepción real del pago/i);
-  assert.ok(serviceWorker.includes("shell-v218"));
+  assert.ok(serviceWorker.includes("shell-v223"));
   assert.match(storefrontPolishSource, /\.coronas-referral-share/);
   assert.ok(indexHtml.includes("./assets/storefront-polish.css?v=31"));
-  assert.ok(serviceWorker.includes("shell-v218"));
+  assert.ok(serviceWorker.includes("shell-v223"));
   assert.ok(serviceWorker.includes("./assets/storefront-polish.css?v=31"));
   assert.ok(serviceWorker.includes("./assets/el-castillo-icon.webp"));
 });
@@ -1181,9 +1181,9 @@ test("Gestión de Coronas se separa en apartados y solo carga la pestaña abiert
   assert.match(adminPanelSource, /if\(loadData&&activeWalletAdminSection==="deposits"/);
   assert.match(adminPanelSource, /if\(loadData&&activeWalletAdminSection==="referrals"/);
   assert.match(adminPanelSource, /if\(loadData&&activeWalletAdminSection==="purchases"/);
-  assert.ok(serviceWorker.includes("shell-v218"));
+  assert.ok(serviceWorker.includes("shell-v223"));
   assert.ok(indexHtml.includes("./assets/admin-panel.css?v=34"));
-  assert.ok(indexHtml.includes("./assets/admin-panel.js?v=25"));
+  assert.ok(indexHtml.includes("./assets/admin-panel.js?v=26"));
 });
 
 test("las recargas de Coronas se muestran resumidas y permiten abrir cada captura en el visor ampliado", () => {
@@ -1192,7 +1192,7 @@ test("las recargas de Coronas se muestran resumidas y permiten abrir cada captur
   assert.match(indexHtml, /async function openWalletDepositProof\(button\)/);
   assert.match(indexHtml, /showOrderProofPreview\(data\.signedUrl/);
   assert.match(indexHtml, /if\(details\.amountLabel\)addInfo\("IMPORTE ENVIADO"/);
-  assert.match(indexHtml, /const canReview=d\.status==="payment_review"&&proofsAccessible/);
+  assert.match(indexHtml, /const canReview=d\.status==="payment_review"&&\(proofsAccessible\|\|manualReviewNeeded\)/);
 });
 
 test("invitaciones y compras pagadas con Coronas también usan resúmenes desplegables", () => {
@@ -1228,7 +1228,7 @@ test("Wallet conserva las solicitudes visibles y limita las consultas de adminis
 
 test("el historial de recargas del cliente no expone enlaces ni datos internos del comprobante", () => {
   const history = extractNamedFunction(indexHtml, "loadMyWalletDeposits");
-  assert.ok(history.includes('select("id,status,amount,currency,payment_method,credited_amount,welcome_bonus_amount,created_at,proof_path")'));
+  assert.ok(history.includes('select("id,status,amount,currency,payment_method,credited_amount,welcome_bonus_amount,created_at,proof_path,payment_reference,sender_phone,txid,network")'));
   assert.ok(history.includes('select("deposit_id")'));
   assert.ok(history.includes('node("details","wallet-customer-deposit-card")'));
   assert.ok(history.includes("wallet-customer-deposit-card"));
@@ -1256,7 +1256,7 @@ test("el historial de recargas del cliente usa tarjetas desplegables ligeras", (
   assert.match(coronasPromoCssSource, /\.wallet-customer-deposit-list/);
   assert.match(coronasPromoCssSource, /\.wallet-customer-deposit-card\[open\]/);
   assert.ok(indexHtml.includes("./assets/coronas-promotions.css?v=6"));
-  assert.ok(serviceWorker.includes("shell-v218"));
+  assert.ok(serviceWorker.includes("shell-v223"));
   assert.ok(serviceWorker.includes("./assets/coronas-promotions.css?v=6"));
 });
 
@@ -1401,8 +1401,8 @@ test("los avisos de pedidos se entregan por Realtime y se recuperan al volver a 
   assert.ok(indexHtml.includes('table:"user_notifications",filter:"user_id=eq."+userId'));
   assert.ok(indexHtml.includes('event:"INSERT"'));
   assert.ok(indexHtml.includes('Promise.resolve(loadNotifications())'));
-  assert.ok(indexHtml.includes("shell-v218") || serviceWorker.includes("shell-v218"));
-  assert.ok(serviceWorker.includes("shell-v218"));
+  assert.ok(indexHtml.includes("shell-v223") || serviceWorker.includes("shell-v223"));
+  assert.ok(serviceWorker.includes("shell-v223"));
 });
 
 
@@ -1475,7 +1475,7 @@ test("Turnstile en español permite reintento manual y bloquea envíos duplicado
 });
 
 test("el nuevo aspecto de acceso actualiza la caché sin tocar pagos ni pedidos", () => {
-  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v218"'));
+  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v223"'));
   assert.ok(indexHtml.includes("auth-mobile-conversion-refresh-v1"));
   assert.ok(indexHtml.includes("function login()"));
   assert.ok(indexHtml.includes("function register()"));
@@ -1495,7 +1495,7 @@ test("la portada de acceso se oculta por completo al iniciar sesión en móviles
   assert.ok(openSource.includes('$("store").classList.remove("hidden")'));
   assert.ok(logoutSource.includes('$("store").classList.add("hidden")'));
   assert.ok(logoutSource.includes('$("auth").classList.remove("hidden")'));
-  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v218"'));
+  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v223"'));
 });
 
 
@@ -1528,7 +1528,7 @@ test("Turnstile identifica errores de clave, dominio, widget desactivado y conex
 });
 
 test("la nueva versión de caché incluye el diagnóstico actualizado de Turnstile", () => {
-  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v218"'));
+  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v223"'));
   assert.ok(indexHtml.includes("store_turnstile_error"));
   assert.ok(indexHtml.includes("Turnstile error:"));
 });
