@@ -8453,14 +8453,14 @@ async function loadAllOrders(options={}){
   return '<article class="order-card admin-order-card" data-order-status="'+clean(o.status)+'" data-provider-status="'+clean(providerStatus)+'" data-provider-id="'+clean(o.central_one_order_id||"")+'" data-payment-source="'+clean(o.payment_source||"")+'" data-proof-present="'+(o.proof_path?"true":"false")+'">'+
    '<details class="admin-order-collapsible">'+
     '<summary class="admin-order-summary">'+
-     '<div class="admin-order-header"><strong class="admin-order-code">'+clean(o.order_code)+'</strong><span class="status">'+statusText(o.status)+'</span></div>'+
-     '<div class="admin-order-summary-grid">'+
-      '<div class="admin-order-summary-field is-customer"><span>Cliente de la tienda</span><strong>'+clean(customerNameLabel)+'</strong>'+customerEmailHtml+'</div>'+
-      '<div class="admin-order-summary-field"><span>Juego y paquete</span><strong>'+clean(o.game)+' · '+clean(o.package_name)+'</strong></div>'+
-      '<div class="admin-order-summary-field"><span>Jugador destino</span><strong>'+clean(o.player_id)+' '+(o.player_name?"("+clean(o.player_name)+")":"")+'</strong></div>'+
-      '<div class="admin-order-summary-field"><span>Importe</span><strong>'+money(o.price)+' '+clean(orderPaymentDisplayName(o))+'</strong></div>'+
-     '</div>'+
-     '<div class="admin-order-expand-hint"><span>Pedido creado · '+clean(createdOrderLabel)+'</span><span>Ver información y revisar pedido <b aria-hidden="true">⌄</b></span></div>'+
+     '<span class="admin-order-header"><strong class="admin-order-code">'+clean(o.order_code)+'</strong><span class="status">'+statusText(o.status)+'</span></span>'+
+     '<span class="admin-order-summary-grid">'+
+      '<span class="admin-order-summary-field is-customer"><span>Cliente de la tienda</span><strong>'+clean(customerNameLabel)+'</strong>'+customerEmailHtml+'</span>'+
+      '<span class="admin-order-summary-field"><span>Juego y paquete</span><strong>'+clean(o.game)+' · '+clean(o.package_name)+'</strong></span>'+
+      '<span class="admin-order-summary-field"><span>Jugador destino</span><strong>'+clean(o.player_id)+' '+(o.player_name?"("+clean(o.player_name)+")":"")+'</strong></span>'+
+      '<span class="admin-order-summary-field"><span>Importe</span><strong>'+money(o.price)+' '+clean(orderPaymentDisplayName(o))+'</strong></span>'+
+     '</span>'+
+     '<span class="admin-order-expand-hint"><span>Pedido creado · '+clean(createdOrderLabel)+'</span><span>Ver información y revisar pedido <b aria-hidden="true">⌄</b></span></span>'+
     '</summary>'+
     '<div class="admin-order-expanded">'+
      '<div class="admin-order-expanded-title">Información completa del pedido</div>'+
