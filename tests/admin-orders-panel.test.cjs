@@ -33,7 +33,7 @@ test("las fichas empiezan cerradas y conservan el detalle completo", () => {
   const summaryStart = loader.indexOf('<summary class="admin-order-summary">');
   const summaryEnd = loader.indexOf("</summary>", summaryStart);
   assert.notEqual(summaryEnd, -1, "El resumen debe cerrar correctamente");
-  assert.doesNotMatch(loader.slice(summaryStart, summaryEnd), /<div\\b/i, "El resumen debe usar contenido phrasing");
+  assert.doesNotMatch(loader.slice(summaryStart, summaryEnd), /<div\b/i, "El resumen debe usar contenido phrasing");
   assert.match(loader, /admin-order-expanded/);
   assert.match(loader, /Compara con el SMS que recibes/);
   assert.match(loader, /data-proof-preview/);
