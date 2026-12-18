@@ -810,31 +810,23 @@ async function authorizeScheduledOrderSync(req: Request) {
 
 async function reserveWalletDispatchSlot(
   orderId: string,
-  expectedStatus: string,
   retryCutoff: string,
   firstAttemptCutoff: string,
-  staleSubmissionCutoff: string,
 ) {
   const update = new URL(SUPABASE_URL + "/rest/v1/orders");
   update.searchParams.set("id", "eq." + orderId);
   update.searchParams.set("status", "eq.processing");
   update.searchParams.set("payment_source", "eq.wallet");
   update.searchParams.set("payment_method", "eq.Saldo de Tienda El Castillo");
-  update.searchParams.set("central_one_status", "eq." + expectedStatus);
+  update.searchParams.set("central_one_status", "eq.not_submitted");
   update.searchParams.set("central_one_order_id", "is.null");
   update.searchParams.set("central_one_reference_code", "is.null");
-
-  if (expectedStatus === "not_submitted") {
-    update.searchParams.set("central_one_submitted_at", "is.null");
-    update.searchParams.set("created_at", "lt." + firstAttemptCutoff);
-    update.searchParams.set("or",
-      "(central_one_checked_at.is.null,central_one_checked_at.lt." + retryCutoff + ")");
-  } else if (expectedStatus === "submitting") {
-    update.searchParams.set("central_one_submitted_at", "lt." + staleSubmissionCutoff);
-    update.searchParams.set("central_one_checked_at", "lt." + retryCutoff);
-  } else {
-    update.searchParams.set("central_one_checked_at", "lt." + retryCutoff);
-  }
+  update.searchParams.set("central_one_request_id", "is.null");
+  update.searchParams.set("central_one_idempotency_key", "is.null");
+  update.searchParams.set("central_one_submitted_at", "is.null");
+  update.searchParams.set("created_at", "lt." + firstAttemptCutoff);
+  update.searchParams.set("or",
+    "(central_one_checked_at.is.null,central_one_checked_at.lt." + retryCutoff + ")");
 
   const response = await fetch(update, {
     method: "PATCH",
@@ -858,12 +850,10 @@ async function dispatchPendingWalletOrders(requestedLimit: number) {
   const limit = Math.max(1, Math.min(3, Math.floor(Number(requestedLimit) || 3)));
   const now = Date.now();
   const firstAttemptCutoff = new Date(now - 15000).toISOString();
-  const staleSubmissionCutoff = new Date(now - 90000).toISOString();
   const retryCutoff = new Date(now - 120000).toISOString();
 
   const lookup = new URL(SUPABASE_URL + "/rest/v1/orders");
-  lookup.searchParams.set("select",
-    "id,user_id,central_one_status,central_one_submitted_at,central_one_checked_at,created_at");
+  lookup.searchParams.set("select", "id,user_id,created_at");
   lookup.searchParams.set("status", "eq.processing");
   lookup.searchParams.set("payment_source", "eq.wallet");
   lookup.searchParams.set("payment_method", "eq.Saldo de Tienda El Castillo");
@@ -873,16 +863,15 @@ async function dispatchPendingWalletOrders(requestedLimit: number) {
   lookup.searchParams.set("player_id_validated_at", "not.is.null");
   lookup.searchParams.set("provider_product_id", "not.is.null");
   lookup.searchParams.set("provider_region", "not.is.null");
+  lookup.searchParams.set("central_one_status", "eq.not_submitted");
   lookup.searchParams.set("central_one_order_id", "is.null");
   lookup.searchParams.set("central_one_reference_code", "is.null");
-  lookup.searchParams.set("or", [
-    "and(central_one_status.eq.not_submitted,central_one_submitted_at.is.null,created_at.lt." +
-      firstAttemptCutoff + ",or(central_one_checked_at.is.null,central_one_checked_at.lt." + retryCutoff + "))",
-    "and(central_one_status.eq.submitting,central_one_submitted_at.lt." +
-      staleSubmissionCutoff + ",central_one_checked_at.lt." + retryCutoff + ")",
-    "and(central_one_status.eq.retryable,central_one_checked_at.lt." + retryCutoff + ")",
-    "and(central_one_status.eq.unknown,central_one_checked_at.lt." + retryCutoff + ")",
-  ].join(","));
+  lookup.searchParams.set("central_one_request_id", "is.null");
+  lookup.searchParams.set("central_one_idempotency_key", "is.null");
+  lookup.searchParams.set("central_one_submitted_at", "is.null");
+  lookup.searchParams.set("created_at", "lt." + firstAttemptCutoff);
+  lookup.searchParams.set("or",
+    "(central_one_checked_at.is.null,central_one_checked_at.lt." + retryCutoff + ")");
   lookup.searchParams.set("order", "created_at.asc");
   lookup.searchParams.set("limit", String(limit));
 
@@ -903,9 +892,7 @@ async function dispatchPendingWalletOrders(requestedLimit: number) {
     checked: candidates.length,
     attempted: 0,
     submitted: 0,
-    in_progress: 0,
     refunded: 0,
-    retryable: 0,
     skipped: 0,
     errors: 0,
   };
@@ -916,7 +903,6 @@ async function dispatchPendingWalletOrders(requestedLimit: number) {
       const row = candidates[cursor++];
       const orderId = String(row?.id || "");
       const userId = String(row?.user_id || "");
-      const expectedStatus = String(row?.central_one_status || "");
 
       if (!/^[0-9a-f-]{36}$/i.test(orderId) || !/^[0-9a-f-]{36}$/i.test(userId)) {
         stats.errors++;
@@ -925,7 +911,7 @@ async function dispatchPendingWalletOrders(requestedLimit: number) {
 
       try {
         const reserved = await reserveWalletDispatchSlot(
-          orderId, expectedStatus, retryCutoff, firstAttemptCutoff, staleSubmissionCutoff,
+          orderId, retryCutoff, firstAttemptCutoff,
         );
         if (!reserved) {
           stats.skipped++;
@@ -938,21 +924,15 @@ async function dispatchPendingWalletOrders(requestedLimit: number) {
 
         if (payload?.wallet_refund?.refunded === true) {
           stats.refunded++;
-        } else if (payload?.error === "submission_in_progress") {
-          stats.in_progress++;
         } else if (result.ok && payload?.ok === true) {
           stats.submitted++;
-        } else if (
-          payload?.retryable === true ||
-          ["provider_result_unknown", "provider_response_incomplete"].includes(String(payload?.error || ""))
-        ) {
-          stats.retryable++;
         } else {
           stats.errors++;
         }
       } catch (error) {
         stats.errors++;
-        console.error("Wallet auto-dispatch attempt failed:", error instanceof Error ? error.message : "unknown error");
+        console.error("Wallet auto-dispatch attempt failed:",
+          error instanceof Error ? error.message : "unknown error");
       }
     }
   };
@@ -971,11 +951,11 @@ async function syncOpenOrders(req: Request, body: any) {
   const limit = Math.max(1,Math.min(6,requestedLimit));
 
   // Wallet purchases normally dispatch immediately from checkout. This server-side
-  // fallback catches paid wallet orders whose browser never started the provider call.
-  // It uses the same claim RPC and idempotency key as the immediate customer path.
+  // fallback catches only paid wallet orders that provably never started a provider
+  // submission: no provider IDs, request ID, idempotency key, or submission timestamp.
+  // Ambiguous/previously attempted orders are deliberately excluded to prevent duplicates.
   let walletAutoDispatch = {
-    checked:0, attempted:0, submitted:0, in_progress:0, refunded:0,
-    retryable:0, skipped:0, errors:0,
+    checked:0, attempted:0, submitted:0, refunded:0, skipped:0, errors:0,
   };
   try {
     walletAutoDispatch = await dispatchPendingWalletOrders(Math.min(3, limit));
