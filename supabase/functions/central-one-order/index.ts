@@ -808,67 +808,16 @@ async function authorizeScheduledOrderSync(req: Request) {
 }
 
 
-async function reserveWalletDispatchSlot(
-  orderId: string,
+async function fetchWalletDispatchCandidates(
   expectedStatus: string,
-  retryCutoff: string,
+  limit: number,
   firstAttemptCutoff: string,
   staleSubmissionCutoff: string,
+  retryCutoff: string,
 ) {
   if (!["not_submitted", "submitting", "retryable", "unknown"].includes(expectedStatus)) {
-    return false;
+    return [];
   }
-
-  const update = new URL(SUPABASE_URL + "/rest/v1/orders");
-  update.searchParams.set("id", "eq." + orderId);
-  update.searchParams.set("status", "eq.processing");
-  update.searchParams.set("payment_source", "eq.wallet");
-  update.searchParams.set("payment_method", "eq.Saldo de Tienda El Castillo");
-  update.searchParams.set("central_one_status", "eq." + expectedStatus);
-  update.searchParams.set("central_one_order_id", "is.null");
-  update.searchParams.set("central_one_reference_code", "is.null");
-
-  if (expectedStatus === "not_submitted") {
-    update.searchParams.set("central_one_request_id", "is.null");
-    update.searchParams.set("central_one_idempotency_key", "is.null");
-    update.searchParams.set("central_one_submitted_at", "is.null");
-    update.searchParams.set("created_at", "lt." + firstAttemptCutoff);
-    update.searchParams.set("or",
-      "(central_one_checked_at.is.null,central_one_checked_at.lt." + retryCutoff + ")");
-  } else if (expectedStatus === "submitting") {
-    update.searchParams.set("central_one_submitted_at", "lt." + staleSubmissionCutoff);
-    update.searchParams.set("central_one_idempotency_key", "not.is.null");
-    update.searchParams.set("central_one_checked_at", "lt." + retryCutoff);
-  } else {
-    update.searchParams.set("central_one_submitted_at", "not.is.null");
-    update.searchParams.set("central_one_idempotency_key", "not.is.null");
-    update.searchParams.set("central_one_checked_at", "lt." + retryCutoff);
-  }
-
-  const response = await fetch(update, {
-    method: "PATCH",
-    headers: {
-      "Content-Type": "application/json",
-      apikey: SUPABASE_SERVICE_ROLE_KEY,
-      Authorization: "Bearer " + SUPABASE_SERVICE_ROLE_KEY,
-      Prefer: "return=representation",
-    },
-    body: JSON.stringify({ central_one_checked_at: new Date().toISOString() }),
-    signal: AbortSignal.timeout(10000),
-  });
-  if (!response.ok) {
-    throw new Error("No se pudo reservar el intento automático de la compra con Coronas.");
-  }
-  const rows = await response.json().catch(() => []);
-  return Array.isArray(rows) && rows.length === 1;
-}
-
-async function dispatchPendingWalletOrders(requestedLimit: number) {
-  const limit = Math.max(1, Math.min(3, Math.floor(Number(requestedLimit) || 3)));
-  const now = Date.now();
-  const firstAttemptCutoff = new Date(now - 15000).toISOString();
-  const staleSubmissionCutoff = new Date(now - 90000).toISOString();
-  const retryCutoff = new Date(now - 120000).toISOString();
 
   const lookup = new URL(SUPABASE_URL + "/rest/v1/orders");
   lookup.searchParams.set("select", "id,user_id,central_one_status,created_at");
@@ -883,31 +832,109 @@ async function dispatchPendingWalletOrders(requestedLimit: number) {
   lookup.searchParams.set("provider_region", "not.is.null");
   lookup.searchParams.set("central_one_order_id", "is.null");
   lookup.searchParams.set("central_one_reference_code", "is.null");
-  lookup.searchParams.set("or", [
-    "and(central_one_status.eq.not_submitted,central_one_request_id.is.null,central_one_idempotency_key.is.null,central_one_submitted_at.is.null,created_at.lt." +
-      firstAttemptCutoff + ",or(central_one_checked_at.is.null,central_one_checked_at.lt." + retryCutoff + "))",
-    "and(central_one_status.eq.submitting,central_one_idempotency_key.not.is.null,central_one_submitted_at.lt." +
-      staleSubmissionCutoff + ",central_one_checked_at.lt." + retryCutoff + ")",
-    "and(central_one_status.eq.retryable,central_one_idempotency_key.not.is.null,central_one_submitted_at.not.is.null,central_one_checked_at.lt." +
-      retryCutoff + ")",
-    "and(central_one_status.eq.unknown,central_one_idempotency_key.not.is.null,central_one_submitted_at.not.is.null,central_one_checked_at.lt." +
-      retryCutoff + ")",
-  ].join(","));
+  lookup.searchParams.set("central_one_status", "eq." + expectedStatus);
+
+  if (expectedStatus === "not_submitted") {
+    lookup.searchParams.set("central_one_request_id", "is.null");
+    lookup.searchParams.set("central_one_idempotency_key", "is.null");
+    lookup.searchParams.set("central_one_submitted_at", "is.null");
+    lookup.searchParams.set("created_at", "lt." + firstAttemptCutoff);
+  } else if (expectedStatus === "submitting") {
+    lookup.searchParams.set("central_one_idempotency_key", "not.is.null");
+    lookup.searchParams.set("central_one_submitted_at", "lt." + staleSubmissionCutoff);
+    lookup.searchParams.set("central_one_checked_at", "lt." + retryCutoff);
+  } else {
+    lookup.searchParams.set("central_one_idempotency_key", "not.is.null");
+    lookup.searchParams.set("central_one_submitted_at", "not.is.null");
+    lookup.searchParams.set("central_one_checked_at", "lt." + retryCutoff);
+  }
+
   lookup.searchParams.set("order", "created_at.asc");
   lookup.searchParams.set("limit", String(limit));
 
-  const lookupResponse = await fetch(lookup, {
+  const response = await fetch(lookup, {
     headers: {
       apikey: SUPABASE_SERVICE_ROLE_KEY,
       Authorization: "Bearer " + SUPABASE_SERVICE_ROLE_KEY,
     },
     signal: AbortSignal.timeout(10000),
   });
-  if (!lookupResponse.ok) {
-    throw new Error("No se pudieron consultar las compras con Coronas pendientes de envío.");
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    console.error("Wallet dispatch candidate lookup failed:", response.status, detail.slice(0, 300));
+    throw new Error("No se pudieron consultar las compras con Coronas pendientes de envío (HTTP " + response.status + ").");
   }
-  const rows = await lookupResponse.json().catch(() => []);
-  const candidates = Array.isArray(rows) ? rows : [];
+  const rows = await response.json().catch(() => []);
+  return Array.isArray(rows) ? rows : [];
+}
+
+async function reserveWalletDispatchSlot(
+  orderId: string,
+  expectedStatus: string,
+  retryCutoff: string,
+  staleSubmissionCutoff: string,
+) {
+  if (expectedStatus === "not_submitted") {
+    // The atomic claim_central_one_wallet_order RPC takes the row lock and
+    // serializes first submissions. No preliminary PATCH is needed here.
+    return true;
+  }
+  if (!["submitting", "retryable", "unknown"].includes(expectedStatus)) {
+    return false;
+  }
+
+  const update = new URL(SUPABASE_URL + "/rest/v1/orders");
+  update.searchParams.set("id", "eq." + orderId);
+  update.searchParams.set("status", "eq.processing");
+  update.searchParams.set("payment_source", "eq.wallet");
+  update.searchParams.set("payment_method", "eq.Saldo de Tienda El Castillo");
+  update.searchParams.set("central_one_status", "eq." + expectedStatus);
+  update.searchParams.set("central_one_order_id", "is.null");
+  update.searchParams.set("central_one_reference_code", "is.null");
+  update.searchParams.set("central_one_idempotency_key", "not.is.null");
+  update.searchParams.set("central_one_checked_at", "lt." + retryCutoff);
+  if (expectedStatus === "submitting") {
+    update.searchParams.set("central_one_submitted_at", "lt." + staleSubmissionCutoff);
+  } else {
+    update.searchParams.set("central_one_submitted_at", "not.is.null");
+  }
+
+  const response = await fetch(update, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      apikey: SUPABASE_SERVICE_ROLE_KEY,
+      Authorization: "Bearer " + SUPABASE_SERVICE_ROLE_KEY,
+      Prefer: "return=representation",
+    },
+    body: JSON.stringify({ central_one_checked_at: new Date().toISOString() }),
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    console.error("Wallet dispatch reservation failed:", response.status, detail.slice(0, 300));
+    throw new Error("No se pudo reservar el intento automático de la compra con Coronas.");
+  }
+  const rows = await response.json().catch(() => []);
+  return Array.isArray(rows) && rows.length === 1;
+}
+
+async function dispatchPendingWalletOrders(requestedLimit: number) {
+  const limit = Math.max(1, Math.min(3, Math.floor(Number(requestedLimit) || 3)));
+  const now = Date.now();
+  const firstAttemptCutoff = new Date(now - 15000).toISOString();
+  const staleSubmissionCutoff = new Date(now - 90000).toISOString();
+  const retryCutoff = new Date(now - 120000).toISOString();
+
+  const candidates: any[] = [];
+  for (const expectedStatus of ["not_submitted", "submitting", "retryable", "unknown"]) {
+    const remaining = limit - candidates.length;
+    if (remaining <= 0) break;
+    const rows = await fetchWalletDispatchCandidates(
+      expectedStatus, remaining, firstAttemptCutoff, staleSubmissionCutoff, retryCutoff,
+    );
+    candidates.push(...rows);
+  }
 
   const stats = {
     checked: candidates.length,
@@ -935,7 +962,7 @@ async function dispatchPendingWalletOrders(requestedLimit: number) {
 
       try {
         const reserved = await reserveWalletDispatchSlot(
-          orderId, expectedStatus, retryCutoff, firstAttemptCutoff, staleSubmissionCutoff,
+          orderId, expectedStatus, retryCutoff, staleSubmissionCutoff,
         );
         if (!reserved) {
           stats.skipped++;
