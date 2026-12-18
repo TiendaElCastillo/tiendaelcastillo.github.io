@@ -38,7 +38,7 @@ const APP_SHELL = [
   "./assets/games/mlbb-weekly.svg",
   "./assets/games/mlbb-monthly.svg",
   "./assets/games/mlbb-twilight.svg",
-  "./assets/admin-panel.css?v=34",
+  "./assets/admin-panel.css?v=35",
   "./assets/checkout-reliability.css?v=1",
   "./assets/storefront-polish.css?v=31",
   "./assets/coronas-promotions.css?v=6",
