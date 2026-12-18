@@ -250,7 +250,7 @@ body{background:radial-gradient(ellipse at 50% -15%,#e8effd 0,transparent 48%),v
 .blood-strike-status-card{display:flex;gap:14px;align-items:flex-start;margin:14px 0 22px;padding:20px 18px;border:1px solid #e4dce5;border-radius:18px;background:linear-gradient(135deg,#151c2b 0%,#263448 62%,#4a2430 100%);color:#fff;box-shadow:0 14px 30px rgba(16,28,48,.12)}.blood-strike-status-mark{flex:0 0 42px;width:42px;height:42px;display:grid;place-items:center;border-radius:13px;background:rgba(255,255,255,.13);font-size:24px}.blood-strike-status-copy{min-width:0}.blood-strike-status-kicker{display:block;margin:1px 0 7px;color:#ffbd9c;font-size:10px;font-weight:900;letter-spacing:.12em}.blood-strike-status-copy h2{margin:0 0 8px;color:#fff;font-size:19px;line-height:1.15}.blood-strike-status-copy p{margin:0;color:#e5eaf2;font-size:13px;line-height:1.55}.blood-strike-region-note{display:inline-flex;margin-top:12px;padding:7px 9px;border:1px solid rgba(255,255,255,.16);border-radius:9px;background:rgba(255,255,255,.08);color:#fff;font-size:10px;font-weight:750}.page-view-title{display:block;font-size:2em;font-weight:700;margin-block-start:.67em;margin-block-end:.67em;line-height:normal}
 </style>
 
-<link rel="preload" as="image" href="./assets/el-castillo-logo.webp" type="image/webp"><link rel="stylesheet" href="./assets/admin-panel.css?v=34"><link rel="stylesheet" href="./assets/checkout-reliability.css?v=1">
+<link rel="preload" as="image" href="./assets/el-castillo-logo.webp" type="image/webp"><link rel="stylesheet" href="./assets/admin-panel.css?v=35"><link rel="stylesheet" href="./assets/checkout-reliability.css?v=1">
 <script>
 /* Salvavidas independiente: incluso si falla otro script externo, la pantalla inicial no queda bloqueada. */
 window.addEventListener("DOMContentLoaded",function(){
@@ -8304,12 +8304,12 @@ async function loadAllOrders(options={}){
  }
  notifyNewPaymentReviews(data||[]);
  const accountUserIds=[...new Set((data||[]).map(order=>String(order.user_id||"")).filter(Boolean))];
- const accountRoleByUser=new Map();
+ const accountProfileByUser=new Map();
  let accountRoleLookupError=null;
  if(accountUserIds.length){
-  const roleResult=await db.from("profiles").select("id,role").in("id",accountUserIds);
+  const roleResult=await db.from("profiles").select("id,role,full_name,email").in("id",accountUserIds);
   if(roleResult.error)accountRoleLookupError=roleResult.error.message||"No se pudieron identificar los perfiles.";
-  else (roleResult.data||[]).forEach(profile=>accountRoleByUser.set(String(profile.id),String(profile.role||"")));
+  else (roleResult.data||[]).forEach(profile=>accountProfileByUser.set(String(profile.id),profile));
  }
  const securityByUser=new Map();
  let securitySummaryError=null;
@@ -8322,7 +8322,17 @@ async function loadAllOrders(options={}){
  const cards=(await Promise.all((data||[]).map(async(o,i)=>{
   const selectId="order-status-"+i;
   const rejectReasonId="order-reject-reason-"+i;
-  const accountRole=accountRoleByUser.get(String(o.user_id))||"";
+  const customerProfile=accountProfileByUser.get(String(o.user_id))||null;
+  const accountRole=String(customerProfile?.role||"");
+  const customerFullName=String(customerProfile?.full_name||"").trim();
+  const customerEmail=String(customerProfile?.email||"").trim();
+  const customerNameLabel=customerProfile
+   ?(customerFullName||"Nombre no configurado")
+   :(accountRoleLookupError?"No se pudo cargar":"Perfil no disponible");
+  const customerEmailHtml=customerEmail?'<small>'+clean(customerEmail)+'</small>':"";
+  const createdOrderLabel=o.created_at
+   ?new Date(o.created_at).toLocaleString("es-CU",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"})
+   :"Fecha no disponible";
   const stockProduct=stockProductById.get(String(o.product_id||""))||null;
   const stockProductSyncAge=stockProduct?.provider_synced_at?Date.now()-new Date(stockProduct.provider_synced_at).getTime():Infinity;
   const stockProductUnavailable=Boolean(stockProduct)&&stockProduct.active===false&&stockProductSyncAge>=0&&stockProductSyncAge<=86400000&&(
@@ -8440,25 +8450,47 @@ async function loadAllOrders(options={}){
    ?'<details class="admin-notice-compose"><summary>Enviar advertencia privada al cliente</summary><label for="'+noticeId+'">Mensaje de advertencia (3 a 1000 caracteres)</label><textarea id="'+noticeId+'" maxlength="1000" rows="3" placeholder="Te pedimos que detengas el envío de pedidos o comprobantes falsos. Si continúa, podremos restringir tu cuenta."></textarea><button type="button" class="secondary-btn" data-send-user-notice data-order-id="'+clean(o.id)+'" data-user-id="'+clean(o.user_id)+'" data-message-input="'+noticeId+'" data-feedback-id="'+noticeId+'-feedback">Enviar y registrar advertencia</button><p id="'+noticeId+'-feedback" class="msg" role="status"></p></details>'
    :"";
 
-  return '<article class="order-card" data-order-status="'+clean(o.status)+'" data-provider-status="'+clean(providerStatus)+'" data-provider-id="'+clean(o.central_one_order_id||"")+'" data-payment-source="'+clean(o.payment_source||"")+'" data-proof-present="'+(o.proof_path?"true":"false")+'">'+
-   '<div class="admin-order-header"><strong class="admin-order-code">'+clean(o.order_code)+'</strong><span class="status">'+statusText(o.status)+'</span></div>'+
-   accountSecurityHtml+accountSecurityAction+
-   '<div class="admin-order-detail-grid">'+
-    '<div class="admin-order-field"><span>Juego y paquete</span><strong>'+clean(o.game)+' · '+clean(o.package_name)+'</strong></div>'+
-    '<div class="admin-order-field"><span>Jugador</span><strong>'+clean(o.player_id)+' '+(o.player_name?"("+clean(o.player_name)+")":"")+'</strong></div>'+
-    '<div class="admin-order-field"><span>Precio cobrado</span><strong>'+money(o.price)+' '+clean(orderPaymentDisplayName(o))+'</strong></div>'+
-    '<div class="admin-order-field"><span>'+(o.payment_method==="Saldo móvil"?"Remitente del SMS":"Móvil de origen")+'</span><strong>'+clean(o.payment_sender_phone||"No indicado")+'</strong></div>'+
-    (o.payment_method==="Saldo móvil"?'<div class="admin-order-field"><span>Importe esperado (CUP)</span><strong>'+money(o.price)+' CUP</strong></div><div class="admin-order-field"><span>Compara con el SMS que recibes</span><strong>Usted ha recibido '+money(o.price)+' CUP del numero '+clean(String(o.payment_sender_phone||"").replace(/^\+?53/,""))+'</strong></div>':"")+
-    ((o.payment_method==="Transferencia CUP"||o.payment_method==="USDT")?'<div class="admin-order-field"><span>'+(o.payment_method==="USDT"?"Hash / TxID":"N.º transacción")+'</span><strong>'+clean(o.payment_reference||"No indicado")+'</strong></div>':"")+
-    '<div class="admin-order-field admin-order-proof"><span>Comprobante</span><strong>'+proofLink+'</strong></div>'+
-   '</div>'+
-   adminRejectionInfo+providerInfo+priceCheckHtml+safeCancelAction+walletRefundAction+
-   (allowed.length?rejectReasonField+'<div class="order-actions"><select id="'+selectId+'" aria-label="Acción para pedido '+clean(o.order_code)+'">'+options+'</select><button type="button" data-update-order data-order-id="'+clean(o.id)+'" data-select-id="'+selectId+'" data-reject-reason-id="'+rejectReasonId+'">'+actionLabel+'</button></div>':"")+
-   providerAction+noticeComposer+
-   (o.payment_confirmed_at?'<p class="track-note">Pago confirmado: '+new Date(o.payment_confirmed_at).toLocaleString("es-CU")+'</p>':"")+
+  return '<article class="order-card admin-order-card" data-order-status="'+clean(o.status)+'" data-provider-status="'+clean(providerStatus)+'" data-provider-id="'+clean(o.central_one_order_id||"")+'" data-payment-source="'+clean(o.payment_source||"")+'" data-proof-present="'+(o.proof_path?"true":"false")+'">'+
+   '<details class="admin-order-collapsible">'+
+    '<summary class="admin-order-summary">'+
+     '<div class="admin-order-header"><strong class="admin-order-code">'+clean(o.order_code)+'</strong><span class="status">'+statusText(o.status)+'</span></div>'+
+     '<div class="admin-order-summary-grid">'+
+      '<div class="admin-order-summary-field is-customer"><span>Cliente de la tienda</span><strong>'+clean(customerNameLabel)+'</strong>'+customerEmailHtml+'</div>'+
+      '<div class="admin-order-summary-field"><span>Juego y paquete</span><strong>'+clean(o.game)+' · '+clean(o.package_name)+'</strong></div>'+
+      '<div class="admin-order-summary-field"><span>Jugador destino</span><strong>'+clean(o.player_id)+' '+(o.player_name?"("+clean(o.player_name)+")":"")+'</strong></div>'+
+      '<div class="admin-order-summary-field"><span>Importe</span><strong>'+money(o.price)+' '+clean(orderPaymentDisplayName(o))+'</strong></div>'+
+     '</div>'+
+     '<div class="admin-order-expand-hint"><span>Pedido creado · '+clean(createdOrderLabel)+'</span><span>Ver información y revisar pedido <b aria-hidden="true">⌄</b></span></div>'+
+    '</summary>'+
+    '<div class="admin-order-expanded">'+
+     '<div class="admin-order-expanded-title">Información completa del pedido</div>'+
+     accountSecurityHtml+accountSecurityAction+
+     '<div class="admin-order-detail-grid">'+
+      '<div class="admin-order-field"><span>Juego y paquete</span><strong>'+clean(o.game)+' · '+clean(o.package_name)+'</strong></div>'+
+      '<div class="admin-order-field"><span>Jugador</span><strong>'+clean(o.player_id)+' '+(o.player_name?"("+clean(o.player_name)+")":"")+'</strong></div>'+
+      '<div class="admin-order-field"><span>Precio cobrado</span><strong>'+money(o.price)+' '+clean(orderPaymentDisplayName(o))+'</strong></div>'+
+      '<div class="admin-order-field"><span>'+(o.payment_method==="Saldo móvil"?"Remitente del SMS":"Móvil de origen")+'</span><strong>'+clean(o.payment_sender_phone||"No indicado")+'</strong></div>'+
+      (o.payment_method==="Saldo móvil"?'<div class="admin-order-field"><span>Importe esperado (CUP)</span><strong>'+money(o.price)+' CUP</strong></div><div class="admin-order-field"><span>Compara con el SMS que recibes</span><strong>Usted ha recibido '+money(o.price)+' CUP del numero '+clean(String(o.payment_sender_phone||"").replace(/^\+?53/,""))+'</strong></div>':"")+
+      ((o.payment_method==="Transferencia CUP"||o.payment_method==="USDT")?'<div class="admin-order-field"><span>'+(o.payment_method==="USDT"?"Hash / TxID":"N.º transacción")+'</span><strong>'+clean(o.payment_reference||"No indicado")+'</strong></div>':"")+
+      '<div class="admin-order-field admin-order-proof"><span>Comprobante</span><strong>'+proofLink+'</strong></div>'+
+     '</div>'+
+     adminRejectionInfo+providerInfo+priceCheckHtml+safeCancelAction+walletRefundAction+
+     (allowed.length?rejectReasonField+'<div class="order-actions"><select id="'+selectId+'" aria-label="Acción para pedido '+clean(o.order_code)+'">'+options+'</select><button type="button" data-update-order data-order-id="'+clean(o.id)+'" data-select-id="'+selectId+'" data-reject-reason-id="'+rejectReasonId+'">'+actionLabel+'</button></div>':"")+
+     providerAction+noticeComposer+
+     (o.payment_confirmed_at?'<p class="track-note">Pago confirmado: '+new Date(o.payment_confirmed_at).toLocaleString("es-CU")+'</p>':"")+
+    '</div>'+
+   '</details>'+
   '</article>';
  }))).join("");
  container.innerHTML=(securitySummaryError?'<p class="track-note">Aviso: no se pudo cargar el resumen antifraude: '+clean(securitySummaryError)+'</p>':"")+cards;
+ container.querySelectorAll("details.admin-order-collapsible").forEach(details=>{
+  details.addEventListener("toggle",()=>{
+   if(!details.open)return;
+   container.querySelectorAll("details.admin-order-collapsible[open]").forEach(other=>{
+    if(other!==details)other.open=false;
+   });
+  });
+ });
  container.querySelectorAll("[data-proof-preview]").forEach(link=>{
   link.addEventListener("click",async event=>{
    event.preventDefault();
