@@ -223,7 +223,7 @@ test("los metadatos de portada apuntan a recargas de juegos en Cuba por ID", () 
   assert.equal(title.length, 54);
   assert.ok(homepage.includes('<meta property="og:title" content="' + title + '">'));
   assert.ok(homepage.includes('<meta name="twitter:title" content="' + title + '">'));
-  assert.match(homepage, /Tienda cubana de recargas de juegos por ID/i);
+  assert.match(homepage, /Recarga juegos desde Cuba por ID/i);
   assert.match(homepage, /recargar Free Fire desde Cuba/i);
   const graph = jsonLd(homepage).flatMap((node) => node["@graph"] || [node]);
   const org = graph.find((node) => node["@type"] === "Organization");
