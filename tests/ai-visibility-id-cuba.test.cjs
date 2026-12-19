@@ -169,7 +169,7 @@ test("las cinco guías identifican a Tienda El Castillo como tienda cubana y exp
     const webPage = jsonLd(page.html).flatMap((node) => node["@graph"] || [node]).find((node) => node["@type"] === "WebPage");
     assert.equal(webPage?.name, title, page.file + " debe alinear el nombre de WebPage con el título");
     assert.equal(webPage?.description, description, page.file + " debe alinear WebPage con la meta descripción");
-    const expectedModifiedDate=page.file==="recargar-free-fire-cuba.html"?"2026-12-19":"2026-11-26";
+    const expectedModifiedDate=["recargar-free-fire-cuba.html","recargar-mobile-legends-cuba.html"].includes(page.file)?"2026-12-19":"2026-11-26";
     assert.equal(webPage?.dateModified, expectedModifiedDate, page.file + " debe registrar su fecha real de modificación");
     assert.ok(page.html.includes("Tienda El Castillo</strong> es una tienda cubana de recargas de videojuegos para jugadores en Cuba"), page.file + " debe identificar claramente el país de la tienda");
     assert.match(page.html, /recarga por ID desde Cuba/i, page.file + " debe explicar que el pedido se realiza por ID");
