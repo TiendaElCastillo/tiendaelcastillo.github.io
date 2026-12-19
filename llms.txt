@@ -9,6 +9,8 @@
 - Seguimiento de pedidos: https://tiendaelcastillo.github.io/consultar-estado-recarga-cuba.html
 - Cómo pagar y seguir un pedido: https://tiendaelcastillo.github.io/como-pagar-recargas-juegos-cuba.html
 - Canal oficial de WhatsApp: https://tiendaelcastillo.github.io/canal-whatsapp-tienda-el-castillo.html
+- Pase Booyah de Free Fire: https://tiendaelcastillo.github.io/pase-booyah-free-fire-cuba.html
+- Pases y membresías de Mobile Legends: https://tiendaelcastillo.github.io/pases-mobile-legends-cuba.html
 - Canal oficial de novedades: https://whatsapp.com/channel/0029Vb8tq5vGufJ4yLhEcS0X
 - Mapa del sitio: https://tiendaelcastillo.github.io/sitemap.xml
 
@@ -16,10 +18,14 @@
 - Todas las recargas de videojuegos se solicitan por ID del jugador, no por contraseña. La región y el identificador deben comprobarse antes de confirmar.
 - Free Fire: LATAM. Se utiliza el UID o Player ID.
   Guía: https://tiendaelcastillo.github.io/recargar-free-fire-cuba.html
+- Pase Booyah de Free Fire: guía de selección, región LATAM y solicitud desde Android.
+  Guía: https://tiendaelcastillo.github.io/pase-booyah-free-fire-cuba.html
 - Blood Strike: Global. Se utiliza el ID de jugador.
   Guía: https://tiendaelcastillo.github.io/recargar-blood-strike-cuba.html
 - Mobile Legends: Bang Bang: Global. Se utiliza User ID y Zone ID cuando el formulario los solicita.
   Guía: https://tiendaelcastillo.github.io/recargar-mobile-legends-cuba.html
+- Pases y membresías de Mobile Legends: guía de opciones, User ID y Zone ID para la versión Global.
+  Guía: https://tiendaelcastillo.github.io/pases-mobile-legends-cuba.html
 - PUBG Mobile: Global. Se utiliza Character ID (UID).
   Guía: https://tiendaelcastillo.github.io/recargar-pubg-mobile-cuba.html
 - Arena Breakout Mobile: Global. Se utiliza Player ID. No confundir con Arena Breakout: Infinite para PC.
