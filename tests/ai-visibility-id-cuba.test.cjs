@@ -219,8 +219,8 @@ test("la página institucional y llms.txt describen correctamente el negocio y s
 
 test("los metadatos de portada apuntan a recargas de juegos en Cuba por ID", () => {
   const title = homepage.match(/<title>([^<]+)<\/title>/i)?.[1] || "";
-  assert.equal(title, "Recargas de juegos por ID en Cuba | Tienda El Castillo");
-  assert.equal(title.length, 54);
+  assert.equal(title, "Recargas de juegos por ID desde Cuba | Tienda El Castillo");
+  assert.equal(title.length, 57);
   assert.ok(homepage.includes('<meta property="og:title" content="' + title + '">'));
   assert.ok(homepage.includes('<meta name="twitter:title" content="' + title + '">'));
   assert.match(homepage, /Recarga juegos desde Cuba por ID/i);
