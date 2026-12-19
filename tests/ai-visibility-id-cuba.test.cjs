@@ -82,7 +82,7 @@ test("la página central y la institucional comparten la misma identidad de orga
 });
 
 test("el sitemap refleja las fechas reales de modificación de ambas páginas", () => {
-  assert.match(sitemap, /<loc>https:\/\/tiendaelcastillo\.github\.io\/recargas-juegos-cuba\.html<\/loc><lastmod>2026-11-26<\/lastmod>/);
+  assert.match(sitemap, /<loc>https:\/\/tiendaelcastillo\.github\.io\/recargas-juegos-cuba\.html<\/loc><lastmod>2026-12-19<\/lastmod>/);
   assert.match(sitemap, /<loc>https:\/\/tiendaelcastillo\.github\.io\/sobre-tienda-el-castillo\.html<\/loc><lastmod>2026-11-26<\/lastmod>/);
 });
 
@@ -109,7 +109,7 @@ const legacyRedirects = [
 test("la portada expone un solo H1 principal para los rastreadores", () => {
   const headings = [...homepage.matchAll(/<h1\b/gi)];
   assert.equal(headings.length, 1, "La portada no debe exponer los H1 de vistas internas ocultas");
-  assert.match(homepage, /<h1>Recargas de juegos desde Cuba<\/h1>/);
+  assert.match(homepage, /<h1>Recargas de videojuegos desde Cuba por ID<\/h1>/);
 });
 
 test("la identidad de la organización de portada coincide con las páginas institucionales", () => {
@@ -169,7 +169,7 @@ test("las cinco guías identifican a Tienda El Castillo como tienda cubana y exp
     const webPage = jsonLd(page.html).flatMap((node) => node["@graph"] || [node]).find((node) => node["@type"] === "WebPage");
     assert.equal(webPage?.name, title, page.file + " debe alinear el nombre de WebPage con el título");
     assert.equal(webPage?.description, description, page.file + " debe alinear WebPage con la meta descripción");
-    const expectedModifiedDate=page.file==="recargar-free-fire-cuba.html"?"2026-12-02":"2026-11-26";
+    const expectedModifiedDate=page.file==="recargar-free-fire-cuba.html"?"2026-12-19":"2026-11-26";
     assert.equal(webPage?.dateModified, expectedModifiedDate, page.file + " debe registrar su fecha real de modificación");
     assert.ok(page.html.includes("Tienda El Castillo</strong> es una tienda cubana de recargas de videojuegos para jugadores en Cuba"), page.file + " debe identificar claramente el país de la tienda");
     assert.match(page.html, /recarga por ID desde Cuba/i, page.file + " debe explicar que el pedido se realiza por ID");
@@ -194,7 +194,7 @@ test("la guía central explica que la tienda es cubana y separa compras automát
   assert.ok(hub.match(/<meta name="description" content="([^"]*)">/i)?.[1].length <= 160);
   const hubWebPage = jsonLd(hub).flatMap((node) => node["@graph"] || [node]).find((node) => node["@type"] === "WebPage");
   assert.equal(hubWebPage?.description, hub.match(/<meta name="description" content="([^"]*)">/i)?.[1]);
-  assert.equal(hubWebPage?.dateModified, "2026-12-02");
+  assert.equal(hubWebPage?.dateModified, "2026-12-19");
   assert.match(hub, /recargas por ID desde Cuba/i);
   assert.match(hub, /las recargas compradas con Coronas ya acreditadas en tu Cartera se procesan automáticamente/i);
   assert.match(hub, /Añadir Coronas a la Cartera es un depósito distinto/i);
