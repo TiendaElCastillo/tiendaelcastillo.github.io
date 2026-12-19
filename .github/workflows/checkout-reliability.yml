@@ -9,6 +9,8 @@ on:
       - "como-pagar-recargas-juegos-cuba.html"
       - "recargas-juegos-cuba.html"
       - "recargar-free-fire-cuba.html"
+      - "pase-booyah-free-fire-cuba.html"
+      - "pases-mobile-legends-cuba.html"
       - "recargar-blood-strike-cuba.html"
       - "recargar-mobile-legends-cuba.html"
       - "recargar-pubg-mobile-cuba.html"
@@ -35,6 +37,8 @@ on:
       - "sw.js"
       - "recargas-juegos-cuba.html"
       - "recargar-free-fire-cuba.html"
+      - "pase-booyah-free-fire-cuba.html"
+      - "pases-mobile-legends-cuba.html"
       - "recargar-blood-strike-cuba.html"
       - "recargar-mobile-legends-cuba.html"
       - "recargar-pubg-mobile-cuba.html"
@@ -68,7 +72,7 @@ jobs:
         with:
           node-version: 22
       - name: Ejecutar pruebas automatizadas
-        run: node --test tests/checkout-reliability.test.cjs tests/ai-visibility-id-cuba.test.cjs tests/turnstile-mobile-performance.test.cjs tests/coronas-independent-rates.test.cjs tests/pricing-equivalence.test.cjs tests/admin-orders-panel.test.cjs
+        run: node --test tests/checkout-reliability.test.cjs tests/ai-visibility-id-cuba.test.cjs tests/turnstile-mobile-performance.test.cjs tests/coronas-independent-rates.test.cjs tests/pricing-equivalence.test.cjs tests/admin-orders-panel.test.cjs tests/seo-cuba-pages.test.cjs
       - name: Comprobar sintaxis de scripts incrustados
         if: always()
         run: node tests/check-inline-scripts.cjs

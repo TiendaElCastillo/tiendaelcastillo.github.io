@@ -1,0 +1,141 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const root = path.join(__dirname, "..");
+const read = file => fs.existsSync(path.join(root, file))
+  ? fs.readFileSync(path.join(root, file), "utf8")
+  : "";
+const homepage = read("index.html");
+const hub = read("recargas-juegos-cuba.html");
+const freeFire = read("recargar-free-fire-cuba.html");
+const mobileLegends = read("recargar-mobile-legends-cuba.html");
+const sitemap = read("sitemap.xml");
+const llms = read("llms.txt");
+const serviceWorker = read("sw.js");
+
+const pages = [
+  { file: "pase-booyah-free-fire-cuba.html", title: "Pase Booyah de Free Fire en Cuba | Tienda El Castillo", required: ["LATAM", "UID", "Android", "Pase Booyah"] },
+  { file: "pases-mobile-legends-cuba.html", title: "Pases de Mobile Legends en Cuba | Tienda El Castillo", required: ["GLOBAL", "User ID", "Zone ID", "membresías"] }
+].map(page => ({ ...page, html: read(page.file) }));
+
+const publicPages = [
+  "index.html",
+  "recargas-juegos-cuba.html",
+  "recargar-free-fire-cuba.html",
+  "recargar-mobile-legends-cuba.html",
+  "recargar-blood-strike-cuba.html",
+  "recargar-pubg-mobile-cuba.html",
+  "recargar-arena-breakout-cuba.html",
+  "como-pagar-recargas-juegos-cuba.html",
+  "consultar-estado-recarga-cuba.html",
+  "sobre-tienda-el-castillo.html",
+  "canal-whatsapp-tienda-el-castillo.html"
+];
+
+function jsonLd(source) {
+  return [...source.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/gi)]
+    .map(match => JSON.parse(match[1]));
+}
+
+function plainText(value) {
+  return value.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").trim();
+}
+
+test("la portada anuncia recargas por ID en Cuba y enlaza las guías de servicio", () => {
+  assert.match(homepage, /<h1>Recargas de videojuegos desde Cuba por ID<\/h1>/i);
+  for (const file of [
+    "recargas-juegos-cuba.html",
+    "recargar-free-fire-cuba.html",
+    "recargar-mobile-legends-cuba.html",
+    "pase-booyah-free-fire-cuba.html",
+    "pases-mobile-legends-cuba.html"
+  ]) assert.ok(homepage.includes(file), "La portada debe enlazar a " + file);
+});
+
+test("el hub central distribuye enlaces a las dos guías nuevas", () => {
+  assert.ok(hub.includes("pase-booyah-free-fire-cuba.html"));
+  assert.ok(hub.includes("pases-mobile-legends-cuba.html"));
+});
+
+test("la guía de Free Fire responde a la búsqueda desde Android y enlaza el Pase Booyah", () => {
+  assert.match(freeFire, /Cómo recargar diamantes de Free Fire desde Android/i);
+  assert.ok(freeFire.includes("pase-booyah-free-fire-cuba.html"));
+});
+
+test("la guía principal de Mobile Legends enlaza su guía de pases y membresías", () => {
+  assert.ok(mobileLegends.includes("pases-mobile-legends-cuba.html"));
+});
+
+test("cada nueva guía es indexable, canónica y mantiene metadatos concisos", () => {
+  for (const page of pages) {
+    assert.ok(page.html.length > 0, "Falta crear " + page.file);
+    assert.match(page.html, /<html lang="es-CU">/i);
+    assert.match(page.html, /<meta name="robots" content="index,follow/i);
+    assert.ok(page.html.includes('href="https://tiendaelcastillo.github.io/' + page.file + '"'));
+    assert.ok(page.html.includes('hreflang="es-CU"'));
+    const title = page.html.match(/<title>([^<]+)<\/title>/i)?.[1] || "";
+    const description = page.html.match(/<meta name="description" content="([^"]+)"/i)?.[1] || "";
+    assert.equal(title, page.title);
+    assert.ok(title.length > 0 && title.length <= 60, page.file + " necesita un título de hasta 60 caracteres");
+    assert.ok(description.length > 0 && description.length <= 160, page.file + " necesita una descripción de hasta 160 caracteres");
+    assert.equal([...page.html.matchAll(/<h1\b/gi)].length, 1);
+    assert.match(page.html, /"dateModified":"2026-12-19"/);
+  }
+});
+
+test("los datos estructurados de cada guía describen el contenido visible", () => {
+  for (const page of pages) {
+    const graph = jsonLd(page.html).flatMap(node => node["@graph"] || [node]);
+    const title = page.html.match(/<title>([^<]+)<\/title>/i)?.[1];
+    const description = page.html.match(/<meta name="description" content="([^"]+)"/i)?.[1];
+    const webPage = graph.find(node => node["@type"] === "WebPage");
+    const faq = graph.find(node => node["@type"] === "FAQPage");
+    const breadcrumb = graph.find(node => node["@type"] === "BreadcrumbList");
+    assert.equal(webPage?.name, title);
+    assert.equal(webPage?.description, description);
+    assert.equal(webPage?.dateModified, "2026-12-19");
+    assert.ok(faq && faq.mainEntity.length >= 4, page.file + " necesita preguntas frecuentes útiles");
+    assert.ok(breadcrumb && breadcrumb.itemListElement.length === 3, page.file + " necesita migas de navegación");
+    const headings = [...page.html.matchAll(/<h3[^>]*>([\s\S]*?)<\/h3>/gi)].map(match => plainText(match[1]));
+    for (const question of faq.mainEntity.map(item => item.name)) {
+      assert.ok(headings.includes(question), "FAQ no visible en " + page.file + ": " + question);
+    }
+  }
+});
+
+test("las guías nuevas explican sus identificadores y no inventan precios ni stock permanente", () => {
+  for (const page of pages) {
+    for (const item of page.required) {
+      assert.ok(page.html.toLowerCase().includes(item.toLowerCase()), page.file + " debe explicar " + item);
+    }
+    assert.match(page.html, /No necesitas compartir la contraseña/i);
+    assert.match(page.html, /después de iniciar sesión/i);
+    assert.doesNotMatch(page.html, /\b\d+(?:[.,]\d{1,2})?\s*(?:CUP|USDT)\b/i);
+    assert.doesNotMatch(page.html, /Central One|entrega instantánea|garantizada 24\/7/i);
+  }
+});
+
+test("las dos guías nuevas figuran en el sitemap y en llms.txt", () => {
+  for (const page of pages) {
+    const url = "https://tiendaelcastillo.github.io/" + page.file;
+    assert.ok(sitemap.includes("<loc>" + url + "</loc><lastmod>2026-12-19</lastmod>"));
+    assert.ok(llms.includes(url));
+  }
+});
+
+test("el service worker precarga las dos guías y renueva la caché del sitio", () => {
+  assert.match(serviceWorker, /shell-v224/);
+  for (const page of pages) assert.ok(serviceWorker.includes("./" + page.file));
+});
+
+test("las páginas públicas principales permiten ampliar la pantalla con el zoom del navegador", () => {
+  for (const file of publicPages) {
+    const html = read(file);
+    assert.ok(html.length > 0, "No se encontró " + file);
+    const viewport = html.match(/<meta name="viewport" content="([^"]+)"/i)?.[1] || "";
+    assert.ok(viewport, file + " necesita meta viewport");
+    assert.doesNotMatch(viewport, /maximum-scale\s*=\s*1|user-scalable\s*=\s*no/i, file + " no debe bloquear el zoom");
+  }
+});
