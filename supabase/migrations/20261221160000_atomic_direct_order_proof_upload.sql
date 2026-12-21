@@ -194,6 +194,7 @@ BEGIN
      OR p_player_id IS NULL
      OR length(btrim(p_player_id)) < 3
      OR length(btrim(p_player_id)) > 64
+     OR p_payment_method IS NULL
      OR p_payment_method NOT IN ('Transferencia CUP', 'Saldo móvil', 'USDT') THEN
     RAISE EXCEPTION 'Los datos del pedido no son válidos.';
   END IF;
