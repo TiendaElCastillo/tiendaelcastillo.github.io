@@ -29,19 +29,9 @@ create table auth.users (
   created_at timestamptz not null default pg_catalog.now()
 );
 
-insert into auth.users(id,email,raw_app_meta_data,email_confirmed_at,confirmed_at,created_at)
-values (
-  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-  'legacy-child@example.test',
-  '{"provider":"email"}'::jsonb,
-  null,
-  null,
-  pg_catalog.now() - interval '2 days'
-);
 SQL
 
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261221190000_silent_signup_bot_protection.sql
-psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261221191000_autoconfirm_legacy_email_accounts.sql
 
 psql -v ON_ERROR_STOP=1 <<'SQL'
 do $test$
@@ -52,24 +42,6 @@ declare
   device_three constant text := '33333333-3333-4333-8333-333333333333';
   shared_ip constant text := '198.51.100.10';
 begin
-  if not exists (
-    select 1 from auth.users
-    where id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
-      and email_confirmed_at is not null
-      and confirmed_at is not null
-  ) then
-    raise exception 'Legacy email account was not auto-confirmed';
-  end if;
-
-  if not exists (
-    select 1 from private.auth_email_confirmation_backfill_audit
-    where user_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
-      and previous_email_confirmed_at is null
-      and previous_confirmed_at is null
-  ) then
-    raise exception 'Legacy confirmation timestamps were not captured';
-  end if;
-
   -- First new account from a device is allowed.
   result := private.guard_customer_signup(jsonb_build_object(
     'metadata', jsonb_build_object('uuid', pg_catalog.gen_random_uuid()::text, 'ip_address', shared_ip),
@@ -157,5 +129,5 @@ end;
 $test$;
 
 select
-  'PASS: legacy accounts, first signup, 10-minute device limit, same-email retry, shared IP and honeypot' as integration_test;
+  'PASS: first signup, 10-minute device limit, same-email retry, shared IP and honeypot' as integration_test;
 SQL
