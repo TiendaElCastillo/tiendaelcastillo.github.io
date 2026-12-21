@@ -44,10 +44,9 @@ Antes de integrar el frontend:
 2. En Authentication → Hooks, seleccionar **Before User Created** y elegir la función Postgres `private.guard_customer_signup` (URI `pg-functions://postgres/private.guard_customer_signup`).
 3. En Authentication → Bot and Abuse Protection, desactivar **Enable CAPTCHA protection**.
 4. En Authentication → Providers → Email, activar auto-confirm/desactivar **Confirm email** para que `signUp` devuelva una sesión y el cliente entre directamente. Esta opción no debe sustituirse por un flujo de enlace mágico o confirmación.
-5. Aplicar la migración de cuentas antiguas para que usuarios que se registraron antes y quedaron sin confirmar también puedan iniciar sesión. La migración guarda primero las marcas anteriores en una tabla privada de auditoría.
-6. Mantener activas las restricciones de contraseña y los límites nativos de solicitudes de Auth.
+5. Mantener activas las restricciones de contraseña y los límites nativos de solicitudes de Auth.
 
-El proyecto gratuito de pruebas había entrado en hibernación por inactividad. La restauración de Supabase informa que ya figura ACTIVE_HEALTHY, pero las conexiones SQL siguen terminando por timeout y el panel de incidencias continúa informando que está hibernado. Por tanto, las migraciones todavía no se han aplicado ni el hook se ha activado en Supabase. No dar por completada esta fase hasta verificar ambas acciones en el proyecto de pruebas.
+La revisión de la base de usuarios de producción encontró que no hay cuentas de correo pendientes de confirmar; por eso se eliminó el backfill de cuentas antiguas y no se cambiarán marcas de confirmación existentes. El proyecto gratuito de pruebas había entrado en hibernación por inactividad. La restauración de Supabase informa que ya figura ACTIVE_HEALTHY, pero las conexiones SQL siguen terminando por timeout y el panel de incidencias continúa informando que está hibernado. Por tanto, las migraciones todavía no se han aplicado ni el hook se ha activado en Supabase. No dar por completada esta fase hasta verificar ambas acciones en el proyecto de pruebas.
 
 Las migraciones sí pasan una integración aislada en PostgreSQL 17 dentro de GitHub Actions. Esa prueba comprueba el comportamiento SQL, pero no reemplaza la validación del proyecto alojado de Supabase ni el cambio de su configuración Auth.
 
