@@ -39,6 +39,7 @@ test("el registro conserva nombre, correo y contraseña y agrega señales silenc
   assert.match(register, /options:\{data:signupMetadata/);
   assert.match(html, /id="castleSignupWebsite"/);
   assert.match(html, /localStorage\.getItem\(key\)/);
+  assert.match(html, /crypto\.getRandomValues\(bytes\)/);
   assert.match(html, /if\(registering\)castleSignupFormStartedAt=Date\.now\(\)/);
   assert.doesNotMatch(register, /captcha|turnstile|cloudflare/i);
 });
@@ -64,6 +65,7 @@ test("la defensa del servidor detecta honeypots y limita una cuenta distinta por
 test("la IP compartida no se bloquea por sí sola y se guarda como huella HMAC", () => {
   assert.match(migration, /extensions\.hmac/);
   assert.match(migration, /create extension if not exists pgcrypto with schema extensions/i);
+  assert.match(migration, /create schema if not exists private/i);
   assert.match(migration, /ip_fingerprint/);
   assert.match(migration, /allowed_high_shared_ip_activity/);
   assert.doesNotMatch(migration, /if\s+v_ip_attempts\s*>?=\s*25\s+then\s+v_block_reason/i);
