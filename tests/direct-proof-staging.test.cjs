@@ -11,6 +11,8 @@ const serviceWorker = fs.readFileSync(path.join(root, "sw.js"), "utf8");
 const migration = fs.readFileSync(path.join(root, "supabase/migrations/20261221160000_atomic_direct_order_proof_upload.sql"), "utf8");
 const hardeningMigration = fs.readFileSync(path.join(root, "supabase/migrations/20261221161000_harden_direct_proof_rpc_security.sql"), "utf8");
 const rollback = fs.readFileSync(path.join(root, "backups/rollback-atomic-direct-order-proof-upload-2026-12-21.sql"), "utf8");
+const insertLockdown = fs.readFileSync(path.join(root, "supabase/migrations/20261221181000_restrict_direct_order_table_insert.sql"), "utf8");
+const insertRollback = fs.readFileSync(path.join(root, "backups/rollback-restrict-direct-order-inserts-2026-12-21.sql"), "utf8");
 
 function functionSource(name, nextName) {
   const start = indexHtml.indexOf(name);
@@ -98,4 +100,18 @@ test("la versión nueva de los recursos y la caché se publicará a los móviles
   assert.ok(serviceWorker.includes('shell-v225'));
   assert.ok(serviceWorker.includes("checkout-reliability.js?v=4"));
   assert.ok(serviceWorker.includes("checkout-reliability.css?v=2"));
+});
+
+
+test("los clientes no pueden crear pedidos directamente sin pasar por el RPC protegido", () => {
+  assert.ok(insertLockdown.includes("REVOKE INSERT ON TABLE public.orders FROM authenticated"));
+  assert.ok(insertLockdown.includes("REVOKE INSERT (%s) ON TABLE public.orders FROM authenticated"));
+  assert.ok(insertLockdown.includes('DROP POLICY IF EXISTS "Pedidos: insertar propio o admin" ON public.orders'));
+  assert.doesNotMatch(insertLockdown, /REVOKE (?:SELECT|UPDATE|DELETE).*public\.orders/i);
+  assert.ok(insertRollback.includes("GRANT INSERT ON TABLE public.orders TO authenticated"));
+  assert.ok(insertRollback.includes('CREATE POLICY "Pedidos: insertar propio o admin"'));
+  const placeOrder = functionSource("async function placeOrder(){", "\nasync function ");
+  assert.doesNotMatch(placeOrder, /db\.from\(["']orders["']\)\.insert/);
+  assert.ok(indexHtml.includes('db.rpc("create_direct_order_with_payment_proof"'));
+  assert.ok(indexHtml.includes('db.rpc("create_wallet_order"'));
 });
