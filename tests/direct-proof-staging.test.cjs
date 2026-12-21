@@ -9,6 +9,7 @@ const uploadJs = fs.readFileSync(path.join(root, "assets/checkout-reliability.js
 const uploadCss = fs.readFileSync(path.join(root, "assets/checkout-reliability.css"), "utf8");
 const serviceWorker = fs.readFileSync(path.join(root, "sw.js"), "utf8");
 const migration = fs.readFileSync(path.join(root, "supabase/migrations/20261221160000_atomic_direct_order_proof_upload.sql"), "utf8");
+const hardeningMigration = fs.readFileSync(path.join(root, "supabase/migrations/20261221161000_harden_direct_proof_rpc_security.sql"), "utf8");
 const rollback = fs.readFileSync(path.join(root, "backups/rollback-atomic-direct-order-proof-upload-2026-12-21.sql"), "utf8");
 
 function functionSource(name, nextName) {
@@ -49,6 +50,10 @@ test("la base solo crea el pedido cuando existe el objeto y lo asocia de manera 
   assert.ok(migration.includes("CREATE POLICY \"Customers upload prepared direct proofs\""));
   assert.ok(migration.includes("CREATE POLICY \"Customers replace prepared direct proofs\""));
   assert.ok(migration.includes("GRANT EXECUTE ON FUNCTION public.create_direct_order_with_payment_proof"));
+  assert.ok(hardeningMigration.includes("SECURITY INVOKER"));
+  assert.ok(hardeningMigration.includes("CREATE OR REPLACE FUNCTION private.create_direct_order_with_payment_proof"));
+  assert.ok(hardeningMigration.includes("SELECT private.create_direct_order_with_payment_proof"));
+  assert.ok(hardeningMigration.includes("REVOKE ALL ON FUNCTION public.create_direct_order_with_payment_proof(uuid, uuid, text, text, text, uuid, text, text, text) FROM PUBLIC, anon"));
   assert.ok(rollback.includes("DROP TABLE IF EXISTS private.direct_order_proof_uploads"));
 });
 
