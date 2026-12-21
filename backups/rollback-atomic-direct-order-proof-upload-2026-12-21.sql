@@ -11,3 +11,8 @@ DROP FUNCTION IF EXISTS public.create_direct_order_with_payment_proof(uuid, uuid
 DROP FUNCTION IF EXISTS public.prepare_direct_order_proof(uuid, text, bigint);
 DROP FUNCTION IF EXISTS private.can_upload_direct_order_proof(text);
 DROP TABLE IF EXISTS private.direct_order_proof_uploads;
+
+DROP FUNCTION IF EXISTS public.create_direct_order_with_payment_proof(uuid, uuid, text, text, text, uuid, text, text, text);
+DROP FUNCTION IF EXISTS private.create_direct_order_with_payment_proof(uuid, uuid, text, text, text, uuid, text, text, text);
+DROP FUNCTION IF EXISTS public.prepare_direct_order_proof(uuid, text, bigint);
+DROP FUNCTION IF EXISTS private.prepare_direct_order_proof(uuid, text, bigint);
