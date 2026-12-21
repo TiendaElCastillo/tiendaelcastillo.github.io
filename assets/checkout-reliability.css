@@ -23,3 +23,7 @@
 .proof-upload-circuit.is-done .proof-upload-fill{background:linear-gradient(90deg,#4aaf7f,#279d68)}
 .proof-upload-circuit.is-error .proof-upload-fill{background:#cf6262}
 @media(prefers-reduced-motion:reduce){.proof-upload-fill{transition:none}}
+
+.proof-upload-reassurance{margin:6px 0 0;color:#516786;font-size:10px;line-height:1.45;text-align:center}
+.proof-upload-circuit.is-error .proof-upload-reassurance{color:#8e4a4a}
+@media(min-width:640px){.proof-upload-reassurance{font-size:11px}}
