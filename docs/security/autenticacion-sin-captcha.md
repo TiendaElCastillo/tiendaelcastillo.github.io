@@ -30,18 +30,19 @@ Comprobaciones posteriores:
 - La función es `SECURITY DEFINER` y tiene `search_path` vacío.
 - Se verificaron 86 cuentas de usuario y ninguna cuenta email pendiente de confirmación. No se necesita ni se ejecutó un backfill de cuentas antiguas.
 
-La función todavía no está activada como Auth Hook en el servicio de Supabase Auth.
+El propietario confirmó que el Hook **Before User Created** ya está habilitado en el Dashboard y la captura muestra su estado ENABLED.
 
 ## Ajustes de Auth que siguen pendientes
 
 En el proyecto de producción deben quedar:
 
-- Protección CAPTCHA: desactivada (`security_captcha_enabled = false`).
-- Confirmación por correo: desactivada (`mailer_autoconfirm = true`).
-- Hook Before User Created: activado (`hook_before_user_created_enabled = true`).
-- URI del hook: `pg-functions://postgres/private.guard_customer_signup`.
+- Protección CAPTCHA: desactivada por el propietario en el Dashboard.
+- Confirmación por correo: ya estaba desactivada antes de este cambio; el propietario confirmó que los usuarios siempre han podido entrar sin abrir Gmail.
+- Hook Before User Created: activado en el Dashboard; la captura compartida muestra el estado ENABLED.
+- Función seleccionada: `private.guard_customer_signup`.
+- Permisos de `supabase_auth_admin` verificados directamente en la base de datos.
 
-La Management API de Supabase documenta el cambio de configuración en `PATCH /v1/projects/{ref}/config/auth`. La conexión Supabase disponible en esta sesión permite SQL y migraciones, pero no proporciona una acción de escritura para la configuración del servicio Auth. No se ha podido activar el hook ni apagar CAPTCHA/Confirm email desde esa conexión. No se debe publicar el frontend hasta realizar esos tres cambios.
+Estos tres requisitos ya están cubiertos. La migración SQL y el ajuste del Hook están listos para el despliegue del frontend.
 
 ## Pruebas
 
@@ -52,14 +53,10 @@ GitHub Actions, commit más reciente de la rama:
 
 Estas pruebas validan el código y el comportamiento de las migraciones; no simulan la configuración real de Auth en el proyecto alojado.
 
-## Transición final pendiente
+## Transición final
 
-1. En Supabase Dashboard, abrir el proyecto `Tienda-El-Castillo`.
-2. Authentication → Hooks: activar **Before User Created** y seleccionar `private.guard_customer_signup`.
-3. Authentication → Bot and Abuse Protection: apagar **Enable CAPTCHA protection**.
-4. Authentication → Providers → Email: apagar **Confirm email** / activar auto-confirm.
-5. Confirmar los límites nativos de Auth y las restricciones de contraseña.
-6. Fusionar PR #128 y verificar la publicación de GitHub Pages.
-7. Probar en Android: nuevo registro con sesión inmediata sin correo, inicio de sesión de cuenta existente, recuperación de contraseña, segundo alta en el mismo dispositivo antes de 10 minutos, reintento con el mismo correo y dos dispositivos que comparten IP.
-
-Hasta realizar los pasos 2–4, el frontend sin CAPTCHA debe permanecer en la rama de trabajo: si se publica antes, Supabase podría seguir exigiendo un token y rechazar los accesos.
+1. Hook Before User Created: habilitado en Supabase.
+2. CAPTCHA de Supabase Auth: desactivado.
+3. Confirmación de Email: ya desactivada antes del cambio.
+4. Integrar PR #128 y verificar publicación de GitHub Pages.
+5. Probar en Android: nuevo registro con sesión inmediata sin correo, inicio de sesión de cuenta existente, recuperación de contraseña, segundo alta en el mismo dispositivo antes de 10 minutos, reintento con el mismo correo y dos dispositivos que comparten IP.
