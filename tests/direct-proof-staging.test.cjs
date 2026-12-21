@@ -70,6 +70,7 @@ test("la subida reutilizable solo permite reintentar el mismo objeto preparado",
 test("la interfaz no muestra progreso de subida antes de transferir bytes y comunica cuándo se registra el pedido", () => {
   const uploadFlow = functionSource("async function uploadAndCreateDirectOrderWithProof(args){", "\nfunction getWalletRequestIdentity");
   assert.ok(uploadFlow.includes("if(Number(loaded)>0)"));
+  assert.ok(indexHtml.includes('castleSetProofUploadProgress?.("error",0,uploadError?.message||"No se pudo confirmar el comprobante.")'));
   assert.ok(indexHtml.includes("El pedido solo se registrará cuando el servidor confirme que recibió la captura."));
   assert.ok(uploadCss.includes(".proof-upload-reassurance"));
 });
