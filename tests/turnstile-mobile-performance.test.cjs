@@ -63,6 +63,7 @@ test("la defensa del servidor detecta honeypots y limita una cuenta distinta por
 
 test("la IP compartida no se bloquea por sí sola y se guarda como huella HMAC", () => {
   assert.match(migration, /extensions\.hmac/);
+  assert.match(migration, /create extension if not exists pgcrypto with schema extensions/i);
   assert.match(migration, /ip_fingerprint/);
   assert.match(migration, /allowed_high_shared_ip_activity/);
   assert.doesNotMatch(migration, /if\s+v_ip_attempts\s*>?=\s*25\s+then\s+v_block_reason/i);
