@@ -28,7 +28,17 @@ El identificador del navegador y el tiempo de interacción proceden del cliente 
 
 ## Configuración obligatoria en Supabase de pruebas
 
+Los ajustes de Auth se pueden administrar desde el Dashboard o mediante la [Management API de Supabase](https://supabase.com/docs/reference/api/v1-update-auth-service-config). Para una transición sin CAPTCHA y sin confirmación por Gmail, el proyecto debe quedar con:
+
+- `security_captcha_enabled = false`
+- `mailer_autoconfirm = true`
+- `hook_before_user_created_enabled = true`
+- `hook_before_user_created_uri = pg-functions://postgres/private.guard_customer_signup`
+
+La configuración de Auth exige permisos de administración de Auth en la Management API; no basta con la clave pública anon/publishable del proyecto.
+
 Antes de integrar el frontend:
+
 
 1. Aplicar la migración en el proyecto Supabase de pruebas.
 2. En Authentication → Hooks, seleccionar **Before User Created** y elegir la función Postgres `private.guard_customer_signup` (URI `pg-functions://postgres/private.guard_customer_signup`).
@@ -37,7 +47,9 @@ Antes de integrar el frontend:
 5. Aplicar la migración de cuentas antiguas para que usuarios que se registraron antes y quedaron sin confirmar también puedan iniciar sesión. La migración guarda primero las marcas anteriores en una tabla privada de auditoría.
 6. Mantener activas las restricciones de contraseña y los límites nativos de solicitudes de Auth.
 
-El proyecto gratuito de pruebas había entrado en hibernación por inactividad. La restauración de Supabase informa que ya figura ACTIVE_HEALTHY, pero las conexiones SQL siguen terminando por timeout. Por tanto, la migración todavía no se ha aplicado ni el hook se ha activado. No dar por completada esta fase hasta verificar ambas acciones en el proyecto de pruebas.
+El proyecto gratuito de pruebas había entrado en hibernación por inactividad. La restauración de Supabase informa que ya figura ACTIVE_HEALTHY, pero las conexiones SQL siguen terminando por timeout y el panel de incidencias continúa informando que está hibernado. Por tanto, las migraciones todavía no se han aplicado ni el hook se ha activado en Supabase. No dar por completada esta fase hasta verificar ambas acciones en el proyecto de pruebas.
+
+Las migraciones sí pasan una integración aislada en PostgreSQL 17 dentro de GitHub Actions. Esa prueba comprueba el comportamiento SQL, pero no reemplaza la validación del proyecto alojado de Supabase ni el cambio de su configuración Auth.
 
 ## Pruebas obligatorias en pruebas
 
