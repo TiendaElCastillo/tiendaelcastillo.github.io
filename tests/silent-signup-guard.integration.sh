@@ -31,7 +31,7 @@ create table auth.users (
 
 SQL
 
-psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261221190000_silent_signup_bot_protection.sql
+psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261221203946_silent_signup_bot_protection.sql
 
 psql -v ON_ERROR_STOP=1 <<'SQL'
 do $test$
