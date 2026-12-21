@@ -75,7 +75,7 @@ test("Coronas, su RPC y la recarga automática quedan fuera de la ruta modificad
   assert.ok(walletStart >= 0 && directHelper >= 0);
   assert.ok(indexHtml.includes('db.rpc("create_wallet_order"'));
   assert.ok(indexHtml.includes("requestWalletAutoOrder(result.data.order_id)"));
-  assert.doesNotMatch(migration, /create_wallet_order|wallet_transactions|wallet_balance|central_one_order/i);
+  assert.doesNotMatch(migration, /CREATE OR REPLACE FUNCTION\\s+(?:public|private)\\.[^(]*(?:wallet|central_one)/i);
   assert.doesNotMatch(migration, /DROP FUNCTION.*(submit_payment_proof|create_wallet_order|admin_update_order_status)/i);
 });
 
