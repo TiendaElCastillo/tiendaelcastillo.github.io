@@ -1,76 +1,65 @@
-# Autenticación sin CAPTCHA visible — plan de activación
+# Autenticación sin CAPTCHA visible — estado de producción
 
-## Objetivo del producto
+## Objetivo del negocio
 
-Los clientes nuevos y existentes deben poder registrarse e iniciar sesión sin resolver una prueba visual, sin esperar una validación de Cloudflare y sin tener que abrir Gmail para activar la cuenta.
+Que clientes nuevos y existentes entren sin resolver CAPTCHA, sin esperar comprobaciones de Cloudflare y sin tener que abrir Gmail para activar su cuenta. El formulario seguirá pidiendo nombre, correo y contraseña.
 
-El formulario del cliente sigue pidiendo solamente nombre (registro), correo y contraseña.
+## Trabajo implementado
 
-## Implementación preparada
+- Frontend de la rama de trabajo: quita Turnstile de registro, inicio de sesión, recuperación y reenvío.
+- Honeypot invisible para detectar formularios automatizados.
+- Identificador aleatorio persistente del dispositivo y tiempo de interacción como señales secundarias. No se consideran identidad fuerte porque se pueden falsificar o borrar.
+- Hook PostgreSQL `private.guard_customer_signup(jsonb)` con HMAC para huellas de IP, dispositivo y correo.
+- Una cuenta distinta por dispositivo cada 10 minutos; un reintento del mismo correo se permite.
+- Una IP compartida nunca bloquea por sí sola a los clientes.
+- Retención de huellas de 30 días.
+- El hook falla abierto si tiene un error interno; los límites nativos de Supabase Auth deben mantenerse activos.
+- Service worker actualizado a `shell-v226`.
 
-- El frontend deja de cargar el script de Turnstile y no envía `captchaToken` en registro, inicio de sesión, recuperación ni reenvío.
-- Se añade un campo honeypot invisible al formulario.
-- El registro envía un identificador aleatorio guardado localmente y el tiempo aproximado de interacción.
-- La migración `20261221203946_silent_signup_bot_protection.sql` crea almacenamiento privado de huellas HMAC y el Auth Hook `private.guard_customer_signup(jsonb)`.
-- El hook registra actividad por IP como huella HMAC, pero no bloquea una IP por sí sola: muchos clientes pueden compartir una IP móvil.
-- El hook bloquea el honeypot y limita una nueva cuenta distinta desde el mismo identificador de dispositivo durante 10 minutos. Un reintento para el mismo correo no consume otro cupo.
-- Los datos de huellas se limpian después de 30 días.
-- El hook falla abierto ante un error interno para evitar que una avería de la defensa deje sin registro a los clientes; los límites nativos de Supabase siguen activos.
+## Estado de la base de datos de producción
 
-## Limitaciones conocidas
+Proyecto Supabase: `Tienda-El-Castillo` (`kfllglkfncebpknnugnx`).
 
-El identificador del navegador y el tiempo de interacción proceden del cliente y se pueden falsificar o borrar. Sirven como señales antiabuso, no como identidad fuerte. Un bot avanzado puede rotarlos. Por ese motivo:
+La migración `20261221203946_silent_signup_bot_protection.sql` ya fue aplicada directamente en producción y quedó registrada en Supabase como versión `20261221203946`. El archivo de la migración quedó incorporado a `main` mediante PR #129.
 
-- Nunca se bloquea únicamente por IP.
-- El hook no se utiliza para conceder permisos ni tomar decisiones de saldo.
-- Deben mantenerse activos los límites nativos de Auth.
-- Hay que vigilar los registros de alta actividad y ajustar umbrales con datos reales antes de añadir bloqueos adicionales.
+Comprobaciones posteriores:
+- La función `private.guard_customer_signup(jsonb)` existe.
+- Las tablas privadas de intentos y clave HMAC existen.
+- Hay una clave HMAC generada.
+- `supabase_auth_admin` tiene permiso de uso del esquema privado y ejecución de la función.
+- La función es `SECURITY DEFINER` y tiene `search_path` vacío.
+- Se verificaron 86 cuentas de usuario y ninguna cuenta email pendiente de confirmación. No se necesita ni se ejecutó un backfill de cuentas antiguas.
 
-## Configuración obligatoria en Supabase de pruebas
+La función todavía no está activada como Auth Hook en el servicio de Supabase Auth.
 
-Los ajustes de Auth se pueden administrar desde el Dashboard o mediante la [Management API de Supabase](https://supabase.com/docs/reference/api/v1-update-auth-service-config). Para una transición sin CAPTCHA y sin confirmación por Gmail, el proyecto debe quedar con:
+## Ajustes de Auth que siguen pendientes
 
-- `security_captcha_enabled = false`
-- `mailer_autoconfirm = true`
-- `hook_before_user_created_enabled = true`
-- `hook_before_user_created_uri = pg-functions://postgres/private.guard_customer_signup`
+En el proyecto de producción deben quedar:
 
-La configuración de Auth exige permisos de administración de Auth en la Management API; no basta con la clave pública anon/publishable del proyecto.
+- Protección CAPTCHA: desactivada (`security_captcha_enabled = false`).
+- Confirmación por correo: desactivada (`mailer_autoconfirm = true`).
+- Hook Before User Created: activado (`hook_before_user_created_enabled = true`).
+- URI del hook: `pg-functions://postgres/private.guard_customer_signup`.
 
-Antes de integrar el frontend:
+La Management API de Supabase documenta el cambio de configuración en `PATCH /v1/projects/{ref}/config/auth`. La conexión Supabase disponible en esta sesión permite SQL y migraciones, pero no proporciona una acción de escritura para la configuración del servicio Auth. No se ha podido activar el hook ni apagar CAPTCHA/Confirm email desde esa conexión. No se debe publicar el frontend hasta realizar esos tres cambios.
 
+## Pruebas
 
-1. Aplicar la migración en el proyecto Supabase de pruebas.
-2. En Authentication → Hooks, seleccionar **Before User Created** y elegir la función Postgres `private.guard_customer_signup` (URI `pg-functions://postgres/private.guard_customer_signup`).
-3. En Authentication → Bot and Abuse Protection, desactivar **Enable CAPTCHA protection**.
-4. En Authentication → Providers → Email, activar auto-confirm/desactivar **Confirm email** para que `signUp` devuelva una sesión y el cliente entre directamente. Esta opción no debe sustituirse por un flujo de enlace mágico o confirmación.
-5. Mantener activas las restricciones de contraseña y los límites nativos de solicitudes de Auth.
+GitHub Actions, commit más reciente de la rama:
+- 149 pruebas de tienda, SEO y promociones: aprobadas.
+- 3 scripts JavaScript incrustados: sintaxis válida.
+- Integración SQL en PostgreSQL 17: aprobada para primera alta, límite de 10 minutos, reintento del mismo correo, IP compartida y honeypot.
 
-La revisión de la base de usuarios de producción encontró que no hay cuentas de correo pendientes de confirmar; por eso se eliminó el backfill de cuentas antiguas y no se cambiarán marcas de confirmación existentes. El proyecto gratuito de pruebas había entrado en hibernación por inactividad. La restauración de Supabase informa que ya figura ACTIVE_HEALTHY, pero las conexiones SQL siguen terminando por timeout y el panel de incidencias continúa informando que está hibernado. Por tanto, las migraciones todavía no se han aplicado ni el hook se ha activado en Supabase. No dar por completada esta fase hasta verificar ambas acciones en el proyecto de pruebas.
+Estas pruebas validan el código y el comportamiento de las migraciones; no simulan la configuración real de Auth en el proyecto alojado.
 
-Las migraciones sí pasan una integración aislada en PostgreSQL 17 dentro de GitHub Actions. Esa prueba comprueba el comportamiento SQL, pero no reemplaza la validación del proyecto alojado de Supabase ni el cambio de su configuración Auth.
+## Transición final pendiente
 
-## Pruebas obligatorias en pruebas
+1. En Supabase Dashboard, abrir el proyecto `Tienda-El-Castillo`.
+2. Authentication → Hooks: activar **Before User Created** y seleccionar `private.guard_customer_signup`.
+3. Authentication → Bot and Abuse Protection: apagar **Enable CAPTCHA protection**.
+4. Authentication → Providers → Email: apagar **Confirm email** / activar auto-confirm.
+5. Confirmar los límites nativos de Auth y las restricciones de contraseña.
+6. Fusionar PR #128 y verificar la publicación de GitHub Pages.
+7. Probar en Android: nuevo registro con sesión inmediata sin correo, inicio de sesión de cuenta existente, recuperación de contraseña, segundo alta en el mismo dispositivo antes de 10 minutos, reintento con el mismo correo y dos dispositivos que comparten IP.
 
-- Registro normal: debe crear la cuenta y abrir la tienda sin enviar correo de confirmación.
-- Registro desde un segundo dispositivo/IP: debe funcionar inmediatamente.
-- Dos cuentas distintas desde el mismo dispositivo dentro de 10 minutos: la segunda debe recibir un mensaje sencillo y no crear la cuenta.
-- Reintento con el mismo correo/dispositivo después de un error de red: debe poder continuar.
-- Campo honeypot rellenado: debe rechazar el intento.
-- Varios dispositivos desde una IP compartida: deben poder registrarse; la IP nunca es motivo único de bloqueo.
-- Inicio de sesión de cuentas antiguas: debe funcionar sin CAPTCHA.
-- Recuperación de contraseña y reenvío: no deben exigir CAPTCHA.
-- Confirmar que no se modifica el perfil, las Coronas, los referidos, el catálogo ni los pedidos.
-- Ejecutar pruebas automatizadas y verificar el flujo en Android con conexión móvil lenta.
-
-## Orden de paso a producción
-
-No retirar Turnstile de producción hasta completar las pruebas anteriores. La transición debe ser coordinada:
-
-1. Aplicar y activar primero el Auth Hook en producción.
-2. Desactivar la confirmación de correo y la protección CAPTCHA de Supabase Auth en producción, de forma controlada.
-3. Publicar el frontend sin Turnstile y el service worker con caché nueva.
-4. Comprobar inmediatamente registro, inicio de sesión, recuperación y actividad anti-bots.
-5. Si algún flujo falla, restaurar la configuración anterior y revertir el despliegue de frontend.
-
-No cambiar las protecciones de producción mientras el proyecto de pruebas no haya pasado todas las pruebas.
+Hasta realizar los pasos 2–4, el frontend sin CAPTCHA debe permanecer en la rama de trabajo: si se publica antes, Supabase podría seguir exigiendo un token y rechazar los accesos.
