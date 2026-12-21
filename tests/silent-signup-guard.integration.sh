@@ -9,13 +9,13 @@ set -euo pipefail
 export PGHOST PGPORT PGUSER PGPASSWORD PGDATABASE
 
 psql -v ON_ERROR_STOP=1 <<'SQL'
-do $
+do $version_check$
 begin
   if pg_catalog.current_setting('server_version_num')::integer / 10000 <> 17 then
     raise exception 'Expected PostgreSQL 17 for the signup guard integration test';
   end if;
 end;
-$;
+$version_check$;
 create role supabase_auth_admin;
 create role anon;
 create role authenticated;
