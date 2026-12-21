@@ -17,7 +17,7 @@
   if(fill)fill.style.width=value+"%";
   if(track)track.setAttribute("aria-valuenow",String(Math.round(value)));
   if(percentLabel)percentLabel.textContent=Math.round(value)+"%";
-  const labels={prepare:"Preparando captura",upload:"Subiendo captura",verify:"Verificando recepción",done:"Comprobante recibido",error:"Subida interrumpida"};
+  const labels={prepare:"Preparando captura",upload:"Subiendo captura",verify:"Verificando recepción",done:"Comprobante recibido",error:"No se pudo confirmar"};
   if(stage)stage.textContent=labels[phase]||"Procesando comprobante";
   if(note)note.textContent=message||"";
   const active=phase==="done"?3:phase==="verify"||phase==="error"?2:phase==="upload"?1:0;
@@ -48,7 +48,7 @@
   panel.querySelectorAll("[data-proof-step]").forEach(node=>node.classList.remove("is-active","is-done","is-error"));
  };
 
- async function uploadProofBinary(path,file,onProgress){
+ async function uploadProofBinary(path,file,onProgress,upsert){
   if(typeof db==="undefined"||!db||typeof XMLHttpRequest==="undefined")throw new Error("No se pudo iniciar la subida segura de la captura.");
   let sessionResult;
   try{sessionResult=await db.auth.getSession();}
@@ -64,10 +64,10 @@
    xhr.setRequestHeader("Authorization","Bearer "+accessToken);
    xhr.setRequestHeader("Content-Type",file.type);
    xhr.setRequestHeader("cache-control","max-age=3600");
-   xhr.setRequestHeader("x-upsert","false");
+   xhr.setRequestHeader("x-upsert",upsert===true?"true":"false");
    xhr.upload.addEventListener("progress",event=>{
     if(event.lengthComputable&&typeof onProgress==="function"){
-     onProgress(Math.min(100,Math.round(event.loaded/event.total*100)));
+     onProgress(Math.min(100,Math.round(event.loaded/event.total*100)),event.loaded,event.total);
     }
    });
    xhr.onload=()=>{
@@ -77,7 +77,7 @@
      reject(new Error(payload.message||payload.error||("El servidor no aceptó la captura (HTTP "+xhr.status+").")));
      return;
     }
-    if(typeof onProgress==="function")onProgress(100);
+    if(typeof onProgress==="function")onProgress(100,file.size,file.size);
     resolve(payload);
    };
    xhr.onerror=()=>reject(new Error("Se interrumpió la conexión durante la subida. Conservamos el pedido para que puedas reintentar con la misma captura."));
