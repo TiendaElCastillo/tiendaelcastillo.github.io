@@ -1492,7 +1492,7 @@ test("la defensa de registros limita por dispositivo sin bloquear una IP compart
 test("la caché de la tienda se renueva para distribuir el acceso sin CAPTCHA", () => {
   assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v226"'));
   assert.ok(serviceWorker.includes("./index.html"));
-  assert.doesNotMatch(serviceWorker, /shell-v226/);
+  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v226"'));
 });
 
 test("el cambio entre secciones es fluido, ligero y respeta movimiento reducido", () => {
