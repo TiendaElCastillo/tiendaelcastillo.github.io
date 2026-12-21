@@ -5442,8 +5442,8 @@ async function uploadAndCreateDirectOrderWithProof(args){
   p_reference:(method==="Transferencia CUP"||method==="USDT")?tx:null,
   p_sender_phone:method==="USDT"?null:phone
  });
- if(result.error)throw new Error("La captura se subió, pero el servidor no pudo terminar de crear y asociar el pedido: "+result.error.message);
- if(!result.data?.order_id||!result.data?.order_code||(result.data.status!=="payment_review"&&result.data.already_processed!==true))throw new Error("El servidor no confirmó el pedido y su comprobante. Vuelve a intentarlo sin repetir el pago.");
+ if(result.error){window.castleSetProofUploadProgress?.("error",100,result.error.message||"No se pudo asociar el comprobante.");throw new Error("La captura se subió, pero el servidor no pudo terminar de crear y asociar el pedido: "+result.error.message);}
+ if(!result.data?.order_id||!result.data?.order_code||(result.data.status!=="payment_review"&&result.data.already_processed!==true)){window.castleSetProofUploadProgress?.("error",100,"El servidor no confirmó el pedido y su comprobante.");throw new Error("El servidor no confirmó el pedido y su comprobante. Vuelve a intentarlo sin repetir el pago.");}
  clearDirectOrderProofAttempt(requestInfo);
  window.castleSetProofUploadProgress?.("done",100,"Comprobante recibido y pedido creado correctamente.");
  return result.data;
@@ -5621,7 +5621,8 @@ async function placeOrder(){
     privacyPolicyVersion:"2026-11-06-v1"
    });
   }catch(uploadError){
-   $("ordermsg").textContent="No se creó ningún pedido porque el servidor no confirmó la captura. "+(uploadError?.message||"La conexión se interrumpió.")+" Tu intento se conserva; comprueba la conexión y vuelve a enviar la misma compra. No repitas el pago.";
+   window.castleSetProofUploadProgress?.("error",0,uploadError?.message||"No se pudo confirmar el comprobante.");
+   $("ordermsg").textContent="No se creó ningún pedido porque el servidor no confirmó la captura. "+(uploadError?.message||"La conexión se interrumpió.")+" Tu intento se conserva; comprueba la conexión y vuelve a enviar la misma compra. No repitas el pago."
    return;
   }
   resetPlayerValidation();
