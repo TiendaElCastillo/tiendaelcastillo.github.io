@@ -5622,7 +5622,7 @@ async function placeOrder(){
    });
   }catch(uploadError){
    window.castleSetProofUploadProgress?.("error",0,uploadError?.message||"No se pudo confirmar el comprobante.");
-   $("ordermsg").textContent="No se creó ningún pedido porque el servidor no confirmó la captura. "+(uploadError?.message||"La conexión se interrumpió.")+" Tu intento se conserva; comprueba la conexión y vuelve a enviar la misma compra. No repitas el pago."
+   $("ordermsg").textContent="No se creó ningún pedido porque el servidor no confirmó la captura. "+(uploadError?.message||"La conexión se interrumpió.")+" Tu intento se conserva; comprueba la conexión y vuelve a enviar la misma compra. No repitas el pago.";
    return;
   }
   resetPlayerValidation();
