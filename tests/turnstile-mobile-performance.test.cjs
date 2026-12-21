@@ -80,7 +80,7 @@ test("el hook falla de forma abierta ante un error interno para no dejar a clien
 
 test("las cuentas antiguas pendientes de confirmar quedan habilitadas sin visitar Gmail", () => {
   assert.match(legacyConfirmationMigration, /auth_email_confirmation_backfill_audit/);
-  assert.match(legacyConfirmationMigration, /raw_app_meta_data->>'provider'\s*=\s*'email'/);
+  assert.match(legacyConfirmationMigration, /coalesce\(u\.raw_app_meta_data->>'provider',''\)\s*=\s*'email'/);
   assert.match(legacyConfirmationMigration, /email_confirmed_at\s*=\s*coalesce/i);
   assert.match(legacyConfirmationMigration, /update auth\.users/i);
   assert.match(legacyConfirmationMigration, /email_confirmed_at is null/i);
