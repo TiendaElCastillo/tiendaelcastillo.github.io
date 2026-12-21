@@ -5443,7 +5443,7 @@ async function uploadAndCreateDirectOrderWithProof(args){
   p_sender_phone:method==="USDT"?null:phone
  });
  if(result.error)throw new Error("La captura se subió, pero el servidor no pudo terminar de crear y asociar el pedido: "+result.error.message);
- if(!result.data?.order_id||!result.data?.order_code||result.data.status!=="payment_review")throw new Error("El servidor no confirmó el pedido y su comprobante. Vuelve a intentarlo sin repetir el pago.");
+ if(!result.data?.order_id||!result.data?.order_code||(result.data.status!=="payment_review"&&result.data.already_processed!==true))throw new Error("El servidor no confirmó el pedido y su comprobante. Vuelve a intentarlo sin repetir el pago.");
  clearDirectOrderProofAttempt(requestInfo);
  window.castleSetProofUploadProgress?.("done",100,"Comprobante recibido y pedido creado correctamente.");
  return result.data;
