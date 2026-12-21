@@ -6,7 +6,7 @@ const path = require("node:path");
 const root = path.join(__dirname, "..");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 const serviceWorker = fs.readFileSync(path.join(root, "sw.js"), "utf8");
-const migrationPath = path.join(root, "supabase/migrations/20261221190000_silent_signup_bot_protection.sql");
+const migrationPath = path.join(root, "supabase/migrations/20261221203946_silent_signup_bot_protection.sql");
 const migration = fs.readFileSync(migrationPath, "utf8");
 
 function section(start, end) {
