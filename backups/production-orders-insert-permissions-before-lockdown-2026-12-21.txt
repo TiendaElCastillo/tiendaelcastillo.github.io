@@ -1,0 +1,33 @@
+TIENDA EL CASTILLO — RESPALDO PREVIO AL BLOQUEO DE INSERCIÓN DIRECTA EN ORDERS
+Fecha: 2026-12-21
+Código de producción: 535f54839b847cfce6fc6a93ce75ea57f3006c90
+Proyecto Supabase: kfllglkfncebpknnugnx
+
+ESTADO ANTES DEL CAMBIO
+- RLS estaba habilitado en public.orders.
+- authenticated tenía privilegio INSERT de tabla y privilegios INSERT a nivel de columna.
+- Existía la política "Pedidos: insertar propio o admin", que permitía a los clientes crear una fila directa pending sin comprobar el comprobante.
+- La nueva compra del frontend ya usaba prepare_direct_order_proof y create_direct_order_with_payment_proof.
+- Las funciones privadas create_direct_order_with_payment_proof y create_wallet_order eran SECURITY DEFINER.
+- El bucket payment-proofs era privado y se mantenía el guard de estado del pedido.
+
+POLÍTICA ANTERIOR (para recuperación manual si fuera estrictamente necesario)
+CREATE POLICY "Pedidos: insertar propio o admin"
+ON public.orders
+FOR INSERT
+TO authenticated
+WITH CHECK (
+  (SELECT private.is_admin())
+  OR (
+    user_id = (SELECT auth.uid())
+    AND status = 'pending'
+    AND payment_source = 'direct'
+    AND payment_method IN ('Transferencia CUP', 'Saldo móvil', 'USDT')
+  )
+);
+
+PRIVILEGIOS ANTERIORES
+GRANT INSERT ON TABLE public.orders TO authenticated;
+
+NOTA
+La migración de endurecimiento no elimina los RPC seguros. Solo elimina la posibilidad de insertar pedidos directamente desde una sesión authenticated.
