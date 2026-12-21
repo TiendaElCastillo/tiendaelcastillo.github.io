@@ -72,8 +72,7 @@ test("la interfaz no muestra progreso de subida antes de transferir bytes y comu
   assert.ok(uploadFlow.includes("if(Number(loaded)>0)"));
   assert.ok(indexHtml.includes('castleSetProofUploadProgress?.("error",0,uploadError?.message||"No se pudo confirmar el comprobante.")'));
   assert.ok(indexHtml.includes("El pedido solo se registrará cuando el servidor confirme que recibió la captura."));
-  assert.ok(indexHtml.includes('No repitas el pago.";
-   return;'));
+  assert.match(indexHtml, /No repitas el pago\."\s*;\s*return;/);
   assert.ok(uploadCss.includes(".proof-upload-reassurance"));
 });
 
