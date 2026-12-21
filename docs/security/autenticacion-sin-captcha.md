@@ -11,7 +11,7 @@ El formulario del cliente sigue pidiendo solamente nombre (registro), correo y c
 - El frontend deja de cargar el script de Turnstile y no envía `captchaToken` en registro, inicio de sesión, recuperación ni reenvío.
 - Se añade un campo honeypot invisible al formulario.
 - El registro envía un identificador aleatorio guardado localmente y el tiempo aproximado de interacción.
-- La migración `20261221190000_silent_signup_bot_protection.sql` crea almacenamiento privado de huellas HMAC y el Auth Hook `private.guard_customer_signup(jsonb)`.
+- La migración `20261221203946_silent_signup_bot_protection.sql` crea almacenamiento privado de huellas HMAC y el Auth Hook `private.guard_customer_signup(jsonb)`.
 - El hook registra actividad por IP como huella HMAC, pero no bloquea una IP por sí sola: muchos clientes pueden compartir una IP móvil.
 - El hook bloquea el honeypot y limita una nueva cuenta distinta desde el mismo identificador de dispositivo durante 10 minutos. Un reintento para el mismo correo no consume otro cupo.
 - Los datos de huellas se limpian después de 30 días.
