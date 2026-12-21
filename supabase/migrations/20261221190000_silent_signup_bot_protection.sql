@@ -42,6 +42,9 @@ create index if not exists auth_signup_guard_ip_recent_idx
   on private.auth_signup_guard_attempts(ip_fingerprint, created_at desc)
   where ip_fingerprint is not null;
 
+create index if not exists auth_signup_guard_created_idx
+  on private.auth_signup_guard_attempts(created_at);
+
 alter table private.auth_signup_guard_secrets enable row level security;
 alter table private.auth_signup_guard_attempts enable row level security;
 
@@ -77,6 +80,10 @@ declare
   v_same_email_retry boolean := false;
   v_block_reason text;
 begin
+  -- Retain only short-lived anti-abuse fingerprints; never store raw IPs or emails.
+  delete from private.auth_signup_guard_attempts
+  where created_at < v_now - interval '30 days';
+
   select s.hmac_key
     into v_hmac_key
   from private.auth_signup_guard_secrets s
