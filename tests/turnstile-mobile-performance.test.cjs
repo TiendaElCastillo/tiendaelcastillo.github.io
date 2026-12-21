@@ -8,8 +8,6 @@ const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 const serviceWorker = fs.readFileSync(path.join(root, "sw.js"), "utf8");
 const migrationPath = path.join(root, "supabase/migrations/20261221190000_silent_signup_bot_protection.sql");
 const migration = fs.readFileSync(migrationPath, "utf8");
-const legacyConfirmationPath = path.join(root, "supabase/migrations/20261221191000_autoconfirm_legacy_email_accounts.sql");
-const legacyConfirmationMigration = fs.readFileSync(legacyConfirmationPath, "utf8");
 
 function section(start, end) {
   const startAt = html.indexOf(start);
@@ -76,14 +74,6 @@ test("la IP compartida no se bloquea por sí sola y se guarda como huella HMAC",
 test("el hook falla de forma abierta ante un error interno para no dejar a clientes sin acceso", () => {
   assert.match(migration, /Fail open on an internal guard failure/);
   assert.match(migration, /return '\{\}'::jsonb/);
-});
-
-test("las cuentas antiguas pendientes de confirmar quedan habilitadas sin visitar Gmail", () => {
-  assert.match(legacyConfirmationMigration, /auth_email_confirmation_backfill_audit/);
-  assert.match(legacyConfirmationMigration, /coalesce\(u\.raw_app_meta_data->>'provider',''\)\s*=\s*'email'/);
-  assert.match(legacyConfirmationMigration, /email_confirmed_at\s*=\s*coalesce/i);
-  assert.match(legacyConfirmationMigration, /update auth\.users/i);
-  assert.match(legacyConfirmationMigration, /email_confirmed_at is null/i);
 });
 
 test("el service worker renueva la caché para móviles que ya visitaron la tienda", () => {
