@@ -36,7 +36,7 @@ Antes de integrar el frontend:
 4. En Authentication → Providers → Email, desactivar **Confirm email** para que `signUp` devuelva una sesión y el cliente entre directamente. Esta opción no debe sustituirse por un flujo de enlace mágico o confirmación.
 5. Mantener activas las restricciones de contraseña y los límites nativos de solicitudes de Auth.
 
-La conexión MCP al proyecto Supabase de pruebas ha presentado timeouts de base de datos durante esta sesión. Por tanto, la migración todavía no se ha aplicado ni el hook se ha activado. No dar por completada esta fase hasta verificar ambas acciones en el proyecto de pruebas.
+El proyecto gratuito de pruebas había entrado en hibernación por inactividad. La restauración de Supabase informa que ya figura ACTIVE_HEALTHY, pero las conexiones SQL siguen terminando por timeout. Por tanto, la migración todavía no se ha aplicado ni el hook se ha activado. No dar por completada esta fase hasta verificar ambas acciones en el proyecto de pruebas.
 
 ## Pruebas obligatorias en pruebas
 
