@@ -12,6 +12,9 @@
 
 begin;
 
+create schema if not exists extensions;
+create extension if not exists pgcrypto with schema extensions;
+
 create table if not exists private.auth_signup_guard_secrets (
   singleton boolean primary key default true check (singleton),
   hmac_key bytea not null,
