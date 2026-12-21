@@ -76,3 +76,33 @@ jobs:
       - name: Comprobar sintaxis de scripts incrustados
         if: always()
         run: node tests/check-inline-scripts.cjs
+
+  silent-signup-guard-sql:
+    name: Probar protecciones de registro en PostgreSQL 17
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Obtener el código
+        uses: actions/checkout@v4
+      - name: Preparar cliente PostgreSQL
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Ejecutar pruebas de integración de las migraciones
+        env:
+          PGHOST: localhost
+          PGPORT: 5432
+          PGUSER: postgres
+          PGPASSWORD: postgres
+          PGDATABASE: postgres
+        run: bash tests/silent-signup-guard.integration.sh

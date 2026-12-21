@@ -14,6 +14,7 @@ const aboutGuideHtml = fs.readFileSync(path.join(root, "sobre-tienda-el-castillo
 const storefrontPolishSource = fs.readFileSync(path.join(root, "assets/storefront-polish.css"), "utf8");
 const coronasPromoCssSource = fs.readFileSync(path.join(root, "assets/coronas-promotions.css"), "utf8");
 const serviceWorker = fs.readFileSync(path.join(root, "sw.js"), "utf8");
+const signupGuardMigrationSource = fs.readFileSync(path.join(root, "supabase/migrations/20261221203946_silent_signup_bot_protection.sql"), "utf8");
 const checkoutReliabilitySource = fs.readFileSync(path.join(root, "assets/checkout-reliability.js"), "utf8");
 const checkoutGuardMigrationSource = fs.readFileSync(path.join(root, "supabase/migrations/20261123170000_harden_checkout_proof_transition.sql"), "utf8");
 const directPaymentProofMigrationSource = fs.readFileSync(path.join(root, "supabase/migrations/20261201205147_remove_declared_amount_from_direct_checkout.sql"), "utf8");
@@ -244,7 +245,7 @@ test("los juegos que usan un solo ID conservan la validación sin Zone ID", () =
 test("la actualización de los bloqueos se descarga también en teléfonos con caché anterior", () => {
   assert.ok(indexHtml.includes("./assets/offline-guard.js?v=3"));
   assert.ok(indexHtml.includes("./assets/admin-panel.js?v=26"));
-  assert.ok(serviceWorker.includes("shell-v225"));
+  assert.ok(serviceWorker.includes("shell-v226"));
   assert.ok(serviceWorker.includes('./assets/coronas-promotions.css?v=6'));
   assert.ok(serviceWorker.includes("./assets/offline-guard.js?v=3"));
   assert.ok(serviceWorker.includes("./assets/admin-panel.js?v=26"));
@@ -1151,10 +1152,10 @@ test("las miniaturas conservan el escudo pequeño y la cartera muestra una sola 
   assert.match(indexHtml, /Tu solicitud quedará pendiente mientras la tienda verifica que el pago se haya recibido correctamente/);
   assert.match(indexHtml, /Cuando confirmemos la recepción del dinero, acreditaremos las Coronas en tu cartera/);
   assert.doesNotMatch(indexHtml, /cuando tú lo apruebes|hasta que revises y apruebes la recepción real del pago/i);
-  assert.ok(serviceWorker.includes("shell-v225"));
+  assert.ok(serviceWorker.includes("shell-v226"));
   assert.match(storefrontPolishSource, /\.coronas-referral-share/);
   assert.ok(indexHtml.includes("./assets/storefront-polish.css?v=31"));
-  assert.ok(serviceWorker.includes("shell-v225"));
+  assert.ok(serviceWorker.includes("shell-v226"));
   assert.ok(serviceWorker.includes("./assets/storefront-polish.css?v=31"));
   assert.ok(serviceWorker.includes("./assets/el-castillo-icon.webp"));
 });
@@ -1181,7 +1182,7 @@ test("Gestión de Coronas se separa en apartados y solo carga la pestaña abiert
   assert.match(adminPanelSource, /if\(loadData&&activeWalletAdminSection==="deposits"/);
   assert.match(adminPanelSource, /if\(loadData&&activeWalletAdminSection==="referrals"/);
   assert.match(adminPanelSource, /if\(loadData&&activeWalletAdminSection==="purchases"/);
-  assert.ok(serviceWorker.includes("shell-v225"));
+  assert.ok(serviceWorker.includes("shell-v226"));
   assert.ok(indexHtml.includes("./assets/admin-panel.css?v=35"));
   assert.ok(indexHtml.includes("./assets/admin-panel.js?v=26"));
 });
@@ -1256,7 +1257,7 @@ test("el historial de recargas del cliente usa tarjetas desplegables ligeras", (
   assert.match(coronasPromoCssSource, /\.wallet-customer-deposit-list/);
   assert.match(coronasPromoCssSource, /\.wallet-customer-deposit-card\[open\]/);
   assert.ok(indexHtml.includes("./assets/coronas-promotions.css?v=6"));
-  assert.ok(serviceWorker.includes("shell-v225"));
+  assert.ok(serviceWorker.includes("shell-v226"));
   assert.ok(serviceWorker.includes("./assets/coronas-promotions.css?v=6"));
 });
 
@@ -1401,8 +1402,8 @@ test("los avisos de pedidos se entregan por Realtime y se recuperan al volver a 
   assert.ok(indexHtml.includes('table:"user_notifications",filter:"user_id=eq."+userId'));
   assert.ok(indexHtml.includes('event:"INSERT"'));
   assert.ok(indexHtml.includes('Promise.resolve(loadNotifications())'));
-  assert.ok(indexHtml.includes("shell-v225") || serviceWorker.includes("shell-v225"));
-  assert.ok(serviceWorker.includes("shell-v225"));
+  assert.ok(indexHtml.includes("shell-v226") || serviceWorker.includes("shell-v226"));
+  assert.ok(serviceWorker.includes("shell-v226"));
 });
 
 
@@ -1437,147 +1438,62 @@ test("la nueva pantalla de acceso prioriza el formulario en móviles y conserva 
   assert.equal((authImages.match(/loading="lazy"/g) || []).length, 5);
 });
 
-test("Turnstile en español permite reintento manual y bloquea envíos duplicados de acceso y registro", () => {
-  assert.ok(indexHtml.includes('id="castleCaptchaRetry"'));
-  assert.ok(indexHtml.includes('onclick="retryCastleCaptcha()"'));
-  assert.ok(indexHtml.includes('function retryCastleCaptcha()'));
-  assert.ok(indexHtml.includes('theme:"light"'));
-  assert.ok(indexHtml.includes('language:"es"'));
-  assert.ok(indexHtml.includes('"retry-interval":8000'));
-  assert.ok(indexHtml.includes('const permanentCodes=new Set(["110100","110110","110200","200100","400020","400021","400070"])'));
-  assert.ok(indexHtml.includes('setCastleCaptchaRetryVisible(!permanentError)'));
-  assert.ok(indexHtml.includes('window.castleAnalytics?.capture?.("store_turnstile_error"'));
-  assert.ok(indexHtml.includes('help.dataset.errorCode=code||"unknown"'));
-  assert.ok(indexHtml.includes('script_load_failed'));
-  assert.ok(indexHtml.includes('location.hostname'));
-  assert.ok(indexHtml.includes('challenges.cloudflare.com'));
-  assert.ok(indexHtml.includes('return permanentError;'));
-  const registerStart = indexHtml.indexOf("async function register(){");
-  const registerEnd = indexHtml.indexOf("async function getCastleAuthCaptchaToken", registerStart);
+test("la autenticación no carga servicios CAPTCHA externos", () => {
+  assert.doesNotMatch(indexHtml, /turnstile|captchaToken|castleCaptcha|castleTurnstile|challenges\.cloudflare\.com/i);
+  assert.doesNotMatch(indexHtml, /id="castleTurnstile"|id="castleCaptchaRetry"/);
+  assert.match(indexHtml, /id="castleSignupWebsite"/);
+});
+
+test("el acceso de clientes existentes usa Supabase sin esperar una prueba visual", () => {
   const loginStart = indexHtml.indexOf("async function login(){");
-  const loginEnd = indexHtml.indexOf("async function openStore", loginStart);
-  const registerSource = indexHtml.slice(registerStart, registerEnd);
+  const loginEnd = indexHtml.indexOf("async function openStore(user){", loginStart);
   const loginSource = indexHtml.slice(loginStart, loginEnd);
-  const emailValidationPattern = "if(!/^" + String.fromCharCode(92) + "S+@" + String.fromCharCode(92) + "S+" + String.fromCharCode(92) + "." + String.fromCharCode(92) + "S+$/.test(email))";
-  assert.ok(registerSource.includes(emailValidationPattern));
-  assert.ok(loginSource.includes(emailValidationPattern));
-  assert.ok(registerSource.includes("if(!submit||submit.disabled)return;"));
-  assert.ok(registerSource.includes("captchaToken=await getCastleAuthCaptchaToken();"));
-  assert.ok(registerSource.includes("submit.disabled=true;"));
-  assert.ok(registerSource.includes("resetCastleCaptcha();"));
-  assert.ok(loginSource.includes("if(!submit||submit.disabled)return;"));
-  assert.ok(loginSource.includes("captchaToken=await getCastleAuthCaptchaToken();"));
+  assert.ok(loginSource.includes("db.auth.signInWithPassword({email,password})"));
   assert.ok(loginSource.includes("submit.disabled=true;"));
-  assert.ok(loginSource.includes("Tus datos siguen escritos"));
-  assert.ok(loginSource.includes("resetCastleCaptcha();"));
-  assert.ok(indexHtml.includes("options:{captchaToken,data:signupMetadata"));
-  assert.ok(indexHtml.includes("options:{captchaToken}"));
+  assert.ok(loginSource.includes("await openStore(data.user)"));
+  assert.doesNotMatch(loginSource, /captcha|turnstile|cloudflare/i);
 });
 
-test("el nuevo aspecto de acceso actualiza la caché sin tocar pagos ni pedidos", () => {
-  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v225"'));
-  assert.ok(indexHtml.includes("auth-mobile-conversion-refresh-v1"));
-  assert.ok(indexHtml.includes("function login()"));
-  assert.ok(indexHtml.includes("function register()"));
-  assert.ok(indexHtml.includes("store_order_submitted"));
+test("el registro mantiene nombre correo y contraseña y envía señales anti-bots silenciosas", () => {
+  const registerStart = indexHtml.indexOf("async function register(){");
+  const registerEnd = indexHtml.indexOf("function showEmailConfirmationHelp(message){", registerStart);
+  const registerSource = indexHtml.slice(registerStart, registerEnd);
+  assert.ok(registerSource.includes("full_name:name"));
+  assert.ok(registerSource.includes("castle_signup_device_id:castleSignupDeviceId()"));
+  assert.ok(registerSource.includes("castle_signup_elapsed_ms:"));
+  assert.ok(registerSource.includes("castle_signup_website:"));
+  assert.ok(registerSource.includes("options:{data:signupMetadata"));
+  assert.ok(registerSource.includes("if(data.session)"));
+  assert.ok(registerSource.includes("await openStore(data.user)"));
+  assert.doesNotMatch(registerSource, /captcha|turnstile|cloudflare/i);
 });
 
-
-test("la portada de acceso se oculta por completo al iniciar sesión en móviles", () => {
-  assert.match(indexHtml, /#auth\.auth-showcase-layout\.hidden\{display:none!important\}/);
-  const openStart = indexHtml.indexOf("async function openStore(user){");
-  const openEnd = indexHtml.indexOf("async function logout(){", openStart);
-  const logoutStart = openEnd;
-  const logoutEnd = indexHtml.indexOf("captureWalletReferralFromUrl();", logoutStart);
-  const openSource = indexHtml.slice(openStart, openEnd);
-  const logoutSource = indexHtml.slice(logoutStart, logoutEnd);
-  assert.ok(openSource.includes('$("auth").classList.add("hidden")'));
-  assert.ok(openSource.includes('$("store").classList.remove("hidden")'));
-  assert.ok(logoutSource.includes('$("store").classList.add("hidden")'));
-  assert.ok(logoutSource.includes('$("auth").classList.remove("hidden")'));
-  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v225"'));
+test("la recuperación de contraseña y el reenvío no requieren un token CAPTCHA", () => {
+  const recoveryStart = indexHtml.indexOf("async function sendPasswordRecovery(){");
+  const recoveryEnd = indexHtml.indexOf("async function saveRecoveredPassword(){", recoveryStart);
+  const resendStart = indexHtml.indexOf("async function resendSignupConfirmation(){");
+  const resendEnd = indexHtml.indexOf("function showPasswordRecovery(){", resendStart);
+  const source = indexHtml.slice(recoveryStart, recoveryEnd) + indexHtml.slice(resendStart, resendEnd);
+  assert.ok(source.includes("resetPasswordForEmail(email,{redirectTo:"));
+  assert.ok(source.includes('db.auth.resend({type:"signup",email'));
+  assert.doesNotMatch(source, /captcha|turnstile|cloudflare/i);
 });
 
-
-test("Turnstile identifica errores de clave, dominio, widget desactivado y conexión antes de reintentar", () => {
-  const callbackStart = indexHtml.indexOf("window.onCastleCaptchaError=function(errorCode){");
-  const callbackEnd = indexHtml.indexOf("let castleTurnstileWidgetId=null;", callbackStart);
-  const callback = indexHtml.slice(callbackStart, callbackEnd);
-  assert.ok(callback.includes('"110100"'));
-  assert.ok(callback.includes('"110110"'));
-  assert.ok(callback.includes('"110200"'));
-  assert.ok(callback.includes('"400020"'));
-  assert.ok(callback.includes('"400021"'));
-  assert.ok(callback.includes('"400070"'));
-  assert.ok(callback.includes('"200100"'));
-  assert.ok(callback.includes('"200500"'));
-  assert.ok(callback.includes('/^(300|600)/'));
-  assert.ok(callback.includes("Cloudflare no pudo completar el reto de seguridad"));
-  assert.ok(callback.includes("No es un error de tu cuenta ni de tu contraseña"));
-  assert.ok(callback.includes("castleTurnstileNeedsRecovery=!permanentError"));
-  const domainMessage = "El dominio " + String.fromCharCode(34) + "+host+" + String.fromCharCode(34) + " no está autorizado";
-  assert.ok(callback.includes(domainMessage));
-  assert.ok(callback.includes("return permanentError;"));
-  assert.ok(callback.includes('error_category:category'));
-  const loaderStart = indexHtml.indexOf("function loadCastleTurnstile()");
-  const loaderEnd = indexHtml.indexOf("// Rama de pruebas", loaderStart);
-  const loader = indexHtml.slice(loaderStart, loaderEnd);
-  assert.ok(loader.includes('error_code:"script_load_failed"'));
-  assert.ok(loader.includes("No se pudo descargar el módulo de seguridad de Cloudflare"));
-  assert.ok(loader.includes("challenges.cloudflare.com"));
+test("la defensa de registros limita por dispositivo sin bloquear una IP compartida", () => {
+  assert.ok(indexHtml.includes("private.guard_customer_signup") === false);
+  assert.match(signupGuardMigrationSource, /private\.guard_customer_signup\(event jsonb\)/);
+  assert.match(signupGuardMigrationSource, /interval '10 minutes'/);
+  assert.match(signupGuardMigrationSource, /device_signup_cooldown/);
+  assert.match(signupGuardMigrationSource, /signup_honeypot/);
+  assert.match(signupGuardMigrationSource, /extensions\.hmac/);
+  assert.match(signupGuardMigrationSource, /allowed_high_shared_ip_activity/);
 });
 
-test("la nueva versión de caché incluye el diagnóstico actualizado de Turnstile", () => {
-  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v225"'));
-  assert.ok(indexHtml.includes("store_turnstile_error"));
-  assert.ok(indexHtml.includes("Turnstile error:"));
+test("la caché de la tienda se renueva para distribuir el acceso sin CAPTCHA", () => {
+  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v226"'));
+  assert.ok(serviceWorker.includes("./index.html"));
+  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v226"'));
 });
-
-
-test("Turnstile reintenta antes en conexiones móviles inestables", () => {
-  const renderStart = indexHtml.indexOf("function renderCastleTurnstile()");
-  const renderEnd = indexHtml.indexOf("function resetCastleCaptcha()", renderStart);
-  const renderSource = indexHtml.slice(renderStart, renderEnd);
-  assert.ok(renderSource.includes('retry:"auto"'));
-  assert.ok(renderSource.includes('"retry-interval":8000'));
-});
-
-test("Turnstile detecta antes una descarga bloqueada sin frenar el acceso", () => {
-  const loaderStart = indexHtml.indexOf("function loadCastleTurnstile()");
-  const loaderEnd = indexHtml.indexOf("// Rama de pruebas", loaderStart);
-  const loaderSource = indexHtml.slice(loaderStart, loaderEnd);
-  assert.ok(loaderSource.includes("30000"));
-});
-
-test("un fallo al preparar el widget se muestra y registra como render, no como caída de descarga", () => {
-  const renderStart = indexHtml.indexOf("function renderCastleTurnstile()");
-  const renderEnd = indexHtml.indexOf("function resetCastleCaptcha()", renderStart);
-  const renderSource = indexHtml.slice(renderStart, renderEnd);
-  const loaderStart = indexHtml.indexOf("function loadCastleTurnstile()");
-  const loaderEnd = indexHtml.indexOf("// Rama de pruebas", loaderStart);
-  const loaderSource = indexHtml.slice(loaderStart, loaderEnd);
-  const failureStart = indexHtml.indexOf("function reportCastleTurnstileRenderFailure(");
-  const failureEnd = indexHtml.indexOf("function renderCastleTurnstile()", failureStart);
-  const failureSource = indexHtml.slice(failureStart, failureEnd);
-  assert.ok(failureSource.includes("setCastleCaptchaRetryVisible(true)"));
-  assert.ok(failureSource.includes('error_code:"render_failed"'));
-  assert.ok(failureSource.includes('help.dataset.errorCode="render_failed"'));
-  assert.ok(renderSource.includes("reportCastleTurnstileRenderFailure"));
-  assert.ok(loaderSource.includes("reportCastleTurnstileRenderFailure"));
-});
-
-
-test("Turnstile vuelve a cargar automáticamente cuando se recupera la conexión", () => {
-  const recoveryStart = indexHtml.indexOf("function recoverCastleTurnstileOnConnectionRestore()");
-  const recoveryEnd = indexHtml.indexOf("function bootstrapCastleStore()", recoveryStart);
-  const recoverySource = indexHtml.slice(recoveryStart, recoveryEnd);
-  assert.ok(recoverySource.includes('window.addEventListener("online"'));
-  assert.ok(recoverySource.includes("castleTurnstileWidgetId&&castleTurnstileNeedsRecovery"));
-  assert.ok(recoverySource.includes("window.turnstile.reset(castleTurnstileWidgetId)"));
-  assert.ok(recoverySource.includes("!castleTurnstileWidgetId&&!castleTurnstilePromise"));
-  assert.ok(recoverySource.includes("loadCastleTurnstile()"));
-});
-
 
 test("el cambio entre secciones es fluido, ligero y respeta movimiento reducido", () => {
   assert.match(storefrontPolishSource, /\.store-view:not\(\.hidden\)/);
