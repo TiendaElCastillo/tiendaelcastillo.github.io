@@ -17,7 +17,7 @@
   if(fill)fill.style.width=value+"%";
   if(track)track.setAttribute("aria-valuenow",String(Math.round(value)));
   if(percentLabel)percentLabel.textContent=Math.round(value)+"%";
-  const labels={prepare:"Preparando captura",upload:"Subiendo captura",verify:"Verificando recepción",done:"Comprobante recibido",error:"Subida interrumpida"};
+  const labels={prepare:"Preparando captura",upload:"Subiendo captura",verify:"Verificando recepción",done:"Comprobante recibido",error:"No se pudo confirmar"};
   if(stage)stage.textContent=labels[phase]||"Procesando comprobante";
   if(note)note.textContent=message||"";
   const active=phase==="done"?3:phase==="verify"||phase==="error"?2:phase==="upload"?1:0;
