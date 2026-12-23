@@ -126,7 +126,7 @@ test("las dos guías nuevas figuran en el sitemap y en llms.txt", () => {
 });
 
 test("el service worker precarga las dos guías y renueva la caché del sitio", () => {
-  assert.match(serviceWorker, /shell-v227/);
+  assert.match(serviceWorker, /shell-v228/);
   for (const page of pages) assert.ok(serviceWorker.includes("./" + page.file));
 });
 
