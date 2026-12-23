@@ -50,6 +50,13 @@
 - La página dedicada al canal explica cómo seguirlo y qué tipo de avisos publica: https://tiendaelcastillo.github.io/canal-whatsapp-tienda-el-castillo.html
 - Guía pública: https://tiendaelcastillo.github.io/consultar-estado-recarga-cuba.html
 
+## Pruebas públicas del proceso
+- La guía pública de seguimiento explica los seis estados que puede mostrar un pedido y cómo contactar con el Centro de soporte: https://tiendaelcastillo.github.io/consultar-estado-recarga-cuba.html
+- La guía de pagos aclara que una captura recibida no confirma el pago y que los pagos externos se revisan antes de autorizar la recarga: https://tiendaelcastillo.github.io/como-pagar-recargas-juegos-cuba.html
+- La página institucional explica la validación del ID, la comprobación del pago, el folio del pedido y la atención de incidencias: https://tiendaelcastillo.github.io/sobre-tienda-el-castillo.html
+- Tienda El Castillo no solicita contraseñas de juegos, códigos SMS, claves bancarias ni frases de recuperación.
+- El canal de WhatsApp publica novedades y no sustituye el seguimiento ni el Centro de soporte de la cuenta.
+
 ## Seguridad y exactitud
 - Las recargas se tramitan por ID. La tienda no necesita la contraseña del juego, códigos de acceso ni datos de recuperación.
 - Mobile Legends puede requerir tanto User ID como Zone ID.
