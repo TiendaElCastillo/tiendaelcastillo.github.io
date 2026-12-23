@@ -245,7 +245,7 @@ test("los juegos que usan un solo ID conservan la validación sin Zone ID", () =
 test("la actualización de los bloqueos se descarga también en teléfonos con caché anterior", () => {
   assert.ok(indexHtml.includes("./assets/offline-guard.js?v=3"));
   assert.ok(indexHtml.includes("./assets/admin-panel.js?v=26"));
-  assert.ok(serviceWorker.includes("shell-v229"));
+  assert.ok(serviceWorker.includes("shell-v230"));
   assert.ok(serviceWorker.includes('./assets/coronas-promotions.css?v=6'));
   assert.ok(serviceWorker.includes("./assets/offline-guard.js?v=3"));
   assert.ok(serviceWorker.includes("./assets/admin-panel.js?v=26"));
@@ -1152,10 +1152,10 @@ test("las miniaturas conservan el escudo pequeño y la cartera muestra una sola 
   assert.match(indexHtml, /Tu solicitud quedará pendiente mientras la tienda verifica que el pago se haya recibido correctamente/);
   assert.match(indexHtml, /Cuando confirmemos la recepción del dinero, acreditaremos las Coronas en tu cartera/);
   assert.doesNotMatch(indexHtml, /cuando tú lo apruebes|hasta que revises y apruebes la recepción real del pago/i);
-  assert.ok(serviceWorker.includes("shell-v229"));
+  assert.ok(serviceWorker.includes("shell-v230"));
   assert.match(storefrontPolishSource, /\.coronas-referral-share/);
   assert.ok(indexHtml.includes("./assets/storefront-polish.css?v=31"));
-  assert.ok(serviceWorker.includes("shell-v229"));
+  assert.ok(serviceWorker.includes("shell-v230"));
   assert.ok(serviceWorker.includes("./assets/storefront-polish.css?v=31"));
   assert.ok(serviceWorker.includes("./assets/el-castillo-icon.webp"));
 });
@@ -1182,7 +1182,7 @@ test("Gestión de Coronas se separa en apartados y solo carga la pestaña abiert
   assert.match(adminPanelSource, /if\(loadData&&activeWalletAdminSection==="deposits"/);
   assert.match(adminPanelSource, /if\(loadData&&activeWalletAdminSection==="referrals"/);
   assert.match(adminPanelSource, /if\(loadData&&activeWalletAdminSection==="purchases"/);
-  assert.ok(serviceWorker.includes("shell-v229"));
+  assert.ok(serviceWorker.includes("shell-v230"));
   assert.ok(indexHtml.includes("./assets/admin-panel.css?v=35"));
   assert.ok(indexHtml.includes("./assets/admin-panel.js?v=26"));
 });
@@ -1257,7 +1257,7 @@ test("el historial de recargas del cliente usa tarjetas desplegables ligeras", (
   assert.match(coronasPromoCssSource, /\.wallet-customer-deposit-list/);
   assert.match(coronasPromoCssSource, /\.wallet-customer-deposit-card\[open\]/);
   assert.ok(indexHtml.includes("./assets/coronas-promotions.css?v=6"));
-  assert.ok(serviceWorker.includes("shell-v229"));
+  assert.ok(serviceWorker.includes("shell-v230"));
   assert.ok(serviceWorker.includes("./assets/coronas-promotions.css?v=6"));
 });
 
@@ -1402,8 +1402,8 @@ test("los avisos de pedidos se entregan por Realtime y se recuperan al volver a 
   assert.ok(indexHtml.includes('table:"user_notifications",filter:"user_id=eq."+userId'));
   assert.ok(indexHtml.includes('event:"INSERT"'));
   assert.ok(indexHtml.includes('Promise.resolve(loadNotifications())'));
-  assert.ok(indexHtml.includes("shell-v229") || serviceWorker.includes("shell-v229"));
-  assert.ok(serviceWorker.includes("shell-v229"));
+  assert.ok(indexHtml.includes("shell-v230") || serviceWorker.includes("shell-v230"));
+  assert.ok(serviceWorker.includes("shell-v230"));
 });
 
 
@@ -1490,9 +1490,9 @@ test("la defensa de registros limita por dispositivo sin bloquear una IP compart
 });
 
 test("la caché de la tienda se renueva para distribuir el acceso sin CAPTCHA", () => {
-  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v229"'));
+  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v230"'));
   assert.ok(serviceWorker.includes("./index.html"));
-  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v229"'));
+  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v230"'));
 });
 
 test("el cambio entre secciones es fluido, ligero y respeta movimiento reducido", () => {
@@ -1540,4 +1540,36 @@ test("Free Fire muestra el nombre Pase Booyah sin el término Premium", () => {
   assert.ok(indexHtml.includes('isHiddenFreeFireBasicWeeklyProduct(product))return false;'));
   assert.ok(indexHtml.includes('return "Pase Booyah";'));
   assert.ok(indexHtml.includes('"Mobile Legends: Bang Bang":"Diamantes, pases y membresías · Global"'));
+});
+
+test("Supabase conserva la sesión en navegador y app instalada y renueva tokens automáticamente", () => {
+  assert.ok(indexHtml.includes("persistSession:true"));
+  assert.ok(indexHtml.includes("autoRefreshToken:true"));
+  assert.ok(indexHtml.includes("detectSessionInUrl:true"));
+  assert.ok(indexHtml.includes('window.matchMedia?.("(display-mode: standalone)")?.matches'));
+  assert.ok(indexHtml.includes("navigator.standalone===true"));
+  assert.ok(indexHtml.includes("TOKEN_REFRESHED"));
+  assert.ok(indexHtml.includes("store_auth_token_refreshed"));
+  assert.ok(indexHtml.includes("store_auth_session_restored"));
+});
+
+test("cerrar sesión solo revoca la sesión local y no la de otros dispositivos", () => {
+  assert.ok(indexHtml.includes('db.auth.signOut({scope:"local"})'));
+  assert.equal(indexHtml.includes("await db.auth.signOut();"), false);
+  assert.ok(indexHtml.includes("store_auth_logout_completed"));
+});
+
+test("una sesión invalidada inesperadamente devuelve al formulario y registra el contexto técnico", () => {
+  assert.ok(indexHtml.includes('event==="SIGNED_OUT"'));
+  assert.ok(indexHtml.includes("unexpected_signout"));
+  assert.ok(indexHtml.includes("handleUnexpectedCastleAuthSignOut"));
+  assert.ok(indexHtml.includes("store_auth_session_ended"));
+});
+
+test("el aviso del plazo de entrega tiene jerarquía visual y conserva los tiempos publicados", () => {
+  assert.ok(indexHtml.includes('class="castle-delivery-promise-kicker">ENTREGA HABITUAL</span>'));
+  assert.ok(indexHtml.includes("<strong>Menos de 10 minutos</strong>"));
+  assert.match(indexHtml, /hasta 30 minutos/i);
+  assert.match(indexHtml, /el pago está confirmado y el ID y la región están validados/i);
+  assert.ok(indexHtml.includes(".castle-delivery-promise:before"));
 });
