@@ -125,9 +125,11 @@ test("las dos guías nuevas figuran en el sitemap y en llms.txt", () => {
   }
 });
 
-test("el service worker precarga las dos guías y renueva la caché del sitio", () => {
-  assert.match(serviceWorker, /shell-v227/);
+test("el service worker precarga las guías públicas y renueva la caché del sitio", () => {
+  assert.match(serviceWorker, /shell-v228/);
   for (const page of pages) assert.ok(serviceWorker.includes("./" + page.file));
+  assert.ok(serviceWorker.includes("./sobre-tienda-el-castillo.html"));
+  assert.ok(serviceWorker.includes("./consultar-estado-recarga-cuba.html"));
 });
 
 test("las páginas públicas principales permiten ampliar la pantalla con el zoom del navegador", () => {
@@ -157,4 +159,28 @@ test("las páginas públicas explican el plazo real de entrega y cuándo empieza
   }
   assert.doesNotMatch(homepage, /No prometemos entrega instantánea/i);
   assert.match(llms, /inferior a 10 minutos.*hasta 30 minutos/i);
+});
+
+test("la portada muestra pruebas verificables del proceso y no un contador sin filtrar", () => {
+  assert.match(homepage, /store-proof-panel/);
+  assert.match(homepage, /ID y región revisados/i);
+  assert.match(homepage, /Pago comprobado/i);
+  assert.match(homepage, /Folio y estado visibles/i);
+  assert.match(homepage, /Soporte con seguimiento/i);
+  assert.ok(homepage.includes("consultar-estado-recarga-cuba.html"));
+  assert.ok(homepage.includes("como-pagar-recargas-juegos-cuba.html"));
+  assert.doesNotMatch(homepage, /id="storeDeliveredCount"|HISTORIAL REAL DE ENTREGAS/i);
+});
+
+test("la página pública Sobre explica cómo verificar identidad del pedido, pago y soporte", () => {
+  const about = read("sobre-tienda-el-castillo.html");
+  assert.match(about, /Pruebas del proceso que puedes comprobar/i);
+  assert.match(about, /nombre mostrado/i);
+  assert.match(about, /Comprobante recibido/i);
+  assert.match(about, /Mis solicitudes/i);
+  assert.match(about, /no se acredita una devolución anticipada/i);
+  assert.match(about, /consultar-estado-recarga-cuba\.html/);
+  assert.match(about, /como-pagar-recargas-juegos-cuba\.html/);
+  assert.match(about, /castle-trust-blue-theme/);
+  assert.doesNotMatch(about, /aggregateRating|ratingValue|5 estrellas/i);
 });
