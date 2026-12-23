@@ -53,7 +53,7 @@
 ## Seguridad y exactitud
 - Las recargas se tramitan por ID. La tienda no necesita la contraseña del juego, códigos de acceso ni datos de recuperación.
 - Mobile Legends puede requerir tanto User ID como Zone ID.
-- No afirmar que la entrega es instantánea ni que todos los métodos tienen el mismo proceso.
+- Tiempo de entrega: el plazo habitual es inferior a 10 minutos y, en períodos de mayor demanda, puede extenderse hasta 30 minutos. El plazo comienza cuando el pago está confirmado y el ID y la región del jugador están validados. Los pagos externos se revisan antes de iniciar este plazo.
 - Las compras pagadas con Coronas ya acreditadas se procesan automáticamente.
 - La carga de Coronas a la Cartera y los pagos por transferencia CUP, saldo móvil o USDT requieren revisión y aprobación del pago.
 - No afirmar que un pedido está completado hasta que el estado del sistema lo confirme.
