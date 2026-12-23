@@ -2162,12 +2162,49 @@ body{min-width:0}
 
 <link rel="stylesheet" href="./assets/brand-identity.css?v=2">
 <style id="castle-delivery-promise-style">
-.castle-delivery-promise{display:flex;align-items:flex-start;gap:12px;max-width:680px;margin:15px 0 18px;padding:13px 15px;border:1px solid #cfe0ff;border-radius:16px;background:linear-gradient(135deg,#eef5ff 0%,#fff 100%);color:#17233c;box-shadow:0 8px 22px rgba(20,45,90,.07);text-align:left}
-.castle-delivery-promise-icon{flex:0 0 34px;width:34px;height:34px;display:grid;place-items:center;border-radius:11px;background:#dceaff;font-size:20px}
-.castle-delivery-promise strong,.castle-delivery-promise span{display:block}
-.castle-delivery-promise strong{font-size:14px;font-weight:800;line-height:1.35}
-.castle-delivery-promise div>span{margin-top:4px;color:#53627a;font-size:12px;line-height:1.45}
-@media(max-width:520px){.castle-delivery-promise{margin:13px 0;padding:12px}.castle-delivery-promise strong{font-size:13px}}
+.castle-delivery-promise{
+ display:grid;grid-template-columns:46px minmax(0,1fr);align-items:center;gap:13px;
+ max-width:680px;margin:16px 0 19px;padding:15px 17px;
+ position:relative;isolation:isolate;overflow:hidden;
+ border:1px solid rgba(191,216,247,.96);border-radius:19px;
+ background:radial-gradient(circle at 100% 0,rgba(104,164,255,.16),transparent 42%),linear-gradient(135deg,#fff 0%,#f3f8ff 62%,#e9f4ff 100%);
+ color:#142a4c;box-shadow:0 12px 25px rgba(4,23,55,.17),inset 0 1px 0 rgba(255,255,255,.95);
+ text-align:left;
+}
+.castle-delivery-promise:before{
+ content:"";position:absolute;z-index:-1;left:0;top:15px;bottom:15px;width:4px;
+ border-radius:0 5px 5px 0;background:linear-gradient(180deg,#66b5ff,#2868df);
+}
+.castle-delivery-promise-icon{
+ display:grid;place-items:center;flex:0 0 46px;width:46px;height:46px;
+ border:1px solid #d2e4fc;border-radius:15px;
+ background:linear-gradient(145deg,#eaf4ff,#d8e9ff);font-size:25px;
+ box-shadow:0 5px 12px rgba(43,101,190,.10),inset 0 1px 0 #fff;
+}
+.castle-delivery-promise-copy{min-width:0}
+.castle-delivery-promise-kicker{
+ display:block;margin:0 0 3px;color:#4778b9;font-size:9px;font-weight:950;
+ letter-spacing:.13em;line-height:1.35;
+}
+.castle-delivery-promise-copy strong{
+ display:block;color:#132d54;font-size:clamp(15px,3.6vw,18px);
+ font-weight:950;line-height:1.25;letter-spacing:-.025em;
+}
+.castle-delivery-promise-copy p{
+ margin:5px 0 0;color:#596d87;font-size:12px;line-height:1.5;
+}
+#auth .castle-delivery-promise-copy p{
+ max-width:none!important;margin:5px 0 0!important;color:#596d87!important;
+ font-size:12px!important;line-height:1.5!important;text-align:left!important;
+}
+@media(max-width:520px){
+ .castle-delivery-promise{grid-template-columns:42px minmax(0,1fr);gap:11px;margin:13px 0 15px;padding:13px 13px 13px 14px;border-radius:17px}
+ .castle-delivery-promise-icon{width:42px;height:42px;flex-basis:42px;border-radius:13px;font-size:23px}
+ .castle-delivery-promise:before{top:13px;bottom:13px}
+ .castle-delivery-promise-kicker{font-size:8px}
+ .castle-delivery-promise-copy strong{font-size:15px}
+ #auth .castle-delivery-promise-copy p{font-size:11px!important;line-height:1.45!important}
+}
 </style>
 </head>
 <body>
@@ -2186,7 +2223,11 @@ body{min-width:0}
    <p>Conoce los juegos que ofrecemos. Inicia sesión o crea tu cuenta para entrar en la tienda y acceder a todos los paquetes y servicios.</p>
 <div class="castle-delivery-promise" role="note" aria-label="Plazo habitual de entrega">
   <span class="castle-delivery-promise-icon" aria-hidden="true">⚡</span>
-  <div><strong>Entrega habitual: menos de 10 minutos</strong><span>En períodos de mayor demanda, hasta 30 minutos. El plazo cuenta desde la confirmación del pago y la validación del ID y la región.</span></div>
+  <div class="castle-delivery-promise-copy">
+   <span class="castle-delivery-promise-kicker">ENTREGA HABITUAL</span>
+   <strong>Menos de 10 minutos</strong>
+   <p>En períodos de mayor demanda, hasta 30 minutos. El plazo empieza cuando el pago está confirmado y el ID y la región están validados.</p>
+  </div>
 </div>
    <div class="castle-home-actions">
     <a class="castle-channel-link castle-whatsapp-cta" href="https://whatsapp.com/channel/0029Vb8tq5vGufJ4yLhEcS0X" target="_blank" rel="noopener noreferrer" aria-label="Abrir el canal oficial de Tienda El Castillo en WhatsApp">
@@ -3002,23 +3043,96 @@ function connect(){
  start(url,key);
 }
 
+function castleAuthClientSource(){
+ const standalone=Boolean(
+  window.matchMedia?.("(display-mode: standalone)")?.matches ||
+  navigator.standalone===true
+ );
+ return standalone?"installed_app":"browser";
+}
+function castleAuthAnalyticsContext(reason){
+ const context={
+  source:castleAuthClientSource(),
+  network_type:String(navigator.connection?.effectiveType||"unknown"),
+  service_worker_controlled:Boolean(navigator.serviceWorker?.controller)
+ };
+ if(reason)context.reason=reason;
+ return context;
+}
+function castleAuthStorageAvailable(){
+ try{
+  const storage=window.localStorage;
+  const key="tec_auth_storage_probe_"+Date.now();
+  storage.setItem(key,"ok");
+  const available=storage.getItem(key)==="ok";
+  storage.removeItem(key);
+  return available;
+ }catch(error){return false;}
+}
+function handleUnexpectedCastleAuthSignOut(){
+ if(!currentUser)return;
+ closeCustomerOrderDeliverySuccess();
+ stopCustomerOrderRealtime();
+ stopAdminPaymentPolling();
+ stopNotificationPolling();
+ currentUser=null;currentProfile=null;
+ window.castleAnalytics?.reset?.();
+ $("siteHeader").classList.add("hidden");
+ $("store").classList.add("hidden");
+ $("bottomNav").classList.add("hidden");
+ $("adminNav").classList.add("hidden");
+ $("admin").classList.add("hidden");
+ $("notificationsButton")?.classList.add("hidden");
+ $("notificationBadge")?.classList.add("hidden");
+ $("auth").classList.remove("hidden");
+ setAuthMode("login");
+ setAuthMessage("Tu sesión dejó de estar activa. Inicia sesión de nuevo para continuar.","info");
+ window.scrollTo({top:0,behavior:"smooth"});
+}
 async function start(url,key){
  try{
-  db=window.supabase.createClient(url,key);
+  const storageAvailable=castleAuthStorageAvailable();
+  if(!storageAvailable){
+   window.castleAnalytics?.capture?.("store_auth_storage_unavailable",castleAuthAnalyticsContext("local_storage_unavailable"));
+  }
+  db=window.supabase.createClient(url,key,{
+   auth:{
+    persistSession:true,
+    autoRefreshToken:true,
+    detectSessionInUrl:true
+   }
+  });
   $("setup").classList.add("hidden");
   if(window.castleAuthSubscription)window.castleAuthSubscription.unsubscribe();
-  const authListener=db.auth.onAuthStateChange((event)=>{
+  window.castleExpectedLocalSignout=false;
+  const authListener=db.auth.onAuthStateChange((event,session)=>{
    if(event==="PASSWORD_RECOVERY"){
     window.passwordRecoveryActive=true;
     setTimeout(()=>showPasswordRecovery(),0);
+   }else if(event==="INITIAL_SESSION"){
+    window.castleAnalytics?.capture?.("store_auth_session_restored",castleAuthAnalyticsContext(session?"session_found":"session_missing"));
+   }else if(event==="TOKEN_REFRESHED"){
+    window.castleAnalytics?.capture?.("store_auth_token_refreshed",castleAuthAnalyticsContext("automatic_refresh"));
+   }else if(event==="SIGNED_OUT"){
+    const expectedLocalSignout=Boolean(window.castleExpectedLocalSignout);
+    window.castleAnalytics?.capture?.("store_auth_session_ended",castleAuthAnalyticsContext(expectedLocalSignout?"user_requested_local":"unexpected_signout"));
+    if(!expectedLocalSignout&&currentUser)setTimeout(handleUnexpectedCastleAuthSignOut,0);
    }
   });
   window.castleAuthSubscription=authListener?.data?.subscription||null;
-  const {data}=await db.auth.getSession();
-  if(data.session) await openStore(data.session.user);
-  else { openAccount(); }
- }catch(e){$("siteHeader").classList.add("hidden");$("store").classList.add("hidden");$("bottomNav").classList.add("hidden");$("authmsg").textContent="No pudimos conectar con la tienda. Comprueba tu conexión e inténtalo de nuevo.";$("auth").classList.remove("hidden");setAuthMode("login");}
-
+  const {data,error:sessionError}=await db.auth.getSession();
+  if(sessionError){
+   window.castleAnalytics?.capture?.("store_auth_session_restore_failed",castleAuthAnalyticsContext("get_session_error"));
+   openAccount();
+   setAuthMessage("No pudimos comprobar tu sesión guardada. Revisa la conexión e inicia sesión de nuevo.","info");
+  }else if(data.session){
+   await openStore(data.session.user);
+  }else{
+   openAccount();
+  }
+ }catch(e){
+  $("siteHeader").classList.add("hidden");$("store").classList.add("hidden");$("bottomNav").classList.add("hidden");$("authmsg").textContent="No pudimos conectar con la tienda. Comprueba tu conexión e inténtalo de nuevo.";$("auth").classList.remove("hidden");setAuthMode("login");
+ }
  finally{setTimeout(()=>{$("brandLoader")?.classList.add("done")},900)}
 }
 
@@ -8209,7 +8323,22 @@ async function logout(){
  stopCustomerOrderRealtime();
  stopAdminPaymentPolling();
  stopNotificationPolling();
- await db.auth.signOut();window.castleAnalytics?.reset?.();pendingCheckoutAfterLogin=false;currentUser=null;currentProfile=null;
+ window.castleExpectedLocalSignout=true;
+ try{
+  const {error}=await db.auth.signOut({scope:"local"});
+  if(error){
+   window.castleAnalytics?.capture?.("store_auth_logout_error",castleAuthAnalyticsContext("local_signout_error"));
+   console.warn("No se pudo confirmar el cierre de sesión local:",error);
+  }else{
+   window.castleAnalytics?.capture?.("store_auth_logout_completed",castleAuthAnalyticsContext("user_requested_local"));
+  }
+ }catch(error){
+  window.castleAnalytics?.capture?.("store_auth_logout_error",castleAuthAnalyticsContext("local_signout_error"));
+  console.warn("Error al cerrar la sesión local:",error);
+ }finally{
+  window.castleExpectedLocalSignout=false;
+ }
+ window.castleAnalytics?.reset?.();pendingCheckoutAfterLogin=false;currentUser=null;currentProfile=null;
  $("siteHeader").classList.add("hidden");$("store").classList.add("hidden");$("bottomNav").classList.add("hidden");$("adminNav").classList.add("hidden");$("notificationsButton")?.classList.add("hidden");$("notificationBadge")?.classList.add("hidden");
  $("auth").classList.remove("hidden");setAuthMode("login");window.scrollTo({top:0,behavior:"smooth"});
 }
