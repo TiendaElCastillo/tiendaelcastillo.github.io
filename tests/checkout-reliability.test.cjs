@@ -1572,4 +1572,5 @@ test("el aviso del plazo de entrega tiene jerarquía visual y conserva los tiemp
   assert.match(indexHtml, /hasta 30 minutos/i);
   assert.match(indexHtml, /el pago está confirmado y el ID y la región están validados/i);
   assert.ok(indexHtml.includes(".castle-delivery-promise:before"));
+  assert.match(indexHtml, /#auth \.castle-delivery-promise-copy p\{[\s\S]*text-align:left!important/);
 });
