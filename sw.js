@@ -2,13 +2,15 @@ const APP_ROOT = self.registration.scope;
 const scopePath = new URL(APP_ROOT).pathname.replace(/\/+$/, "") || "/";
 const scopeName = scopePath === "/" ? "root" : scopePath.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "");
 const CACHE_PREFIX = "el-castillo-" + scopeName + "-";
-const CACHE_NAME = CACHE_PREFIX + "shell-v227";
+const CACHE_NAME = CACHE_PREFIX + "shell-v228";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
   "./castle-icon.svg",
   "./como-pagar-recargas-juegos-cuba.html",
+  "./consultar-estado-recarga-cuba.html",
+  "./sobre-tienda-el-castillo.html",
   "./recargar-free-fire-cuba.html",
   "./pase-booyah-free-fire-cuba.html",
   "./recargas-juegos-cuba.html",
