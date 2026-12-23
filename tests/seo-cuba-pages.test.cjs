@@ -95,7 +95,7 @@ test("los datos estructurados de cada guía describen el contenido visible", () 
     const breadcrumb = graph.find(node => node["@type"] === "BreadcrumbList");
     assert.equal(webPage?.name, title);
     assert.equal(webPage?.description, description);
-    assert.equal(webPage?.dateModified, "2026-12-19");
+    assert.equal(webPage?.dateModified, "2026-12-23");
     assert.ok(faq && faq.mainEntity.length >= 4, page.file + " necesita preguntas frecuentes útiles");
     assert.ok(breadcrumb && breadcrumb.itemListElement.length === 3, page.file + " necesita migas de navegación");
     const headings = [...page.html.matchAll(/<h3[^>]*>([\s\S]*?)<\/h3>/gi)].map(match => plainText(match[1]));
@@ -120,13 +120,13 @@ test("las guías nuevas explican sus identificadores y no inventan precios ni st
 test("las dos guías nuevas figuran en el sitemap y en llms.txt", () => {
   for (const page of pages) {
     const url = "https://tiendaelcastillo.github.io/" + page.file;
-    assert.ok(sitemap.includes("<loc>" + url + "</loc><lastmod>2026-12-19</lastmod>"));
+    assert.ok(sitemap.includes("<loc>" + url + "</loc><lastmod>2026-12-23</lastmod>"));
     assert.ok(llms.includes(url));
   }
 });
 
 test("el service worker precarga las dos guías y renueva la caché del sitio", () => {
-  assert.match(serviceWorker, /shell-v226/);
+  assert.match(serviceWorker, /shell-v227/);
   for (const page of pages) assert.ok(serviceWorker.includes("./" + page.file));
 });
 
@@ -138,4 +138,23 @@ test("las páginas públicas principales permiten ampliar la pantalla con el zoo
     assert.ok(viewport, file + " necesita meta viewport");
     assert.doesNotMatch(viewport, /maximum-scale\s*=\s*1|user-scalable\s*=\s*no/i, file + " no debe bloquear el zoom");
   }
+});
+
+const deliveryPages = [
+  "index.html", "recargas-juegos-cuba.html", "recargar-free-fire-cuba.html",
+  "recargar-mobile-legends-cuba.html", "pase-booyah-free-fire-cuba.html",
+  "pases-mobile-legends-cuba.html", "como-pagar-recargas-juegos-cuba.html",
+  "consultar-estado-recarga-cuba.html", "sobre-tienda-el-castillo.html"
+];
+
+test("las páginas públicas explican el plazo real de entrega y cuándo empieza a contar", () => {
+  for (const file of deliveryPages) {
+    const html = read(file);
+    assert.match(html, /(?:menos de 10 minutos|inferior a 10 minutos)/i, file + " debe mostrar el plazo habitual");
+    assert.match(html, /hasta 30 minutos/i, file + " debe informar el plazo de mayor demanda");
+    assert.match(html, /pago está confirmado/i, file + " debe explicar cuándo comienza el plazo");
+    assert.match(html, /ID y la región/i, file + " debe explicar la validación de datos");
+  }
+  assert.doesNotMatch(homepage, /No prometemos entrega instantánea/i);
+  assert.match(llms, /inferior a 10 minutos.*hasta 30 minutos/i);
 });
