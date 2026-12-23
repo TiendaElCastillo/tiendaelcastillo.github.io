@@ -161,15 +161,14 @@ test("las páginas públicas explican el plazo real de entrega y cuándo empieza
   assert.match(llms, /inferior a 10 minutos.*hasta 30 minutos/i);
 });
 
-test("la portada muestra pruebas verificables del proceso y no un contador sin filtrar", () => {
-  assert.match(homepage, /store-proof-panel/);
-  assert.match(homepage, /ID y región revisados/i);
-  assert.match(homepage, /Pago comprobado/i);
-  assert.match(homepage, /Folio y estado visibles/i);
-  assert.match(homepage, /Soporte con seguimiento/i);
-  assert.ok(homepage.includes("consultar-estado-recarga-cuba.html"));
-  assert.ok(homepage.includes("como-pagar-recargas-juegos-cuba.html"));
-  assert.doesNotMatch(homepage, /id="storeDeliveredCount"|HISTORIAL REAL DE ENTREGAS/i);
+test("Inicio conserva el contador real de todas las recargas entregadas y deja las pruebas detalladas en Sobre", () => {
+  assert.match(homepage, /<section class="store-delivery-card" aria-label="Total de recargas entregadas">/);
+  assert.match(homepage, /id="storeDeliveredCount"/);
+  assert.match(homepage, /id="storeDeliveryLabel"/);
+  assert.match(homepage, /db\.rpc\("get_total_delivered_recargas"\)/);
+  assert.doesNotMatch(homepage, /store-proof-panel|ID y región revisados|Pago comprobado/i);
+  const about = read("sobre-tienda-el-castillo.html");
+  assert.match(about, /Pruebas del proceso que puedes comprobar/i);
 });
 
 test("la página pública Sobre explica cómo verificar identidad del pedido, pago y soporte", () => {
