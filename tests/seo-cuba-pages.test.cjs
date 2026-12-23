@@ -125,9 +125,11 @@ test("las dos guías nuevas figuran en el sitemap y en llms.txt", () => {
   }
 });
 
-test("el service worker precarga las dos guías y renueva la caché del sitio", () => {
+test("el service worker precarga las guías públicas y renueva la caché del sitio", () => {
   assert.match(serviceWorker, /shell-v228/);
   for (const page of pages) assert.ok(serviceWorker.includes("./" + page.file));
+  assert.ok(serviceWorker.includes("./sobre-tienda-el-castillo.html"));
+  assert.ok(serviceWorker.includes("./consultar-estado-recarga-cuba.html"));
 });
 
 test("las páginas públicas principales permiten ampliar la pantalla con el zoom del navegador", () => {
