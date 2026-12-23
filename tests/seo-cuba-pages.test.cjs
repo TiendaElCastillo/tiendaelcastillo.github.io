@@ -81,7 +81,7 @@ test("cada nueva guía es indexable, canónica y mantiene metadatos concisos", (
     assert.ok(title.length > 0 && title.length <= 60, page.file + " necesita un título de hasta 60 caracteres");
     assert.ok(description.length > 0 && description.length <= 160, page.file + " necesita una descripción de hasta 160 caracteres");
     assert.equal([...page.html.matchAll(/<h1\b/gi)].length, 1);
-    assert.match(page.html, /"dateModified":"2026-12-19"/);
+    assert.match(page.html, /"dateModified":"2026-12-23"/);
   }
 });
 
