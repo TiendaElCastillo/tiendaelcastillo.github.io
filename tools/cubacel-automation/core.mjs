@@ -96,6 +96,8 @@ export function findUniqueMobileOrderMatch({
 
   // Never let an SMS be reassigned to a second order if an otherwise identical
   // payment was already confirmed manually or consumed by a prior dispatch.
+  // Any exact transfer collision blocks automatic selection, even if one
+  // order is still pending proof/validation. Do not guess which order was paid.
   const alreadyConfirmed = sameTransfer.filter((order) =>
     Boolean(
       order?.payment_confirmed_at ||
@@ -111,20 +113,24 @@ export function findUniqueMobileOrderMatch({
     return { status: "conflict_with_confirmed_order", order: null, candidates: alreadyConfirmed };
   }
 
-  const candidates = sameTransfer.filter((order) => {
-    if (order?.status !== "payment_review") return false;
-    if (!order?.proof_path) return false;
-    if (order?.player_id_validated !== true || !order?.player_id_validated_at) return false;
-    return true;
-  });
-
-  if (candidates.length === 0) {
+  if (sameTransfer.length === 0) {
     return { status: "no_match", order: null, candidates: [] };
   }
-  if (candidates.length > 1) {
-    return { status: "ambiguous", order: null, candidates };
+  if (sameTransfer.length > 1) {
+    return { status: "ambiguous", order: null, candidates: sameTransfer };
   }
-  return { status: "matched", order: candidates[0], candidates };
+
+  const candidate = sameTransfer[0];
+  if (
+    candidate?.status !== "payment_review" ||
+    !candidate?.proof_path ||
+    candidate?.player_id_validated !== true ||
+    !candidate?.player_id_validated_at
+  ) {
+    return { status: "no_match", order: null, candidates: [] };
+  }
+
+  return { status: "matched", order: candidate, candidates };
 }
 
 /**
