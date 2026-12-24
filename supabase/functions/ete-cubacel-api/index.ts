@@ -233,6 +233,7 @@ async function verifyAndStoreTransferEvent(envelope: any) {
     currency,
     senderPhone || "",
     accountHash,
+    accountLast4,
     reference,
     operationDate,
     packageName,
