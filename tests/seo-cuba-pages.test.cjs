@@ -187,7 +187,7 @@ test("la página pública Sobre explica cómo verificar identidad del pedido, pa
 
 
 test("la guía Free Fire responde a la búsqueda de recarga desde Cuba y explica comprobaciones reales", () => {
-  assert.ok(freeFire.includes('<title>Cómo recargar diamantes de Free Fire desde Cuba por ID | Tienda El Castillo</title>'));
+  assert.ok(freeFire.includes('<title>Diamantes Free Fire desde Cuba por ID | Tienda El Castillo</title>'));
   assert.ok(freeFire.includes('<h1>Cómo recargar diamantes de Free Fire desde Cuba por ID</h1>'));
   assert.match(freeFire, /Qué se comprueba antes de autorizar la recarga/i);
   assert.match(freeFire, /el comprobante se asocia al pedido/i);
