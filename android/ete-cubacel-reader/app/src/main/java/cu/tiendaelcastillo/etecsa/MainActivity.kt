@@ -69,14 +69,14 @@ class MainActivity : Activity() {
         }, marginParams(bottom = 8))
 
         content.addView(Button(this).apply {
-            text = "Abrir ajustes de la aplicación SMS"
+            text = "Elegir aplicación SMS predeterminada"
             setOnClickListener {
-                val smsPackage = Telephony.Sms.getDefaultSmsPackage(this@MainActivity)
-                if (smsPackage != null) {
-                    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                        data = android.net.Uri.parse("package:$smsPackage")
-                    }
-                    startActivity(intent)
+                // Open Android's default-app selector even when no SMS app is selected yet.
+                // The previous version did nothing in that exact situation.
+                try {
+                    startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
+                } catch (_: Exception) {
+                    startActivity(Intent(Settings.ACTION_SETTINGS))
                 }
             }
         }, marginParams(bottom = 16))
