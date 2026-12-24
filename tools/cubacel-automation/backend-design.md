@@ -54,10 +54,12 @@ sender
 amount
 currency
 senderPhone
+packageName
+messageTime
 postedAt
 ```
 
-Los valores firmados se normalizan y validan en cliente y servidor. La función Edge verifica RSA PKCS#1 v1.5/SHA-256 mediante WebCrypto usando la clave pública registrada. La petición usa una hora/nonce nuevos cuando se sincroniza; `postedAt` conserva la hora original del aviso aunque el teléfono haya estado sin Internet. El servidor registra cada nonce con restricción única, valida la antigüedad de la petición y la activación/revocación del dispositivo, y no vuelve a aceptar una misma huella.
+Los valores firmados se normalizan y validan en cliente y servidor. El identificador `eventId` es SHA-256 de `packageName|amount|senderPhone|messageTime`; el servidor lo recalcula y lo compara antes de aceptar. Así no se limita a confiar en una huella arbitraria enviada por el APK. La función Edge verifica RSA PKCS#1 v1.5/SHA-256 mediante WebCrypto usando la clave pública registrada. La petición usa una hora/nonce nuevos cuando se sincroniza; `postedAt` conserva la hora original del aviso aunque el teléfono haya estado sin Internet. El servidor registra cada nonce con restricción única, valida la antigüedad de la petición y la activación/revocación del dispositivo, y no vuelve a aceptar una misma huella.
 
 La firma demuestra que el evento fue emitido por la app emparejada, no que el aviso sea criptográficamente firmado por ETECSA. La detección del origen de notificación y la coincidencia de los datos del pedido siguen siendo obligatorias.
 
@@ -103,3 +105,19 @@ En Android, los eventos quedan en SQLite local. El payload de cada fila se cifra
 - Mantener intactos Transferencia CUP, USDT y Coronas.
 
 Hasta que se pueda leer y probar el esquema en Supabase de pruebas, no ejecutar migraciones, funciones ni despachos. No se tocará Supabase de producción en esta fase.
+
+
+## Contrato de huella del SMS (validación del servidor)
+
+La app calcula el ID de evento en hexadecimal minúscula como:
+
+```text
+SHA-256( packageName + "|" + amount + "|" + senderPhone + "|" + messageTime )
+```
+
+- `packageName`: paquete de la aplicación SMS que Android identifica como predeterminada.
+- `amount`: importe ETECSA normalizado con dos decimales.
+- `senderPhone`: ocho dígitos normalizados, prefijo cubano 5 o 6.
+- `messageTime`: milisegundos Unix de la notificación/mensaje según MessagingStyle; fallback a `Notification.when` y después a `StatusBarNotification.postTime`.
+
+El servidor recalcula SHA-256 y exige igualdad exacta con `eventId`. La firma RSA también incluye esos cuatro datos, el `postedAt` original (hora en que Android publicó el aviso), el importe, el teléfono, remitente y divisa. Esta huella evita que el cliente cambie el contenido manteniendo el mismo ID. El teléfono sigue siendo el punto de observación: la firma no convierte el SMS en una notificación firmada por ETECSA.
