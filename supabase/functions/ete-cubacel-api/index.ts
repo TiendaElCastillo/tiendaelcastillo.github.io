@@ -16,9 +16,13 @@ function reply(status: number, payload: unknown) {
   return new Response(JSON.stringify(payload), { status, headers: corsHeaders });
 }
 
-function decodeBase64(value: string): Uint8Array {
+function decodeBase64(value: string): Uint8Array<ArrayBuffer> {
   const binary = atob(value);
-  return Uint8Array.from(binary, (character) => character.charCodeAt(0));
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index++) {
+    bytes[index] = binary.charCodeAt(index);
+  }
+  return bytes;
 }
 
 function toHex(bytes: Uint8Array): string {
@@ -26,7 +30,10 @@ function toHex(bytes: Uint8Array): string {
 }
 
 async function sha256Hex(value: string | Uint8Array): Promise<string> {
-  const bytes = typeof value === "string" ? encoder.encode(value) : value;
+  // Copy into an owned ArrayBuffer so WebCrypto receives an unambiguous BufferSource.
+  const bytes: Uint8Array<ArrayBuffer> = typeof value === "string"
+    ? encoder.encode(value)
+    : new Uint8Array(value);
   return toHex(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)));
 }
 
@@ -215,7 +222,7 @@ async function verifyAndStoreEvent(envelope: any) {
     messageTime,
     postedAt,
   ].join("\n");
-  let signatureBytes: Uint8Array;
+  let signatureBytes: Uint8Array<ArrayBuffer>;
   try { signatureBytes = decodeBase64(signature); }
   catch { throw Object.assign(new Error("La firma del evento no es válida."), { status: 400 }); }
   const valid = await crypto.subtle.verify(
