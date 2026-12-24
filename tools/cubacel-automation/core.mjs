@@ -57,8 +57,7 @@ export function parseEtecsaNotification({
     amount,
     currency: "CUP",
     senderPhone,
-    receivedAt: receivedAt.toISOString(),
-    body: text,
+    postedAt: receivedAt.toISOString(),
   };
 }
 
@@ -76,7 +75,7 @@ export function findUniqueMobileOrderMatch({
     return { status: "invalid_input", order: null, candidates: [] };
   }
 
-  const eventTime = new Date(event.receivedAt).getTime();
+  const eventTime = new Date(event.postedAt ?? event.notificationPostedAt ?? event.receivedAt).getTime();
   const eventAmount = normalizeAmount(event.amount);
   const eventPhone = normalizePhone(event.senderPhone);
   if (event.sender !== "ETECSA" || event.currency !== "CUP" ||
@@ -89,14 +88,18 @@ export function findUniqueMobileOrderMatch({
     if (order?.payment_source !== "direct") return false;
     if (order?.status !== "payment_review") return false;
     if (!order?.proof_path) return false;
-    if (order?.payment_confirmed_at || order?.central_one_order_id) return false;
+    if (order?.payment_confirmed_at || order?.payment_confirmed_by || order?.paid_at ||
+        order?.central_one_order_id || order?.central_one_submitted_at ||
+        order?.central_one_idempotency_key) return false;
     if (order?.player_id_validated !== true || !order?.player_id_validated_at) return false;
 
     const orderPhone = normalizePhone(order?.payment_sender_phone);
     const orderAmount = normalizeAmount(order?.price);
+    const reportedAmount = normalizeAmount(order?.payment_reported_amount);
     const orderTime = new Date(order?.created_at).getTime();
-    if (!orderPhone || !orderAmount || !Number.isFinite(orderTime)) return false;
-    if (orderPhone !== eventPhone || orderAmount !== eventAmount) return false;
+    if (!orderPhone || !orderAmount || !reportedAmount || !Number.isFinite(orderTime)) return false;
+    // Require the SMS, the customer's declared transfer amount, and the canonical price to agree.
+    if (orderPhone !== eventPhone || orderAmount !== eventAmount || reportedAmount !== eventAmount) return false;
     return Math.abs(orderTime - eventTime) <= windowMs;
   });
 
