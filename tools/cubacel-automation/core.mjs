@@ -4,7 +4,7 @@ const OUTGOING_PATTERN = /^usted\s+ha\s+transferido\b/i;
 export function normalizePhone(value) {
   const digits = String(value ?? "").replace(/\D/g, "");
   const national = digits.startsWith("53") && digits.length === 10 ? digits.slice(2) : digits;
-  return /^5\d{7}$/.test(national) ? national : null;
+  return /^[56]\d{7}$/.test(national) ? national : null;
 }
 
 export function normalizeAmount(value) {
