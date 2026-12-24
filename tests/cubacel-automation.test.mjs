@@ -786,7 +786,7 @@ test("el checkout no exige teléfono ni casilla de consentimiento para Transfere
 });
 
 test("la migración mantiene móvil opcional en CUP y reintenta Cubacel con reported_amount NULL", () => {
-  assert.match(transferCupCheckoutAndEtecsaRetryMigration, /payment_method = 'Saldo móvil'/);
+  assert.match(transferCupCheckoutAndEtecsaRetryMigration, /NEW\.payment_method <> 'Saldo móvil'/);
   assert.match(transferCupCheckoutAndEtecsaRetryMigration, /payment_method = 'Transferencia CUP'/);
   assert.match(transferCupCheckoutAndEtecsaRetryMigration, /nullif\(btrim\(coalesce\(NEW\.payment_sender_phone, ''\)\), ''\) IS NOT NULL/);
   const transferOrderTrigger = transferCupCheckoutAndEtecsaRetryMigration.match(
@@ -805,7 +805,7 @@ test("la migración mantiene móvil opcional en CUP y reintenta Cubacel con repo
 });
 
 test("las funciones de checkout aceptan teléfono opcional en CUP y lo exigen para Saldo móvil", () => {
-  assert.match(transferCupOptionalCheckoutRpcMigration, /payment_method = 'Saldo móvil'/);
+  assert.match(transferCupOptionalCheckoutRpcMigration, /v_order\.payment_method = 'Saldo móvil'/);
   assert.match(transferCupOptionalCheckoutRpcMigration, /payment_method = 'Transferencia CUP'/);
   assert.match(transferCupOptionalCheckoutRpcMigration, /nullif\(btrim\(coalesce\(p_sender_phone, ''\)\), ''\) IS NOT NULL/);
   assert.match(transferCupOptionalCheckoutRpcMigration, /nullif\(btrim\(coalesce\(NEW\.payment_sender_phone, ''\)\), ''\) IS NOT NULL/);
