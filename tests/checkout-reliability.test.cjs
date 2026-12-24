@@ -1574,3 +1574,17 @@ test("el aviso del plazo de entrega tiene jerarquía visual y conserva los tiemp
   assert.ok(indexHtml.includes(".castle-delivery-promise:before"));
   assert.match(indexHtml, /#auth \.castle-delivery-promise-copy p\{[\s\S]*text-align:left!important/);
 });
+
+
+test("Transferencia CUP explica y exige activar el envío del móvil del remitente", () => {
+  assert.match(indexHtml, /Móvil a confirmar/);
+  assert.match(indexHtml, /El destinatario recibe mi número/);
+  assert.match(indexHtml, /transferMovilSenderNumberConsent/);
+  assert.match(checkoutReliabilitySource, /transferMovilSenderNumberConsent/);
+  assert.match(indexHtml, /pago no podrá identificarse automáticamente/);
+});
+
+test("las instrucciones administrativas aceptan cuenta o tarjeta bancaria receptora", () => {
+  assert.match(indexHtml, /Cuenta o tarjeta para transferir/);
+  assert.match(indexHtml, /(?:tarjeta\|cuenta)/);
+});
