@@ -321,6 +321,19 @@ BEGIN
     RETURN jsonb_build_object('status', v_event.status, 'order_id', v_event.matched_order_id);
   END IF;
 
+  -- Revocation also invalidates events that were received but not yet matched.
+  IF NOT EXISTS (
+    SELECT 1 FROM private.ete_cubacel_devices
+    WHERE id = v_event.device_id AND status = 'active'
+  ) THEN
+    UPDATE private.ete_cubacel_events
+    SET status = 'rejected', match_reason = 'device_revoked_before_match'
+    WHERE id = p_event_id AND status = 'pending';
+    INSERT INTO private.ete_cubacel_audit(event_id, device_id, action, reason)
+    VALUES (p_event_id, v_event.device_id, 'event_rejected', 'device_revoked_before_match');
+    RETURN jsonb_build_object('status', 'rejected', 'reason', 'device_revoked_before_match');
+  END IF;
+
   SELECT count(*), min(o.id::text)::uuid
   INTO v_count, v_candidate_id
   FROM public.orders o
