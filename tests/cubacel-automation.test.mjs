@@ -419,7 +419,7 @@ test("reconoce una notificación entrante PAGOxMOVIL con teléfono, cuenta, impo
   });
   assert.equal(parsed.accepted, true);
   assert.equal(parsed.sender, "PAGOxMOVIL");
-  assert.equal(parsed.senderPhone, "555465872");
+  assert.equal(parsed.senderPhone, "55465872");
   assert.equal(parsed.amount, "4000.00");
   assert.equal(parsed.recipientAccount, "9234069997302710");
   assert.equal(parsed.recipientAccountLast4, "2710");
