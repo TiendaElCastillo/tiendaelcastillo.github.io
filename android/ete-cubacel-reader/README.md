@@ -13,8 +13,8 @@ La automatización de pagos solo puede activarse después de que el servidor val
 - Acepta únicamente el título `ETECSA` y el patrón conocido `Usted ha recibido ... CUP del numero ...`.
 - Acepta por separado notificaciones entrantes con título `PAGOxMOVIL` en los dos formatos de Transfermóvil observados: con el móvil del ordenante o sin él.
 - En eventos Transfermóvil guarda solo importe, referencia, fecha, paquete, móvil cuando aparezca, hash SHA-256 de la cuenta receptora y sus últimos cuatro dígitos. Nunca conserva el número completo de cuenta ni el texto íntegro del SMS.
-- Un aviso PAGOxMOVIL sin móvil de ordenante queda marcado para revisión manual y nunca se asocia automáticamente a un pedido.
-- Incluso con teléfono y coincidencia única, el aviso PAGOxMOVIL solo vincula el candidato al pedido: el estado queda esperando una señal independiente que confirme el crédito real en la cuenta bancaria. No dispara recargas.
+- Un aviso PAGOxMOVIL sin móvil de ordenante sigue siendo elegible: el servidor puede asociarlo por tarjeta destinataria exacta, importe y Nro. de Transacción. Si el móvil aparece, se añade como comprobación extra.
+- Cuando tarjeta destinataria, importe y referencia identifican un único pedido válido, el servidor confirma el pago y lo pasa a la cola protegida de Central One. La entrega solo se marca completada cuando el proveedor devuelve `completed`.
 - Rechaza transferencias salientes, avisos incompletos y números que no coinciden con el formato móvil cubano que valida el checkout.
 - Muestra por separado el permiso de notificaciones, la conexión viva del servicio, la aplicación SMS detectada, Android y la versión instalada.
 - Guarda el importe, el teléfono remitente, la hora y una huella del evento. El contenido de cada evento se cifra con AES-GCM usando una clave no exportable de Android Keystore y se almacena en SQLite. No conserva el texto completo del SMS. La app crea además una identidad RSA 2048 en Android Keystore y muestra una huella pública corta para verificar que pudo generarla.
@@ -25,9 +25,9 @@ La automatización de pagos solo puede activarse después de que el servidor val
 
 ## Privacidad y límites de esta versión
 
-No solicita `RECEIVE_SMS` ni lee la bandeja de SMS. Usa HTTPS solo para enviar eventos normalizados firmados al backend de pruebas. Nunca lleva `service_role` ni credenciales Central One. No dispara recargas directamente. El permiso de acceso a notificaciones es amplio por diseño de Android; el código filtra localmente la aplicación SMS predeterminada y no guarda notificaciones de otras aplicaciones.
+No solicita `RECEIVE_SMS` ni lee la bandeja de SMS. Usa HTTPS solo para enviar eventos normalizados firmados al backend de pruebas. Nunca lleva `service_role` ni credenciales Central One. La app no envía recargas directamente: el servidor solo despacha después de validar el evento y el pedido. El permiso de acceso a notificaciones es amplio por diseño de Android; el código filtra localmente la aplicación SMS predeterminada y no guarda notificaciones de otras aplicaciones.
 
-La notificación de Android no constituye una firma criptográfica de ETECSA. Antes de activar la automatización se debe comprobar el formato real del SMS en el Redmi y exigir coincidencia exacta con el pedido en el servidor. Los casos ambiguos deben quedarse para revisión.
+La notificación de Android no constituye una firma criptográfica de ETECSA. El parser se ha contrastado con los formatos facilitados; la validación física de notificaciones en el Redmi aún está pendiente. Los casos ambiguos deben quedarse para revisión.
 
 ## Compilar
 
@@ -54,10 +54,10 @@ No hagas una transferencia solo para probar. Usa el próximo aviso real que lleg
 La app solo recibe avisos que publica la aplicación SMS predeterminada. PAGOxMOVIL se trata como un flujo separado de ETECSA. El cliente deberá:
 
 1. Introducir el teléfono de la tienda en el campo «Móvil a confirmar» de Transfermóvil.
-2. Activar también «El destinatario recibe mi número…» para que la notificación incluya el móvil que envió el dinero.
-3. Adjuntar en el checkout su captura y referencia de transacción como siempre.
+2. Activar «El destinatario recibe mi número…» es recomendable porque añade una comprobación adicional cuando el aviso incluye el móvil del ordenante, pero es opcional.
+3. Introducir el Nro. de Transacción y adjuntar en el checkout la captura del pago. El móvil del cliente también es opcional para Transferencia CUP; si el SMS lo incluye y el pedido también lo aporta, deben coincidir.
 
-Si el aviso no contiene el móvil del remitente, queda para revisión manual. Si lo contiene y coincide con un único pedido, se marca como candidato, pero sigue esperando una comprobación bancaria independiente: PAGOxMOVIL no confirma por sí solo que el beneficiario recibió el dinero. La integración no debe marcar un pedido pagado ni enviar una recarga hasta recibir una señal bancaria fiable.
+Si el aviso no contiene el móvil del remitente, el servidor puede conciliarlo con tarjeta destinataria, importe y Nro. de Transacción exactos, siempre que exista un único pedido elegible. Si el móvil aparece, también debe coincidir con el pedido. Una tarjeta distinta, un importe/referencia incorrectos o varios pedidos compatibles bloquean la acreditación automática.
 
 ## Conectar el lector al proyecto de pruebas
 

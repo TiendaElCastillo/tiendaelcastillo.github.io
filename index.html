@@ -2877,9 +2877,9 @@ body{min-width:0}
   <button class="text-link" type="button" onclick="showView('home')">← Volver a la tienda</button><span class="policy-kicker">AYUDA · TIENDA EL CASTILLO</span><h2 class="page-view-title">Preguntas frecuentes</h2><p class="subtle">Respuestas claras antes de enviar tu pedido.</p>
   <article class="faq-item"><h3>¿Cómo hago una compra?</h3><p>Elige un paquete, escribe tu ID y espera a que se compruebe. Revisa que el nombre mostrado sea el de tu cuenta. Después selecciona el método de pago, realiza el pago exacto, completa los datos solicitados y adjunta la captura.</p></article>
   <article class="faq-item"><h3>¿Qué significa «Móvil a confirmar»?</h3><p>Es el teléfono receptor de la tienda. En Transfermóvil debes escribir ese número en el campo «Móvil a confirmar» para que el aviso de la operación llegue a la tienda. No lo confundas con tu propio teléfono, que se pide en otro campo.</p></article>
-  <article class="faq-item"><h3>¿Qué opción debo marcar para que la tienda identifique mi transferencia?</h3><p>Además de escribir el teléfono de la tienda en «Móvil a confirmar», activa la casilla «El destinatario recibe mi número…». Así el aviso que recibe la tienda puede incluir el móvil desde el que hiciste el pago. Si no aparece tu número en el mensaje, no podremos asociar automáticamente la transferencia y tendremos que revisarla manualmente.</p></article>
+  <article class="faq-item"><h3>¿Es obligatorio que el aviso incluya mi número móvil?</h3><p>No. Debes escribir el número de la tienda en «Móvil a confirmar» para que reciba el aviso. Activar «El destinatario recibe mi número…» es recomendable porque añade una comprobación extra, pero si el aviso no muestra tu número, el sistema puede identificar la transferencia por tarjeta destinataria, importe y Nro. de Transacción exactos.</p></article>
   <article class="faq-item"><h3>¿Dónde encuentro el Nro. Transacción?</h3><p>Está en el comprobante de la transferencia bancaria. Copia el código alfanumérico que aparece junto a «Nro. Transacción» y pégalo en el formulario. El ejemplo AY600UJ716R999 es solo una muestra: el código real cambia en cada operación.</p></article>
-  <article class="faq-item"><h3>¿Por qué piden mi teléfono de origen?</h3><p>Es el móvil desde el que hiciste la transferencia o enviaste el saldo. Se utiliza junto con la captura y los demás datos para comprobar que el pago corresponde al pedido.</p></article>
+  <article class="faq-item"><h3>¿Por qué piden mi teléfono?</h3><p>Para Saldo móvil es obligatorio porque el SMS ETECSA incluye el número remitente y se usa para identificar la recarga. Para Transferencia CUP es opcional: si el aviso PAGOxMOVIL lo incluye, añade una comprobación; si no, se usan tarjeta destinataria, importe y Nro. de Transacción.</p></article>
   <article class="faq-item"><h3>¿Tengo que dar la contraseña de Free Fire?</h3><p>No. Nunca compartas tu contraseña, códigos de acceso ni datos para iniciar sesión en el juego. Solo necesitamos el ID del jugador.</p></article>
   <article class="faq-item"><h3>¿Qué significa «Verificando pago»?</h3><p>Significa que recibimos tu solicitud y estamos revisando el pago. Adjuntar una captura no confirma por sí solo que el dinero o el saldo haya llegado. La recarga se autoriza después de comprobar la recepción.</p></article>
   <article class="faq-item"><h3>¿Cuánto tarda una recarga?</h3><p>El plazo habitual de entrega es inferior a 10 minutos. En períodos de mayor demanda, puede extenderse hasta 30 minutos. El plazo comienza cuando el pago está confirmado y el ID y la región del jugador están validados; los pagos externos se revisan antes de iniciar ese plazo. Consulta el avance en «Mis pedidos». Si supera los 30 minutos desde ese momento, contacta con el Centro de soporte y no realices otro pago.</p></article>
@@ -4710,7 +4710,7 @@ function updateCheckoutSummary(){
   renderCheckoutPaymentMethods();updatePaymentFields();window.updateCheckoutSubmitState?.();return;
  }
  if(checkoutPaymentMethodPrevious&&checkoutPaymentMethodPrevious!==method){
-  transferMovilConfirmationAcknowledged=false;
+
   ["reference","senderPhone","reportedAmount","paymentProof"].forEach(id=>{const field=$(id);if(field)field.value="";});
   previewPaymentProof();if($("ordermsg"))$("ordermsg").textContent="";
  }
@@ -4771,7 +4771,7 @@ function paymentCopyCubaPhoneCard(label,value,extraClass="",note=""){
  if(!national)return '<div class="payment-copy-card '+extraClass+'"><div class="payment-copy-meta">'+label+'</div><div class="payment-copy-value">Número cubano no válido</div></div>';
  return '<div class="payment-copy-card '+extraClass+'"><div class="payment-copy-meta">'+label+'</div><div class="cuba-phone-display"><span class="cuba-phone-country">🇨🇺 +53</span><strong>'+national+'</strong></div><button type="button" class="copy-payment-btn" data-copy="'+national+'">Copiar solo los 8 dígitos</button>'+(note?'<p class="payment-copy-note">'+clean(note)+'</p>':"")+'</div>';
 }
-let transferMovilConfirmationAcknowledged=false;
+
 function updatePaymentInstructions(){
  const box=$("paymentInstructions");if(!box)return;
  const name=$("payment")?.value||"";
@@ -4811,20 +4811,12 @@ function updatePaymentInstructions(){
   rows+=paymentCopyCard("Dirección USDT de la tienda",walletSettings.usdt_address,"payment-card-number","Comprueba que la red y la dirección coincidan antes de confirmar. Después pega el TxID real.");
  }else rows+=paymentCopyCard("Importe exacto a pagar",moneyText,"payment-card-amount");
  const fallback=rows.includes("payment-copy-card")?"":'<p class="payment-instructions-fallback">'+clean(raw)+'</p>';
- const transferAck=name==="Transferencia CUP"
-  ?'<div class="payment-transfer-ack"><label for="transferMovilSenderNumberConsent"><input id="transferMovilSenderNumberConsent" type="checkbox" '+(transferMovilConfirmationAcknowledged?'checked ':'')+'><span>Confirmo que marcaré <strong>«El destinatario recibe mi número…»</strong> antes de confirmar la transferencia.</span></label><small>Esta opción permite que el aviso que recibe la tienda incluya tu teléfono. Si no aparece tu número en el SMS, el pago no podrá identificarse automáticamente y deberá revisarse manualmente.</small></div>'
-  :"";
  const transferNotice=name==="Transferencia CUP"
-  ?'<p class="payment-transfer-note"><strong>Importante:</strong> debes completar los dos pasos: escribe el número de la tienda en «Móvil a confirmar» y activa «El destinatario recibe mi número…».</p>'
+  ?'<p class="payment-transfer-note"><strong>Importante:</strong> escribe el número de la tienda en «Móvil a confirmar». Activar «El destinatario recibe mi número…» es recomendable: si el aviso incluye tu teléfono, se usará como comprobación adicional, pero no es obligatorio.</p>'
   :"";
  box.classList.remove("hidden");
- box.innerHTML='<div class="payment-panel-head"><span class="payment-panel-icon">↗</span><div><strong>'+(name==="Transferencia CUP"?"Datos para Transfermóvil":name==="USDT"?"Datos para pago USDT":"Datos para enviar saldo")+'</strong><small>Copia cada dato y paga exactamente el importe indicado</small></div></div>'+warning+'<div class="payment-copy-grid">'+rows+'</div>'+transferNotice+transferAck+fallback;
- const transferAckInput=$("transferMovilSenderNumberConsent");
- if(transferAckInput)transferAckInput.addEventListener("change",()=>{
-  transferMovilConfirmationAcknowledged=transferAckInput.checked;
-  window.updateCheckoutSubmitState?.();
- });
-}
+ box.innerHTML='<div class="payment-panel-head"><span class="payment-panel-icon">↗</span><div><strong>'+(name==="Transferencia CUP"?"Datos para Transfermóvil":name==="USDT"?"Datos para pago USDT":"Datos para enviar saldo")+'</strong><small>Copia cada dato y paga exactamente el importe indicado</small></div></div>'+warning+'<div class="payment-copy-grid">'+rows+'</div>'+transferNotice+fallback;
+ }
 async function copyPaymentText(value){
  try{
   if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(value);return true}
@@ -4866,15 +4858,15 @@ function updatePaymentFields(){
  $("proofWrap")?.classList.toggle("hidden",isWallet);
  $("reference").required=!isWallet&&(isTransfer||isUsdt);
  $("reference").minLength=isUsdt?64:isTransfer?3:0;$("reference").maxLength=isUsdt?64:100;
- $("senderPhone").required=!isWallet&&(isTransfer||isMobile);
+ $("senderPhone").required=!isWallet&&isMobile;
  $("reportedAmount").required=false;
  $("reportedAmount").value="";
  $("reportedAmount").min=isUsdt?"0.000001":"1";$("reportedAmount").step=isUsdt?"0.000001":"0.01";
  $("paymentProof").required=!isWallet;
  $("referenceLabel").textContent=isUsdt?"Hash de transacción USDT (64 caracteres)":"N.º de transacción bancaria (obligatorio)";
  $("referenceHelp").textContent=isUsdt?"Copia el hash/TxID de la operación en BNB Smart Chain. Debe tener 64 caracteres hexadecimales.":"Copia el código que aparece junto a «Nro. Transacción» en el comprobante del banco. Es único para cada pago.";
- $("senderPhoneLabel").textContent=isMobile?"Tu número móvil desde el que enviaste el saldo (obligatorio)":isTransfer?"Número de la línea desde la que hiciste la transferencia (obligatorio)":"¿Desde qué número haces el pago? (obligatorio)";
- $("senderPhoneHelp").textContent=isMobile?"Escribe los 8 dígitos de la línea desde la que enviaste el saldo. La tienda comparará este número con el SMS que recibe al cobrar. Ejemplo: 55886764.":isTransfer?"Tiene que ser la misma línea con la que entras a Transfermóvil. No escribas el número receptor de la tienda. Marca también «El destinatario recibe mi número…» para que el aviso incluya esta línea; si el aviso no muestra tu teléfono, el pago no podrá conciliarse automáticamente.":"Escribe la línea desde la que realizaste el pago.";
+ $("senderPhoneLabel").textContent=isMobile?"Tu número móvil desde el que enviaste el saldo (obligatorio)":isTransfer?"Tu móvil de contacto (opcional)":"¿Desde qué número haces el pago? (obligatorio)";
+ $("senderPhoneHelp").textContent=isMobile?"Escribe los 8 dígitos de la línea desde la que enviaste el saldo. La tienda comparará este número con el SMS que recibe al cobrar. Ejemplo: 55886764.":isTransfer?"Puedes dejar este dato vacío. Si el aviso PAGOxMOVIL incluye el móvil del ordenante, el servidor lo cotejará también; si no lo incluye, usará tarjeta destinataria, importe y Nro. de Transacción.":"Escribe la línea desde la que realizaste el pago.";
  $("senderPhone").placeholder="xxxxxxxx";
  if($("reportedAmount").previousElementSibling)$("reportedAmount").previousElementSibling.textContent="El precio del paquete ya muestra el importe que debes enviar.";
  $("proofLabel").textContent=isUsdt?"Captura del envío USDT (obligatoria)":isMobile?"Captura de la confirmación del envío (obligatoria)":"Captura completa de Transfermóvil (obligatoria)";
@@ -5009,7 +5001,8 @@ async function uploadProofForOrder(orderId,method,file,reference,senderPhone,rep
  if(method==="Saldo móvil"&&tx)throw new Error("Saldo móvil no utiliza número de transferencia. Adjunta el SMS, el importe y el teléfono remitente.");
  if(method==="USDT"&&!/^[A-F0-9]{64}$/i.test(tx))throw new Error("Escribe el hash/TxID válido de 64 caracteres hexadecimales.");
  const nationalPhone=cubaMobileNational(senderPhone),phone=nationalPhone?"+53"+nationalPhone:"";
- if((method==="Transferencia CUP"||method==="Saldo móvil")&&!nationalPhone)throw new Error("Escribe los 8 dígitos válidos del móvil cubano que aparece como remitente (empieza por 5).");
+ if(method==="Saldo móvil"&&!nationalPhone)throw new Error("Escribe los 8 dígitos válidos del móvil remitente (empieza por 5).");
+  if(method==="Transferencia CUP"&&String(senderPhone||"").trim()&&!nationalPhone)throw new Error("Si indicas un móvil de contacto, escribe sus 8 dígitos cubanos válidos.");
  const {data:order,error:orderError}=await db.from("orders").select("id,price,payment_method,status,payment_source").eq("id",orderId).eq("user_id",currentUser.id).maybeSingle();
  if(orderError||!order)throw new Error("No se pudo comprobar el pedido de tu cuenta.");
  if(order.payment_source!=="direct"||order.status!=="pending")throw new Error("Este pedido ya no admite comprobantes.");
@@ -5090,7 +5083,8 @@ async function uploadAndCreateDirectOrderWithProof(args){
  if(method==="Saldo móvil"&&tx)throw new Error("Saldo móvil no utiliza número de transferencia. Deja ese campo vacío.");
  if(method==="USDT"&&!/^[A-F0-9]{64}$/i.test(tx))throw new Error("Escribe el hash/TxID válido de 64 caracteres hexadecimales.");
  const nationalPhone=cubaMobileNational(senderPhone),phone=nationalPhone?"+53"+nationalPhone:"";
- if((method==="Transferencia CUP"||method==="Saldo móvil")&&!nationalPhone)throw new Error("Escribe los 8 dígitos válidos del móvil cubano que aparece como remitente.");
+ if(method==="Saldo móvil"&&!nationalPhone)throw new Error("Escribe los 8 dígitos válidos del móvil remitente.");
+  if(method==="Transferencia CUP"&&String(senderPhone||"").trim()&&!nationalPhone)throw new Error("Si indicas un móvil de contacto, escribe sus 8 dígitos cubanos válidos.");
  window.castleSetProofUploadProgress?.("prepare",0,"Preparando y comprimiendo la captura…");
  const uploadFile=await convertProofToWebP(file);
  const prepared=await db.rpc("prepare_direct_order_proof",{
@@ -5276,7 +5270,8 @@ async function placeOrder(){
  if(method==="Transferencia CUP"&&(reference.length<3||reference.length>100)){$("ordermsg").textContent="Escribe el N.º de transacción bancaria (entre 3 y 100 caracteres).";return;}
  if(method==="USDT"&&!/^[A-F0-9]{64}$/i.test(reference)){$("ordermsg").textContent="Escribe el hash/TxID de 64 caracteres hexadecimales de la red indicada.";return;}
  const senderPhoneNational=cubaMobileNational($("senderPhone").value);
- if((method==="Transferencia CUP"||method==="Saldo móvil")&&!senderPhoneNational){$("ordermsg").textContent="Escribe los 8 dígitos válidos de tu móvil cubano (empieza por 5).";return;}
+ if(method==="Saldo móvil"&&!senderPhoneNational){$("ordermsg").textContent="Escribe los 8 dígitos válidos de tu móvil cubano (empieza por 5).";return;}
+  if(method==="Transferencia CUP"&&$("senderPhone").value.trim()&&!senderPhoneNational){$("ordermsg").textContent="Si indicas un móvil de contacto, escribe sus 8 dígitos cubanos válidos.";return;}
  const senderPhone=senderPhoneNational?"+53"+senderPhoneNational:"";
  if(button){button.disabled=true;button.textContent="Comprobando datos…";}
  window.castleSetProofUploadProgress?.("prepare",0,"Comprobando los datos y preparando la captura…");

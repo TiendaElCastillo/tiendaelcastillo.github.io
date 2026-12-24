@@ -2,7 +2,6 @@ package cu.tiendaelcastillo.etecsa
 
 import java.security.MessageDigest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -36,14 +35,14 @@ class TransfermovilSmsParserTest {
     }
 
     @Test
-    fun keepsNoticeWithoutSenderPhoneOutOfAutomaticMatching() {
+    fun acceptsNoticeWithoutSenderPhoneForCardAmountAndReferenceMatching() {
         val parsed = TransfermovilSmsParser.parse("PAGOxMOVIL", withoutPhone)
 
         assertNotNull(parsed)
         assertEquals("1700.00", parsed!!.amount)
         assertNull(parsed.senderPhone)
         assertEquals("TESTCUP00000002", parsed.transactionReference)
-        assertFalse(parsed.autoEligible)
+        assertTrue(parsed.autoEligible)
     }
 
     @Test

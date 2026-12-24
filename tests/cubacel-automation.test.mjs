@@ -35,6 +35,25 @@ const transferCupBandecResultMigration = readFileSync(
   "utf8"
 );
 
+const transferCupOptionalSenderMigration = readFileSync(
+  new URL("../supabase/migrations/20261224225508_transfer_cup_allow_exact_match_without_sender_phone.sql", import.meta.url),
+  "utf8"
+);
+
+const transferCupCheckoutAndEtecsaRetryMigration = readFileSync(
+  new URL("../supabase/migrations/20261224230524_transfer_cup_optional_phone_and_ete_cubacel_retry_fixes.sql", import.meta.url),
+  "utf8"
+);
+
+const transferCupOptionalCheckoutRpcMigration = readFileSync(
+  new URL("../supabase/migrations/20261224231142_optional_sender_phone_for_transfer_cup_checkout_rpc.sql", import.meta.url),
+  "utf8"
+);
+
+const checkoutHtml = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const checkoutReliability = readFileSync(new URL("../assets/checkout-reliability.js", import.meta.url), "utf8");
+
+
 const smsPackage = "com.example.sms";
 const sampleBody = "Usted ha recibido 207.0 CUP del numero 50593897.Saldo principal 5247.27 CUP, linea activa hasta 2027-11-18, vence 2028-05-16";
 
@@ -452,7 +471,7 @@ test("reconoce una notificación entrante PAGOxMOVIL con teléfono, cuenta, impo
   assert.equal(parsed.autoEligible, true);
 });
 
-test("recibe un aviso sin teléfono del remitente pero lo deja fuera de la acreditación automática", () => {
+test("acepta un aviso PAGOxMOVIL sin teléfono porque puede conciliarse por tarjeta, importe y referencia", () => {
   const parsed = parseTransfermovilNotification({
     packageName: smsPackage,
     defaultSmsPackage: smsPackage,
@@ -464,8 +483,9 @@ test("recibe un aviso sin teléfono del remitente pero lo deja fuera de la acred
   assert.equal(parsed.senderPhone, null);
   assert.equal(parsed.amount, "1700.00");
   assert.equal(parsed.transactionReference, "TESTCUP00000002");
-  assert.equal(parsed.autoEligible, false);
-  assert.equal(parsed.status, "manual_review_missing_sender_phone");
+  assert.equal(parsed.recipientAccountLast4, "0001");
+  assert.equal(parsed.autoEligible, true);
+  assert.equal(parsed.status, "awaiting_credit_verification");
 });
 
 test("rechaza PAGOxMOVIL falso desde otro remitente o aplicación", () => {
@@ -707,21 +727,105 @@ test("BANDEC no concilia si importe, referencia o número del ordenante no coinc
   assert.equal(wrongSender.status, "no_match");
 });
 
-test("BANDEC no automatiza avisos sin teléfono del remitente ni pedidos ambiguos", () => {
+test("BANDEC acredita sin teléfono cuando tarjeta, importe y referencia identifican un único pedido", () => {
   const missingSender = findUniqueTransferCupOrderMatch({
     event: transferCupEvent({ senderPhone: null }),
     orders: [transferCupOrder()],
     currentRecipientAccountHash: bandecSyntheticAccountHash,
     allowlistedRecipientAccountHashes: [bandecSyntheticAccountHash],
   });
+  assert.equal(missingSender.status, "matched");
+  assert.equal(missingSender.creditVerified, true);
+  assert.equal(missingSender.senderPhoneChecked, false);
+  assert.equal(missingSender.matchBasis, "recipient_amount_reference");
+  assert.equal(missingSender.order.id, "transfer-order-1");
+
   const ambiguous = findUniqueTransferCupOrderMatch({
-    event: transferCupEvent(),
+    event: transferCupEvent({ senderPhone: null }),
     orders: [transferCupOrder(), transferCupOrder({ id: "transfer-order-2" })],
     currentRecipientAccountHash: bandecSyntheticAccountHash,
     allowlistedRecipientAccountHashes: [bandecSyntheticAccountHash],
   });
-  assert.equal(missingSender.status, "manual_review_missing_sender_phone");
   assert.equal(ambiguous.status, "ambiguous");
+  assert.equal(ambiguous.order, null);
+});
+
+test("BANDEC comprueba el móvil solo cuando lo aportan tanto el SMS como el pedido", () => {
+  const orderWithoutSender = transferCupOrder({ payment_sender_phone: null });
+  const eventWithSender = transferCupEvent({ senderPhone: "50000001" });
+  const result = findUniqueTransferCupOrderMatch({
+    event: eventWithSender,
+    orders: [orderWithoutSender],
+    currentRecipientAccountHash: bandecSyntheticAccountHash,
+    allowlistedRecipientAccountHashes: [bandecSyntheticAccountHash],
+  });
+  assert.equal(result.status, "matched");
+  assert.equal(result.senderPhoneChecked, false);
+  assert.equal(result.matchBasis, "recipient_amount_reference");
+});
+
+test("BANDEC sigue bloqueando si ambos teléfonos existen y no coinciden", () => {
+  const result = findUniqueTransferCupOrderMatch({
+    event: transferCupEvent({ senderPhone: "50000002" }),
+    orders: [transferCupOrder({ payment_sender_phone: "50000001" })],
+    currentRecipientAccountHash: bandecSyntheticAccountHash,
+    allowlistedRecipientAccountHashes: [bandecSyntheticAccountHash],
+  });
+  assert.equal(result.status, "no_match");
+});
+
+test("el checkout no exige teléfono ni casilla de consentimiento para Transferencia CUP", () => {
+  assert.doesNotMatch(checkoutHtml, /transferMovilSenderNumberConsent/);
+  assert.doesNotMatch(checkoutHtml, /transferMovilConfirmationAcknowledged/);
+  assert.match(checkoutHtml, /\$\("senderPhone"\)\.required=!isWallet&&isMobile/);
+  assert.match(checkoutHtml, /Tu móvil de contacto \(opcional\)/);
+  assert.match(checkoutHtml, /Puedes dejar este dato vacío/);
+  assert.match(checkoutReliability, /if\(phone&&!national\)/);
+  assert.doesNotMatch(checkoutReliability, /transferMovilSenderNumberConsent/);
+  assert.match(checkoutReliability, /if\(!national\)return fail\("Escribe los 8 dígitos válidos del móvil desde el que enviaste el saldo/);
+});
+
+test("la migración mantiene móvil opcional en CUP y reintenta Cubacel con reported_amount NULL", () => {
+  assert.match(transferCupCheckoutAndEtecsaRetryMigration, /NEW\.payment_method <> 'Saldo móvil'/);
+  assert.match(transferCupCheckoutAndEtecsaRetryMigration, /payment_method = 'Transferencia CUP'/);
+  const transferOrderTrigger = transferCupCheckoutAndEtecsaRetryMigration.match(
+    /CREATE OR REPLACE FUNCTION private\.transfer_cup_reconcile_order_trigger\(\)[\s\S]*?\$function\$;/
+  )?.[0] || "";
+  const eteRetryTrigger = transferCupCheckoutAndEtecsaRetryMigration.match(
+    /CREATE OR REPLACE FUNCTION private\.ete_cubacel_reconcile_order_trigger\(\)[\s\S]*?\$function\$;/
+  )?.[0] || "";
+  assert.ok(transferOrderTrigger.length > 0);
+  assert.ok(eteRetryTrigger.length > 0);
+  assert.doesNotMatch(transferOrderTrigger, /NEW\.payment_sender_phone IS NULL/);
+  assert.match(eteRetryTrigger, /NEW\.payment_sender_phone IS NULL/);
+  assert.doesNotMatch(eteRetryTrigger, /OR NEW\.payment_reported_amount IS NULL/);
+  assert.match(eteRetryTrigger, /AND NEW\.payment_reported_amount IS NULL/);
+  assert.doesNotMatch(transferCupCheckoutAndEtecsaRetryMigration, /OR v_order\.payment_sender_phone IS NULL/);
+});
+
+test("las funciones de checkout aceptan teléfono opcional en CUP y lo exigen para Saldo móvil", () => {
+  assert.match(transferCupOptionalCheckoutRpcMigration, /v_order\.payment_method = 'Saldo móvil'/);
+  assert.match(transferCupOptionalCheckoutRpcMigration, /payment_method = 'Transferencia CUP'/);
+  assert.match(transferCupOptionalCheckoutRpcMigration, /nullif\(btrim\(coalesce\(p_sender_phone, ''\)\), ''\) IS NOT NULL/);
+  assert.match(transferCupOptionalCheckoutRpcMigration, /nullif\(btrim\(coalesce\(NEW\.payment_sender_phone, ''\)\), ''\) IS NOT NULL/);
+  assert.match(transferCupOptionalCheckoutRpcMigration, /payment_reported_amount IS NOT NULL/);
+});
+
+test("BANDEC sin teléfono sigue exigiendo importe y referencia exactos", () => {
+  const wrongAmount = findUniqueTransferCupOrderMatch({
+    event: transferCupEvent({ senderPhone: null, amount: "999.00" }),
+    orders: [transferCupOrder()],
+    currentRecipientAccountHash: bandecSyntheticAccountHash,
+    allowlistedRecipientAccountHashes: [bandecSyntheticAccountHash],
+  });
+  const wrongReference = findUniqueTransferCupOrderMatch({
+    event: transferCupEvent({ senderPhone: null, transactionReference: "TESTBAND9999" }),
+    orders: [transferCupOrder()],
+    currentRecipientAccountHash: bandecSyntheticAccountHash,
+    allowlistedRecipientAccountHashes: [bandecSyntheticAccountHash],
+  });
+  assert.equal(wrongAmount.status, "no_match");
+  assert.equal(wrongReference.status, "no_match");
 });
 
 test("BANDEC espera captura y validación de jugador, y bloquea referencias ya consumidas", () => {
@@ -762,5 +866,13 @@ test("PAGOxMOVIL clasifica primero la tarjeta del checkout y devuelve la confirm
   assert.match(transferCupBandecResultMigration, /'credit_verified', coalesce\(\(v_reconcile->>'credit_verified'\)::boolean, false\)/);
   assert.doesNotMatch(transferCupBandecResultMigration, /'credit_verified', false/);
   assert.match(transferCupBandecResultMigration, /v_reconcile := private\.transfer_cup_reconcile_event\(v_event\.id\)/);
+});
+
+test("la migración permite conciliar BANDEC sin móvil mediante tarjeta, importe y referencia únicos", () => {
+  assert.match(transferCupOptionalSenderMigration, /v_event\.sender_phone IS NULL/);
+  assert.match(transferCupOptionalSenderMigration, /v_event\.sender_phone IS NOT NULL AND v_order_phone IS DISTINCT FROM v_event\.sender_phone/);
+  assert.match(transferCupOptionalSenderMigration, /retry_after_optional_sender_phone_rule/);
+  assert.match(transferCupOptionalSenderMigration, /claim_central_one_transfer_cup_order/);
+  assert.match(transferCupOptionalSenderMigration, /WHERE status = 'manual_review_missing_sender_phone'/);
 });
 
