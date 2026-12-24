@@ -63,6 +63,76 @@ class EtecsaNotificationListener : NotificationListenerService() {
             extras.getCharSequence(Notification.EXTRA_TITLE),
             extras.getCharSequence(Notification.EXTRA_TITLE_BIG)
         ).distinctBy { it.toString() }
+
+        // Transfermóvil sends recipient alerts from the short sender PAGOxMOVIL.
+        // This parser is separate from ETECSA and never treats a notification as bank-credit proof.
+        val transferMovil = notificationBodies(extras)
+            .asSequence()
+            .flatMap { body -> titleCandidates.asSequence().mapNotNull { title ->
+                TransfermovilSmsParser.parse(title, body)
+            } }
+            .firstOrNull()
+
+        if (transferMovil != null) {
+            val messageTime = notificationMessageTime(extras, sbn)
+            val eventId = TransfermovilSmsParser.fingerprint(
+                sbn.packageName,
+                transferMovil.recipientAccountHash,
+                transferMovil.transactionReference
+            )
+            val record = JSONObject().apply {
+                put("eventType", "transfer_cup")
+                put("eventId", eventId)
+                put("sender", "PAGOxMOVIL")
+                put("amount", transferMovil.amount)
+                put("currency", "CUP")
+                put("senderPhone", transferMovil.senderPhone ?: JSONObject.NULL)
+                put("recipientAccountHash", transferMovil.recipientAccountHash)
+                put("recipientAccountLast4", transferMovil.recipientAccountLast4)
+                put("transactionReference", transferMovil.transactionReference)
+                put("operationDate", transferMovil.operationDate)
+                put("packageName", sbn.packageName)
+                put("messageTime", messageTime)
+                put("postedAt", sbn.postTime)
+                put("autoEligible", transferMovil.autoEligible)
+                put(
+                    "postedAtLabel",
+                    SimpleDateFormat("dd/MM/yyyy HH:mm:ss", Locale("es", "CU"))
+                        .format(Date(sbn.postTime))
+                )
+            }
+
+            val inserted = try {
+                CubacelLocalStore(this).append(record)
+            } catch (_: Exception) {
+                diagnostics().edit().putString(KEY_LAST_STATUS, "error_almacenamiento_transfermovil").apply()
+                notifyUi()
+                return
+            }
+
+            if (!inserted) {
+                diagnostics().edit().putString(KEY_LAST_STATUS, "aviso_transfermovil_duplicado_ignorado").apply()
+                notifyUi()
+                return
+            }
+
+            if (getSharedPreferences(CubacelSyncWorker.PREFS_NAME, MODE_PRIVATE)
+                    .getBoolean(CubacelSyncWorker.KEY_PAIRED, false)) {
+                CubacelSyncScheduler.enqueue(this)
+            }
+
+            diagnostics().edit()
+                .putLong(KEY_LAST_EVENT_AT, sbn.postTime)
+                .putString(
+                    KEY_LAST_STATUS,
+                    if (transferMovil.autoEligible) "aviso_transfermovil_recibido"
+                    else "aviso_transfermovil_sin_movil_remitente_revision_manual"
+                )
+                .apply()
+            notifyUi()
+            return
+        }
+
         val transfer = notificationBodies(extras)
             .asSequence()
             .flatMap { body -> titleCandidates.asSequence().mapNotNull { title ->
