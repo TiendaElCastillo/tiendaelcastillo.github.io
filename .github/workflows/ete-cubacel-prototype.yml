@@ -43,7 +43,7 @@ jobs:
         with:
           node-version: 22
       - name: Ejecutar pruebas de parser y conciliación
-        run: node --test tests/cubacel-automation.test.mjs
+        run: node --test tests/cubacel-automation.test.mjs tests/checkout-reliability.test.cjs
 
   backend-check:
     name: Validar APIs de pagos y Central One
