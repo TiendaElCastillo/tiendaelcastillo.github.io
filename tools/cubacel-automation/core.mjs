@@ -468,3 +468,110 @@ export async function verifyTransferCupEventSignature({
     return false;
   }
 }
+
+/**
+ * Mirrors the BANDEC server-side reconciliation rules for deterministic tests.
+ * A PAGOxMOVIL notice is eligible only when its destination account matches both
+ * the active checkout account hash and the administrator allowlist.
+ */
+export function findUniqueTransferCupOrderMatch({
+  event,
+  orders,
+  currentRecipientAccountHash,
+  allowlistedRecipientAccountHashes = [],
+  windowMs = 60 * 60 * 1000,
+} = {}) {
+  if (!event || !Array.isArray(orders) || !Array.isArray(allowlistedRecipientAccountHashes)) {
+    return { status: "invalid_input", order: null, candidates: [] };
+  }
+
+  const amount = normalizeAmount(event.amount);
+  const eventTime = new Date(event.postedAt ?? event.posted_at ?? "").getTime();
+  const senderPhone = normalizePhone(event.senderPhone ?? event.sender_phone);
+  const recipientHash = String(event.recipientAccountHash ?? event.recipient_account_hash ?? "").toLowerCase();
+  const reference = String(event.transactionReference ?? event.transaction_reference ?? "")
+    .trim().replace(/\\s+/g, "").toUpperCase();
+
+  if (event.sender !== "PAGOxMOVIL" || event.currency !== "CUP" ||
+      !amount || !Number.isFinite(eventTime) ||
+      !/^[a-f0-9]{64}$/.test(recipientHash) ||
+      !/^[A-Z0-9]{8,32}$/.test(reference)) {
+    return { status: "invalid_event", order: null, candidates: [] };
+  }
+
+  if (!senderPhone) {
+    return { status: "manual_review_missing_sender_phone", order: null, candidates: [] };
+  }
+
+  const currentHash = String(currentRecipientAccountHash ?? "").toLowerCase();
+  if (!/^[a-f0-9]{64}$/.test(currentHash) || recipientHash !== currentHash) {
+    return { status: "manual_review_recipient_mismatch", order: null, candidates: [] };
+  }
+
+  const allowlisted = allowlistedRecipientAccountHashes
+    .map((value) => String(value ?? "").toLowerCase());
+  if (!allowlisted.includes(recipientHash)) {
+    return { status: "manual_review_unknown_recipient", order: null, candidates: [] };
+  }
+
+  const sameReference = orders.filter((order) =>
+    order?.payment_method === "Transferencia CUP" &&
+    order?.payment_source === "direct" &&
+    String(order?.payment_reference ?? "").trim().replace(/\\s+/g, "").toUpperCase() === reference
+  );
+  const previouslyConsumed = sameReference.filter((order) =>
+    !["pending", "payment_review"].includes(String(order?.status || ""))
+  );
+  if (previouslyConsumed.length > 0) {
+    return { status: "conflict", order: null, candidates: previouslyConsumed };
+  }
+
+  const candidates = sameReference.filter((order) => {
+    const orderPhone = normalizePhone(order?.payment_sender_phone);
+    const orderAmount = normalizeAmount(order?.price);
+    const orderTime = new Date(order?.created_at ?? "").getTime();
+    return orderPhone === senderPhone &&
+      orderAmount === amount &&
+      order?.payment_reported_amount == null &&
+      Number.isFinite(orderTime) &&
+      Math.abs(orderTime - eventTime) <= windowMs &&
+      ["pending", "payment_review"].includes(String(order?.status || ""));
+  });
+
+  if (candidates.length === 0) {
+    return { status: "no_match", order: null, candidates: [] };
+  }
+  if (candidates.length > 1) {
+    return { status: "ambiguous", order: null, candidates };
+  }
+
+  const candidate = candidates[0];
+  if (candidate.status === "pending" || !candidate.proof_path ||
+      candidate.player_id_validated !== true || !candidate.player_id_validated_at) {
+    return { status: "pending_order", order: null, candidates };
+  }
+
+  if (candidate.status !== "payment_review" ||
+      candidate.payment_confirmation_source != null ||
+      candidate.payment_confirmation_transfer_event_id != null ||
+      candidate.payment_confirmation_event_id != null ||
+      candidate.payment_confirmed_at != null ||
+      candidate.payment_confirmed_by != null ||
+      candidate.paid_at != null ||
+      candidate.central_one_order_id != null ||
+      candidate.central_one_submitted_at != null ||
+      candidate.central_one_idempotency_key != null ||
+      candidate.central_one_status !== "not_submitted") {
+    return { status: "conflict", order: null, candidates };
+  }
+
+  return {
+    status: "matched",
+    order: candidate,
+    candidates,
+    creditVerified: true,
+    recipientAccountHash: recipientHash,
+    transactionReference: reference,
+  };
+}
+
