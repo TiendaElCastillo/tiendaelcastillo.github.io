@@ -179,7 +179,7 @@ test("ignora pedidos que no tienen comprobante o ya están pagados", () => {
   const noProof = order({ proof_path: null });
   const paid = order({ payment_confirmed_at: "2026-12-24T15:03:30.000Z" });
   assert.equal(findUniqueMobileOrderMatch({ event: event(), orders: [noProof] }).status, "no_match");
-  assert.equal(findUniqueMobileOrderMatch({ event: event(), orders: [paid] }).status, "no_match");
+  assert.equal(findUniqueMobileOrderMatch({ event: event(), orders: [paid] }).status, "conflict_with_confirmed_order");
 });
 
 test("no concilia si el importe declarado por el cliente no coincide con el SMS", () => {
@@ -194,7 +194,7 @@ test("no reutiliza un pedido ya pagado o reclamado por Central One", () => {
   const paid = order({ paid_at: "2026-12-24T15:03:30.000Z" });
   const claimed = order({ central_one_idempotency_key: "EC_ORDER_123" });
   assert.equal(findUniqueMobileOrderMatch({ event: event(), orders: [paid] }).status, "no_match");
-  assert.equal(findUniqueMobileOrderMatch({ event: event(), orders: [claimed] }).status, "no_match");
+  assert.equal(findUniqueMobileOrderMatch({ event: event(), orders: [claimed] }).status, "conflict_with_confirmed_order");
 });
 
 test("usa la hora de publicación de la notificación para conciliar", () => {
