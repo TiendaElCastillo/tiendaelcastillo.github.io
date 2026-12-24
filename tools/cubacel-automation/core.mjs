@@ -83,24 +83,39 @@ export function findUniqueMobileOrderMatch({
     return { status: "invalid_event", order: null, candidates: [] };
   }
 
-  const candidates = orders.filter((order) => {
-    if (order?.payment_method !== "Saldo móvil") return false;
-    if (order?.payment_source !== "direct") return false;
-    if (order?.status !== "payment_review") return false;
-    if (!order?.proof_path) return false;
-    if (order?.payment_confirmed_at || order?.payment_confirmed_by || order?.paid_at ||
-        order?.central_one_order_id || order?.central_one_submitted_at ||
-        order?.central_one_idempotency_key) return false;
-    if (order?.player_id_validated !== true || !order?.player_id_validated_at) return false;
-
+  const sameTransfer = orders.filter((order) => {
+    if (order?.payment_method !== "Saldo móvil" || order?.payment_source !== "direct") return false;
     const orderPhone = normalizePhone(order?.payment_sender_phone);
     const orderAmount = normalizeAmount(order?.price);
     const reportedAmount = normalizeAmount(order?.payment_reported_amount);
     const orderTime = new Date(order?.created_at).getTime();
     if (!orderPhone || !orderAmount || !reportedAmount || !Number.isFinite(orderTime)) return false;
-    // Require the SMS, the customer's declared transfer amount, and the canonical price to agree.
     if (orderPhone !== eventPhone || orderAmount !== eventAmount || reportedAmount !== eventAmount) return false;
     return Math.abs(orderTime - eventTime) <= windowMs;
+  });
+
+  // Never let an SMS be reassigned to a second order if an otherwise identical
+  // payment was already confirmed manually or consumed by a prior dispatch.
+  const alreadyConfirmed = sameTransfer.filter((order) =>
+    Boolean(
+      order?.payment_confirmed_at ||
+      order?.payment_confirmed_by ||
+      order?.paid_at ||
+      order?.central_one_order_id ||
+      order?.central_one_submitted_at ||
+      order?.central_one_idempotency_key ||
+      order?.payment_confirmation_event_id
+    )
+  );
+  if (alreadyConfirmed.length > 0) {
+    return { status: "conflict_with_confirmed_order", order: null, candidates: alreadyConfirmed };
+  }
+
+  const candidates = sameTransfer.filter((order) => {
+    if (order?.status !== "payment_review") return false;
+    if (!order?.proof_path) return false;
+    if (order?.player_id_validated !== true || !order?.player_id_validated_at) return false;
+    return true;
   });
 
   if (candidates.length === 0) {
