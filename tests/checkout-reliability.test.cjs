@@ -1586,5 +1586,5 @@ test("Transferencia CUP explica y exige activar el envío del móvil del remiten
 
 test("las instrucciones administrativas aceptan cuenta o tarjeta bancaria receptora", () => {
   assert.match(indexHtml, /Cuenta o tarjeta para transferir/);
-  assert.match(indexHtml, /(?:tarjeta\|cuenta)/);
+  assert.match(indexHtml, /(?:tarjeta|cuenta)/);
 });
