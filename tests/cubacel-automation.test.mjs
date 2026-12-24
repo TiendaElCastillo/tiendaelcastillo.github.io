@@ -21,6 +21,7 @@ function order(overrides = {}) {
     player_id_validated_at: "2026-12-24T15:01:00.000Z",
     payment_sender_phone: "+5350593897",
     price: 207,
+    payment_reported_amount: 207,
     created_at: "2026-12-24T15:02:00.000Z",
     ...overrides,
   };
@@ -32,7 +33,7 @@ function event(overrides = {}) {
     amount: "207.00",
     currency: "CUP",
     senderPhone: "50593897",
-    receivedAt: "2026-12-24T15:03:00.000Z",
+    postedAt: "2026-12-24T15:03:00.000Z",
     ...overrides,
   };
 }
@@ -62,6 +63,8 @@ test("acepta solo SMS ETECSA de entrada desde la app SMS predeterminada", () => 
   assert.equal(parsed.accepted, true);
   assert.equal(parsed.amount, "207.00");
   assert.equal(parsed.senderPhone, "50593897");
+  assert.equal(parsed.postedAt, "2026-12-24T15:03:00.000Z");
+  assert.equal("body" in parsed, false, "no conservar el texto completo del SMS");
 });
 
 test("descarta transferencias salientes", () => {
@@ -168,4 +171,33 @@ test("ignora pedidos que no tienen comprobante o ya están pagados", () => {
   const paid = order({ payment_confirmed_at: "2026-12-24T15:03:30.000Z" });
   assert.equal(findUniqueMobileOrderMatch({ event: event(), orders: [noProof] }).status, "no_match");
   assert.equal(findUniqueMobileOrderMatch({ event: event(), orders: [paid] }).status, "no_match");
+});
+
+test("no concilia si el importe declarado por el cliente no coincide con el SMS", () => {
+  const result = findUniqueMobileOrderMatch({
+    event: event(),
+    orders: [order({ payment_reported_amount: 206 })],
+  });
+  assert.equal(result.status, "no_match");
+});
+
+test("no reutiliza un pedido ya pagado o reclamado por Central One", () => {
+  const paid = order({ paid_at: "2026-12-24T15:03:30.000Z" });
+  const claimed = order({ central_one_idempotency_key: "EC_ORDER_123" });
+  assert.equal(findUniqueMobileOrderMatch({ event: event(), orders: [paid] }).status, "no_match");
+  assert.equal(findUniqueMobileOrderMatch({ event: event(), orders: [claimed] }).status, "no_match");
+});
+
+test("usa la hora de publicación de la notificación para conciliar", () => {
+  const result = findUniqueMobileOrderMatch({
+    event: {
+      sender: "ETECSA",
+      amount: "207.00",
+      currency: "CUP",
+      senderPhone: "50593897",
+      postedAt: "2026-12-24T15:03:00.000Z",
+    },
+    orders: [order({ created_at: "2026-12-24T15:05:00.000Z" })],
+  });
+  assert.equal(result.status, "matched");
 });
