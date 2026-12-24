@@ -135,10 +135,9 @@
   const national=typeof cubaMobileNational==="function"?cubaMobileNational(phone):"";
   const reference=String($("reference")?.value||"").trim().toUpperCase().replace(/\\s+/g,"");
   if(method==="Transferencia CUP"){
-   if($("transferMovilSenderNumberConsent")?.checked!==true)return fail("Antes de continuar, marca «El destinatario recibe mi número…» en Transfermóvil para que el aviso incluya tu teléfono.","transferMovilSenderNumberConsent");
-   if(reference.length<3||reference.length>100)return fail("Escribe el número de transacción bancaria completo.","reference");
-   if(!national)return fail("Escribe los 8 dígitos válidos del móvil desde el que pagaste.","senderPhone");
-  }else if(method==="Saldo móvil"){
+    if(reference.length<3||reference.length>100)return fail("Escribe el número de transacción bancaria completo.","reference");
+    if(phone&&!national)return fail("Si indicas un móvil de contacto, escribe sus 8 dígitos cubanos válidos.","senderPhone");
+   }else if(method==="Saldo móvil"){
    if(reference)return fail("Saldo móvil no utiliza número de transacción. Deja ese campo vacío y adjunta el SMS de confirmación.","reference");
    if(!national)return fail("Escribe los 8 dígitos válidos del móvil desde el que enviaste el saldo.","senderPhone");
   }else if(method==="USDT"){
