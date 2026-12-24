@@ -321,7 +321,7 @@ BEGIN
     RETURN jsonb_build_object('status', v_event.status, 'order_id', v_event.matched_order_id);
   END IF;
 
-  SELECT count(*), min(o.id)
+  SELECT count(*), min(o.id::text)::uuid
   INTO v_count, v_candidate_id
   FROM public.orders o
   WHERE o.payment_method = 'Saldo móvil'
@@ -581,6 +581,9 @@ BEGIN
     SELECT * INTO v_event
     FROM private.ete_cubacel_events
     WHERE fingerprint = p_fingerprint;
+    IF v_event.device_id IS DISTINCT FROM p_device_id THEN
+      RAISE EXCEPTION 'La huella ya pertenece a otro lector. Se rechazó el evento duplicado.';
+    END IF;
     UPDATE private.ete_cubacel_devices SET last_seen_at = now() WHERE id = p_device_id;
     RETURN jsonb_build_object(
       'accepted', true,
@@ -671,6 +674,15 @@ BEGIN
   IF v_order.price IS DISTINCT FROM v_event.amount
      OR v_order.payment_reported_amount IS DISTINCT FROM v_event.amount
      OR v_order.payment_sender_phone IS NULL
+     OR (
+       CASE
+         WHEN length(regexp_replace(coalesce(v_order.payment_sender_phone,''), '[^0-9]', '', 'g')) = 10
+           AND left(regexp_replace(coalesce(v_order.payment_sender_phone,''), '[^0-9]', '', 'g'), 2) = '53'
+         THEN substring(regexp_replace(coalesce(v_order.payment_sender_phone,''), '[^0-9]', '', 'g') FROM 3)
+         ELSE regexp_replace(coalesce(v_order.payment_sender_phone,''), '[^0-9]', '', 'g')
+       END
+     ) <> v_event.sender_phone
+     OR abs(extract(epoch FROM (v_order.created_at - v_event.posted_at))) > 360
      OR v_order.central_one_status NOT IN ('not_submitted','submitting','retryable','unknown') THEN
     RAISE EXCEPTION 'Los datos del pago o del pedido cambiaron. Se bloqueó el envío.';
   END IF;
@@ -766,3 +778,4 @@ GRANT EXECUTE ON FUNCTION public.claim_central_one_ete_cubacel_order(uuid, uuid)
 
 -- Triggers call this internal function as their table owner. It is never exposed through PostgREST.
 REVOKE ALL ON FUNCTION private.ete_cubacel_reconcile_event(uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION private.ete_cubacel_reconcile_order_trigger() FROM PUBLIC, anon, authenticated;
