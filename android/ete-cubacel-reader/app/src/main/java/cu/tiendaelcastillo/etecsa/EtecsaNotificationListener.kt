@@ -152,7 +152,9 @@ class EtecsaNotificationListener : NotificationListenerService() {
             }
             .orEmpty()
         return messageTimes.maxOrNull()
-            ?: sbn.notification?.when?.takeIf { it > 0L }
+            ?: sbn.notification?.let { notification ->
+                notification.`when`.takeIf { it > 0L }
+            }
             ?: sbn.postTime
     }
 
