@@ -4789,7 +4789,7 @@ function updatePaymentInstructions(){
  const digits=raw.replace(/\s+/g," ");
  let rows="",warning="";
  if(name==="Transferencia CUP"){
-  const account=digits.match(/(?:tarjeta|cuenta)(?:\s+(?:bancaria|receptora|de\s+destino))?\s*:?\s*([0-9][0-9\s-]{8,})/i)?.[1]||"";
+  const account=digits.match(/(?:cuenta(?:\s+o\s+tarjeta)?|tarjeta)(?:\s+(?:bancaria|receptora|de\s+destino))?\s*:?\s*([0-9][0-9\s-]{8,})/i)?.[1]||"";
   const confirm=digits.match(/m[oó]vil\s+a\s+confirmar[^+0-9]*([+]?[0-9][0-9\s-]{7,})/i)?.[1]?.trim().replace(/[.\s]+$/,"")||"";
   rows+=paymentCopyCard("Cuenta o tarjeta para transferir",account,"payment-card-number");
   rows+=paymentCopyCard("Importe exacto a pagar",moneyText,"payment-card-amount");
@@ -4896,7 +4896,7 @@ async function savePaymentMethod(){
  if(!instructions){$("paymentAdminMsg").textContent="Escribe las instrucciones para este método.";return}
  let usdtAddress="";
  if(name==="Transferencia CUP"){
-  const account=instructions.match(/(?:tarjeta|cuenta)(?:\s+(?:bancaria|receptora|de\s+destino))?\s*:?\s*([0-9][0-9\s-]{8,})/i)?.[1]||"";
+  const account=instructions.match(/(?:cuenta(?:\s+o\s+tarjeta)?|tarjeta)(?:\s+(?:bancaria|receptora|de\s+destino))?\s*:?\s*([0-9][0-9\s-]{8,})/i)?.[1]||"";
   const confirm=instructions.match(/m[oó]vil\s+a\s+confirmar[^+0-9]*([+]?[0-9][0-9\s-]{7,})/i)?.[1]||"";
   if(!account){$("paymentAdminMsg").textContent="Indica la cuenta o tarjeta receptora de la transferencia CUP.";return}
   if(!cubaMobileNational(confirm)){$("paymentAdminMsg").textContent="Indica el móvil cubano que el cliente debe escribir en «Móvil a confirmar» de Transfermóvil. Es obligatorio para recibir el SMS.";return}
