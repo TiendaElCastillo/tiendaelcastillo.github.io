@@ -108,7 +108,7 @@ test("descarta remitente falso o aviso publicado por otra aplicación", () => {
 
 test("reconcilia cuando el SMS llega antes de que el cliente envíe el pedido", () => {
   const result = findUniqueMobileOrderMatch({
-    event: event({ receivedAt: "2026-12-24T15:03:00.000Z" }),
+    event: event({ postedAt: "2026-12-24T15:03:00.000Z" }),
     orders: [order({ created_at: "2026-12-24T15:05:00.000Z" })],
   });
   assert.equal(result.status, "matched");
@@ -117,7 +117,7 @@ test("reconcilia cuando el SMS llega antes de que el cliente envíe el pedido", 
 
 test("reconcilia cuando el pedido llega antes que el SMS retrasado", () => {
   const result = findUniqueMobileOrderMatch({
-    event: event({ receivedAt: "2026-12-24T15:05:00.000Z" }),
+    event: event({ postedAt: "2026-12-24T15:05:00.000Z" }),
     orders: [order({ created_at: "2026-12-24T15:02:00.000Z" })],
   });
   assert.equal(result.status, "matched");
