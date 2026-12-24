@@ -1,7 +1,9 @@
-# Lector ETECSA — diagnóstico Android
+# Lector ETECSA — automatización Cubacel en pruebas
 
-**Versión del prototipo:** 0.2.1  
-**Estado:** lector local de diagnóstico. Todavía no confirma pagos, no envía eventos a Supabase ni inicia recargas.
+**Versión del prototipo:** 0.3.0  
+**Estado:** lector Android conectado al backend de pruebas. No confirma pagos por sí mismo y no contiene credenciales del proveedor ni service_role.
+
+La automatización de pagos solo puede activarse después de que el servidor valide la firma del dispositivo y encuentre una coincidencia única con un pedido elegible. La versión de pruebas apunta al proyecto Supabase de pruebas y no a producción.
 
 ## Qué comprueba
 
@@ -13,10 +15,13 @@
 - Muestra por separado el permiso de notificaciones, la conexión viva del servicio, la aplicación SMS detectada, Android y la versión instalada.
 - Guarda el importe, el teléfono remitente, la hora y una huella del evento. El contenido de cada evento se cifra con AES-GCM usando una clave no exportable de Android Keystore y se almacena en SQLite. No conserva el texto completo del SMS. La app crea además una identidad RSA 2048 en Android Keystore y muestra una huella pública corta para verificar que pudo generarla.
 - Deduplica los reavisos locales mediante una clave de evento.
+- Permite emparejar el dispositivo con un código de un solo uso emitido por un administrador. El servidor guarda la clave pública y puede revocar el lector.
+- Sincroniza la cola cifrada por HTTPS cuando llega un aviso y cuando Android recupera conexión, con WorkManager y reintentos. La clave privada RSA no sale de Android Keystore.
+- Conserva localmente los eventos aceptados y rechazados; no elimina automáticamente los eventos que requieren revisión.
 
 ## Privacidad y límites de esta versión
 
-No solicita `RECEIVE_SMS`, no lee la bandeja de SMS, no tiene permiso de Internet, no transmite información y no autoriza pagos ni recargas. El permiso de acceso a notificaciones es amplio por diseño de Android; el código filtra localmente la aplicación SMS predeterminada y no guarda notificaciones de otras aplicaciones.
+No solicita `RECEIVE_SMS` ni lee la bandeja de SMS. Usa HTTPS solo para enviar eventos normalizados firmados al backend de pruebas. Nunca lleva `service_role` ni credenciales Central One. No dispara recargas directamente. El permiso de acceso a notificaciones es amplio por diseño de Android; el código filtra localmente la aplicación SMS predeterminada y no guarda notificaciones de otras aplicaciones.
 
 La notificación de Android no constituye una firma criptográfica de ETECSA. Antes de activar la automatización se debe comprobar el formato real del SMS en el Redmi y exigir coincidencia exacta con el pedido en el servidor. Los casos ambiguos deben quedarse para revisión.
 
@@ -33,12 +38,20 @@ El APK se genera en `app/build/outputs/apk/debug/app-debug.apk`.
 ## Instalación para esta prueba
 
 1. Si está instalada una compilación de diagnóstico anterior procedente de GitHub Actions, desinstálala antes de instalar la nueva. Las claves de firma de los APK de diagnóstico generados en runners distintos no son las mismas; al desinstalar se borran los ejemplos locales y los permisos.
-2. Instala el APK 0.2.1.
-3. Abre la app y toca **Abrir acceso a notificaciones**. Activa **Lector ETECSA (prueba)**.
+2. Instala el APK 0.3.0.
+3. Abre la app y toca **Abrir acceso a notificaciones**. Activa **Lector ETECSA · Pruebas**.
 4. Vuelve y verifica: acceso **ACTIVADO**, servicio **CONECTADO** y nombre de la aplicación SMS predeterminada (no debe decir «No detectada»).
 5. Espera el próximo mensaje ETECSA que llegue normalmente y comprueba si aparecen importe y número.
 
 No hagas una transferencia solo para probar. Usa el próximo aviso real que llegue por una operación normal.
+
+## Conectar el lector al proyecto de pruebas
+
+1. Entra al panel de administración de pruebas que se publica con el branch de desarrollo: `admin/ete-cubacel-pruebas.html`.
+2. Inicia sesión con la cuenta administradora del proyecto de pruebas.
+3. Genera un código de un solo uso y úsalo en la app.
+4. Comprueba en el panel que el dispositivo aparece activo.
+5. No uses credenciales de producción y no realices transferencias solo para probar. La validación de campo se hará cuando llegue una notificación real de una operación normal.
 
 ## Firma de la versión final
 
