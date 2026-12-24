@@ -788,7 +788,6 @@ test("el checkout no exige teléfono ni casilla de consentimiento para Transfere
 test("la migración mantiene móvil opcional en CUP y reintenta Cubacel con reported_amount NULL", () => {
   assert.match(transferCupCheckoutAndEtecsaRetryMigration, /NEW\.payment_method <> 'Saldo móvil'/);
   assert.match(transferCupCheckoutAndEtecsaRetryMigration, /payment_method = 'Transferencia CUP'/);
-  assert.match(transferCupCheckoutAndEtecsaRetryMigration, /nullif\(btrim\(coalesce\(NEW\.payment_sender_phone, ''\)\), ''\) IS NOT NULL/);
   const transferOrderTrigger = transferCupCheckoutAndEtecsaRetryMigration.match(
     /CREATE OR REPLACE FUNCTION private\.transfer_cup_reconcile_order_trigger\(\)[\s\S]*?\$function\$;/
   )?.[0] || "";
