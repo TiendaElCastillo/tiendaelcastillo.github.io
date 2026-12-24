@@ -160,6 +160,7 @@ class CubacelDeviceIdentity(context: Context) {
             currency,
             senderPhone ?: "",
             accountHash,
+            event.optString("recipientAccountLast4"),
             reference,
             operationDate,
             packageName,
