@@ -185,22 +185,23 @@ test("la página pública Sobre explica cómo verificar identidad del pedido, pa
 });
 
 
+
 test("la guía Free Fire responde a la búsqueda de recarga desde Cuba y explica comprobaciones reales", () => {
-  assert.match(freeFire, /<title>Cómo recargar diamantes de Free Fire desde Cuba por ID \| Tienda El Castillo<\\/title>/);
-  assert.match(freeFire, /<h1>Cómo recargar diamantes de Free Fire desde Cuba por ID<\\/h1>/);
+  assert.ok(freeFire.includes('<title>Cómo recargar diamantes de Free Fire desde Cuba por ID | Tienda El Castillo</title>'));
+  assert.ok(freeFire.includes('<h1>Cómo recargar diamantes de Free Fire desde Cuba por ID</h1>'));
   assert.match(freeFire, /Qué se comprueba antes de autorizar la recarga/i);
   assert.match(freeFire, /el comprobante se asocia al pedido/i);
   assert.match(freeFire, /nombre mostrado/i);
   assert.match(freeFire, /no compartas la contraseña/i);
   assert.match(freeFire, /no realices otro pago ni crees otro pedido/i);
-  assert.match(freeFire, /consultar-estado-recarga-cuba\\.html/);
-  assert.match(freeFire, /como-pagar-recargas-juegos-cuba\\.html/);
-  assert.doesNotMatch(freeFire, /\\b\\d+(?:[.,]\\d{1,2})?\\s*(?:CUP|USDT)\\b/i);
+  assert.ok(freeFire.includes("consultar-estado-recarga-cuba.html"));
+  assert.ok(freeFire.includes("como-pagar-recargas-juegos-cuba.html"));
+  assert.doesNotMatch(freeFire, /[0-9]+(?:[.,][0-9]{1,2})?\s*(?:CUP|USDT)\b/i);
 });
 
 test("las guías relacionadas enlazan a Free Fire con texto descriptivo", () => {
-  assert.match(hub, /<a href="\\.\\/recargar-free-fire-cuba\\.html">Cómo recargar diamantes de Free Fire desde Cuba por ID<\\/a>/i);
-  assert.match(read("como-pagar-recargas-juegos-cuba.html"), /<a href="\\.\\/recargar-free-fire-cuba\\.html">Guía para pagar y recargar Free Fire desde Cuba<\\/a>/i);
-  assert.match(read("consultar-estado-recarga-cuba.html"), /<a href="\\.\\/recargar-free-fire-cuba\\.html">Guía de recarga Free Fire LATAM por UID<\\/a>/i);
-  assert.match(read("sobre-tienda-el-castillo.html"), /<a href="\\.\\/recargar-free-fire-cuba\\.html">Cómo funciona la recarga de Free Fire LATAM<\\/a>/i);
+  assert.ok(hub.includes('<a href="./recargar-free-fire-cuba.html">Cómo recargar diamantes de Free Fire desde Cuba por ID</a>'));
+  assert.ok(read("como-pagar-recargas-juegos-cuba.html").includes('<a href="./recargar-free-fire-cuba.html">Guía para pagar y recargar Free Fire desde Cuba</a>'));
+  assert.ok(read("consultar-estado-recarga-cuba.html").includes('<a href="./recargar-free-fire-cuba.html">Guía de recarga Free Fire LATAM por UID</a>'));
+  assert.ok(read("sobre-tienda-el-castillo.html").includes('<a href="./recargar-free-fire-cuba.html">Cómo funciona la recarga de Free Fire LATAM</a>'));
 });
