@@ -111,3 +111,38 @@ export function findUniqueMobileOrderMatch({
   }
   return { status: "matched", order: candidates[0], candidates };
 }
+
+/**
+ * Canonical request string signed by CubacelDeviceIdentity.kt.
+ * The Edge Function verifies this exact UTF-8 sequence with the registered RSA public key.
+ */
+export function canonicalizeEtecsaEventRequest({ deviceId, nonce, createdAt, event } = {}) {
+  const eventId = String(event?.eventId ?? "");
+  const sender = String(event?.sender ?? "");
+  const amount = normalizeAmount(event?.amount);
+  const currency = String(event?.currency ?? "");
+  const senderPhone = normalizePhone(event?.senderPhone);
+  const postedAt = String(event?.postedAt ?? "");
+
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(deviceId ?? "")) ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(nonce ?? "")) ||
+      !/^\\d{13}$/.test(String(createdAt ?? "")) ||
+      !/^[a-f0-9]{64}$/i.test(eventId) ||
+      sender !== "ETECSA" || currency !== "CUP" || !amount || !senderPhone ||
+      !/^\\d{13}$/.test(postedAt)) {
+    return null;
+  }
+
+  return [
+    "ETE_CUBACEL_EVENT_V1",
+    String(deviceId),
+    String(nonce),
+    String(createdAt),
+    eventId,
+    sender,
+    amount,
+    currency,
+    senderPhone,
+    postedAt,
+  ].join("\\n");
+}
