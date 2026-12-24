@@ -116,7 +116,7 @@ class MainActivity : Activity() {
         content.addView(Button(this).apply {
             text = "Borrar ejemplos guardados en este teléfono"
             setOnClickListener {
-                runCatching { CubacelLocalStore(this).clear() }
+                runCatching { CubacelLocalStore(this@MainActivity).clear() }
                 getSharedPreferences(EtecsaNotificationListener.PREFS_NAME, MODE_PRIVATE)
                     .edit()
                     .remove(EtecsaNotificationListener.KEY_LAST_EVENT_AT)
