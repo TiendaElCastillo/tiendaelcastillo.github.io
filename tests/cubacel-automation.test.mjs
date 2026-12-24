@@ -307,3 +307,24 @@ test("el verificador WebCrypto acepta la firma Android y rechaza importe alterad
   }), false, "la huella debe corresponder también al paquete y la hora originales");
   assert.equal(await verifyEtecsaEventSignature({ envelope, publicKeyBase64: "not-base64!" }), false);
 });
+
+
+test("no reutiliza un SMS para otro pedido si ya existe una confirmación manual coincidente", () => {
+  const manuallyConfirmed = order({
+    id: "order-manual",
+    status: "processing",
+    payment_confirmed_by: "11111111-2222-4333-8444-555555555555",
+    payment_confirmed_at: "2026-12-24T15:03:30.000Z",
+    paid_at: "2026-12-24T15:03:30.000Z",
+  });
+  const pendingDuplicate = order({
+    id: "order-pending",
+    created_at: "2026-12-24T15:04:00.000Z",
+  });
+  const result = findUniqueMobileOrderMatch({
+    event: event(),
+    orders: [manuallyConfirmed, pendingDuplicate],
+  });
+  assert.equal(result.status, "conflict_with_confirmed_order");
+  assert.equal(result.order, null);
+});
