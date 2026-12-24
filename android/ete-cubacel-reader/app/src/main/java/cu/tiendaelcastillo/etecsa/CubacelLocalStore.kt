@@ -1,6 +1,11 @@
 package cu.tiendaelcastillo.etecsa
 
+import android.content.ContentValues
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
 import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
@@ -10,86 +15,155 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
-import android.security.keystore.KeyGenParameterSpec
-import android.security.keystore.KeyProperties
 
 /**
- * Encrypted local queue for recognized ETECSA events.
- * The AES key is generated and retained by Android Keystore and never leaves the device.
+ * Encrypted local event queue. Event payloads are AES-GCM encrypted with a key
+ * generated and retained by Android Keystore. The key never leaves the device.
  */
 class CubacelLocalStore(context: Context) {
     private val appContext = context.applicationContext
-    private val preferences = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val database = QueueDatabase(appContext)
 
     init {
         migrateLegacyDiagnosticEvents()
     }
 
-    @Synchronized
-    fun readEvents(): JSONArray {
-        val encoded = preferences.getString(KEY_ENCRYPTED_EVENTS, null) ?: return JSONArray()
-        val packed = Base64.decode(encoded, Base64.NO_WRAP)
-        require(packed.size > GCM_IV_BYTES) { "La cola cifrada está incompleta." }
+    fun append(event: JSONObject): Boolean = synchronized(PROCESS_LOCK) {
+        val eventId = event.optString("eventId")
+        require(eventId.isNotBlank()) { "El evento no tiene identificador." }
 
+        val postedAt = event.optLong("postedAt", System.currentTimeMillis())
+        val values = ContentValues().apply {
+            put(COLUMN_EVENT_ID, eventId)
+            put(COLUMN_PAYLOAD, encrypt(event.toString().toByteArray(StandardCharsets.UTF_8)))
+            put(COLUMN_POSTED_AT, postedAt)
+            put(COLUMN_CREATED_AT, System.currentTimeMillis())
+            put(COLUMN_SYNC_STATE, STATE_LOCAL_ONLY)
+            put(COLUMN_ATTEMPTS, 0)
+        }
+
+        database.writableDatabase.insertWithOnConflict(
+            TABLE_EVENTS,
+            null,
+            values,
+            SQLiteDatabase.CONFLICT_IGNORE
+        ) != -1L
+    }
+
+    fun readEvents(limit: Int = DISPLAY_LIMIT): JSONArray = synchronized(PROCESS_LOCK) {
+        val safeLimit = limit.coerceIn(1, MAX_READ_LIMIT)
+        val result = JSONArray()
+        database.readableDatabase.query(
+            TABLE_EVENTS,
+            arrayOf(COLUMN_PAYLOAD, COLUMN_SYNC_STATE),
+            null,
+            null,
+            null,
+            null,
+            "$COLUMN_POSTED_AT DESC, $COLUMN_CREATED_AT DESC",
+            safeLimit.toString()
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                val payload = cursor.getBlob(0)
+                val event = JSONObject(String(decrypt(payload), StandardCharsets.UTF_8))
+                event.put("localState", cursor.getString(1))
+                result.put(event)
+            }
+        }
+        result
+    }
+
+    /** Reserved for the server-sync phase; diagnostic builds do not call it. */
+    fun readPendingEvents(limit: Int = SYNC_BATCH_LIMIT): JSONArray = synchronized(PROCESS_LOCK) {
+        val safeLimit = limit.coerceIn(1, MAX_SYNC_BATCH_LIMIT)
+        val result = JSONArray()
+        database.readableDatabase.query(
+            TABLE_EVENTS,
+            arrayOf(COLUMN_EVENT_ID, COLUMN_PAYLOAD),
+            "$COLUMN_SYNC_STATE IN (?, ?)",
+            arrayOf(STATE_PENDING, STATE_RETRY),
+            null,
+            null,
+            "$COLUMN_POSTED_AT ASC, $COLUMN_CREATED_AT ASC",
+            safeLimit.toString()
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                result.put(JSONObject(String(decrypt(cursor.getBlob(1)), StandardCharsets.UTF_8)))
+            }
+        }
+        result
+    }
+
+    /** Server acknowledgement is persisted only after the backend accepts an event. */
+    fun markAccepted(eventId: String) = updateState(eventId, STATE_ACCEPTED)
+
+    fun markPending(eventId: String) = updateState(eventId, STATE_PENDING)
+
+    fun markRetry(eventId: String) = synchronized(PROCESS_LOCK) {
+        val values = ContentValues().apply {
+            put(COLUMN_SYNC_STATE, STATE_RETRY)
+            put(COLUMN_ATTEMPTS, "$COLUMN_ATTEMPTS + 1")
+            put(COLUMN_LAST_ATTEMPT_AT, System.currentTimeMillis())
+        }
+        database.writableDatabase.execSQL(
+            "UPDATE $TABLE_EVENTS SET $COLUMN_SYNC_STATE = ?, " +
+                "$COLUMN_ATTEMPTS = $COLUMN_ATTEMPTS + 1, $COLUMN_LAST_ATTEMPT_AT = ? " +
+                "WHERE $COLUMN_EVENT_ID = ?",
+            arrayOf(STATE_RETRY, System.currentTimeMillis(), eventId)
+        )
+    }
+
+    fun clear() = synchronized(PROCESS_LOCK) {
+        database.writableDatabase.delete(TABLE_EVENTS, null, null)
+    }
+
+    private fun updateState(eventId: String, state: String) = synchronized(PROCESS_LOCK) {
+        val values = ContentValues().apply {
+            put(COLUMN_SYNC_STATE, state)
+        }
+        database.writableDatabase.update(
+            TABLE_EVENTS,
+            values,
+            "$COLUMN_EVENT_ID = ?",
+            arrayOf(eventId)
+        )
+    }
+
+    private fun migrateLegacyDiagnosticEvents() = synchronized(PROCESS_LOCK) {
+        val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        if (!prefs.contains(KEY_LEGACY_EVENTS)) return@synchronized
+        val legacy = try {
+            JSONArray(prefs.getString(KEY_LEGACY_EVENTS, "[]"))
+        } catch (_: Exception) {
+            return@synchronized
+        }
+
+        var complete = true
+        for (index in 0 until legacy.length()) {
+            val event = legacy.optJSONObject(index) ?: continue
+            try {
+                append(event)
+            } catch (_: Exception) {
+                complete = false
+                break
+            }
+        }
+        if (complete) prefs.edit().remove(KEY_LEGACY_EVENTS).apply()
+    }
+
+    private fun encrypt(plaintext: ByteArray): ByteArray {
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+        return cipher.iv + cipher.doFinal(plaintext)
+    }
+
+    private fun decrypt(packed: ByteArray): ByteArray {
+        require(packed.size > GCM_IV_BYTES) { "El registro cifrado está incompleto." }
         val iv = packed.copyOfRange(0, GCM_IV_BYTES)
         val ciphertext = packed.copyOfRange(GCM_IV_BYTES, packed.size)
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(GCM_TAG_BITS, iv))
-        val plaintext = cipher.doFinal(ciphertext)
-        return JSONArray(String(plaintext, StandardCharsets.UTF_8))
-    }
-
-    @Synchronized
-    fun append(event: JSONObject): Boolean {
-        val current = readEvents()
-        val eventId = event.optString("eventId")
-        if (eventId.isBlank()) throw IllegalArgumentException("El evento no tiene identificador.")
-
-        for (index in 0 until current.length()) {
-            if (current.optJSONObject(index)?.optString("eventId") == eventId) return false
-        }
-
-        val next = JSONArray().apply {
-            put(event)
-            for (index in 0 until minOf(current.length(), MAX_LOCAL_EVENTS - 1)) {
-                val previous = current.optJSONObject(index)
-                if (previous != null) put(previous)
-            }
-        }
-        writeEvents(next)
-        return true
-    }
-
-    @Synchronized
-    fun clear() {
-        preferences.edit()
-            .remove(KEY_ENCRYPTED_EVENTS)
-            .remove(KEY_LEGACY_EVENTS)
-            .apply()
-    }
-
-    private fun writeEvents(events: JSONArray) {
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
-        val ciphertext = cipher.doFinal(events.toString().toByteArray(StandardCharsets.UTF_8))
-        val packed = cipher.iv + ciphertext
-        val encoded = Base64.encodeToString(packed, Base64.NO_WRAP)
-        preferences.edit()
-            .putString(KEY_ENCRYPTED_EVENTS, encoded)
-            .remove(KEY_LEGACY_EVENTS)
-            .apply()
-    }
-
-    private fun migrateLegacyDiagnosticEvents() {
-        if (preferences.contains(KEY_ENCRYPTED_EVENTS)) return
-        val legacy = preferences.getString(KEY_LEGACY_EVENTS, null) ?: return
-        try {
-            val events = JSONArray(legacy)
-            if (events.length() > 0) writeEvents(events)
-            else preferences.edit().remove(KEY_LEGACY_EVENTS).apply()
-        } catch (_: Exception) {
-            // Preserve the old diagnostic data if migration cannot be completed.
-        }
+        return cipher.doFinal(ciphertext)
     }
 
     private fun getOrCreateKey(): SecretKey {
@@ -112,15 +186,61 @@ class CubacelLocalStore(context: Context) {
         return generator.generateKey()
     }
 
+    private class QueueDatabase(context: Context) :
+        SQLiteOpenHelper(context, DATABASE_NAME, null, DATABASE_VERSION) {
+
+        override fun onCreate(db: SQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE $TABLE_EVENTS (" +
+                    "$COLUMN_EVENT_ID TEXT PRIMARY KEY NOT NULL, " +
+                    "$COLUMN_PAYLOAD BLOB NOT NULL, " +
+                    "$COLUMN_POSTED_AT INTEGER NOT NULL, " +
+                    "$COLUMN_CREATED_AT INTEGER NOT NULL, " +
+                    "$COLUMN_SYNC_STATE TEXT NOT NULL, " +
+                    "$COLUMN_ATTEMPTS INTEGER NOT NULL DEFAULT 0, " +
+                    "$COLUMN_LAST_ATTEMPT_AT INTEGER)"
+            )
+            db.execSQL(
+                "CREATE INDEX cubacel_events_sync_idx " +
+                    "ON $TABLE_EVENTS($COLUMN_SYNC_STATE, $COLUMN_POSTED_AT)"
+            )
+        }
+
+        override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+            // Future schema changes must use explicit, non-destructive migrations.
+        }
+    }
+
     companion object {
+        private val PROCESS_LOCK = Any()
+
         private const val PREFS_NAME = "ete_cubacel_diagnostic"
-        private const val KEY_ENCRYPTED_EVENTS = "accepted_events_encrypted_v1"
         private const val KEY_LEGACY_EVENTS = "accepted_events"
-        private const val KEY_ALIAS = "tienda_el_castillo_ete_cubacel_events_v1"
+        private const val DATABASE_NAME = "cubacel_events.db"
+        private const val DATABASE_VERSION = 1
+        private const val TABLE_EVENTS = "sms_events"
+        private const val COLUMN_EVENT_ID = "event_id"
+        private const val COLUMN_PAYLOAD = "payload_encrypted"
+        private const val COLUMN_POSTED_AT = "posted_at"
+        private const val COLUMN_CREATED_AT = "created_at"
+        private const val COLUMN_SYNC_STATE = "sync_state"
+        private const val COLUMN_ATTEMPTS = "attempt_count"
+        private const val COLUMN_LAST_ATTEMPT_AT = "last_attempt_at"
+
+        private const val STATE_LOCAL_ONLY = "local_only"
+        private const val STATE_PENDING = "pending"
+        private const val STATE_RETRY = "retry"
+        private const val STATE_ACCEPTED = "accepted"
+
         private const val ANDROID_KEYSTORE = "AndroidKeyStore"
+        private const val KEY_ALIAS = "tienda_el_castillo_ete_cubacel_events_v1"
         private const val TRANSFORMATION = "AES/GCM/NoPadding"
         private const val GCM_IV_BYTES = 12
         private const val GCM_TAG_BITS = 128
-        private const val MAX_LOCAL_EVENTS = 5000
+
+        private const val DISPLAY_LIMIT = 100
+        private const val MAX_READ_LIMIT = 500
+        private const val SYNC_BATCH_LIMIT = 50
+        private const val MAX_SYNC_BATCH_LIMIT = 100
     }
 }
