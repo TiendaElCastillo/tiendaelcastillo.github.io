@@ -807,7 +807,7 @@ test("la migración mantiene móvil opcional en CUP y reintenta Cubacel con repo
 test("las funciones de checkout aceptan teléfono opcional en CUP y lo exigen para Saldo móvil", () => {
   assert.match(transferCupOptionalCheckoutRpcMigration, /payment_method = 'Saldo móvil'/);
   assert.match(transferCupOptionalCheckoutRpcMigration, /payment_method = 'Transferencia CUP'/);
-  assert.match(transferCupOptionalCheckoutRpcMigration, /nullif\(btrim\(coalesce\(p_sender_phone,''\)\), ''\) IS NOT NULL/);
+  assert.match(transferCupOptionalCheckoutRpcMigration, /nullif\(btrim\(coalesce\(p_sender_phone, ''\)\), ''\) IS NOT NULL/);
   assert.match(transferCupOptionalCheckoutRpcMigration, /nullif\(btrim\(coalesce\(NEW\.payment_sender_phone, ''\)\), ''\) IS NOT NULL/);
   assert.match(transferCupOptionalCheckoutRpcMigration, /payment_reported_amount IS NOT NULL/);
 });
