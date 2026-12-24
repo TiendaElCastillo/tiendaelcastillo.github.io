@@ -785,9 +785,18 @@ test("la migración mantiene móvil opcional en CUP y reintenta Cubacel con repo
   assert.match(transferCupCheckoutAndEtecsaRetryMigration, /payment_method = 'Saldo móvil'/);
   assert.match(transferCupCheckoutAndEtecsaRetryMigration, /payment_method = 'Transferencia CUP'/);
   assert.match(transferCupCheckoutAndEtecsaRetryMigration, /nullif\(btrim\(coalesce\(NEW\.payment_sender_phone, ''\)\), ''\) IS NOT NULL/);
-  assert.doesNotMatch(transferCupCheckoutAndEtecsaRetryMigration, /OR NEW\.payment_sender_phone IS NULL/);
-  assert.doesNotMatch(transferCupCheckoutAndEtecsaRetryMigration, /OR NEW\.payment_reported_amount IS NULL/);
-  assert.match(transferCupCheckoutAndEtecsaRetryMigration, /AND NEW\.payment_reported_amount IS NULL/);
+  const transferOrderTrigger = transferCupCheckoutAndEtecsaRetryMigration.match(
+    /CREATE OR REPLACE FUNCTION private\.transfer_cup_reconcile_order_trigger\(\)[\s\S]*?\$function\$;/
+  )?.[0] || "";
+  const eteRetryTrigger = transferCupCheckoutAndEtecsaRetryMigration.match(
+    /CREATE OR REPLACE FUNCTION private\.ete_cubacel_reconcile_order_trigger\(\)[\s\S]*?\$function\$;/
+  )?.[0] || "";
+  assert.ok(transferOrderTrigger.length > 0);
+  assert.ok(eteRetryTrigger.length > 0);
+  assert.doesNotMatch(transferOrderTrigger, /NEW\.payment_sender_phone IS NULL/);
+  assert.match(eteRetryTrigger, /NEW\.payment_sender_phone IS NULL/);
+  assert.doesNotMatch(eteRetryTrigger, /OR NEW\.payment_reported_amount IS NULL/);
+  assert.match(eteRetryTrigger, /AND NEW\.payment_reported_amount IS NULL/);
   assert.doesNotMatch(transferCupCheckoutAndEtecsaRetryMigration, /OR v_order\.payment_sender_phone IS NULL/);
 });
 
