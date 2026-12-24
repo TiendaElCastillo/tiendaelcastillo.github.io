@@ -66,3 +66,40 @@ No se necesitan contraseñas, PIN, claves bancarias, números completos de tarje
 ## Aislamiento obligatorio
 
 La primera implementación se hará en una rama de desarrollo y un proyecto Supabase de pruebas. La revisión manual seguirá disponible en todo momento. No se modificarán checkout ni producción hasta superar las pruebas y recibir autorización explícita.
+
+
+## Implementación de los dos avisos reales PAGOxMOVIL — 24/12/2026
+
+El propietario compartió estos formatos de destinatario (los números completos se mantienen fuera del repositorio y de la base de datos):
+
+- Formato con móvil: "El titular del teléfono ... le ha realizado una transferencia a la cuenta ... de ... CUP. Nro. Transacción ... Fecha: ...".
+- Formato sin móvil: "Se ha realizado una transferencia a la cuenta ... de ... CUP. Nro. Transacción ... Fecha: ...".
+
+Decisiones confirmadas:
+
+- En Transfermóvil, **«Móvil a confirmar»** es el número de la tienda que recibe la notificación.
+- La casilla adicional **«El destinatario recibe mi número…»** permite que la notificación incluya el teléfono del ordenante.
+- El checkout informa de ambos pasos y exige que el cliente confirme que marcará la casilla adicional. La casilla es una declaración del usuario, no evidencia del pago.
+- El parser solo acepta notificaciones PAGOxMOVIL desde la aplicación SMS predeterminada y los dos patrones conocidos. Rechaza operaciones salientes, paquete/remitente distintos y mensajes incompletos.
+- Si aparece el móvil, normaliza el prefijo cubano y permite buscar candidatos por referencia, número de origen, importe CUP canónico y fecha/hora.
+- Si no aparece el móvil, conserva el aviso con estado de revisión manual y no lo asocia a un pedido.
+- La cuenta receptora se convierte a SHA-256 dentro del teléfono y solo se almacenan el hash y los últimos cuatro dígitos. Las cuentas válidas se registran previamente en una lista de permitidas del panel administrativo.
+
+## Estado real de la implementación
+
+- Rama: \`feature/transfermovil-cup-auto\`, basada en \`feature/ete-cubacel-backend-v1\`.
+- App: lector combinado Cubacel/Transfermóvil 0.4.0, con parser independiente PAGOxMOVIL, cola cifrada, firma RSA y sincronización HTTPS.
+- API Edge \`ete-cubacel-api\`: versión 5 activa únicamente en Supabase de pruebas.
+- Migración \`20261224230000_transfer_cup_notification_inbox.sql\` aplicada en Supabase de pruebas. Crea las tablas privadas de cuentas, eventos y auditoría; activa RLS y registra la referencia en la tabla de pedidos.
+- Panel \`admin/ete-cubacel-pruebas.html\`: permite registrar/revocar cuentas receptoras y consultar avisos. Nunca muestra el número completo de la cuenta.
+- La conciliación puede vincular un candidato único, pero se queda en \`awaiting_credit_verification\`. La tabla conserva \`credit_verified_at = NULL\`; no actualiza el pedido a pagado, no reclama Central One y no dispara ninguna recarga desde un evento PAGOxMOVIL.
+- Avisos sin teléfono del ordenante quedan en \`manual_review_missing_sender_phone\`; cuentas no registradas y colisiones también se bloquean.
+
+## Bloqueo imprescindible para la acreditación automática
+
+La notificación PAGOxMOVIL describe una transferencia iniciada desde la aplicación del ordenante; no basta por sí sola para demostrar que el dinero quedó acreditado en la cuenta receptora. Por seguridad, la app y el backend separan aviso recibido de crédito bancario confirmado.
+
+Antes de escribir el parser de confirmación bancaria necesito saber qué banco emite/gestiona la cuenta receptora y conocer el aviso independiente que confirma el abono efectivo (SMS, notificación propia del banco o servicio autorizado). La nueva señal deberá identificar de forma confiable la cuenta receptora y la referencia/importes, usar firma/dispositivo revocable y evitar acreditar un mismo abono dos veces.
+
+Hasta entonces, Transfermóvil puede ayudar a identificar un candidato de pedido, pero el estado de pago no se confirma automáticamente por este aviso.
+
