@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { generateKeyPairSync, sign, verify } from "node:crypto";
 import {
   canonicalizeEtecsaEventRequest,
+  verifyEtecsaEventSignature,
   findUniqueMobileOrderMatch,
   normalizeAmount,
   normalizePhone,
@@ -262,4 +263,33 @@ test("no construye una firma para envelopes incompletos o con números mal forma
     event: {},
   });
   assert.equal(invalid, null);
+});
+
+test("el verificador WebCrypto acepta la firma Android y rechaza importe alterado", async () => {
+  const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const publicKeyBase64 = publicKey.export({ type: "spki", format: "der" }).toString("base64");
+  const envelope = {
+    deviceId: "11111111-2222-4333-8444-555555555555",
+    nonce: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+    createdAt: "1798124580000",
+    signatureAlgorithm: "SHA256withRSA",
+    event: {
+      eventId: "a".repeat(64),
+      sender: "ETECSA",
+      amount: "207.00",
+      currency: "CUP",
+      senderPhone: "61234567",
+      postedAt: "1798124500000",
+    },
+  };
+  const canonical = canonicalizeEtecsaEventRequest(envelope);
+  envelope.signature = sign("RSA-SHA256", Buffer.from(canonical, "utf8"), privateKey).toString("base64");
+  assert.equal(await verifyEtecsaEventSignature({ envelope, publicKeyBase64 }), true);
+
+  const altered = {
+    ...envelope,
+    event: { ...envelope.event, amount: "208.00" },
+  };
+  assert.equal(await verifyEtecsaEventSignature({ envelope: altered, publicKeyBase64 }), false);
+  assert.equal(await verifyEtecsaEventSignature({ envelope, publicKeyBase64: "not-base64!" }), false);
 });
