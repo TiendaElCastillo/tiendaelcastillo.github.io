@@ -47,7 +47,7 @@ No hagas una transferencia solo para probar. Usa el próximo aviso real que lleg
 
 ## Conectar el lector al proyecto de pruebas
 
-1. Entra al panel de administración de pruebas que se publica con el branch de desarrollo: `admin/ete-cubacel-pruebas.html`.
+1. Abre el archivo `admin/ete-cubacel-pruebas.html` desde un servidor local o una vista previa privada del branch de desarrollo. No lo abras desde la web pública de producción.
 2. Inicia sesión con la cuenta administradora del proyecto de pruebas.
 3. Genera un código de un solo uso y úsalo en la app.
 4. Comprueba en el panel que el dispositivo aparece activo.
