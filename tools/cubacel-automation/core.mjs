@@ -67,7 +67,7 @@ const TRANSFER_CUP_WITH_PHONE =
 const TRANSFER_CUP_WITHOUT_PHONE =
   /^se ha realizado una transferencia a la cuenta\s+(\d{12,20})\s+de\s+([0-9]+(?:[.,][0-9]{1,2})?)\s+CUP\b/i;
 const TRANSFER_CUP_OUTGOING =
-  /^(?:usted\s+ha\s+(?:realizado|hecho|enviado)|ha\s+realizado\s+una\s+transferencia\s+desde)\b/i;
+  /^(?:usted\s+ha\s+(?:transferido|realizado|hecho|enviado)|ha\s+realizado\s+una\s+transferencia\s+desde)\b/i;
 
 /**
  * Parses only PAGOxMOVIL recipient notifications from the configured default SMS app.
