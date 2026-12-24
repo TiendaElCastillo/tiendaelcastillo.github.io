@@ -529,7 +529,7 @@ export function findUniqueTransferCupOrderMatch({
     const orderPhone = normalizePhone(order?.payment_sender_phone);
     const orderAmount = normalizeAmount(order?.price);
     const orderTime = new Date(order?.created_at ?? "").getTime();
-    return (senderPhone === null || orderPhone === senderPhone) &&
+    return (senderPhone === null || orderPhone === null || orderPhone === senderPhone) &&
       orderAmount === amount &&
       order?.payment_reported_amount == null &&
       Number.isFinite(orderTime) &&
@@ -571,8 +571,8 @@ export function findUniqueTransferCupOrderMatch({
     creditVerified: true,
     recipientAccountHash: recipientHash,
     transactionReference: reference,
-    senderPhoneChecked: senderPhone !== null,
-    matchBasis: senderPhone === null
+    senderPhoneChecked: senderPhone !== null && normalizePhone(candidate.payment_sender_phone) !== null,
+    matchBasis: senderPhone === null || normalizePhone(candidate.payment_sender_phone) === null
       ? "recipient_amount_reference"
       : "recipient_amount_reference_sender",
   };
