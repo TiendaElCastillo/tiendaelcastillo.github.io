@@ -182,7 +182,7 @@ class MainActivity : Activity() {
         }
 
         val prefs = getSharedPreferences(EtecsaNotificationListener.PREFS_NAME, MODE_PRIVATE)
-        val serviceConnected = prefs.getBoolean(EtecsaNotificationListener.KEY_LISTENER_CONNECTED, false)
+        val serviceConnected = EtecsaNotificationListener.isConnected
         val lastEventAt = prefs.getLong(EtecsaNotificationListener.KEY_LAST_EVENT_AT, 0L)
         val appVersion = try {
             packageManager.getPackageInfo(packageName, 0).versionName ?: "desconocida"
