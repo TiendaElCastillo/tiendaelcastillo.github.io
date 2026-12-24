@@ -90,6 +90,7 @@ class EtecsaNotificationListener : NotificationListenerService() {
             put("currency", "CUP")
             put("senderPhone", transfer.senderPhone)
             put("packageName", sbn.packageName)
+            put("messageTime", messageTime)
             put("postedAt", sbn.postTime)
             put(
                 "postedAtLabel",
@@ -151,7 +152,9 @@ class EtecsaNotificationListener : NotificationListenerService() {
             }
             .orEmpty()
         return messageTimes.maxOrNull()
-            ?: sbn.notification?.when?.takeIf { it > 0L }
+            ?: sbn.notification?.let { notification ->
+                notification.`when`.takeIf { it > 0L }
+            }
             ?: sbn.postTime
     }
 

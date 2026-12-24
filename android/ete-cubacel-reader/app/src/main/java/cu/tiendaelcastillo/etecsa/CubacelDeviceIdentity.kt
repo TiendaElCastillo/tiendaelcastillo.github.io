@@ -55,12 +55,20 @@ class CubacelDeviceIdentity(context: Context) {
         val amount = normalizeAmount(event.optString("amount"))
         val currency = event.optString("currency")
         val senderPhone = normalizePhone(event.optString("senderPhone"))
+        val packageName = event.optString("packageName")
+        val messageTime = event.optLong("messageTime", -1L).toString()
         val postedAt = event.optLong("postedAt", -1L).toString()
 
         require(eventId.matches(Regex("[a-fA-F0-9]{64}"))) { "Huella de evento no válida." }
         require(sender == "ETECSA" && currency == "CUP") { "El evento no es un aviso ETECSA válido." }
         require(amount != null) { "El importe del evento no es válido." }
         require(senderPhone != null) { "El teléfono del evento no es válido." }
+        require(packageName.matches(Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")) && packageName.length <= 255) {
+            "La aplicación SMS de origen no es válida."
+        }
+        require(messageTime.toLongOrNull()?.let { it > 0L } == true) {
+            "La hora original del SMS no es válida."
+        }
         require(postedAt.toLongOrNull()?.let { it > 0L } == true) { "La hora del aviso no es válida." }
 
         val canonical = listOf(
@@ -73,6 +81,8 @@ class CubacelDeviceIdentity(context: Context) {
             amount,
             currency,
             senderPhone,
+            packageName,
+            messageTime,
             postedAt
         ).joinToString("\n")
 

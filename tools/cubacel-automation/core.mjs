@@ -83,33 +83,54 @@ export function findUniqueMobileOrderMatch({
     return { status: "invalid_event", order: null, candidates: [] };
   }
 
-  const candidates = orders.filter((order) => {
-    if (order?.payment_method !== "Saldo móvil") return false;
-    if (order?.payment_source !== "direct") return false;
-    if (order?.status !== "payment_review") return false;
-    if (!order?.proof_path) return false;
-    if (order?.payment_confirmed_at || order?.payment_confirmed_by || order?.paid_at ||
-        order?.central_one_order_id || order?.central_one_submitted_at ||
-        order?.central_one_idempotency_key) return false;
-    if (order?.player_id_validated !== true || !order?.player_id_validated_at) return false;
-
+  const sameTransfer = orders.filter((order) => {
+    if (order?.payment_method !== "Saldo móvil" || order?.payment_source !== "direct") return false;
     const orderPhone = normalizePhone(order?.payment_sender_phone);
     const orderAmount = normalizeAmount(order?.price);
     const reportedAmount = normalizeAmount(order?.payment_reported_amount);
     const orderTime = new Date(order?.created_at).getTime();
     if (!orderPhone || !orderAmount || !reportedAmount || !Number.isFinite(orderTime)) return false;
-    // Require the SMS, the customer's declared transfer amount, and the canonical price to agree.
     if (orderPhone !== eventPhone || orderAmount !== eventAmount || reportedAmount !== eventAmount) return false;
     return Math.abs(orderTime - eventTime) <= windowMs;
   });
 
-  if (candidates.length === 0) {
+  // Never let an SMS be reassigned to a second order if an otherwise identical
+  // payment was already confirmed manually or consumed by a prior dispatch.
+  // Any exact transfer collision blocks automatic selection, even if one
+  // order is still pending proof/validation. Do not guess which order was paid.
+  const alreadyConfirmed = sameTransfer.filter((order) =>
+    Boolean(
+      order?.payment_confirmed_at ||
+      order?.payment_confirmed_by ||
+      order?.paid_at ||
+      order?.central_one_order_id ||
+      order?.central_one_submitted_at ||
+      order?.central_one_idempotency_key ||
+      order?.payment_confirmation_event_id
+    )
+  );
+  if (alreadyConfirmed.length > 0) {
+    return { status: "conflict_with_confirmed_order", order: null, candidates: alreadyConfirmed };
+  }
+
+  if (sameTransfer.length === 0) {
     return { status: "no_match", order: null, candidates: [] };
   }
-  if (candidates.length > 1) {
-    return { status: "ambiguous", order: null, candidates };
+  if (sameTransfer.length > 1) {
+    return { status: "ambiguous", order: null, candidates: sameTransfer };
   }
-  return { status: "matched", order: candidates[0], candidates };
+
+  const candidate = sameTransfer[0];
+  if (
+    candidate?.status !== "payment_review" ||
+    !candidate?.proof_path ||
+    candidate?.player_id_validated !== true ||
+    !candidate?.player_id_validated_at
+  ) {
+    return { status: "no_match", order: null, candidates: [] };
+  }
+
+  return { status: "matched", order: candidate, candidates: [candidate] };
 }
 
 /**
@@ -122,6 +143,8 @@ export function canonicalizeEtecsaEventRequest({ deviceId, nonce, createdAt, eve
   const amount = normalizeAmount(event?.amount);
   const currency = String(event?.currency ?? "");
   const senderPhone = normalizePhone(event?.senderPhone);
+  const packageName = String(event?.packageName ?? "");
+  const messageTime = String(event?.messageTime ?? "");
   const postedAt = String(event?.postedAt ?? "");
 
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(deviceId ?? "")) ||
@@ -129,7 +152,8 @@ export function canonicalizeEtecsaEventRequest({ deviceId, nonce, createdAt, eve
       !/^\d{13}$/.test(String(createdAt ?? "")) ||
       !/^[a-f0-9]{64}$/i.test(eventId) ||
       sender !== "ETECSA" || currency !== "CUP" || !amount || !senderPhone ||
-      !/^\d{13}$/.test(postedAt)) {
+      !/^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+$/.test(packageName) || packageName.length > 255 ||
+      !/^\d{13}$/.test(messageTime) || !/^\d{13}$/.test(postedAt)) {
     return null;
   }
 
@@ -143,6 +167,8 @@ export function canonicalizeEtecsaEventRequest({ deviceId, nonce, createdAt, eve
     amount,
     currency,
     senderPhone,
+    packageName,
+    messageTime,
     postedAt,
   ].join("\n");
 }
@@ -156,6 +182,8 @@ export async function verifyEtecsaEventSignature({
   envelope,
   publicKeyBase64,
   subtle = globalThis.crypto?.subtle,
+  nowMs = Date.now(),
+  maxRequestAgeMs = 5 * 60 * 1000,
 } = {}) {
   if (!subtle || !envelope || envelope.signatureAlgorithm !== "SHA256withRSA" ||
       typeof publicKeyBase64 !== "string" || publicKeyBase64.length > 4096 ||
@@ -164,7 +192,13 @@ export async function verifyEtecsaEventSignature({
   }
 
   const canonical = canonicalizeEtecsaEventRequest(envelope);
-  if (!canonical) return false;
+  if (!canonical || !Number.isFinite(nowMs) || !Number.isFinite(maxRequestAgeMs) || maxRequestAgeMs < 0) {
+    return false;
+  }
+  const signedAt = Number(envelope.createdAt);
+  if (!Number.isSafeInteger(signedAt) || Math.abs(nowMs - signedAt) > maxRequestAgeMs) {
+    return false;
+  }
 
   try {
     const decodeBase64 = (value) => {
@@ -178,6 +212,22 @@ export async function verifyEtecsaEventSignature({
     const keyBytes = decodeBase64(publicKeyBase64);
     const signatureBytes = decodeBase64(envelope.signature);
     if (keyBytes.length > 2048 || signatureBytes.length > 1024) return false;
+
+    const event = envelope.event;
+    const fingerprintInput = [
+      event.packageName,
+      normalizeAmount(event.amount),
+      normalizePhone(event.senderPhone),
+      String(event.messageTime),
+    ].join("|");
+    const fingerprintBytes = new Uint8Array(await subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(fingerprintInput),
+    ));
+    const expectedEventId = Array.from(fingerprintBytes, (byte) =>
+      byte.toString(16).padStart(2, "0")
+    ).join("");
+    if (expectedEventId !== String(event.eventId).toLowerCase()) return false;
 
     const publicKey = await subtle.importKey(
       "spki",

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { generateKeyPairSync, sign, verify } from "node:crypto";
+import { createHash, generateKeyPairSync, sign, verify } from "node:crypto";
 import {
   canonicalizeEtecsaEventRequest,
   verifyEtecsaEventSignature,
@@ -12,6 +12,12 @@ import {
 
 const smsPackage = "com.example.sms";
 const sampleBody = "Usted ha recibido 207.0 CUP del numero 50593897.Saldo principal 5247.27 CUP, linea activa hasta 2027-11-18, vence 2028-05-16";
+
+function eventFingerprint(packageName, amount, senderPhone, messageTime) {
+  return createHash("sha256")
+    .update([packageName, amount, senderPhone, messageTime].join("|"))
+    .digest("hex");
+}
 
 function order(overrides = {}) {
   return {
@@ -102,7 +108,7 @@ test("descarta remitente falso o aviso publicado por otra aplicación", () => {
 
 test("reconcilia cuando el SMS llega antes de que el cliente envíe el pedido", () => {
   const result = findUniqueMobileOrderMatch({
-    event: event({ receivedAt: "2026-12-24T15:03:00.000Z" }),
+    event: event({ postedAt: "2026-12-24T15:03:00.000Z" }),
     orders: [order({ created_at: "2026-12-24T15:05:00.000Z" })],
   });
   assert.equal(result.status, "matched");
@@ -111,7 +117,7 @@ test("reconcilia cuando el SMS llega antes de que el cliente envíe el pedido", 
 
 test("reconcilia cuando el pedido llega antes que el SMS retrasado", () => {
   const result = findUniqueMobileOrderMatch({
-    event: event({ receivedAt: "2026-12-24T15:05:00.000Z" }),
+    event: event({ postedAt: "2026-12-24T15:05:00.000Z" }),
     orders: [order({ created_at: "2026-12-24T15:02:00.000Z" })],
   });
   assert.equal(result.status, "matched");
@@ -173,7 +179,7 @@ test("ignora pedidos que no tienen comprobante o ya están pagados", () => {
   const noProof = order({ proof_path: null });
   const paid = order({ payment_confirmed_at: "2026-12-24T15:03:30.000Z" });
   assert.equal(findUniqueMobileOrderMatch({ event: event(), orders: [noProof] }).status, "no_match");
-  assert.equal(findUniqueMobileOrderMatch({ event: event(), orders: [paid] }).status, "no_match");
+  assert.equal(findUniqueMobileOrderMatch({ event: event(), orders: [paid] }).status, "conflict_with_confirmed_order");
 });
 
 test("no concilia si el importe declarado por el cliente no coincide con el SMS", () => {
@@ -187,8 +193,8 @@ test("no concilia si el importe declarado por el cliente no coincide con el SMS"
 test("no reutiliza un pedido ya pagado o reclamado por Central One", () => {
   const paid = order({ paid_at: "2026-12-24T15:03:30.000Z" });
   const claimed = order({ central_one_idempotency_key: "EC_ORDER_123" });
-  assert.equal(findUniqueMobileOrderMatch({ event: event(), orders: [paid] }).status, "no_match");
-  assert.equal(findUniqueMobileOrderMatch({ event: event(), orders: [claimed] }).status, "no_match");
+  assert.equal(findUniqueMobileOrderMatch({ event: event(), orders: [paid] }).status, "conflict_with_confirmed_order");
+  assert.equal(findUniqueMobileOrderMatch({ event: event(), orders: [claimed] }).status, "conflict_with_confirmed_order");
 });
 
 test("usa la hora de publicación de la notificación para conciliar", () => {
@@ -234,12 +240,14 @@ test("el contrato de firma del dispositivo se verifica con RSA y detecta cambios
     nonce: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
     createdAt: "1798124580000",
     event: {
-      eventId: "a".repeat(64),
+      eventId: eventFingerprint("com.example.sms", "207.00", "61234567", "1798124500000"),
       sender: "ETECSA",
       amount: "207.00",
       currency: "CUP",
       senderPhone: "61234567",
-      postedAt: "1798124500000",
+      packageName: "com.example.sms",
+      messageTime: "1798124500000",
+      postedAt: "1798124520000",
     },
   };
   const canonical = canonicalizeEtecsaEventRequest(envelope);
@@ -274,22 +282,87 @@ test("el verificador WebCrypto acepta la firma Android y rechaza importe alterad
     createdAt: "1798124580000",
     signatureAlgorithm: "SHA256withRSA",
     event: {
-      eventId: "a".repeat(64),
+      eventId: eventFingerprint("com.example.sms", "207.00", "61234567", "1798124500000"),
       sender: "ETECSA",
       amount: "207.00",
       currency: "CUP",
       senderPhone: "61234567",
-      postedAt: "1798124500000",
+      packageName: "com.example.sms",
+      messageTime: "1798124500000",
+      postedAt: "1798124520000",
     },
   };
   const canonical = canonicalizeEtecsaEventRequest(envelope);
   envelope.signature = sign("RSA-SHA256", Buffer.from(canonical, "utf8"), privateKey).toString("base64");
-  assert.equal(await verifyEtecsaEventSignature({ envelope, publicKeyBase64 }), true);
+  assert.equal(await verifyEtecsaEventSignature({
+    envelope,
+    publicKeyBase64,
+    nowMs: Number(envelope.createdAt),
+  }), true);
+  assert.equal(await verifyEtecsaEventSignature({
+    envelope,
+    publicKeyBase64,
+    nowMs: Number(envelope.createdAt) + 6 * 60 * 1000,
+  }), false, "rechaza una firma demasiado antigua");
 
   const altered = {
     ...envelope,
     event: { ...envelope.event, amount: "208.00" },
   };
-  assert.equal(await verifyEtecsaEventSignature({ envelope: altered, publicKeyBase64 }), false);
-  assert.equal(await verifyEtecsaEventSignature({ envelope, publicKeyBase64: "not-base64!" }), false);
+  assert.equal(await verifyEtecsaEventSignature({
+    envelope: altered,
+    publicKeyBase64,
+    nowMs: Number(envelope.createdAt),
+  }), false);
+  assert.equal(await verifyEtecsaEventSignature({
+    envelope: { ...envelope, event: { ...envelope.event, packageName: "com.fake.sms" } },
+    publicKeyBase64,
+    nowMs: Number(envelope.createdAt),
+  }), false, "la huella debe corresponder también al paquete y la hora originales");
+  assert.equal(await verifyEtecsaEventSignature({
+    envelope,
+    publicKeyBase64: "not-base64!",
+    nowMs: Number(envelope.createdAt),
+  }), false);
+});
+
+
+test("no reutiliza un SMS para otro pedido si ya existe una confirmación manual coincidente", () => {
+  const manuallyConfirmed = order({
+    id: "order-manual",
+    status: "processing",
+    payment_confirmed_by: "11111111-2222-4333-8444-555555555555",
+    payment_confirmed_at: "2026-12-24T15:03:30.000Z",
+    paid_at: "2026-12-24T15:03:30.000Z",
+  });
+  const pendingDuplicate = order({
+    id: "order-pending",
+    created_at: "2026-12-24T15:04:00.000Z",
+  });
+  const result = findUniqueMobileOrderMatch({
+    event: event(),
+    orders: [manuallyConfirmed, pendingDuplicate],
+  });
+  assert.equal(result.status, "conflict_with_confirmed_order");
+  assert.equal(result.order, null);
+});
+
+
+test("no elige un pedido validado si hay otro pedido potencial duplicado aún pendiente", () => {
+  const ready = order({ id: "ready", created_at: "2026-12-24T15:03:00.000Z" });
+  const pending = order({
+    id: "pending-duplicate",
+    status: "pending",
+    proof_path: null,
+    player_id_validated: false,
+    player_id_validated_at: null,
+    created_at: "2026-12-24T15:04:00.000Z",
+  });
+  const result = findUniqueMobileOrderMatch({
+    event: event(),
+    orders: [ready, pending],
+  });
+  assert.equal(result.status, "ambiguous");
+  assert.equal(result.order, null);
+  assert.equal(result.candidates.length, 2);
 });
