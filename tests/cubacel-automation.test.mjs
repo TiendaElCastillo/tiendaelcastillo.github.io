@@ -46,6 +46,8 @@ test("normaliza teléfono Cubacel con y sin prefijo +53", () => {
 test("normaliza importes decimales sin perder céntimos", () => {
   assert.equal(normalizeAmount("207.0"), "207.00");
   assert.equal(normalizeAmount("207,25"), "207.25");
+  assert.equal(normalizeAmount("207.0000"), "207.00");
+  assert.equal(normalizeAmount("207.001"), null);
   assert.equal(normalizeAmount("0"), null);
 });
 
