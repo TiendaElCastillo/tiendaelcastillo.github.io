@@ -8,6 +8,7 @@ import {
   normalizeAmount,
   normalizePhone,
   parseEtecsaNotification,
+  parseTransfermovilNotification,
 } from "../tools/cubacel-automation/core.mjs";
 
 const smsPackage = "com.example.sms";
@@ -401,4 +402,82 @@ test("no elige un pedido validado si hay otro pedido potencial duplicado aún pe
   assert.equal(result.status, "ambiguous");
   assert.equal(result.order, null);
   assert.equal(result.candidates.length, 2);
+});
+
+const transferMovilSampleWithPhone =
+  "El titular del telefono 5355465872 le ha realizado una transferencia a la cuenta 9234069997302710 de 4000.00 CUP. Nro. Transaccion KW602E9YVL999. Fecha: 22/12/2026.";
+const transferMovilSampleWithoutPhone =
+  "Se ha realizado una transferencia a la cuenta 9234069997302710 de 1700.00 CUP. Nro. Transaccion KW602ESPZX999. Fecha: 24/12/2026.";
+
+test("reconoce una notificación entrante PAGOxMOVIL con teléfono, cuenta, importe y referencia", () => {
+  const parsed = parseTransfermovilNotification({
+    packageName: smsPackage,
+    defaultSmsPackage: smsPackage,
+    title: "PAGOxMOVIL",
+    body: transferMovilSampleWithPhone,
+    postedAt: "2026-12-22T13:05:00.000Z",
+  });
+  assert.equal(parsed.accepted, true);
+  assert.equal(parsed.sender, "PAGOxMOVIL");
+  assert.equal(parsed.senderPhone, "555465872");
+  assert.equal(parsed.amount, "4000.00");
+  assert.equal(parsed.recipientAccount, "9234069997302710");
+  assert.equal(parsed.recipientAccountLast4, "2710");
+  assert.equal(parsed.transactionReference, "KW602E9YVL999");
+  assert.equal(parsed.operationDate, "2026-12-22");
+  assert.equal(parsed.autoEligible, true);
+});
+
+test("recibe un aviso sin teléfono del remitente pero lo deja fuera de la acreditación automática", () => {
+  const parsed = parseTransfermovilNotification({
+    packageName: smsPackage,
+    defaultSmsPackage: smsPackage,
+    title: "PAGOxMOVIL",
+    body: transferMovilSampleWithoutPhone,
+    postedAt: "2026-12-24T11:05:00.000Z",
+  });
+  assert.equal(parsed.accepted, true);
+  assert.equal(parsed.senderPhone, null);
+  assert.equal(parsed.amount, "1700.00");
+  assert.equal(parsed.transactionReference, "KW602ESPZX999");
+  assert.equal(parsed.autoEligible, false);
+  assert.equal(parsed.status, "manual_review_missing_sender_phone");
+});
+
+test("rechaza PAGOxMOVIL falso desde otro remitente o aplicación", () => {
+  const wrongTitle = parseTransfermovilNotification({
+    packageName: smsPackage,
+    defaultSmsPackage: smsPackage,
+    title: "PAGOxMOVIL 2",
+    body: transferMovilSampleWithPhone,
+    postedAt: "2026-12-22T13:05:00.000Z",
+  });
+  const wrongPackage = parseTransfermovilNotification({
+    packageName: "com.fake.sms",
+    defaultSmsPackage: smsPackage,
+    title: "PAGOxMOVIL",
+    body: transferMovilSampleWithPhone,
+    postedAt: "2026-12-22T13:05:00.000Z",
+  });
+  assert.equal(wrongTitle.reason, "sender_not_pagoxmovil");
+  assert.equal(wrongPackage.reason, "not_default_sms_app");
+});
+
+test("rechaza operaciones salientes y avisos PAGOxMOVIL incompletos", () => {
+  const outgoing = parseTransfermovilNotification({
+    packageName: smsPackage,
+    defaultSmsPackage: smsPackage,
+    title: "PAGOxMOVIL",
+    body: "Usted ha realizado una transferencia a la cuenta 9234069997302710 de 1700.00 CUP. Nro. Transaccion KW602ESPZX999. Fecha: 24/12/2026.",
+    postedAt: "2026-12-24T11:05:00.000Z",
+  });
+  const missingReference = parseTransfermovilNotification({
+    packageName: smsPackage,
+    defaultSmsPackage: smsPackage,
+    title: "PAGOxMOVIL",
+    body: "Se ha realizado una transferencia a la cuenta 9234069997302710 de 1700.00 CUP. Fecha: 24/12/2026.",
+    postedAt: "2026-12-24T11:05:00.000Z",
+  });
+  assert.equal(outgoing.reason, "outgoing_transfer");
+  assert.equal(missingReference.reason, "missing_required_fields");
 });
