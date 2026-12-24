@@ -9,6 +9,8 @@ import {
   normalizePhone,
   parseEtecsaNotification,
   parseTransfermovilNotification,
+  canonicalizeTransferCupEventRequest,
+  verifyTransferCupEventSignature,
 } from "../tools/cubacel-automation/core.mjs";
 
 const smsPackage = "com.example.sms";
@@ -480,4 +482,70 @@ test("rechaza operaciones salientes y avisos PAGOxMOVIL incompletos", () => {
   });
   assert.equal(outgoing.reason, "outgoing_transfer");
   assert.equal(missingReference.reason, "missing_required_fields");
+});
+
+
+test("la firma RSA de Transfermóvil enlaza cuenta hash, referencia y datos del remitente", async () => {
+  const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const publicKeyBase64 = publicKey.export({ type: "spki", format: "der" }).toString("base64");
+  const accountHash = createHash("sha256").update("9234069997302710").digest("hex");
+  const eventId = createHash("sha256")
+    .update(["com.example.sms", accountHash, "KW602E9YVL999"].join("|"))
+    .digest("hex");
+  const envelope = {
+    deviceId: "11111111-2222-4333-8444-555555555555",
+    nonce: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+    createdAt: "1798124580000",
+    signatureAlgorithm: "SHA256withRSA",
+    event: {
+      eventType: "transfer_cup",
+      eventId,
+      sender: "PAGOxMOVIL",
+      amount: "4000.00",
+      currency: "CUP",
+      senderPhone: "55465872",
+      recipientAccountHash: accountHash,
+      recipientAccountLast4: "2710",
+      transactionReference: "KW602E9YVL999",
+      operationDate: "2026-12-22",
+      packageName: "com.example.sms",
+      messageTime: "1798124500000",
+      postedAt: "1798124520000",
+    },
+  };
+  const canonical = canonicalizeTransferCupEventRequest(envelope);
+  assert.ok(canonical);
+  const signature = sign("RSA-SHA256", Buffer.from(canonical, "utf8"), privateKey);
+  envelope.signature = signature.toString("base64");
+  assert.equal(await verifyTransferCupEventSignature({
+    envelope, publicKeyBase64, nowMs: Number(envelope.createdAt),
+  }), true);
+
+  const altered = {
+    ...envelope,
+    event: { ...envelope.event, recipientAccountLast4: "9999" },
+  };
+  assert.equal(await verifyTransferCupEventSignature({
+    envelope: altered, publicKeyBase64, nowMs: Number(envelope.createdAt),
+  }), true, "el texto no firmado de visualización no debe afectar la prueba");
+
+  const changedReference = {
+    ...envelope,
+    event: { ...envelope.event, transactionReference: "KW602E9YVL998" },
+  };
+  assert.equal(await verifyTransferCupEventSignature({
+    envelope: changedReference, publicKeyBase64, nowMs: Number(envelope.createdAt),
+  }), false);
+
+  const withoutPhone = {
+    ...envelope,
+    event: { ...envelope.event, senderPhone: null },
+  };
+  const noPhoneCanonical = canonicalizeTransferCupEventRequest(withoutPhone);
+  assert.ok(noPhoneCanonical);
+  const noPhoneSignature = sign("RSA-SHA256", Buffer.from(noPhoneCanonical, "utf8"), privateKey);
+  withoutPhone.signature = noPhoneSignature.toString("base64");
+  assert.equal(await verifyTransferCupEventSignature({
+    envelope: withoutPhone, publicKeyBase64, nowMs: Number(envelope.createdAt),
+  }), true);
 });
