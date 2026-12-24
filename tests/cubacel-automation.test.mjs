@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync, sign, verify } from "node:crypto";
 import {
-  canonicalizeEtecaEventRequest,
+  canonicalizeEtecsaEventRequest,
   findUniqueMobileOrderMatch,
   normalizeAmount,
   normalizePhone,
