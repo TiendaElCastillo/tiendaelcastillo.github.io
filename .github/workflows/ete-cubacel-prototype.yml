@@ -1,0 +1,54 @@
+name: Prototipo de lector ETECSA
+
+on:
+  push:
+    branches:
+      - feature/ete-cubacel-auto-confirm
+    paths:
+      - "tools/cubacel-automation/**"
+      - "tests/cubacel-automation.test.mjs"
+      - "android/ete-cubacel-reader/**"
+      - ".github/workflows/ete-cubacel-prototype.yml"
+  pull_request:
+    paths:
+      - "tools/cubacel-automation/**"
+      - "tests/cubacel-automation.test.mjs"
+      - "android/ete-cubacel-reader/**"
+      - ".github/workflows/ete-cubacel-prototype.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  domain-tests:
+    name: Probar lectura y conciliación
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Ejecutar pruebas de parser y conciliación
+        run: node --test tests/cubacel-automation.test.mjs
+
+  android-diagnostic:
+    name: Compilar lector Android de diagnóstico
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.6.0"
+      - name: Compilar APK de diagnóstico
+        run: gradle -p android/ete-cubacel-reader assembleDebug
+      - name: Guardar APK de diagnóstico
+        uses: actions/upload-artifact@v4
+        with:
+          name: lector-etecsa-diagnostico
+          path: android/ete-cubacel-reader/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
