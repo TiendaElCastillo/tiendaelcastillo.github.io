@@ -294,18 +294,36 @@ test("el verificador WebCrypto acepta la firma Android y rechaza importe alterad
   };
   const canonical = canonicalizeEtecsaEventRequest(envelope);
   envelope.signature = sign("RSA-SHA256", Buffer.from(canonical, "utf8"), privateKey).toString("base64");
-  assert.equal(await verifyEtecsaEventSignature({ envelope, publicKeyBase64 }), true);
+  assert.equal(await verifyEtecsaEventSignature({
+    envelope,
+    publicKeyBase64,
+    nowMs: Number(envelope.createdAt),
+  }), true);
+  assert.equal(await verifyEtecsaEventSignature({
+    envelope,
+    publicKeyBase64,
+    nowMs: Number(envelope.createdAt) + 6 * 60 * 1000,
+  }), false, "rechaza una firma demasiado antigua");
 
   const altered = {
     ...envelope,
     event: { ...envelope.event, amount: "208.00" },
   };
-  assert.equal(await verifyEtecsaEventSignature({ envelope: altered, publicKeyBase64 }), false);
+  assert.equal(await verifyEtecsaEventSignature({
+    envelope: altered,
+    publicKeyBase64,
+    nowMs: Number(envelope.createdAt),
+  }), false);
   assert.equal(await verifyEtecsaEventSignature({
     envelope: { ...envelope, event: { ...envelope.event, packageName: "com.fake.sms" } },
     publicKeyBase64,
+    nowMs: Number(envelope.createdAt),
   }), false, "la huella debe corresponder también al paquete y la hora originales");
-  assert.equal(await verifyEtecsaEventSignature({ envelope, publicKeyBase64: "not-base64!" }), false);
+  assert.equal(await verifyEtecsaEventSignature({
+    envelope,
+    publicKeyBase64: "not-base64!",
+    nowMs: Number(envelope.createdAt),
+  }), false);
 });
 
 
