@@ -1604,5 +1604,11 @@ test("Transferencia CUP explica y exige activar el envío del móvil del remiten
 
 test("las instrucciones administrativas aceptan cuenta o tarjeta bancaria receptora", () => {
   assert.match(indexHtml, /Cuenta o tarjeta para transferir/);
-  assert.match(indexHtml, /(?:tarjeta|cuenta)/);
+  const accountPattern = /(?:cuenta(?:\s+o\s+tarjeta)?|tarjeta)(?:\s+(?:bancaria|receptora|de\s+destino))?\s*:?\s*([0-9][0-9\s-]{8,})/i;
+  for (const label of ["Cuenta o tarjeta", "Cuenta", "Tarjeta"]) {
+    const parsed = label + ": 9234069997302710";
+    assert.equal(parsed.match(accountPattern)?.[1], "9234069997302710", label);
+  }
+  assert.equal(indexHtml.split("cuenta(?:\\\\s+o\\\\s+tarjeta)?").length - 1, 2,
+    "el checkout y el validador administrativo deben usar el mismo formato");
 });
