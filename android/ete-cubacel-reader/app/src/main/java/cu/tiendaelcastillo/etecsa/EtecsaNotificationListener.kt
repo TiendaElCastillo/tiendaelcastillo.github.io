@@ -54,10 +54,16 @@ class EtecsaNotificationListener : NotificationListenerService() {
         if (sbn.packageName != defaultSmsPackage) return
 
         val extras = sbn.notification?.extras ?: return
-        val title = extras.getCharSequence(Notification.EXTRA_TITLE)
-            ?: extras.getCharSequence(Notification.EXTRA_TITLE_BIG)
-        val body = notificationBody(extras)
-        val transfer = CubacelSmsParser.parse(title, body)
+        val titleCandidates = listOfNotNull(
+            extras.getCharSequence(Notification.EXTRA_TITLE),
+            extras.getCharSequence(Notification.EXTRA_TITLE_BIG)
+        ).distinctBy { it.toString() }
+        val transfer = notificationBodies(extras)
+            .asSequence()
+            .flatMap { body -> titleCandidates.asSequence().mapNotNull { title ->
+                CubacelSmsParser.parse(title, body)
+            } }
+            .firstOrNull()
 
         if (transfer == null) {
             // Save only a generic diagnostic status, never another SMS or its text.
@@ -68,12 +74,12 @@ class EtecsaNotificationListener : NotificationListenerService() {
             return
         }
 
+        val messageTime = notificationMessageTime(extras, sbn)
         val eventId = fingerprint(
             sbn.packageName,
-            sbn.key,
             transfer.amount,
             transfer.senderPhone,
-            sbn.postTime
+            messageTime
         )
         val prefs = diagnostics()
         // Android can repost/update the same notification. The encrypted store deduplicates by event ID.
@@ -112,37 +118,50 @@ class EtecsaNotificationListener : NotificationListenerService() {
         notifyUi()
     }
 
-    private fun notificationBody(extras: Bundle): CharSequence {
-        val bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
-        if (!bigText.isNullOrBlank()) return bigText
+    private fun notificationBodies(extras: Bundle): List<CharSequence> {
+        val candidates = mutableListOf<CharSequence>()
 
-        val text = extras.getCharSequence(Notification.EXTRA_TEXT)
-        if (!text.isNullOrBlank()) return text
+        extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
+            ?.takeIf { it.isNotBlank() }
+            ?.let(candidates::add)
+
+        // Some messaging apps expose the full message in MessagingStyle bundles.
+        val messages = extras.getParcelableArray(Notification.EXTRA_MESSAGES)
+        messages?.mapNotNull { item ->
+            (item as? Bundle)?.getCharSequence("text")?.takeIf { it.isNotBlank() }
+        }?.forEach(candidates::add)
 
         val lines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
         if (!lines.isNullOrEmpty()) {
             val joined = lines.filterNotNull().joinToString(" ")
-            if (joined.isNotBlank()) return joined
+            if (joined.isNotBlank()) candidates.add(joined)
         }
 
-        // Some messaging apps expose the full conversation as MessagingStyle bundles.
-        val messages = extras.getParcelableArray(Notification.EXTRA_MESSAGES)
-        val messageText = messages
-            ?.mapNotNull { item -> (item as? Bundle)?.getCharSequence("text")?.toString() }
-            ?.filter { it.isNotBlank() }
-            ?.joinToString(" ")
+        extras.getCharSequence(Notification.EXTRA_TEXT)
+            ?.takeIf { it.isNotBlank() }
+            ?.let(candidates::add)
+
+        return candidates.distinctBy { it.toString().trim() }
+    }
+
+    private fun notificationMessageTime(extras: Bundle, sbn: StatusBarNotification): Long {
+        val messageTimes = extras.getParcelableArray(Notification.EXTRA_MESSAGES)
+            ?.mapNotNull { item ->
+                (item as? Bundle)?.getLong("time", 0L)?.takeIf { it > 0L }
+            }
             .orEmpty()
-        return messageText
+        return messageTimes.maxOrNull()
+            ?: sbn.notification?.when?.takeIf { it > 0L }
+            ?: sbn.postTime
     }
 
     private fun fingerprint(
         sourcePackage: String,
-        notificationKey: String,
         amount: String,
         senderPhone: String,
-        postedAt: Long
+        messageTime: Long
     ): String {
-        val source = listOf(sourcePackage, notificationKey, amount, senderPhone, postedAt.toString())
+        val source = listOf(sourcePackage, amount, senderPhone, messageTime.toString())
             .joinToString("|")
         return MessageDigest.getInstance("SHA-256")
             .digest(source.toByteArray(Charsets.UTF_8))
