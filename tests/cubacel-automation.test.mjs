@@ -201,3 +201,25 @@ test("usa la hora de publicación de la notificación para conciliar", () => {
   });
   assert.equal(result.status, "matched");
 });
+
+test("acepta teléfonos móviles cubanos que comienzan por 6, igual que la validación del checkout", () => {
+  const parsed = parseEtecsaNotification({
+    packageName: "com.google.android.apps.messaging",
+    defaultSmsPackage: "com.google.android.apps.messaging",
+    title: "ETECSA",
+    body: "Usted ha recibido 207 CUP del numero 61234567.",
+    postedAt: "2026-12-24T15:03:00.000Z",
+  });
+  assert.equal(parsed.accepted, true);
+  assert.equal(parsed.senderPhone, "61234567");
+  assert.equal(findUniqueMobileOrderMatch({
+    event: {
+      sender: "ETECSA",
+      amount: "207.00",
+      currency: "CUP",
+      senderPhone: "61234567",
+      postedAt: "2026-12-24T15:03:00.000Z",
+    },
+    orders: [order({ payment_sender_phone: "+53 61234567" })],
+  }).status, "matched");
+});
