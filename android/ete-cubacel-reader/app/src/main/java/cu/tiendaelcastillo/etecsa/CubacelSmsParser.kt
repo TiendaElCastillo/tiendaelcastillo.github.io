@@ -24,7 +24,7 @@ object CubacelSmsParser {
         val match = incomingPattern.find(normalizedBody) ?: return null
         val amountRaw = match.groupValues[1].replace(',', '.')
         val senderPhone = match.groupValues[2]
-        if (!senderPhone.matches(Regex("5\\d{7}"))) return null
+        if (!senderPhone.matches(Regex("[56]\\d{7}"))) return null
 
         val amount = try {
             BigDecimal(amountRaw).setScale(2).toPlainString()
