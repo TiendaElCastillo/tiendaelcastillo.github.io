@@ -327,7 +327,7 @@ BEGIN
   WHERE o.payment_method = 'Saldo móvil'
     AND o.payment_source = 'direct'
     AND round(o.price, 2) = v_event.amount
-    AND round(o.payment_reported_amount, 2) = v_event.amount
+    AND o.payment_reported_amount IS NULL
     AND (
       CASE
         WHEN length(regexp_replace(coalesce(o.payment_sender_phone,''), '[^0-9]', '', 'g')) = 10
@@ -477,7 +477,7 @@ BEGIN
       AND e.posted_at BETWEEN NEW.created_at - interval '6 minutes'
                           AND NEW.created_at + interval '6 minutes'
       AND e.amount = round(NEW.price, 2)
-      AND e.amount = round(NEW.payment_reported_amount, 2)
+      AND NEW.payment_reported_amount IS NULL
       AND e.sender_phone = (
         CASE
           WHEN length(regexp_replace(coalesce(NEW.payment_sender_phone,''), '[^0-9]', '', 'g')) = 10
@@ -671,8 +671,8 @@ BEGIN
     RAISE EXCEPTION 'El pago Cubacel no tiene una confirmación automática válida. No se enviará la recarga.';
   END IF;
 
-  IF v_order.price IS DISTINCT FROM v_event.amount
-     OR v_order.payment_reported_amount IS DISTINCT FROM v_event.amount
+  IF round(v_order.price, 2) IS DISTINCT FROM v_event.amount
+     OR v_order.payment_reported_amount IS NOT NULL
      OR v_order.payment_sender_phone IS NULL
      OR (
        CASE
