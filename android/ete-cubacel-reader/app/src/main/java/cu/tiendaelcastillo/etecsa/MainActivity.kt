@@ -11,12 +11,15 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.provider.Telephony
+import android.text.InputType
+import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import org.json.JSONArray
+import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -25,6 +28,9 @@ class MainActivity : Activity() {
     private lateinit var statusView: TextView
     private lateinit var eventsView: TextView
     private lateinit var detailView: TextView
+    private lateinit var pairingCodeInput: EditText
+    private lateinit var pairButton: Button
+    private lateinit var syncButton: Button
 
     private val updateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -53,8 +59,8 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, dp(8))
         })
         content.addView(TextView(this).apply {
-            text = "Diagnóstico del teléfono: comprueba los permisos y reconoce únicamente los avisos entrantes de ETECSA."
-            textSize = 16f
+            text = "Detecta avisos entrantes de ETECSA, los guarda cifrados y los sincroniza con Tienda El Castillo cuando hay conexión."
+            textSize = 15f
             setTextColor(0xFF35465A.toInt())
             setPadding(0, 0, 0, dp(16))
         })
@@ -86,10 +92,39 @@ class MainActivity : Activity() {
         }, marginParams(bottom = 16))
 
         content.addView(TextView(this).apply {
-            text = "Último diagnóstico"
+            text = "Conectar este teléfono"
             textSize = 18f
             setTextColor(0xFF12345A.toInt())
-            setPadding(0, dp(6), 0, dp(8))
+            setPadding(0, dp(4), 0, dp(8))
+        })
+        pairingCodeInput = EditText(this).apply {
+            hint = "Código de emparejamiento del panel administrador"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+            setSingleLine(true)
+            textSize = 15f
+        }
+        content.addView(pairingCodeInput, marginParams(bottom = 8))
+
+        pairButton = Button(this).apply {
+            text = "Emparejar teléfono"
+            setOnClickListener { pairDevice() }
+        }
+        content.addView(pairButton, marginParams(bottom = 8))
+
+        syncButton = Button(this).apply {
+            text = "Sincronizar eventos pendientes"
+            setOnClickListener {
+                CubacelSyncScheduler.enqueue(this@MainActivity)
+                detailView.text = "Sincronización programada. Se ejecutará cuando Android tenga Internet."
+            }
+        }
+        content.addView(syncButton, marginParams(bottom = 16))
+
+        content.addView(TextView(this).apply {
+            text = "Estado de conexión y sincronización"
+            textSize = 18f
+            setTextColor(0xFF12345A.toInt())
+            setPadding(0, dp(4), 0, dp(8))
         })
         detailView = TextView(this).apply {
             textSize = 14f
@@ -100,34 +135,21 @@ class MainActivity : Activity() {
         content.addView(detailView, marginParams(bottom = 16))
 
         content.addView(TextView(this).apply {
-            text = "Mensajes ETECSA reconocidos en este teléfono"
+            text = "Avisos ETECSA guardados en este teléfono"
             textSize = 18f
             setTextColor(0xFF12345A.toInt())
-            setPadding(0, dp(6), 0, dp(8))
+            setPadding(0, dp(4), 0, dp(8))
         })
         eventsView = TextView(this).apply {
-            textSize = 15f
+            textSize = 14f
             setTextColor(0xFF25364A.toInt())
             setPadding(dp(12), dp(12), dp(12), dp(12))
             setBackgroundColor(0xFFF4F7FA.toInt())
         }
-        content.addView(eventsView, marginParams(bottom = 12))
-
-        content.addView(Button(this).apply {
-            text = "Borrar ejemplos guardados en este teléfono"
-            setOnClickListener {
-                runCatching { CubacelLocalStore(this@MainActivity).clear() }
-                getSharedPreferences(EtecsaNotificationListener.PREFS_NAME, MODE_PRIVATE)
-                    .edit()
-                    .remove(EtecsaNotificationListener.KEY_LAST_EVENT_AT)
-                    .apply()
-                renderEvents()
-                renderStatus()
-            }
-        }, marginParams(bottom = 16))
+        content.addView(eventsView, marginParams(bottom = 16))
 
         content.addView(TextView(this).apply {
-            text = "Privacidad: esta compilación es solo de diagnóstico. No lee la bandeja de SMS, no solicita RECEIVE_SMS, no usa Internet, no envía información y no autoriza pagos ni recargas. Cifra localmente los eventos y conserva solo los avisos ETECSA reconocidos. El identificador mostrado es una huella pública; la clave privada permanece en Android Keystore."
+            text = "Seguridad: solo se procesan avisos de la aplicación SMS predeterminada con el remitente y formato ETECSA reconocidos. El contenido completo del SMS no se conserva ni se transmite. Cada evento se cifra localmente y se firma con una clave privada no exportable de Android Keystore. El servidor confirma la recepción; la conciliación y cualquier recarga se deciden en el backend, nunca desde esta app. Los eventos pendientes no se borran automáticamente."
             textSize = 13f
             setTextColor(0xFF526274.toInt())
         })
@@ -135,6 +157,8 @@ class MainActivity : Activity() {
         scroll.addView(content)
         root.addView(scroll, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         setContentView(root)
+
+        CubacelSyncScheduler.ensurePeriodic(this)
         renderStatus()
         renderEvents()
     }
@@ -157,9 +181,66 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        if (isPaired()) CubacelSyncScheduler.enqueue(this)
         renderStatus()
         renderEvents()
     }
+
+    private fun pairDevice() {
+        val code = pairingCodeInput.text?.toString()?.trim().orEmpty()
+        if (code.isBlank()) {
+            detailView.text = "Escribe el código de emparejamiento que se genera desde el panel administrador."
+            return
+        }
+
+        pairButton.isEnabled = false
+        detailView.text = "Comprobando el código y registrando la clave pública del teléfono…"
+
+        Thread {
+            val result = runCatching {
+                val identity = CubacelDeviceIdentity(this)
+                val payload = JSONObject()
+                    .put("action", "pair_device")
+                    .put("device_id", identity.deviceId())
+                    .put("pairing_code", code)
+                    .put("public_key_base64", identity.publicKeyBase64())
+                CubacelApiClient.post(this, payload)
+            }
+
+            runOnUiThread {
+                pairButton.isEnabled = true
+                result.onSuccess { response ->
+                    if (response.statusCode in 200..299 && response.body.optBoolean("ok")) {
+                        val fingerprint = response.body.optString("fingerprint")
+                        getSharedPreferences(
+                            CubacelSyncWorker.PREFS_NAME,
+                            MODE_PRIVATE
+                        ).edit()
+                            .putBoolean(CubacelSyncWorker.KEY_PAIRED, true)
+                            .putString(KEY_DEVICE_FINGERPRINT, fingerprint)
+                            .putString(CubacelSyncWorker.KEY_SYNC_STATUS, "dispositivo_emparejado")
+                            .apply()
+                        pairingCodeInput.setText("")
+                        detailView.text = "Teléfono emparejado correctamente. La clave privada permanece en Android Keystore. Se iniciará la sincronización de los avisos pendientes."
+                        CubacelSyncScheduler.enqueue(this)
+                        renderStatus()
+                        renderEvents()
+                    } else {
+                        detailView.text = response.body.optString(
+                            "message",
+                            "No se pudo emparejar el teléfono. Comprueba el código y su caducidad."
+                        )
+                    }
+                }.onFailure { error ->
+                    detailView.text = error.message ?: "No se pudo conectar con el servidor."
+                }
+            }
+        }.start()
+    }
+
+    private fun isPaired(): Boolean =
+        getSharedPreferences(CubacelSyncWorker.PREFS_NAME, MODE_PRIVATE)
+            .getBoolean(CubacelSyncWorker.KEY_PAIRED, false)
 
     private fun renderStatus() {
         val listenerSettings = Settings.Secure
@@ -189,9 +270,16 @@ class MainActivity : Activity() {
         } catch (_: Exception) {
             "desconocida"
         }
-        val identityStatus = runCatching {
-            CubacelDeviceIdentity(this).publicKeyFingerprint().take(16)
-        }.getOrElse { "No disponible" }
+        val identity = CubacelDeviceIdentity(this)
+        val identityStatus = runCatching { identity.publicKeyFingerprint().take(16) }
+            .getOrElse { "No disponible" }
+
+        val pairedPrefs = getSharedPreferences(CubacelSyncWorker.PREFS_NAME, MODE_PRIVATE)
+        val paired = pairedPrefs.getBoolean(CubacelSyncWorker.KEY_PAIRED, false)
+        val syncStatus = pairedPrefs.getString(CubacelSyncWorker.KEY_SYNC_STATUS, "sin_sincronizacion")
+        val lastSyncAt = pairedPrefs.getLong(CubacelSyncWorker.KEY_LAST_SYNC_AT, 0L)
+        val synced = pairedPrefs.getInt(CubacelSyncWorker.KEY_LAST_SYNC_ACCEPTED, 0)
+        val rejected = pairedPrefs.getInt(CubacelSyncWorker.KEY_LAST_SYNC_REJECTED, 0)
 
         statusView.text = buildString {
             append("Acceso a notificaciones: ")
@@ -200,7 +288,9 @@ class MainActivity : Activity() {
             append(if (enabled && serviceConnected) "CONECTADO" else if (enabled) "ESPERANDO CONEXIÓN" else "NO ACTIVO")
             append("\nAplicación SMS predeterminada: ")
             append(smsLabel)
-            append("\nIdentidad segura del dispositivo: ")
+            append("\nDispositivo emparejado: ")
+            append(if (paired) "SÍ" else "NO")
+            append("\nHuella de clave del teléfono: ")
             append(identityStatus)
             append("\nVersión instalada: ")
             append(appVersion)
@@ -208,30 +298,31 @@ class MainActivity : Activity() {
             append(Build.VERSION.RELEASE)
             if (lastEventAt > 0L) {
                 append("\nÚltimo aviso reconocido: ")
-                append(SimpleDateFormat("dd/MM/yyyy HH:mm:ss", Locale("es", "CU")).format(Date(lastEventAt)))
+                append(formatDate(lastEventAt))
             }
         }
 
-        val lastStatus = prefs.getString(EtecsaNotificationListener.KEY_LAST_STATUS, "sin_diagnostico")
+        pairingCodeInput.visibility = if (paired) View.GONE else View.VISIBLE
+        pairButton.visibility = if (paired) View.GONE else View.VISIBLE
+        syncButton.isEnabled = paired
+
         detailView.text = when {
             defaultSmsPackage.isNullOrBlank() ->
-                "Android aún no identifica la aplicación SMS. Esta compilación ya incluye la declaración de visibilidad necesaria para Android 11 y posteriores. Comprueba que instalaste esta versión y vuelve a abrirla."
+                "Android aún no identifica la aplicación SMS. Comprueba que la aplicación Mensajes esté configurada como predeterminada."
             !enabled ->
-                "Falta activar el acceso a notificaciones para Lector ETECSA (prueba)."
+                "Falta activar el acceso a notificaciones para Lector ETECSA."
             !serviceConnected ->
-                "El permiso está activado, pero Android todavía no ha conectado el servicio lector. Vuelve a abrir esta pantalla; si continúa así, revisaremos los ajustes de batería y autoinicio de Xiaomi."
-            lastStatus == "evento_etecsa_reconocido" ->
-                "El último aviso entrante superó el filtro ETECSA y se guardó localmente."
-            lastStatus == "aviso_duplicado_ignorado" ->
-                "Se detectó una notificación repetida y se evitó guardarla otra vez."
-            lastStatus == "aviso_sms_no_reconocido" ->
-                "Llegó una notificación de la aplicación SMS, pero no coincidió con el formato entrante ETECSA conocido. No se guardó su contenido."
-            lastStatus == "aplicacion_sms_no_detectada" ->
-                "No se pudo consultar cuál es la aplicación SMS predeterminada."
-            lastStatus == "error_almacenamiento_cifrado" ->
-                "Se reconoció un aviso válido, pero no se pudo guardar de forma cifrada. No se enviará ni confirmará nada."
+                "El permiso está activado, pero Android todavía no ha conectado el lector. Si continúa así, revisaremos los ajustes de batería y autoinicio de Xiaomi."
+            !paired ->
+                "El lector ya puede detectar y guardar avisos, pero todavía no enviará datos al servidor. Genera un código de un solo uso en el panel administrador y escríbelo arriba."
+            rejected > 0 ->
+                "El servidor rechazó $rejected evento(s). Se conservaron en el teléfono para revisión; no se eliminaron."
+            lastSyncAt > 0L ->
+                "Última comunicación con el servidor: " + formatDate(lastSyncAt) +
+                    ".\nEventos aceptados en la última ejecución: " + synced +
+                    ".\nEstado: " + (syncStatus ?: "sin datos") + "."
             else ->
-                "Todavía no hay un aviso ETECSA reconocido. No hagas ninguna transferencia para probar; esperaremos un mensaje que llegue normalmente."
+                "Teléfono emparejado. Los avisos pendientes se sincronizarán cuando exista conexión a Internet."
         }
     }
 
@@ -239,11 +330,11 @@ class MainActivity : Activity() {
         val events = try {
             CubacelLocalStore(this).readEvents()
         } catch (_: Exception) {
-            eventsView.text = "No se pudo descifrar la cola local. Conservamos los datos originales y no se enviará ni confirmará ningún pago."
+            eventsView.text = "No se pudo descifrar la cola local. No se borró ni se envió ningún registro."
             return
         }
         if (events.length() == 0) {
-            eventsView.text = "Todavía no se ha detectado ningún SMS entrante con remitente ETECSA."
+            eventsView.text = "Todavía no se ha detectado ningún aviso entrante ETECSA."
             return
         }
 
@@ -259,17 +350,37 @@ class MainActivity : Activity() {
                 append(event.optString("senderPhone"))
                 append("\nNotificación: ")
                 append(event.optString("postedAtLabel"))
-                append("\nID local: ")
+                append("\nEstado local: ")
+                append(localStateLabel(event.optString("localState")))
+                append("\nID: ")
                 append(event.optString("eventId").take(16))
                 append("…")
             }
         }
     }
 
+    private fun localStateLabel(state: String): String = when (state) {
+        "local_only" -> "Guardado cifrado; pendiente de envío"
+        "pending", "retry" -> "Pendiente de sincronización"
+        "accepted" -> "Recibido por el servidor; conciliación en curso"
+        "rejected" -> "Rechazado por el servidor; requiere revisión"
+        else -> "Estado no identificado"
+    }
+
+    private fun formatDate(timestamp: Long): String =
+        SimpleDateFormat("dd/MM/yyyy HH:mm:ss", Locale("es", "CU")).format(Date(timestamp))
+
     private fun marginParams(bottom: Int = 0): LinearLayout.LayoutParams =
-        LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+        LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply {
             bottomMargin = dp(bottom)
         }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    companion object {
+        private const val KEY_DEVICE_FINGERPRINT = "device_fingerprint"
+    }
 }
