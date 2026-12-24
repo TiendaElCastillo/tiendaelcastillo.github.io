@@ -67,7 +67,7 @@ BEGIN
     'bank_code', 'BANDEC'
   );
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.transfer_cup_add_recipient_account(p_account_hash text, p_last_four text, p_label text, p_admin_id uuid)
  RETURNS jsonb
@@ -132,7 +132,7 @@ BEGIN
     'status', v_account.status
   );
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.transfer_cup_list_recipient_accounts(p_admin_id uuid)
  RETURNS jsonb
@@ -161,7 +161,7 @@ BEGIN
     FROM private.transfer_cup_recipient_accounts
   ), '[]'::jsonb);
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION private.transfer_cup_reconcile_event(p_event_id uuid)
  RETURNS jsonb
@@ -423,7 +423,7 @@ BEGIN
     'credit_verified', true
   );
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.claim_central_one_transfer_cup_order(p_order_id uuid, p_event_id uuid)
  RETURNS jsonb
@@ -593,7 +593,7 @@ BEGIN
     'idempotency_key', v_key
   );
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.transfer_cup_list_events(p_admin_id uuid)
  RETURNS jsonb
@@ -630,7 +630,7 @@ BEGIN
       ON a.account_hash = e.recipient_account_hash
   ), '[]'::jsonb);
 END;
-$function$
+$function$;
 
 
 CREATE UNIQUE INDEX IF NOT EXISTS orders_payment_confirmation_transfer_event_id_uidx
