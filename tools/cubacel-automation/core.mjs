@@ -84,7 +84,7 @@ export function parseTransfermovilNotification({
   if (!packageName || !defaultSmsPackage || packageName !== defaultSmsPackage) {
     return { accepted: false, reason: "not_default_sms_app" };
   }
-  if (String(title ?? "").trim().toUpperCase() !== TRANSFER_CUP_SENDER) {
+  if (String(title ?? "").trim().toUpperCase() !== TRANSFER_CUP_SENDER.toUpperCase()) {
     return { accepted: false, reason: "sender_not_pagoxmovil" };
   }
 
