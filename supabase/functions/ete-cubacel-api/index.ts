@@ -280,7 +280,7 @@ async function verifyAndStoreTransferEvent(envelope: any) {
       ? "Aviso antiguo pendiente de conciliación. No se enviará ninguna recarga hasta verificar todos los datos."
       : result?.status === "ambiguous"
       ? "Hay varios pedidos que coinciden. El aviso quedó en revisión y no acreditará ningún pedido."
-      : "Aviso Transfermóvil recibido y guardado. Todavía no se ha confirmado un pedido.";
+      : "Aviso Transfermóvil recibido y guardado. Todavía no se ha confirmado un pedido."
 
   };
 }
