@@ -126,10 +126,10 @@ export function canonicalizeEtecsaEventRequest({ deviceId, nonce, createdAt, eve
 
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(deviceId ?? "")) ||
       !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(nonce ?? "")) ||
-      !/^\\d{13}$/.test(String(createdAt ?? "")) ||
+      !/^\d{13}$/.test(String(createdAt ?? "")) ||
       !/^[a-f0-9]{64}$/i.test(eventId) ||
       sender !== "ETECSA" || currency !== "CUP" || !amount || !senderPhone ||
-      !/^\\d{13}$/.test(postedAt)) {
+      !/^\d{13}$/.test(postedAt)) {
     return null;
   }
 
@@ -144,5 +144,5 @@ export function canonicalizeEtecsaEventRequest({ deviceId, nonce, createdAt, eve
     currency,
     senderPhone,
     postedAt,
-  ].join("\\n");
+  ].join("\n");
 }
