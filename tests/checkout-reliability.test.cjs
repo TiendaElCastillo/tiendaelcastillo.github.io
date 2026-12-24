@@ -364,8 +364,6 @@ test("el botón se recalcula al cargar el validador aunque el cliente ya haya co
   elements.senderPhone.value = "55886764";
   elements.reportedAmount.value = "250";
   elements.privacyConsent.checked = true;
-  elements.transferMovilSenderNumberConsent.checked =
-    method === "Transferencia CUP" ? transferSenderNumberConsent : false;
   const product = {
     id: "mlbb-mobile",
     game: "Mobile Legends: Bang Bang",
@@ -521,6 +519,8 @@ function makeReliableCheckoutFixture({ game, method, amount, reference, senderPh
   elements.senderPhone.value = senderPhone || "";
   elements.reportedAmount.value = amount === undefined ? "" : String(amount);
   elements.privacyConsent.checked = true;
+  elements.transferMovilSenderNumberConsent.checked =
+    method === "Transferencia CUP" ? transferSenderNumberConsent : false;
   const product = {
     id: "test-product", game, provider_product_id: "provider-test",
     provider_validation_supported: true, provider_region: game === "Free Fire" ? "LATAM" : game === "Mobile Legends: Bang Bang" ? "GLOBAL" : "LATAM",
