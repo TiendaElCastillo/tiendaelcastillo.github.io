@@ -486,7 +486,15 @@ test("rechaza operaciones salientes y avisos PAGOxMOVIL incompletos", () => {
     body: "Se ha realizado una transferencia a la cuenta 9234069997302710 de 1700.00 CUP. Fecha: 24/12/2026.",
     postedAt: "2026-12-24T11:05:00.000Z",
   });
+  const outgoingTransferido = parseTransfermovilNotification({
+    packageName: smsPackage,
+    defaultSmsPackage: smsPackage,
+    title: "PAGOxMOVIL",
+    body: "Usted ha transferido 1700.00 CUP a la cuenta 9234069997302710. Nro. Transaccion KW602ESPZX999. Fecha: 24/12/2026.",
+    postedAt: "2026-12-24T11:05:00.000Z",
+  });
   assert.equal(outgoing.reason, "outgoing_transfer");
+  assert.equal(outgoingTransferido.reason, "outgoing_transfer");
   assert.equal(missingReference.reason, "missing_required_fields");
 });
 
