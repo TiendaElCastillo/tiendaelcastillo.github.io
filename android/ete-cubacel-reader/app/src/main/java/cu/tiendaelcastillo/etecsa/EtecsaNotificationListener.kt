@@ -21,6 +21,10 @@ class EtecsaNotificationListener : NotificationListenerService() {
     override fun onListenerConnected() {
         super.onListenerConnected()
         isConnected = true
+        if (getSharedPreferences(CubacelSyncWorker.PREFS_NAME, MODE_PRIVATE)
+                .getBoolean(CubacelSyncWorker.KEY_PAIRED, false)) {
+            CubacelSyncScheduler.enqueue(this)
+        }
         diagnostics().edit()
             .putBoolean(KEY_LISTENER_CONNECTED, true)
             .putString(KEY_LAST_STATUS, "servicio_conectado")
@@ -110,6 +114,11 @@ class EtecsaNotificationListener : NotificationListenerService() {
             prefs.edit().putString(KEY_LAST_STATUS, "aviso_duplicado_ignorado").apply()
             notifyUi()
             return
+        }
+
+        if (getSharedPreferences(CubacelSyncWorker.PREFS_NAME, MODE_PRIVATE)
+                .getBoolean(CubacelSyncWorker.KEY_PAIRED, false)) {
+            CubacelSyncScheduler.enqueue(this)
         }
 
         prefs.edit()
