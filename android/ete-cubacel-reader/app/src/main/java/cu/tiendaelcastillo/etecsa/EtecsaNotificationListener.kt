@@ -90,6 +90,7 @@ class EtecsaNotificationListener : NotificationListenerService() {
             put("currency", "CUP")
             put("senderPhone", transfer.senderPhone)
             put("packageName", sbn.packageName)
+            put("messageTime", messageTime)
             put("postedAt", sbn.postTime)
             put(
                 "postedAtLabel",
