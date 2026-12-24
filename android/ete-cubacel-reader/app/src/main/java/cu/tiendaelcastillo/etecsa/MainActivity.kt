@@ -53,13 +53,13 @@ class MainActivity : Activity() {
         }
 
         content.addView(TextView(this).apply {
-            text = "Lector ETECSA"
+            text = "Lector de pagos"
             textSize = 26f
             setTextColor(0xFF12345A.toInt())
             setPadding(0, 0, 0, dp(8))
         })
         content.addView(TextView(this).apply {
-            text = "Detecta avisos entrantes de ETECSA, los guarda cifrados y los sincroniza con Tienda El Castillo cuando hay conexión."
+            text = "Detecta avisos entrantes de Cubacel y Transfermóvil, guarda los datos normalizados con cifrado y los sincroniza con Tienda El Castillo cuando hay conexión."
             textSize = 15f
             setTextColor(0xFF35465A.toInt())
             setPadding(0, 0, 0, dp(16))
@@ -135,7 +135,7 @@ class MainActivity : Activity() {
         content.addView(detailView, marginParams(bottom = 16))
 
         content.addView(TextView(this).apply {
-            text = "Avisos ETECSA guardados en este teléfono"
+            text = "Avisos de pago guardados en este teléfono"
             textSize = 18f
             setTextColor(0xFF12345A.toInt())
             setPadding(0, dp(4), 0, dp(8))
@@ -149,7 +149,7 @@ class MainActivity : Activity() {
         content.addView(eventsView, marginParams(bottom = 16))
 
         content.addView(TextView(this).apply {
-            text = "Seguridad: solo se procesan avisos de la aplicación SMS predeterminada con el remitente y formato ETECSA reconocidos. El contenido completo del SMS no se conserva ni se transmite. Cada evento se cifra localmente y se firma con una clave privada no exportable de Android Keystore. El servidor confirma la recepción; la conciliación y cualquier recarga se deciden en el backend, nunca desde esta app. Los eventos pendientes no se borran automáticamente."
+            text = "Seguridad: solo se procesan avisos de la aplicación SMS predeterminada con el remitente y formato exactos de ETECSA o PAGOxMOVIL. El contenido completo del SMS y el número de cuenta bancaria no se conservan ni se transmiten; la cuenta receptora se resume en un hash y últimos cuatro dígitos. Cada evento se cifra y firma en el teléfono. Un aviso PAGOxMOVIL no acredita por sí solo que el dinero entró en la cuenta: el servidor lo deja pendiente de verificación bancaria. Los eventos sin móvil remitente quedan para revisión manual."
             textSize = 13f
             setTextColor(0xFF526274.toInt())
         })
@@ -342,20 +342,55 @@ class MainActivity : Activity() {
             for (index in 0 until events.length()) {
                 val event = events.optJSONObject(index) ?: continue
                 if (index > 0) append("\n\n──────────────\n\n")
-                append("Remitente: ETECSA\n")
-                append("Importe recibido: ")
-                append(event.optString("amount"))
-                append(" CUP\n")
-                append("Número remitente: ")
-                append(event.optString("senderPhone"))
-                append("\nNotificación: ")
-                append(event.optString("postedAtLabel"))
-                append("\nEstado local: ")
-                append(localStateLabel(event.optString("localState")))
+                if (event.optString("eventType") == "transfer_cup") {
+                    append("Transferencia bancaria · PAGOxMOVIL\n")
+                    append("Importe: ")
+                    append(event.optString("amount"))
+                    append(" CUP\n")
+                    append("Nro. Transacción: ")
+                    append(event.optString("transactionReference"))
+                    append("\nCuenta receptora: •••• ")
+                    append(event.optString("recipientAccountLast4"))
+                    append("\nMóvil del remitente: ")
+                    append(event.optString("senderPhone").takeUnless { it == "null" || it.isBlank() }
+                        ?: "No incluido en el aviso")
+                    append("\nFecha de operación: ")
+                    append(event.optString("operationDate"))
+                    append("\nNotificación: ")
+                    append(event.optString("postedAtLabel"))
+                    append("\nEstado: ")
+                    append(transferCupStateLabel(event))
+                } else {
+                    append("Remitente: ETECSA\n")
+                    append("Importe recibido: ")
+                    append(event.optString("amount"))
+                    append(" CUP\n")
+                    append("Número remitente: ")
+                    append(event.optString("senderPhone"))
+                    append("\nNotificación: ")
+                    append(event.optString("postedAtLabel"))
+                    append("\nEstado local: ")
+                    append(localStateLabel(event.optString("localState")))
+                }
                 append("\nID: ")
                 append(event.optString("eventId").take(16))
                 append("…")
             }
+        }
+    }
+
+    private fun transferCupStateLabel(event: JSONObject): String {
+        val hasSender = !event.isNull("senderPhone") && event.optString("senderPhone").isNotBlank()
+        return when (event.optString("localState")) {
+            "accepted" -> if (hasSender) {
+                "Aviso recibido por el servidor; falta verificar el crédito bancario."
+            } else {
+                "Revisión manual: el aviso no incluyó el móvil del remitente."
+            }
+            "rejected" -> "Evento rechazado por el servidor; requiere revisión."
+            "local_only", "pending", "retry" -> "Pendiente de sincronización segura."
+            else -> if (hasSender) "Esperando verificación del crédito bancario."
+                else "No es elegible para acreditación automática: falta el móvil remitente."
         }
     }
 
