@@ -1,0 +1,140 @@
+package cu.tiendaelcastillo.etecsa
+
+import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import org.json.JSONObject
+import java.math.BigDecimal
+import java.security.KeyPair
+import java.security.KeyPairGenerator
+import java.security.KeyStore
+import java.security.PrivateKey
+import java.security.Signature
+import java.util.UUID
+
+/**
+ * Per-install device identity. The RSA private key is generated in Android Keystore
+ * and is never exportable. The server stores only the public key and can revoke it.
+ */
+class CubacelDeviceIdentity(context: Context) {
+    private val preferences = context.applicationContext
+        .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    fun deviceId(): String {
+        val existing = preferences.getString(KEY_DEVICE_ID, null)
+        if (!existing.isNullOrBlank()) return existing
+        val generated = UUID.randomUUID().toString()
+        preferences.edit().putString(KEY_DEVICE_ID, generated).apply()
+        return generated
+    }
+
+    fun publicKeyBase64(): String {
+        val publicKey = getOrCreateKeyPair().public.encoded
+        return Base64.encodeToString(publicKey, Base64.NO_WRAP)
+    }
+
+    fun publicKeyFingerprint(): String {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(getOrCreateKeyPair().public.encoded)
+        return digest.joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+    }
+
+    /**
+     * Creates an envelope whose canonical fields are shared with core.mjs.
+     * The event's postedAt is its original Android notification time; createdAt
+     * is the current request time, so offline queue delivery does not break replay checks.
+     */
+    fun signEvent(event: JSONObject): JSONObject {
+        val id = deviceId()
+        val nonce = UUID.randomUUID().toString()
+        val createdAt = System.currentTimeMillis().toString()
+
+        val eventId = event.optString("eventId")
+        val sender = event.optString("sender")
+        val amount = normalizeAmount(event.optString("amount"))
+        val currency = event.optString("currency")
+        val senderPhone = normalizePhone(event.optString("senderPhone"))
+        val postedAt = event.optLong("postedAt", -1L).toString()
+
+        require(eventId.matches(Regex("[a-fA-F0-9]{64}"))) { "Huella de evento no válida." }
+        require(sender == "ETECSA" && currency == "CUP") { "El evento no es un aviso ETECSA válido." }
+        require(amount != null) { "El importe del evento no es válido." }
+        require(senderPhone != null) { "El teléfono del evento no es válido." }
+        require(postedAt.toLongOrNull()?.let { it > 0L } == true) { "La hora del aviso no es válida." }
+
+        val canonical = listOf(
+            SIGNING_VERSION,
+            id,
+            nonce,
+            createdAt,
+            eventId,
+            sender,
+            amount,
+            currency,
+            senderPhone,
+            postedAt
+        ).joinToString("\n")
+
+        val signature = Signature.getInstance(SIGNATURE_ALGORITHM).apply {
+            initSign(getOrCreateKeyPair().private)
+            update(canonical.toByteArray(Charsets.UTF_8))
+        }.sign()
+
+        return JSONObject().apply {
+            put("deviceId", id)
+            put("nonce", nonce)
+            put("createdAt", createdAt)
+            put("event", event)
+            put("signatureAlgorithm", SIGNATURE_ALGORITHM)
+            put("signature", Base64.encodeToString(signature, Base64.NO_WRAP))
+        }
+    }
+
+    private fun getOrCreateKeyPair(): KeyPair {
+        val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+        val existingPrivate = keyStore.getKey(KEY_ALIAS, null) as? PrivateKey
+        val existingCertificate = keyStore.getCertificate(KEY_ALIAS)
+        if (existingPrivate != null && existingCertificate != null) {
+            return KeyPair(existingCertificate.publicKey, existingPrivate)
+        }
+
+        val generator = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_RSA, ANDROID_KEYSTORE)
+        generator.initialize(
+            KeyGenParameterSpec.Builder(
+                KEY_ALIAS,
+                KeyProperties.PURPOSE_SIGN
+            )
+                .setDigests(KeyProperties.DIGEST_SHA256)
+                .setSignaturePaddings(KeyProperties.SIGNATURE_PADDING_RSA_PKCS1)
+                .setKeySize(2048)
+                .build()
+        )
+        return generator.generateKeyPair()
+    }
+
+    private fun normalizePhone(value: String): String? {
+        val digits = value.filter { it.isDigit() }
+        val national = if (digits.startsWith("53") && digits.length == 10) digits.drop(2) else digits
+        return national.takeIf { it.matches(Regex("[56]\\d{7}")) }
+    }
+
+    private fun normalizeAmount(value: String): String? {
+        return try {
+            val amount = BigDecimal(value.replace(',', '.')).setScale(2, java.math.RoundingMode.UNNECESSARY)
+            amount.takeIf { it > BigDecimal.ZERO }?.toPlainString()
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    companion object {
+        const val SIGNING_VERSION = "ETE_CUBACEL_EVENT_V1"
+        const val SIGNATURE_ALGORITHM = "SHA256withRSA"
+
+        private const val PREFS_NAME = "ete_cubacel_device_identity"
+        private const val KEY_DEVICE_ID = "device_id"
+        private const val KEY_ALIAS = "tienda_el_castillo_cubacel_device_sign_v1"
+        private const val ANDROID_KEYSTORE = "AndroidKeyStore"
+    }
+}
