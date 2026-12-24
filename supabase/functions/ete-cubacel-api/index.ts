@@ -1,0 +1,294 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
+const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") || "";
+const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+const encoder = new TextEncoder();
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Content-Type": "application/json; charset=utf-8",
+};
+
+function reply(status: number, payload: unknown) {
+  return new Response(JSON.stringify(payload), { status, headers: corsHeaders });
+}
+
+function decodeBase64(value: string): Uint8Array {
+  const binary = atob(value);
+  return Uint8Array.from(binary, (character) => character.charCodeAt(0));
+}
+
+function toHex(bytes: Uint8Array): string {
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function sha256Hex(value: string | Uint8Array): Promise<string> {
+  const bytes = typeof value === "string" ? encoder.encode(value) : value;
+  return toHex(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)));
+}
+
+function normalizePairingCode(value: unknown): string | null {
+  const normalized = String(value ?? "").replace(/[\s-]/g, "").toUpperCase();
+  return /^[A-F0-9]{20}$/.test(normalized) ? normalized : null;
+}
+
+function normalizeAmount(value: unknown): string | null {
+  const raw = String(value ?? "").trim().replace(",", ".");
+  if (!/^\d+(?:\.\d{1,2})?$/.test(raw)) return null;
+  const amount = Number(raw);
+  if (!Number.isFinite(amount) || amount <= 0) return null;
+  return amount.toFixed(2);
+}
+
+function normalizePhone(value: unknown): string | null {
+  const digits = String(value ?? "").replace(/\D/g, "");
+  const national = digits.startsWith("53") && digits.length === 10 ? digits.slice(2) : digits;
+  return /^[56]\d{7}$/.test(national) ? national : null;
+}
+
+function isUuid(value: unknown): value is string {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value ?? ""));
+}
+
+async function rpc(name: string, body: Record<string, unknown>) {
+  if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
+    throw Object.assign(new Error("La conexión interna no está configurada."), { status: 503 });
+  }
+  const response = await fetch(SUPABASE_URL + "/rest/v1/rpc/" + name, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      apikey: SUPABASE_SERVICE_ROLE_KEY,
+      Authorization: "Bearer " + SUPABASE_SERVICE_ROLE_KEY,
+    },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(15000),
+  });
+  const raw = await response.text();
+  let data: any = null;
+  try { data = raw ? JSON.parse(raw) : null; } catch { data = null; }
+  if (!response.ok) {
+    const message = typeof data?.message === "string" ? data.message
+      : typeof data?.details === "string" ? data.details
+      : "Error interno HTTP " + response.status;
+    throw Object.assign(new Error(message), { status: response.status >= 500 ? 503 : 400 });
+  }
+  return data;
+}
+
+async function adminContext(req: Request) {
+  const token = (req.headers.get("Authorization") || "").match(/^Bearer\s+(.+)$/i)?.[1];
+  if (!token || !SUPABASE_ANON_KEY) {
+    throw Object.assign(new Error("Debes iniciar sesión como administrador."), { status: 401 });
+  }
+  const userResponse = await fetch(SUPABASE_URL + "/auth/v1/user", {
+    headers: { apikey: SUPABASE_ANON_KEY, Authorization: "Bearer " + token },
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!userResponse.ok) throw Object.assign(new Error("La sesión no es válida. Vuelve a entrar."), { status: 401 });
+  const user = await userResponse.json();
+  if (!user?.id || !isUuid(user.id)) throw Object.assign(new Error("La sesión no es válida."), { status: 401 });
+
+  const profileResponse = await fetch(
+    SUPABASE_URL + "/rest/v1/profiles?id=eq." + encodeURIComponent(user.id) + "&select=role&limit=1",
+    {
+      headers: { apikey: SUPABASE_ANON_KEY, Authorization: "Bearer " + token },
+      signal: AbortSignal.timeout(10000),
+    },
+  );
+  if (!profileResponse.ok) throw Object.assign(new Error("No se pudo comprobar el rol de administrador."), { status: 503 });
+  const profiles = await profileResponse.json();
+  if (profiles?.[0]?.role !== "admin") {
+    throw Object.assign(new Error("Solo el administrador puede gestionar el lector ETECSA."), { status: 403 });
+  }
+  return { userId: user.id as string };
+}
+
+async function issuePairingCode(adminId: string) {
+  const random = crypto.getRandomValues(new Uint8Array(10));
+  const raw = toHex(random).toUpperCase();
+  const code = raw.match(/.{1,4}/g)!.join("-");
+  const codeHash = await sha256Hex(raw);
+  const expiresAt = await rpc("ete_cubacel_issue_pairing_code", {
+    p_code_hash: codeHash,
+    p_admin_id: adminId,
+  });
+  return { code, expires_at: expiresAt };
+}
+
+async function verifyPublicKey(publicKeyBase64: string) {
+  if (publicKeyBase64.length > 4096) throw new Error("La clave pública supera el tamaño permitido.");
+  const der = decodeBase64(publicKeyBase64);
+  if (der.length < 200 || der.length > 2048) throw new Error("La clave pública no tiene un tamaño válido.");
+  const key = await crypto.subtle.importKey(
+    "spki",
+    der,
+    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+    false,
+    ["verify"],
+  );
+  const keyInfo = key.algorithm as RsaHashedKeyAlgorithm;
+  if (keyInfo.modulusLength !== 2048) throw new Error("El lector debe utilizar una clave RSA de 2048 bits.");
+  return { fingerprint: await sha256Hex(der) };
+}
+
+async function pairDevice(body: any) {
+  const deviceId = String(body?.device_id ?? "");
+  const pairingCode = normalizePairingCode(body?.pairing_code);
+  const publicKeyBase64 = String(body?.public_key_base64 ?? "");
+  if (!isUuid(deviceId) || !pairingCode || !publicKeyBase64) {
+    throw Object.assign(new Error("Faltan datos válidos para emparejar este teléfono."), { status: 400 });
+  }
+
+  const key = await verifyPublicKey(publicKeyBase64);
+  const result = await rpc("ete_cubacel_pair_device", {
+    p_code_hash: await sha256Hex(pairingCode),
+    p_device_id: deviceId,
+    p_public_key_b64: publicKeyBase64,
+    p_fingerprint: key.fingerprint,
+  });
+  return { ...result, message: "Lector emparejado. La clave privada permanece en Android Keystore." };
+}
+
+async function verifyAndStoreEvent(envelope: any) {
+  const deviceId = String(envelope?.deviceId ?? "");
+  const nonce = String(envelope?.nonce ?? "");
+  const createdAt = String(envelope?.createdAt ?? "");
+  const event = envelope?.event ?? {};
+  const eventId = String(event?.eventId ?? "").toLowerCase();
+  const sender = String(event?.sender ?? "");
+  const amount = normalizeAmount(event?.amount);
+  const currency = String(event?.currency ?? "");
+  const senderPhone = normalizePhone(event?.senderPhone);
+  const packageName = String(event?.packageName ?? "");
+  const messageTime = String(event?.messageTime ?? "");
+  const postedAt = String(event?.postedAt ?? "");
+  const signature = String(envelope?.signature ?? "");
+
+  if (!isUuid(deviceId) || !isUuid(nonce) || !/^\d{13}$/.test(createdAt) ||
+      !/^[a-f0-9]{64}$/.test(eventId) || sender !== "ETECSA" || !amount ||
+      currency !== "CUP" || !senderPhone ||
+      !/^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+$/.test(packageName) || packageName.length > 255 ||
+      !/^\d{13}$/.test(messageTime) || !/^\d{13}$/.test(postedAt) ||
+      envelope?.signatureAlgorithm !== "SHA256withRSA" ||
+      !/^[A-Za-z0-9+/]+={0,2}$/.test(signature) || signature.length > 2048) {
+    throw Object.assign(new Error("El evento firmado contiene datos incompletos o no válidos."), { status: 400 });
+  }
+
+  const requestTime = Number(createdAt);
+  if (!Number.isSafeInteger(requestTime) || Math.abs(Date.now() - requestTime) > 5 * 60 * 1000) {
+    throw Object.assign(new Error("La firma caducó. La app debe volver a firmar el evento antes de sincronizarlo."), { status: 401 });
+  }
+
+  const recomputedFingerprint = await sha256Hex([packageName, amount, senderPhone, messageTime].join("|"));
+  if (recomputedFingerprint !== eventId) {
+    throw Object.assign(new Error("La huella del mensaje no coincide con los campos firmados."), { status: 400 });
+  }
+
+  const device = await rpc("ete_cubacel_get_device_key", { p_device_id: deviceId });
+  if (device?.found !== true || device?.status !== "active" || typeof device?.public_key_b64 !== "string") {
+    throw Object.assign(new Error("El lector no está emparejado o fue revocado."), { status: 401 });
+  }
+
+  const publicKeyBytes = decodeBase64(device.public_key_b64);
+  const publicKey = await crypto.subtle.importKey(
+    "spki",
+    publicKeyBytes,
+    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+    false,
+    ["verify"],
+  );
+  const canonical = [
+    "ETE_CUBACEL_EVENT_V1",
+    deviceId,
+    nonce,
+    createdAt,
+    eventId,
+    sender,
+    amount,
+    currency,
+    senderPhone,
+    packageName,
+    messageTime,
+    postedAt,
+  ].join("\n");
+  let signatureBytes: Uint8Array;
+  try { signatureBytes = decodeBase64(signature); }
+  catch { throw Object.assign(new Error("La firma del evento no es válida."), { status: 400 }); }
+  const valid = await crypto.subtle.verify(
+    { name: "RSASSA-PKCS1-v1_5" },
+    publicKey,
+    signatureBytes,
+    encoder.encode(canonical),
+  );
+  if (!valid) throw Object.assign(new Error("No se pudo verificar la firma del lector."), { status: 401 });
+
+  const result = await rpc("ete_cubacel_ingest_event", {
+    p_device_id: deviceId,
+    p_nonce: nonce,
+    p_fingerprint: eventId,
+    p_sender: sender,
+    p_amount: amount,
+    p_currency: currency,
+    p_sender_phone: senderPhone,
+    p_package_name: packageName,
+    p_message_time_ms: Number(messageTime),
+    p_posted_at: new Date(Number(postedAt)).toISOString(),
+  });
+  return {
+    ...result,
+    message: result?.status === "matched"
+      ? "Pago conciliado de forma única. El servidor lo dejó listo para el despacho protegido."
+      : result?.status === "ambiguous"
+      ? "Hay más de un pedido que coincide. El pago quedó en revisión y no se realizará ninguna recarga automática."
+      : "Evento recibido de forma segura. El servidor lo conservará y volverá a conciliarlo cuando exista un pedido compatible.",
+  };
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return reply(405, { error: "method_not_allowed" });
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !SUPABASE_SERVICE_ROLE_KEY) {
+    return reply(503, { error: "backend_not_configured", message: "El backend de pagos móviles no está configurado." });
+  }
+
+  try {
+    const raw = await req.text();
+    if (raw.length > 16384) return reply(413, { error: "payload_too_large" });
+    const body = JSON.parse(raw || "{}");
+    switch (body?.action) {
+      case "create_pairing_code": {
+        const admin = await adminContext(req);
+        return reply(200, { ok: true, ...(await issuePairingCode(admin.userId)) });
+      }
+      case "pair_device":
+        return reply(200, { ok: true, ...(await pairDevice(body)) });
+      case "sync_event":
+        return reply(200, { ok: true, ...(await verifyAndStoreEvent(body?.envelope)) });
+      case "revoke_device": {
+        const admin = await adminContext(req);
+        const deviceId = String(body?.device_id ?? "");
+        if (!isUuid(deviceId)) return reply(400, { error: "invalid_device_id" });
+        const revoked = await rpc("ete_cubacel_revoke_device", {
+          p_device_id: deviceId,
+          p_admin_id: admin.userId,
+        });
+        return reply(200, { ok: true, revoked });
+      }
+      default:
+        return reply(400, {
+          error: "unsupported_action",
+          allowed_actions: ["create_pairing_code", "pair_device", "sync_event", "revoke_device"],
+        });
+    }
+  } catch (error) {
+    const status = Number((error as any)?.status) || 400;
+    return reply(status, {
+      error: "ete_cubacel_api_failed",
+      message: error instanceof Error ? error.message : "No se pudo procesar el evento ETECSA.",
+    });
+  }
+});
