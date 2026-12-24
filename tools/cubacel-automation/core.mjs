@@ -182,6 +182,8 @@ export async function verifyEtecsaEventSignature({
   envelope,
   publicKeyBase64,
   subtle = globalThis.crypto?.subtle,
+  nowMs = Date.now(),
+  maxRequestAgeMs = 5 * 60 * 1000,
 } = {}) {
   if (!subtle || !envelope || envelope.signatureAlgorithm !== "SHA256withRSA" ||
       typeof publicKeyBase64 !== "string" || publicKeyBase64.length > 4096 ||
@@ -190,7 +192,13 @@ export async function verifyEtecsaEventSignature({
   }
 
   const canonical = canonicalizeEtecsaEventRequest(envelope);
-  if (!canonical) return false;
+  if (!canonical || !Number.isFinite(nowMs) || !Number.isFinite(maxRequestAgeMs) || maxRequestAgeMs < 0) {
+    return false;
+  }
+  const signedAt = Number(envelope.createdAt);
+  if (!Number.isSafeInteger(signedAt) || Math.abs(nowMs - signedAt) > maxRequestAgeMs) {
+    return false;
+  }
 
   try {
     const decodeBase64 = (value) => {
