@@ -562,9 +562,14 @@ BEGIN
     RAISE EXCEPTION 'El pedido ya fue enviado a verificación y no admite más cambios. Contacta con la tienda si necesitas ayuda.';
   END IF;
 
-  IF v_order.payment_method IN ('Transferencia CUP','Saldo móvil') THEN
+  IF v_order.payment_method = 'Saldo móvil' THEN
     IF v_phone_digits !~ '^[0-9]{8,15}$' OR v_phone !~ '^[+]?[0-9]{8,15}$' THEN
       RAISE EXCEPTION 'Escribe un número móvil válido desde el que realizaste el pago.';
+    END IF;
+  ELSIF v_order.payment_method = 'Transferencia CUP'
+     AND nullif(btrim(coalesce(p_sender_phone, '')), '') IS NOT NULL THEN
+    IF v_phone_digits !~ '^[0-9]{8,15}$' OR v_phone !~ '^[+]?[0-9]{8,15}$' THEN
+      RAISE EXCEPTION 'Si indicas un móvil de contacto para Transferencia CUP, debe ser un número válido.';
     END IF;
   END IF;
 
@@ -705,9 +710,12 @@ BEGIN
         IF NEW.payment_reference IS NULL
            OR length(btrim(NEW.payment_reference)) < 3
            OR length(btrim(NEW.payment_reference)) > 100
-           OR v_sender_digits !~ '^53[56][0-9]{7}$'
+           OR (
+             nullif(btrim(coalesce(NEW.payment_sender_phone, '')), '') IS NOT NULL
+             AND v_sender_digits !~ '^53[56][0-9]{7}$'
+           )
            OR NEW.payment_reported_amount IS NOT NULL THEN
-          RAISE EXCEPTION 'No se puede enviar a revisión: completa el número de transacción y el móvil de origen.';
+          RAISE EXCEPTION 'No se puede enviar a revisión: completa el número de transacción y el importe correcto.';
         END IF;
 
       ELSIF NEW.payment_method = 'Saldo móvil' THEN
