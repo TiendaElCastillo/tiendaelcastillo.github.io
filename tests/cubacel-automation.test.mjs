@@ -123,6 +123,21 @@ test("reconcilia cuando el pedido llega antes que el SMS retrasado", () => {
   assert.equal(result.status, "matched");
 });
 
+test("conserva el evento si el pedido ya existe pero todavía está en pending", () => {
+  const result = findUniqueMobileOrderMatch({
+    event: event(),
+    orders: [order({
+      status: "pending",
+      proof_path: null,
+      player_id_validated: false,
+      player_id_validated_at: null,
+    })],
+  });
+  assert.equal(result.status, "pending_order");
+  assert.equal(result.order, null);
+  assert.equal(result.candidates.length, 1);
+});
+
 test("no concilia cuando el SMS llega fuera de la ventana temporal", () => {
   const result = findUniqueMobileOrderMatch({
     event: event({ receivedAt: "2026-12-24T15:03:00.000Z" }),
