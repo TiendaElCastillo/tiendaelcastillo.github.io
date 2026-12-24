@@ -5,6 +5,7 @@ on:
     branches:
       - feature/ete-cubacel-auto-confirm
       - feature/ete-cubacel-backend-v1
+      - feature/transfermovil-cup-auto
     paths:
       - "tools/cubacel-automation/**"
       - "tests/cubacel-automation.test.mjs"
@@ -13,6 +14,10 @@ on:
       - "supabase/migrations/**"
       - "supabase/config.toml"
       - "admin/ete-cubacel-pruebas.html"
+      - "como-pagar-recargas-juegos-cuba.html"
+      - "assets/checkout-reliability.js"
+      - "assets/checkout-reliability.css"
+      - "index.html"
       - ".github/workflows/ete-cubacel-prototype.yml"
   pull_request:
     paths:
@@ -41,7 +46,7 @@ jobs:
         run: node --test tests/cubacel-automation.test.mjs
 
   backend-check:
-    name: Validar funciones Edge de Cubacel y Central One
+    name: Validar APIs de pagos y Central One
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
