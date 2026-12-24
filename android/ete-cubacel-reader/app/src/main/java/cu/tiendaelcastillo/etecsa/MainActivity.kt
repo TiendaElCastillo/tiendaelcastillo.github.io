@@ -2,9 +2,11 @@ package cu.tiendaelcastillo.etecsa
 
 import android.app.Activity
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -15,10 +17,14 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import org.json.JSONArray
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class MainActivity : Activity() {
     private lateinit var statusView: TextView
     private lateinit var eventsView: TextView
+    private lateinit var detailView: TextView
 
     private val updateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -47,7 +53,7 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, dp(8))
         })
         content.addView(TextView(this).apply {
-            text = "Prototipo de diagnóstico para comprobar si tu Redmi publica el remitente ETECSA y el texto completo en la notificación SMS."
+            text = "Diagnóstico del teléfono: comprueba los permisos y reconoce únicamente los avisos entrantes de ETECSA."
             textSize = 16f
             setTextColor(0xFF35465A.toInt())
             setPadding(0, 0, 0, dp(16))
@@ -71,8 +77,6 @@ class MainActivity : Activity() {
         content.addView(Button(this).apply {
             text = "Elegir aplicación SMS predeterminada"
             setOnClickListener {
-                // Open Android's default-app selector even when no SMS app is selected yet.
-                // The previous version did nothing in that exact situation.
                 try {
                     startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
                 } catch (_: Exception) {
@@ -80,6 +84,20 @@ class MainActivity : Activity() {
                 }
             }
         }, marginParams(bottom = 16))
+
+        content.addView(TextView(this).apply {
+            text = "Último diagnóstico"
+            textSize = 18f
+            setTextColor(0xFF12345A.toInt())
+            setPadding(0, dp(6), 0, dp(8))
+        })
+        detailView = TextView(this).apply {
+            textSize = 14f
+            setTextColor(0xFF25364A.toInt())
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            setBackgroundColor(0xFFF4F7FA.toInt())
+        }
+        content.addView(detailView, marginParams(bottom = 16))
 
         content.addView(TextView(this).apply {
             text = "Mensajes ETECSA reconocidos en este teléfono"
@@ -99,13 +117,17 @@ class MainActivity : Activity() {
             text = "Borrar ejemplos guardados en este teléfono"
             setOnClickListener {
                 getSharedPreferences(EtecsaNotificationListener.PREFS_NAME, MODE_PRIVATE)
-                    .edit().remove(EtecsaNotificationListener.KEY_EVENTS).apply()
+                    .edit()
+                    .remove(EtecsaNotificationListener.KEY_EVENTS)
+                    .remove(EtecsaNotificationListener.KEY_LAST_EVENT_AT)
+                    .apply()
                 renderEvents()
+                renderStatus()
             }
         }, marginParams(bottom = 16))
 
         content.addView(TextView(this).apply {
-            text = "Privacidad: esta versión no lee la bandeja de SMS, no solicita RECEIVE_SMS, no envía mensajes a Internet y no autoriza pagos ni recargas. El acceso a notificaciones es amplio por diseño de Android, pero el código solo conserva localmente los mensajes entrantes cuyo título sea exactamente ETECSA y cuyo formato sea de saldo recibido."
+            text = "Privacidad: esta compilación es solo de diagnóstico. No lee la bandeja de SMS, no solicita RECEIVE_SMS, no usa Internet, no envía información y no autoriza pagos ni recargas. Solo conserva localmente el importe, el número remitente y la hora de avisos que superan el filtro ETECSA."
             textSize = 13f
             setTextColor(0xFF526274.toInt())
         })
@@ -140,15 +162,69 @@ class MainActivity : Activity() {
     }
 
     private fun renderStatus() {
-        val listenerSettings = Settings.Secure.getString(contentResolver, "enabled_notification_listeners").orEmpty()
-        val enabled = listenerSettings.contains(packageName)
-        val defaultSmsPackage = Telephony.Sms.getDefaultSmsPackage(this) ?: "No detectada"
+        val listenerSettings = Settings.Secure
+            .getString(contentResolver, "enabled_notification_listeners")
+            .orEmpty()
+        val enabled = listenerSettings.split(':').any { flat ->
+            ComponentName.unflattenFromString(flat)?.packageName == packageName
+        }
+
+        val defaultSmsPackage = Telephony.Sms.getDefaultSmsPackage(this)
+        val smsLabel = if (defaultSmsPackage.isNullOrBlank()) {
+            "No detectada"
+        } else {
+            try {
+                val appInfo = packageManager.getApplicationInfo(defaultSmsPackage, 0)
+                packageManager.getApplicationLabel(appInfo).toString() + " (" + defaultSmsPackage + ")"
+            } catch (_: PackageManager.NameNotFoundException) {
+                defaultSmsPackage
+            }
+        }
+
+        val prefs = getSharedPreferences(EtecsaNotificationListener.PREFS_NAME, MODE_PRIVATE)
+        val serviceConnected = prefs.getBoolean(EtecsaNotificationListener.KEY_LISTENER_CONNECTED, false)
+        val lastEventAt = prefs.getLong(EtecsaNotificationListener.KEY_LAST_EVENT_AT, 0L)
+        val appVersion = try {
+            packageManager.getPackageInfo(packageName, 0).versionName ?: "desconocida"
+        } catch (_: Exception) {
+            "desconocida"
+        }
+
         statusView.text = buildString {
             append("Acceso a notificaciones: ")
             append(if (enabled) "ACTIVADO" else "PENDIENTE")
+            append("\nServicio lector: ")
+            append(if (enabled && serviceConnected) "CONECTADO" else if (enabled) "ESPERANDO CONEXIÓN" else "NO ACTIVO")
             append("\nAplicación SMS predeterminada: ")
-            append(defaultSmsPackage)
-            append("\n\nActiva el acceso, deja que llegue una notificación real de ETECSA y vuelve a esta pantalla.")
+            append(smsLabel)
+            append("\nVersión instalada: ")
+            append(appVersion)
+            append("\nAndroid: ")
+            append(Build.VERSION.RELEASE)
+            if (lastEventAt > 0L) {
+                append("\nÚltimo aviso reconocido: ")
+                append(SimpleDateFormat("dd/MM/yyyy HH:mm:ss", Locale("es", "CU")).format(Date(lastEventAt)))
+            }
+        }
+
+        val lastStatus = prefs.getString(EtecsaNotificationListener.KEY_LAST_STATUS, "sin_diagnostico")
+        detailView.text = when {
+            defaultSmsPackage.isNullOrBlank() ->
+                "Android aún no identifica la aplicación SMS. Esta compilación ya incluye la declaración de visibilidad necesaria para Android 11 y posteriores. Comprueba que instalaste esta versión y vuelve a abrirla."
+            !enabled ->
+                "Falta activar el acceso a notificaciones para Lector ETECSA (prueba)."
+            !serviceConnected ->
+                "El permiso está activado, pero Android todavía no ha conectado el servicio lector. Vuelve a abrir esta pantalla; si continúa así, revisaremos los ajustes de batería y autoinicio de Xiaomi."
+            lastStatus == "evento_etecsa_reconocido" ->
+                "El último aviso entrante superó el filtro ETECSA y se guardó localmente."
+            lastStatus == "aviso_duplicado_ignorado" ->
+                "Se detectó una notificación repetida y se evitó guardarla otra vez."
+            lastStatus == "aviso_sms_no_reconocido" ->
+                "Llegó una notificación de la aplicación SMS, pero no coincidió con el formato entrante ETECSA conocido. No se guardó su contenido."
+            lastStatus == "aplicacion_sms_no_detectada" ->
+                "No se pudo consultar cuál es la aplicación SMS predeterminada."
+            else ->
+                "Todavía no hay un aviso ETECSA reconocido. No hagas ninguna transferencia para probar; esperaremos un mensaje que llegue normalmente."
         }
     }
 
@@ -160,13 +236,13 @@ class MainActivity : Activity() {
             JSONArray()
         }
         if (events.length() == 0) {
-            eventsView.text = "Todavía no se ha detectado ningún SMS entrante con remitente ETECSA.\n\nNo hagas una transferencia solo para probar esta aplicación. Podemos comprobarla cuando llegue un mensaje real."
+            eventsView.text = "Todavía no se ha detectado ningún SMS entrante con remitente ETECSA."
             return
         }
 
         eventsView.text = buildString {
             for (index in 0 until events.length()) {
-                val event = events.getJSONObject(index)
+                val event = events.optJSONObject(index) ?: continue
                 if (index > 0) append("\n\n──────────────\n\n")
                 append("Remitente: ETECSA\n")
                 append("Importe recibido: ")
@@ -176,8 +252,9 @@ class MainActivity : Activity() {
                 append(event.optString("senderPhone"))
                 append("\nNotificación: ")
                 append(event.optString("postedAtLabel"))
-                append("\nAplicación: ")
-                append(event.optString("packageName"))
+                append("\nID local: ")
+                append(event.optString("eventId").take(16))
+                append("…")
             }
         }
     }
