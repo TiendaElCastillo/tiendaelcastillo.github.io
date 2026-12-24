@@ -1,6 +1,6 @@
 # Diseño de automatización — Transferencia CUP
 
-**Estado: preparación funcional y técnica. No se ha activado ni desplegado ninguna automatización de transferencias.** La ruta manual actual debe seguir trabajando exactamente igual.
+**Estado: implementación integrada en desarrollo y migraciones aplicadas en Supabase staging. No se ha desplegado ni activado en producción.** La ruta de producción permanece intacta.
 
 ## Lo que ya hace el checkout
 
@@ -16,7 +16,7 @@ La función actual \`private.submit_payment_proof(...)\` establece el contrato q
 
 Por tanto, el comparador automático no debe inventar un importe declarado por el cliente ni modificar el checkout. La futura confirmación deberá cotejar el importe comunicado por la fuente bancaria con el precio CUP canónico, y exigir que ese campo siga nulo.
 
-## Arquitectura propuesta, separada de Cubacel
+## Arquitectura implementada, separada de Cubacel
 
 Mantener el mismo principio de eventos seguros, pero con un adaptador por cada fuente bancaria:
 
@@ -25,7 +25,7 @@ Mantener el mismo principio de eventos seguros, pero con un adaptador por cada f
 3. El adaptador extrae, cuando existan: entidad/app de origen, importe CUP, referencia o número de transacción, teléfono de origen, cuenta/tarjeta receptora identificable y hora de publicación.
 4. El evento se firma desde el mismo dispositivo emparejado, se cifra en la cola local y se envía al backend. No debe conservarse el texto completo del SMS si basta con los campos normalizados.
 5. El servidor valida el origen, firma, dispositivo activo, nonce y huella única.
-6. La conciliación compara la referencia normalizada de la notificación con \`orders.payment_reference\`, el número de origen con \`orders.payment_sender_phone\`, el importe recibido con \`orders.price\`, \`payment_reported_amount IS NULL\`, el método \`Transferencia CUP\`, origen \`direct\`, estado \`payment_review\`, captura presente y jugador validado.
+6. La conciliación compara la tarjeta destinataria del aviso con la tarjeta BANDEC activa del checkout y la allowlist; la referencia con el pedido; el importe con el precio CUP canónico; y exige comprobante almacenado, jugador validado, origen directo, método Transferencia CUP, estado payment_review y pedido único. El móvil del ordenante se compara solo cuando aparece en el SMS.
 7. Una única coincidencia permite registrar la confirmación automática auditada. Cero coincidencias permanece pendiente; más de una coincidencia o cualquier conflicto se envía a revisión.
 8. El pedido confirmado entra por una reclamación interna separada, reutiliza el despacho actual de Central One y su idempotencia. El pedido solo se marca entregado con respuesta \`completed\`.
 
@@ -39,17 +39,11 @@ La tienda puede recibir transferencias en más de una tarjeta/cuenta. Antes de a
 - Si no la muestra, no adivinar la tarjeta a partir del importe o del teléfono. Se podrá conciliar solo cuando la referencia y los demás datos sean únicos y el origen esté suficientemente identificado.
 - Una transferencia de una cuenta distinta o un formato no reconocido no debe confirmar automáticamente.
 
-## Información que falta para comenzar la implementación real
+## Datos confirmados para PAGOxMOVIL / BANDEC
 
-No está verificado el formato de las notificaciones bancarias que recibe el teléfono ni qué aplicaciones son las fuentes autorizadas. Antes de programar un parser específico se necesita observar, sin hacer una transferencia artificial, un aviso real que llegue normalmente y confirmar:
+El propietario confirmó que la tarjeta receptora es de BANDEC y compartió dos formatos reales de aviso entrante: uno incluye el móvil del ordenante y otro no. Ambos contienen el destinatario, importe CUP, Nro. de Transacción y fecha. El título de la notificación es PAGOxMOVIL. Se rechazan las transferencias salientes y los avisos incompletos.
 
-- nombre exacto del remitente mostrado por Android y paquete de la app que publica la notificación;
-- ejemplo completo del texto entrante, ocultando datos personales que no sean necesarios;
-- campos que aparecen para importe, referencia, teléfono de origen y tarjeta receptora;
-- formato de los avisos de salida para poder rechazarlos;
-- qué tarjetas/cuentas actuales corresponden a cada tipo de notificación.
-
-No se necesitan contraseñas, PIN, claves bancarias, números completos de tarjeta ni códigos de autenticación. No enviar credenciales bancarias a la app ni al repositorio.
+No se necesitan contraseñas, PIN, claves bancarias ni códigos de autenticación. Los números completos de tarjeta no deben guardarse en fixtures, logs ni repositorio.
 
 ## Pruebas obligatorias antes de producción
 
@@ -70,23 +64,22 @@ La primera implementación se hará en una rama de desarrollo y un proyecto Supa
 
 ## Implementación PAGOxMOVIL — 24/12/2026
 
-El propietario compartió dos formatos reales de notificación (se usan datos sintéticos en los fixtures del repositorio):
+El propietario compartió dos formatos reales de notificación (los fixtures del repositorio usan datos sintéticos):
 
-- Aviso entrante con móvil del ordenante: «El titular del teléfono ... le ha realizado una transferencia a la cuenta ... de ... CUP. Nro. Transacción ... Fecha: ...».
-- Aviso entrante sin móvil del ordenante: «Se ha realizado una transferencia a la cuenta ... de ... CUP. Nro. Transacción ... Fecha: ...».
+- Aviso entrante con móvil del ordenante: el texto identifica al titular, cuenta destinataria, importe, Nro. de Transacción y fecha.
+- Aviso entrante sin móvil del ordenante: el texto identifica cuenta destinataria, importe, Nro. de Transacción y fecha.
 
-Decisiones y comportamiento implementado:
+Comportamiento implementado:
 
-- «Móvil a confirmar» es el móvil de la tienda donde se recibe el aviso.
-- La casilla «El destinatario recibe mi número…» es separada. El checkout explica ambos pasos y exige una confirmación del cliente antes de enviar el pedido.
-- La confirmación del cliente no se considera prueba. El parser debe encontrar realmente el móvil del ordenante en el SMS.
-- Se acepta solo el título PAGOxMOVIL y la aplicación SMS predeterminada. Se reconocen los dos formatos entrantes; se rechazan avisos salientes, incluyendo «Usted ha transferido…».
-- Si el móvil del ordenante falta, el evento entra en \`manual_review_missing_sender_phone\` y no se vincula automáticamente.
-- El móvil presente se normaliza a los ocho dígitos nacionales. La conciliación utiliza referencia, teléfono, importe CUP canónico, cuenta receptora permitida, fecha/tiempo y una única coincidencia.
-- La cuenta completa se transforma a SHA-256 dentro de Android. En cola local, API, base de datos y panel solo se conservan hash, últimos cuatro dígitos y etiqueta interna.
-- Una cuenta aún no registrada no impide guardar el aviso: queda en \`manual_review_unknown_recipient\`. Al registrarse/reactivarse la cuenta, el trigger reintenta la conciliación.
-- Si varios avisos intentan vincular el mismo pedido, el segundo queda en conflicto. Las referencias repetidas se deduplican aunque el paquete de notificación cambie.
-- Si hay una coincidencia única y válida, el evento queda en \`awaiting_credit_verification\`. Esto **no** confirma el pago, no actualiza el pedido a \`processing\` y no llama a Central One.
+- «Móvil a confirmar» es el móvil de la tienda donde llega el aviso.
+- «El destinatario recibe mi número…» es una opción adicional. Se recomienda activarla, pero ya no es requisito para acreditar automáticamente.
+- La confirmación del cliente no cuenta como prueba. Si el SMS contiene el móvil del ordenante, el servidor lo comprueba; si no aparece, se omite exclusivamente esa comprobación.
+- Se acepta solo el título PAGOxMOVIL desde la aplicación SMS predeterminada. Se reconocen los dos formatos entrantes y se rechazan avisos salientes, incluyendo «Usted ha transferido…».
+- En ambos formatos el servidor exige tarjeta destinataria exacta, importe CUP exacto, Nro. de Transacción exacto, ventana temporal y una única coincidencia con un pedido elegible.
+- La tarjeta completa se transforma a SHA-256 dentro de Android. En cola local, API, base de datos y panel solo se conservan hash, últimos cuatro dígitos y etiqueta interna.
+- Una cuenta aún no registrada queda en revisión hasta ser autorizada. Si la tarjeta del SMS no coincide con la tarjeta activa del checkout, no se acredita.
+- Las referencias repetidas se deduplican y un evento no puede consumirse por dos pedidos.
+- Una coincidencia válida confirma el pago y mueve el pedido a processing; una cola separada verifica el pedido y despacha a Central One con idempotencia.
 
 ## Confirmación BANDEC — criterio acordado con el propietario
 
@@ -110,13 +103,33 @@ Una coincidencia exacta y única guarda `credit_verified_at`, vincula el evento 
 
 No se debe enviar dinero real para las pruebas de desarrollo. Los fixtures y comprobaciones de esta etapa usan datos sintéticos. La migración se aplicó solo a Supabase staging; no se desplegó en producción.
 
+## Confirmación BANDEC — criterio acordado con el propietario
+
+El propietario confirmó que la tarjeta receptora es de BANDEC y explicó el riesgo: el cliente puede indicar el móvil de la tienda en «Móvil a confirmar», pero enviar el dinero a otra tarjeta. Por tanto, que el SMS llegue al teléfono de la tienda no demuestra que el dinero llegara a la tarjeta correcta.
+
+La acreditación automática exige todas estas condiciones:
+
+1. El aviso procede de la aplicación SMS predeterminada, tiene título PAGOxMOVIL y el lector emparejado firma sus campos.
+2. La huella SHA-256 de la tarjeta destinataria del SMS coincide exactamente con la tarjeta que aparece actualmente en las instrucciones activas de «Transferencia CUP» del checkout.
+3. Esa misma tarjeta está registrada como receptora BANDEC autorizada.
+4. El importe CUP coincide exactamente con el precio canónico del pedido.
+5. El Nro. de Transacción coincide exactamente con la referencia que el cliente introdujo en el pedido.
+6. Si el SMS incluye el móvil del ordenante, coincide con el móvil indicado en el pedido. Si el SMS no lo incluye, no bloquea la conciliación.
+7. Existe un único pedido compatible, con comprobante almacenado, ID de jugador validado, origen directo, método Transferencia CUP y estado payment_review.
+
+Una tarjeta destinataria distinta queda en manual_review_recipient_mismatch. Un importe, referencia o pedido no coincidente no produce acreditación. La ausencia del móvil del ordenante no se manda a revisión manual: se concilia por tarjeta destinataria, importe y referencia exactos.
+
+La tarjeta completa se transforma a SHA-256 y se compara en el servidor. La lista privada solo conserva la huella, últimos cuatro dígitos, etiqueta interna y banco. El servidor vuelve a comprobar la configuración vigente durante la conciliación y en la reclamación a Central One; cambiar la tarjeta del checkout invalida cualquier coincidencia basada en la configuración anterior.
+
+Una coincidencia única guarda credit_verified_at, vincula el evento a un solo pedido, fija payment_confirmation_source='transfermovil' y mueve el pedido a processing. El despacho a Central One usa clave de idempotencia y controles de producto, región, jugador, precio y comprobante. La tienda solo marca la entrega como completada cuando Central One confirma completed.
+
+No se debe enviar dinero real para las pruebas. Los fixtures usan datos sintéticos. Las migraciones se aplican solo a Supabase staging; no se despliegan a producción.
+
 ## Desarrollo BANDEC — seguimiento técnico (24/12/2026)
 
-- Rama de trabajo: `feature/transfer-cup-bandec-auto-confirm-v1`, separada de `main`.
-- Migración de staging `20261224223434_transfer_cup_bandec_auto_confirmation_and_dispatch`: la función privada `transfer_cup_current_receiver_account()` interpreta la cuenta/tarjeta activa de checkout y devuelve solo huella SHA-256, últimos cuatro y `BANDEC`.
-- El alta de una tarjeta autorizada rechaza números cuya huella no coincida con la configuración activa del checkout.
-- La reconciliación compara destinatario actual, lista BANDEC, importe, referencia, teléfono y pedido único. Solo un evento con todos los datos completos y válidos confirma pago.
-- Nueva RPC `claim_central_one_transfer_cup_order` valida de nuevo el evento y el pedido antes de reservar el despacho.
-- La función `central-one-order` incorpora una cola de despacho para pagos Transferencia CUP confirmados, usando la sincronización periódica existente.
-- El panel de pruebas identifica explícitamente BANDEC y distingue tarjeta no coincidente.
-- No hay tarjetas ni eventos reales cargados en staging. Producción continúa intacta.
+- La integración inicial BANDEC se fusionó en feature/ete-cubacel-backend-v1 mediante PR #144.
+- La corrección para permitir avisos sin móvil del ordenante se prepara en feature/bandec-reference-amount-without-sender.
+- La migración de corrección sustituye private.transfer_cup_reconcile_event y public.claim_central_one_transfer_cup_order para permitir omitir el teléfono solo cuando el SMS no lo contiene.
+- Los eventos antiguos que estaban en manual_review_missing_sender_phone se reintentan después de aplicar la regla nueva.
+- La app Android marca esos avisos como elegibles para conciliación, conserva el estado del servidor cifrado localmente y lo muestra sin etiquetarlos como revisión manual.
+- No hay tarjetas reales ni eventos bancarios reales cargados en staging. Producción permanece intacta.
