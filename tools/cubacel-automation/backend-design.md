@@ -36,12 +36,37 @@ Solo se concilia un pedido directo de `Saldo móvil` que ya tenga captura subida
 
 Si hay una sola coincidencia, el servidor puede registrar el pago confirmado. Si hay cero coincidencias, el SMS queda pendiente y se vuelve a evaluar cuando se cree el pedido. Si hay varias coincidencias, se deja en revisión; nunca se escoge la más cercana por intuición.
 
+## Emparejamiento y firma del dispositivo
+
+El primer enlace requiere un código de emparejamiento generado por un administrador autorizado, de un solo uso y con caducidad breve (objetivo inicial: 5 minutos). El backend guarda únicamente el hash del código y lo consume dentro de una transacción; el código no es una contraseña permanente.
+
+El cliente crea una identidad UUID por instalación y un par RSA de 2048 bits dentro de Android Keystore. La clave privada no es exportable. El servidor almacena la clave pública SPKI/DER codificada en Base64 y el fingerprint SHA-256, y puede revocar el dispositivo sin reinstalar la app.
+
+Cada petición de evento incluye `deviceId`, `nonce` UUID, `createdAt` (milisegundos Unix), el evento normalizado y firma `SHA256withRSA` en Base64. La firma se calcula sobre UTF-8 con este contrato exacto, separado por saltos de línea LF:
+
+```text
+ETE_CUBACEL_EVENT_V1
+deviceId
+nonce
+createdAt
+eventId
+sender
+amount
+currency
+senderPhone
+postedAt
+```
+
+Los valores firmados se normalizan y validan en cliente y servidor. La función Edge verifica RSA PKCS#1 v1.5/SHA-256 mediante WebCrypto usando la clave pública registrada. La petición usa una hora/nonce nuevos cuando se sincroniza; `postedAt` conserva la hora original del aviso aunque el teléfono haya estado sin Internet. El servidor registra cada nonce con restricción única, valida la antigüedad de la petición y la activación/revocación del dispositivo, y no vuelve a aceptar una misma huella.
+
+La firma demuestra que el evento fue emitido por la app emparejada, no que el aviso sea criptográficamente firmado por ETECSA. La detección del origen de notificación y la coincidencia de los datos del pedido siguen siendo obligatorias.
+
 ## Persistencia e idempotencia a diseñar
 
 El esquema de pruebas deberá contar con:
 
-- Registro privado de dispositivos lectores autorizados, con credencial revocable almacenada solo como hash.
-- Bandeja privada de eventos SMS, con huella/fingerprint único, remitente, importe, número de origen, fecha de publicación, fecha de recepción por servidor y estado de conciliación.
+- Registro privado de dispositivos lectores autorizados, con clave pública RSA, fingerprint, estado de revocación y metadatos mínimos. El código de emparejamiento de un solo uso se guarda solo como hash.
+- Bandeja privada de eventos SMS, con huella/fingerprint único, remitente, importe, número de origen, fecha de publicación, fecha de recepción por servidor, nonce consumido y estado de conciliación.
 - Vínculo único entre un evento y un pedido. Un evento no puede confirmar más de un pedido, y un pedido no puede consumir dos eventos.
 - Operación atómica que bloquee el evento y el pedido, compruebe todos los campos y escriba la confirmación sin carreras.
 - Auditoría que distinga confirmación manual y confirmación automática ETECSA, sin suplantar un ID de administrador.
@@ -61,7 +86,9 @@ Tras una conciliación única:
 6. La sincronización existente continúa actualizando el estado.
 7. El pedido solo pasa a entregado cuando el proveedor confirma `completed`.
 
-La aplicación Android nunca tendrá `service_role`, claves del proveedor ni permiso para aprobar pagos directamente. Debe enviar eventos autenticados al backend usando una credencial de dispositivo revocable.
+La aplicación Android nunca tendrá `service_role`, claves del proveedor ni permiso para aprobar pagos directamente. Debe enviar eventos autenticados al backend mediante firma RSA de su clave Android Keystore, usando una identidad emparejada y revocable.
+
+En Android, los eventos quedan en SQLite local. El payload de cada fila se cifra con AES-GCM usando una clave AES no exportable de Android Keystore. El event_id y los estados operativos mínimos se guardan como metadatos para deduplicar y reintentar. Los eventos nuevos se conservan localmente hasta que el servidor confirme su recepción.
 
 ## Criterios de aceptación antes de producción
 
