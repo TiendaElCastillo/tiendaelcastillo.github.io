@@ -45,6 +45,11 @@ const transferCupCheckoutAndEtecsaRetryMigration = readFileSync(
   "utf8"
 );
 
+const transferCupOptionalCheckoutRpcMigration = readFileSync(
+  new URL("../supabase/migrations/20261224231142_optional_sender_phone_for_transfer_cup_checkout_rpc.sql", import.meta.url),
+  "utf8"
+);
+
 const checkoutHtml = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const checkoutReliability = readFileSync(new URL("../assets/checkout-reliability.js", import.meta.url), "utf8");
 
@@ -772,7 +777,7 @@ test("BANDEC sigue bloqueando si ambos teléfonos existen y no coinciden", () =>
 test("el checkout no exige teléfono ni casilla de consentimiento para Transferencia CUP", () => {
   assert.doesNotMatch(checkoutHtml, /transferMovilSenderNumberConsent/);
   assert.doesNotMatch(checkoutHtml, /transferMovilConfirmationAcknowledged/);
-  assert.match(checkoutHtml, /senderPhone\)\.required=!isWallet&&isMobile/);
+  assert.match(checkoutHtml, /\$\("senderPhone"\)\.required=!isWallet&&isMobile/);
   assert.match(checkoutHtml, /Tu móvil de contacto \(opcional\)/);
   assert.match(checkoutHtml, /Puedes dejar este dato vacío/);
   assert.match(checkoutReliability, /if\(phone&&!national\)/);
@@ -781,7 +786,6 @@ test("el checkout no exige teléfono ni casilla de consentimiento para Transfere
 });
 
 test("la migración mantiene móvil opcional en CUP y reintenta Cubacel con reported_amount NULL", () => {
-  assert.match(transferCupCheckoutAndEtecsaRetryMigration, /nullif\(btrim\(coalesce\(p_sender_phone, ''\)\), ''\) IS NOT NULL/);
   assert.match(transferCupCheckoutAndEtecsaRetryMigration, /payment_method = 'Saldo móvil'/);
   assert.match(transferCupCheckoutAndEtecsaRetryMigration, /payment_method = 'Transferencia CUP'/);
   assert.match(transferCupCheckoutAndEtecsaRetryMigration, /nullif\(btrim\(coalesce\(NEW\.payment_sender_phone, ''\)\), ''\) IS NOT NULL/);
@@ -798,6 +802,14 @@ test("la migración mantiene móvil opcional en CUP y reintenta Cubacel con repo
   assert.doesNotMatch(eteRetryTrigger, /OR NEW\.payment_reported_amount IS NULL/);
   assert.match(eteRetryTrigger, /AND NEW\.payment_reported_amount IS NULL/);
   assert.doesNotMatch(transferCupCheckoutAndEtecsaRetryMigration, /OR v_order\.payment_sender_phone IS NULL/);
+});
+
+test("las funciones de checkout aceptan teléfono opcional en CUP y lo exigen para Saldo móvil", () => {
+  assert.match(transferCupOptionalCheckoutRpcMigration, /payment_method = 'Saldo móvil'/);
+  assert.match(transferCupOptionalCheckoutRpcMigration, /payment_method = 'Transferencia CUP'/);
+  assert.match(transferCupOptionalCheckoutRpcMigration, /nullif\(btrim\(coalesce\(p_sender_phone,''\)\), ''\) IS NOT NULL/);
+  assert.match(transferCupOptionalCheckoutRpcMigration, /nullif\(btrim\(coalesce\(NEW\.payment_sender_phone, ''\)\), ''\) IS NOT NULL/);
+  assert.match(transferCupOptionalCheckoutRpcMigration, /payment_reported_amount IS NOT NULL/);
 });
 
 test("BANDEC sin teléfono sigue exigiendo importe y referencia exactos", () => {
