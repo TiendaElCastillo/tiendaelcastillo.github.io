@@ -87,10 +87,11 @@ export function findUniqueMobileOrderMatch({
     if (order?.payment_method !== "Saldo móvil" || order?.payment_source !== "direct") return false;
     const orderPhone = normalizePhone(order?.payment_sender_phone);
     const orderAmount = normalizeAmount(order?.price);
-    const reportedAmount = normalizeAmount(order?.payment_reported_amount);
     const orderTime = new Date(order?.created_at).getTime();
-    if (!orderPhone || !orderAmount || !reportedAmount || !Number.isFinite(orderTime)) return false;
-    if (orderPhone !== eventPhone || orderAmount !== eventAmount || reportedAmount !== eventAmount) return false;
+    // The current checkout deliberately leaves payment_reported_amount NULL for Saldo móvil.
+    // The canonical amount is orders.price, rebuilt by the database from products.price_mobile.
+    if (!orderPhone || !orderAmount || order?.payment_reported_amount != null || !Number.isFinite(orderTime)) return false;
+    if (orderPhone !== eventPhone || orderAmount !== eventAmount) return false;
     return Math.abs(orderTime - eventTime) <= windowMs;
   });
 
