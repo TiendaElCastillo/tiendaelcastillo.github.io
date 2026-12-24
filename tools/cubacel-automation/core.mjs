@@ -130,7 +130,7 @@ export function findUniqueMobileOrderMatch({
     return { status: "no_match", order: null, candidates: [] };
   }
 
-  return { status: "matched", order: candidate, candidates };
+  return { status: "matched", order: candidate, candidates: [candidate] };
 }
 
 /**
