@@ -122,6 +122,8 @@ export function canonicalizeEtecsaEventRequest({ deviceId, nonce, createdAt, eve
   const amount = normalizeAmount(event?.amount);
   const currency = String(event?.currency ?? "");
   const senderPhone = normalizePhone(event?.senderPhone);
+  const packageName = String(event?.packageName ?? "");
+  const messageTime = String(event?.messageTime ?? "");
   const postedAt = String(event?.postedAt ?? "");
 
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(deviceId ?? "")) ||
@@ -129,7 +131,8 @@ export function canonicalizeEtecsaEventRequest({ deviceId, nonce, createdAt, eve
       !/^\d{13}$/.test(String(createdAt ?? "")) ||
       !/^[a-f0-9]{64}$/i.test(eventId) ||
       sender !== "ETECSA" || currency !== "CUP" || !amount || !senderPhone ||
-      !/^\d{13}$/.test(postedAt)) {
+      !/^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+$/.test(packageName) || packageName.length > 255 ||
+      !/^\d{13}$/.test(messageTime) || !/^\d{13}$/.test(postedAt)) {
     return null;
   }
 
@@ -143,6 +146,8 @@ export function canonicalizeEtecsaEventRequest({ deviceId, nonce, createdAt, eve
     amount,
     currency,
     senderPhone,
+    packageName,
+    messageTime,
     postedAt,
   ].join("\n");
 }
@@ -178,6 +183,22 @@ export async function verifyEtecsaEventSignature({
     const keyBytes = decodeBase64(publicKeyBase64);
     const signatureBytes = decodeBase64(envelope.signature);
     if (keyBytes.length > 2048 || signatureBytes.length > 1024) return false;
+
+    const event = envelope.event;
+    const fingerprintInput = [
+      event.packageName,
+      normalizeAmount(event.amount),
+      normalizePhone(event.senderPhone),
+      String(event.messageTime),
+    ].join("|");
+    const fingerprintBytes = new Uint8Array(await subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(fingerprintInput),
+    ));
+    const expectedEventId = Array.from(fingerprintBytes, (byte) =>
+      byte.toString(16).padStart(2, "0")
+    ).join("");
+    if (expectedEventId !== String(event.eventId).toLowerCase()) return false;
 
     const publicKey = await subtle.importKey(
       "spki",
