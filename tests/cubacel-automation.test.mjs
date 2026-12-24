@@ -1,4 +1,5 @@
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { createHash, generateKeyPairSync, sign, verify } from "node:crypto";
 import {
@@ -12,6 +13,11 @@ import {
   canonicalizeTransferCupEventRequest,
   verifyTransferCupEventSignature,
 } from "../tools/cubacel-automation/core.mjs";
+
+const transferCupUnlistedRecipientMigration = readFileSync(
+  new URL("../supabase/migrations/20261224234000_transfer_cup_unlisted_recipient_inbox.sql", import.meta.url),
+  "utf8"
+);
 
 const smsPackage = "com.example.sms";
 const sampleBody = "Usted ha recibido 207.0 CUP del numero 50593897.Saldo principal 5247.27 CUP, linea activa hasta 2027-11-18, vence 2028-05-16";
@@ -548,4 +554,15 @@ test("la firma RSA de Transfermóvil enlaza cuenta hash, referencia y datos del 
   assert.equal(await verifyTransferCupEventSignature({
     envelope: withoutPhone, publicKeyBase64, nowMs: Number(envelope.createdAt),
   }), true);
+});
+
+test("conserva avisos PAGOxMOVIL de cuentas no registradas para revisión y conciliación posterior", () => {
+  assert.match(transferCupUnlistedRecipientMigration, /DROP CONSTRAINT IF EXISTS transfer_cup_events_recipient_account_hash_fkey/);
+  assert.match(transferCupUnlistedRecipientMigration, /manual_review_unknown_recipient/);
+  assert.match(transferCupUnlistedRecipientMigration, /recipient_account_now_allowlisted/);
+  assert.match(transferCupUnlistedRecipientMigration, /transfer_cup_retry_new_account_events/);
+  assert.doesNotMatch(
+    transferCupUnlistedRecipientMigration,
+    /UPDATE\s+public\.orders\s+SET\s+status\s*=\s*'processing'/i
+  );
 });
