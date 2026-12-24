@@ -452,7 +452,7 @@ test("reconoce una notificación entrante PAGOxMOVIL con teléfono, cuenta, impo
   assert.equal(parsed.autoEligible, true);
 });
 
-test("recibe un aviso sin teléfono del remitente pero lo deja fuera de la acreditación automática", () => {
+test("acepta un aviso PAGOxMOVIL sin teléfono porque puede conciliarse por tarjeta, importe y referencia", () => {
   const parsed = parseTransfermovilNotification({
     packageName: smsPackage,
     defaultSmsPackage: smsPackage,
@@ -464,8 +464,9 @@ test("recibe un aviso sin teléfono del remitente pero lo deja fuera de la acred
   assert.equal(parsed.senderPhone, null);
   assert.equal(parsed.amount, "1700.00");
   assert.equal(parsed.transactionReference, "TESTCUP00000002");
-  assert.equal(parsed.autoEligible, false);
-  assert.equal(parsed.status, "manual_review_missing_sender_phone");
+  assert.equal(parsed.recipientAccountLast4, "0001");
+  assert.equal(parsed.autoEligible, true);
+  assert.equal(parsed.status, "awaiting_credit_verification");
 });
 
 test("rechaza PAGOxMOVIL falso desde otro remitente o aplicación", () => {
@@ -707,21 +708,44 @@ test("BANDEC no concilia si importe, referencia o número del ordenante no coinc
   assert.equal(wrongSender.status, "no_match");
 });
 
-test("BANDEC no automatiza avisos sin teléfono del remitente ni pedidos ambiguos", () => {
+test("BANDEC acredita sin teléfono cuando tarjeta, importe y referencia identifican un único pedido", () => {
   const missingSender = findUniqueTransferCupOrderMatch({
     event: transferCupEvent({ senderPhone: null }),
     orders: [transferCupOrder()],
     currentRecipientAccountHash: bandecSyntheticAccountHash,
     allowlistedRecipientAccountHashes: [bandecSyntheticAccountHash],
   });
+  assert.equal(missingSender.status, "matched");
+  assert.equal(missingSender.creditVerified, true);
+  assert.equal(missingSender.senderPhoneChecked, false);
+  assert.equal(missingSender.matchBasis, "recipient_amount_reference");
+  assert.equal(missingSender.order.id, "transfer-order-1");
+
   const ambiguous = findUniqueTransferCupOrderMatch({
-    event: transferCupEvent(),
+    event: transferCupEvent({ senderPhone: null }),
     orders: [transferCupOrder(), transferCupOrder({ id: "transfer-order-2" })],
     currentRecipientAccountHash: bandecSyntheticAccountHash,
     allowlistedRecipientAccountHashes: [bandecSyntheticAccountHash],
   });
-  assert.equal(missingSender.status, "manual_review_missing_sender_phone");
   assert.equal(ambiguous.status, "ambiguous");
+  assert.equal(ambiguous.order, null);
+});
+
+test("BANDEC sin teléfono sigue exigiendo importe y referencia exactos", () => {
+  const wrongAmount = findUniqueTransferCupOrderMatch({
+    event: transferCupEvent({ senderPhone: null, amount: "999.00" }),
+    orders: [transferCupOrder()],
+    currentRecipientAccountHash: bandecSyntheticAccountHash,
+    allowlistedRecipientAccountHashes: [bandecSyntheticAccountHash],
+  });
+  const wrongReference = findUniqueTransferCupOrderMatch({
+    event: transferCupEvent({ senderPhone: null, transactionReference: "TESTBAND9999" }),
+    orders: [transferCupOrder()],
+    currentRecipientAccountHash: bandecSyntheticAccountHash,
+    allowlistedRecipientAccountHashes: [bandecSyntheticAccountHash],
+  });
+  assert.equal(wrongAmount.status, "no_match");
+  assert.equal(wrongReference.status, "no_match");
 });
 
 test("BANDEC espera captura y validación de jugador, y bloquea referencias ya consumidas", () => {
