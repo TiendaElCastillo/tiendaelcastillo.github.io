@@ -328,3 +328,23 @@ test("no reutiliza un SMS para otro pedido si ya existe una confirmación manual
   assert.equal(result.status, "conflict_with_confirmed_order");
   assert.equal(result.order, null);
 });
+
+
+test("no elige un pedido validado si hay otro pedido potencial duplicado aún pendiente", () => {
+  const ready = order({ id: "ready", created_at: "2026-12-24T15:03:00.000Z" });
+  const pending = order({
+    id: "pending-duplicate",
+    status: "pending",
+    proof_path: null,
+    player_id_validated: false,
+    player_id_validated_at: null,
+    created_at: "2026-12-24T15:04:00.000Z",
+  });
+  const result = findUniqueMobileOrderMatch({
+    event: event(),
+    orders: [ready, pending],
+  });
+  assert.equal(result.status, "ambiguous");
+  assert.equal(result.order, null);
+  assert.equal(result.candidates.length, 2);
+});
