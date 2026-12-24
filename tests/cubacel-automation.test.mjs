@@ -15,12 +15,12 @@ import {
 } from "../tools/cubacel-automation/core.mjs";
 
 const transferCupUnlistedRecipientMigration = readFileSync(
-  new URL("../supabase/migrations/20261224234000_transfer_cup_unlisted_recipient_inbox.sql", import.meta.url),
+  new URL("../supabase/migrations/20261224214544_transfer_cup_unlisted_recipient_inbox.sql", import.meta.url),
   "utf8"
 );
 
 const transferCupIdempotencyMigration = readFileSync(
-  new URL("../supabase/migrations/20261224235000_transfer_cup_idempotent_claim_guards.sql", import.meta.url),
+  new URL("../supabase/migrations/20261224214740_transfer_cup_idempotent_claim_guards.sql", import.meta.url),
   "utf8"
 );
 
