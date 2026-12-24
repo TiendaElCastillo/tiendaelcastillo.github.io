@@ -490,7 +490,7 @@ export function findUniqueTransferCupOrderMatch({
   const senderPhone = normalizePhone(event.senderPhone ?? event.sender_phone);
   const recipientHash = String(event.recipientAccountHash ?? event.recipient_account_hash ?? "").toLowerCase();
   const reference = String(event.transactionReference ?? event.transaction_reference ?? "")
-    .trim().replace(/\\s+/g, "").toUpperCase();
+    .trim().replace(/\s+/g, "").toUpperCase();
 
   if (event.sender !== "PAGOxMOVIL" || event.currency !== "CUP" ||
       !amount || !Number.isFinite(eventTime) ||
@@ -517,7 +517,7 @@ export function findUniqueTransferCupOrderMatch({
   const sameReference = orders.filter((order) =>
     order?.payment_method === "Transferencia CUP" &&
     order?.payment_source === "direct" &&
-    String(order?.payment_reference ?? "").trim().replace(/\\s+/g, "").toUpperCase() === reference
+    String(order?.payment_reference ?? "").trim().replace(/\s+/g, "").toUpperCase() === reference
   );
   const previouslyConsumed = sameReference.filter((order) =>
     !["pending", "payment_review"].includes(String(order?.status || ""))
