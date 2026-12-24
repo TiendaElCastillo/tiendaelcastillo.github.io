@@ -83,6 +83,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "9.6.0"
+      - name: Ejecutar pruebas unitarias de parsers Android
+        run: gradle -p android/ete-cubacel-reader testDebugUnitTest
       - name: Compilar APK de diagnóstico
         run: gradle -p android/ete-cubacel-reader assembleDebug
       - name: Guardar APK de diagnóstico

@@ -31,7 +31,7 @@ object TransfermovilSmsParser {
     )
 
     private val outgoing = Regex(
-        "^(?:Usted\\s+ha\\s+(?:realizado|hecho|enviado)|Ha\\s+realizado\\s+una\\s+transferencia\\s+desde)\\b",
+        "^(?:Usted\\s+ha\\s+(?:transferido|realizado|hecho|enviado)|Ha\\s+realizado\\s+una\\s+transferencia\\s+desde)\\b",
         RegexOption.IGNORE_CASE
     )
 
