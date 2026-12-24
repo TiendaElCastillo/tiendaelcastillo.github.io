@@ -19,6 +19,11 @@ const transferCupUnlistedRecipientMigration = readFileSync(
   "utf8"
 );
 
+const transferCupIdempotencyMigration = readFileSync(
+  new URL("../supabase/migrations/20261224235000_transfer_cup_idempotent_claim_guards.sql", import.meta.url),
+  "utf8"
+);
+
 const smsPackage = "com.example.sms";
 const sampleBody = "Usted ha recibido 207.0 CUP del numero 50593897.Saldo principal 5247.27 CUP, linea activa hasta 2027-11-18, vence 2028-05-16";
 
@@ -573,4 +578,18 @@ test("conserva avisos PAGOxMOVIL de cuentas no registradas para revisión y conc
     transferCupUnlistedRecipientMigration,
     /UPDATE\s+public\.orders\s+SET\s+status\s*=\s*'processing'/i
   );
+});
+
+
+test("Transfermóvil no puede vincular dos avisos diferentes al mismo pedido", () => {
+  assert.match(transferCupIdempotencyMigration, /other_event\.candidate_order_id = v_order\.id/);
+  assert.match(transferCupIdempotencyMigration, /order_already_linked_to_other_transfer_event/);
+  assert.match(transferCupIdempotencyMigration, /event_conflict/);
+});
+
+test("una referencia bancaria repetida se deduplica aunque cambie el paquete de notificación", () => {
+  assert.match(transferCupIdempotencyMigration, /ON CONFLICT DO NOTHING/);
+  assert.match(transferCupIdempotencyMigration, /recipient_account_hash = p_recipient_account_hash/);
+  assert.match(transferCupIdempotencyMigration, /transaction_reference = v_reference/);
+  assert.match(transferCupIdempotencyMigration, /duplicate', true/);
 });
