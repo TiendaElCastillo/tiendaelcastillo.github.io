@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createPrivateKey, createPublicKey, generateKeyPairSync, sign, verify } from "node:crypto";
+import { generateKeyPairSync, sign, verify } from "node:crypto";
 import {
+  canonicalizeEtecaEventRequest,
   findUniqueMobileOrderMatch,
   normalizeAmount,
   normalizePhone,
