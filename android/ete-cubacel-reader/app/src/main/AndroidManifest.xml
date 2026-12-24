@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
     <queries>
         <intent>
             <action android:name="android.provider.Telephony.SMS_DELIVER" />
@@ -7,7 +8,7 @@
     </queries>
     <application
         android:allowBackup="false"
-        android:label="Lector ETECSA · Prueba"
+        android:label="Lector ETECSA · Pruebas"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
