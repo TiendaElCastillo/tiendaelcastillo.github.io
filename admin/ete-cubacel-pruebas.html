@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Lector ETECSA · Administración de pruebas</title>
+  <style>
+    :root{color-scheme:light;--ink:#17324d;--muted:#5e7084;--blue:#1769aa;--line:#dce5ee;--paper:#f5f8fb;--white:#fff;--danger:#a83232}
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+    main{width:min(900px,100% - 32px);margin:32px auto 64px}
+    header{margin-bottom:22px}
+    h1{margin:0 0 6px;font-size:26px;letter-spacing:-.4px}
+    h2{margin:0 0 12px;font-size:18px}
+    p{margin:6px 0;color:var(--muted)}
+    .environment{display:inline-block;margin-top:8px;padding:4px 9px;border:1px solid #b5d0e7;border-radius:7px;background:#edf5fc;color:#15558b;font-size:12px;font-weight:700}
+    .panel{background:var(--white);border:1px solid var(--line);border-radius:14px;padding:20px;margin:14px 0;box-shadow:0 4px 18px rgba(20,50,80,.04)}
+    .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    label{display:block;font-weight:600;margin:10px 0 5px}
+    input{width:100%;padding:12px;border:1px solid #c7d4e0;border-radius:9px;font:inherit;color:var(--ink);background:white}
+    button{border:0;border-radius:9px;padding:11px 15px;background:var(--blue);color:white;font:600 14px inherit;cursor:pointer;margin-top:12px}
+    button:disabled{opacity:.55;cursor:wait}
+    button.secondary{background:#eaf1f7;color:var(--ink);border:1px solid var(--line)}
+    button.danger{background:white;color:var(--danger);border:1px solid #e1b7b7}
+    .code{margin-top:14px;padding:16px;border:1px dashed #83aaca;border-radius:10px;background:#f2f8fd}
+    .code strong{display:block;font:700 25px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:1px;overflow-wrap:anywhere}
+    .message{padding:10px 12px;border-radius:9px;margin:12px 0;display:none}
+    .message.error{display:block;background:#fff0f0;color:#8b2525}
+    .message.ok{display:block;background:#edf8f1;color:#21623a}
+    .device{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}
+    .device:first-child{border-top:0}
+    .meta{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+    .status{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:3px 8px;background:#eaf1f7;color:#334f68}
+    .status.active{background:#e8f6ed;color:#21623a}
+    .status.revoked{background:#fff0f0;color:#8b2525}
+    .hidden{display:none!important}
+    footer{font-size:12px;color:var(--muted);margin-top:18px}
+    @media(max-width:620px){.grid{grid-template-columns:1fr}.panel{padding:16px}.device{grid-template-columns:1fr}.device button{justify-self:start}}
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Lector ETECSA</h1>
+    <p>Emparejamiento y administración segura del teléfono que recibe los avisos de saldo móvil.</p>
+    <span class="environment">ENTORNO DE PRUEBAS · NO ES PRODUCCIÓN</span>
+  </header>
+
+  <div id="message" class="message" role="status" aria-live="polite"></div>
+
+  <section id="login-panel" class="panel">
+    <h2>Acceso de administrador</h2>
+    <p>Inicia sesión con la cuenta administradora del proyecto Supabase de pruebas.</p>
+    <form id="login-form">
+      <div class="grid">
+        <div>
+          <label for="email">Correo</label>
+          <input id="email" type="email" autocomplete="username" required>
+        </div>
+        <div>
+          <label for="password">Contraseña</label>
+          <input id="password" type="password" autocomplete="current-password" required>
+        </div>
+      </div>
+      <button id="login-button" type="submit">Entrar</button>
+    </form>
+  </section>
+
+  <section id="admin-panel" class="hidden">
+    <section class="panel">
+      <h2>Emparejar el teléfono receptor</h2>
+      <p>Genera un código de un solo uso, válido durante cinco minutos. Introdúcelo en la app Lector ETECSA del teléfono que recibe los avisos.</p>
+      <button id="generate-button" type="button">Generar código de emparejamiento</button>
+      <div id="code-panel" class="code hidden">
+        <span>Código de un solo uso</span>
+        <strong id="pairing-code"></strong>
+        <p id="expiry"></p>
+        <button id="copy-button" class="secondary" type="button">Copiar código</button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Teléfonos registrados</h2>
+      <p>Revoca un lector si se pierde, se sustituye o deja de estar bajo tu control. La revocación impide que envíe nuevos eventos.</p>
+      <button id="refresh-button" class="secondary" type="button">Actualizar lista</button>
+      <div id="devices"><p>No se ha cargado la lista.</p></div>
+    </section>
+    <section class="panel">
+      <button id="logout-button" class="secondary" type="button">Cerrar sesión</button>
+    </section>
+  </section>
+
+  <footer>
+    Esta página se conecta únicamente al proyecto de pruebas <code>kmotmgpzmeooznyymcxl</code>. No contiene claves secretas ni modifica la tienda en producción. El código de emparejamiento se muestra una sola vez y no se guarda en el navegador.
+  </footer>
+</main>
+
+<script type="module">
+  const SUPABASE_URL = "https://kmotmgpzmeooznyymcxl.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_HoBvYGVzKvsY29k9bSs6wQ_wFCgAHJC";
+  const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
+  const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storage: window.sessionStorage }
+  });
+
+  const byId = (id) => document.getElementById(id);
+  const message = byId("message");
+  function showMessage(text, kind = "ok") {
+    message.textContent = text;
+    message.className = "message " + kind;
+  }
+  function clearMessage() {
+    message.textContent = "";
+    message.className = "message";
+  }
+  function setBusy(button, busy, label) {
+    button.disabled = busy;
+    if (label) button.textContent = label;
+  }
+  function dateLabel(value) {
+    if (!value) return "Sin actividad";
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? "Fecha no disponible" : date.toLocaleString("es");
+  }
+  async function callApi(body) {
+    const { data, error } = await supabase.functions.invoke("ete-cubacel-api", { body });
+    if (error) throw error;
+    if (!data?.ok) throw new Error(data?.message || "La operación no se pudo completar.");
+    return data;
+  }
+  async function loadDevices() {
+    byId("devices").textContent = "Cargando…";
+    const data = await callApi({ action: "list_devices" });
+    const devices = Array.isArray(data.devices) ? data.devices : [];
+    const root = byId("devices");
+    root.replaceChildren();
+    if (devices.length === 0) {
+      const empty = document.createElement("p");
+      empty.textContent = "Todavía no hay teléfonos emparejados.";
+      root.append(empty);
+      return;
+    }
+    for (const device of devices) {
+      const row = document.createElement("div");
+      row.className = "device";
+      const info = document.createElement("div");
+      const title = document.createElement("div");
+      title.textContent = "Dispositivo " + String(device.device_id || "");
+      title.style.fontWeight = "700";
+      const fingerprint = document.createElement("div");
+      fingerprint.className = "meta";
+      fingerprint.textContent = "Huella: " + String(device.fingerprint || "");
+      const activity = document.createElement("div");
+      activity.className = "meta";
+      activity.textContent = "Emparejado: " + dateLabel(device.paired_at) + " · Último contacto: " + dateLabel(device.last_seen_at);
+      const state = document.createElement("span");
+      state.className = "status " + (device.status === "active" ? "active" : "revoked");
+      state.textContent = device.status === "active" ? "ACTIVO" : "REVOCADO";
+      info.append(title, fingerprint, activity, state);
+      row.append(info);
+      if (device.status === "active") {
+        const button = document.createElement("button");
+        button.className = "danger";
+        button.type = "button";
+        button.textContent = "Revocar teléfono";
+        button.addEventListener("click", async () => {
+          if (!confirm("¿Revocar este teléfono? Ya no podrá enviar nuevos avisos ETECSA.")) return;
+          button.disabled = true;
+          try {
+            await callApi({ action: "revoke_device", device_id: device.device_id });
+            showMessage("El teléfono fue revocado.");
+            await loadDevices();
+          } catch (error) {
+            showMessage(error.message || "No se pudo revocar el teléfono.", "error");
+            button.disabled = false;
+          }
+        });
+        row.append(button);
+      }
+      root.append(row);
+    }
+  }
+
+  byId("login-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    clearMessage();
+    const button = byId("login-button");
+    setBusy(button, true, "Verificando…");
+    const { error } = await supabase.auth.signInWithPassword({
+      email: byId("email").value.trim(),
+      password: byId("password").value
+    });
+    setBusy(button, false, "Entrar");
+    if (error) {
+      showMessage("No se pudo iniciar sesión: " + error.message, "error");
+      return;
+    }
+    await showAdmin();
+  });
+
+  async function showAdmin() {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) return;
+    byId("login-panel").classList.add("hidden");
+    byId("admin-panel").classList.remove("hidden");
+    try {
+      await loadDevices();
+      clearMessage();
+    } catch (error) {
+      showMessage(error.message || "No se pudo cargar la administración.", "error");
+    }
+  }
+
+  byId("generate-button").addEventListener("click", async () => {
+    clearMessage();
+    const button = byId("generate-button");
+    setBusy(button, true, "Generando…");
+    try {
+      const data = await callApi({ action: "create_pairing_code" });
+      byId("pairing-code").textContent = data.code;
+      byId("expiry").textContent = "Caduca: " + dateLabel(data.expires_at);
+      byId("code-panel").classList.remove("hidden");
+      showMessage("Código generado. Úsalo una sola vez antes de que caduque.");
+    } catch (error) {
+      showMessage(error.message || "No se pudo generar el código.", "error");
+    } finally {
+      setBusy(button, false, "Generar código de emparejamiento");
+    }
+  });
+
+  byId("copy-button").addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(byId("pairing-code").textContent);
+      showMessage("Código copiado.");
+    } catch {
+      showMessage("No se pudo copiar automáticamente. Selecciona el código y cópialo manualmente.", "error");
+    }
+  });
+
+  byId("refresh-button").addEventListener("click", async () => {
+    try {
+      clearMessage();
+      await loadDevices();
+    } catch (error) {
+      showMessage(error.message || "No se pudo actualizar la lista.", "error");
+    }
+  });
+
+  byId("logout-button").addEventListener("click", async () => {
+    await supabase.auth.signOut();
+    byId("admin-panel").classList.add("hidden");
+    byId("login-panel").classList.remove("hidden");
+    byId("code-panel").classList.add("hidden");
+    showMessage("Sesión cerrada.");
+  });
+
+  await showAdmin();
+</script>
+</body>
+</html>
