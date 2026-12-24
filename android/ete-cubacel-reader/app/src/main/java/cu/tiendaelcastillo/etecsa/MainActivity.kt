@@ -381,16 +381,42 @@ class MainActivity : Activity() {
 
     private fun transferCupStateLabel(event: JSONObject): String {
         val hasSender = !event.isNull("senderPhone") && event.optString("senderPhone").isNotBlank()
-        return when (event.optString("localState")) {
-            "accepted" -> if (hasSender) {
-                "Aviso recibido por el servidor; falta verificar el crédito bancario."
-            } else {
-                "Revisión manual: el aviso no incluyó el móvil del remitente."
+        val serverStatus = event.optString("serverStatus")
+        if (event.optBoolean("creditVerified") || serverStatus == "matched") {
+            return "Pago confirmado por el servidor; el pedido pasó a la cola protegida de recarga."
+        }
+
+        if (event.optString("localState") == "accepted") {
+            return when (serverStatus) {
+                "manual_review_recipient_mismatch" ->
+                    "No coincide la tarjeta destinataria con la configurada en la web. No se acreditó el pago."
+                "manual_review_unknown_recipient" ->
+                    "La tarjeta destinataria todavía no está autorizada. No se acreditó el pago."
+                "ambiguous", "conflict" ->
+                    "Hay una coincidencia ambigua o un conflicto. No se autorizó ninguna recarga."
+                "pending" ->
+                    if (hasSender) {
+                        "Aviso recibido; esperando un pedido con tarjeta, importe y referencia exactos. También se comprueba el móvil."
+                    } else {
+                        "Aviso sin móvil remitente; el servidor lo conciliará por tarjeta destinataria, importe y referencia únicos."
+                    }
+                else ->
+                    if (hasSender) {
+                        "Aviso recibido por el servidor; se están comprobando tarjeta, importe, referencia y móvil remitente."
+                    } else {
+                        "Aviso sin móvil remitente; se están comprobando tarjeta destinataria, importe y referencia única."
+                    }
             }
+        }
+
+        return when (event.optString("localState")) {
             "rejected" -> "Evento rechazado por el servidor; requiere revisión."
             "local_only", "pending", "retry" -> "Pendiente de sincronización segura."
-            else -> if (hasSender) "Esperando verificación del crédito bancario."
-                else "No es elegible para acreditación automática: falta el móvil remitente."
+            else -> if (hasSender) {
+                "Esperando sincronización y conciliación segura del pago."
+            } else {
+                "Esperando sincronización segura; la ausencia del móvil no impide por sí sola la conciliación."
+            }
         }
     }
 
