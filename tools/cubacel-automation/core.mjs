@@ -347,3 +347,123 @@ export async function verifyEtecsaEventSignature({
     return false;
   }
 }
+
+
+/**
+ * Canonical Transfermóvil PAGOxMOVIL envelope signed by the Android reader.
+ * The recipient account is represented only by its SHA-256 digest.
+ */
+export function canonicalizeTransferCupEventRequest({ deviceId, nonce, createdAt, event } = {}) {
+  const eventId = String(event?.eventId ?? "").toLowerCase();
+  const sender = String(event?.sender ?? "");
+  const amount = normalizeAmount(event?.amount);
+  const currency = String(event?.currency ?? "");
+  const senderPhone = event?.senderPhone == null ? "" : normalizePhone(event.senderPhone);
+  const accountHash = String(event?.recipientAccountHash ?? "").toLowerCase();
+  const reference = String(event?.transactionReference ?? "").toUpperCase();
+  const operationDate = String(event?.operationDate ?? "");
+  const packageName = String(event?.packageName ?? "");
+  const messageTime = String(event?.messageTime ?? "");
+  const postedAt = String(event?.postedAt ?? "");
+
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(deviceId ?? "")) ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(nonce ?? "")) ||
+      !/^\d{13}$/.test(String(createdAt ?? "")) ||
+      !/^[a-f0-9]{64}$/.test(eventId) ||
+      sender !== "PAGOxMOVIL" || currency !== "CUP" || !amount ||
+      (event?.senderPhone != null && !senderPhone) ||
+      !/^[a-f0-9]{64}$/.test(accountHash) ||
+      !/^[A-Z0-9]{8,32}$/.test(reference) ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(operationDate) ||
+      !/^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+$/.test(packageName) || packageName.length > 255 ||
+      !/^\d{13}$/.test(messageTime) || !/^\d{13}$/.test(postedAt)) {
+    return null;
+  }
+
+  const operation = new Date(operationDate + "T00:00:00.000Z");
+  if (!Number.isFinite(operation.getTime()) || operation.toISOString().slice(0, 10) !== operationDate) {
+    return null;
+  }
+
+  return [
+    "TRANSFER_CUP_EVENT_V1",
+    String(deviceId),
+    String(nonce),
+    String(createdAt),
+    eventId,
+    sender,
+    amount,
+    currency,
+    senderPhone || "",
+    accountHash,
+    reference,
+    operationDate,
+    packageName,
+    messageTime,
+    postedAt,
+  ].join("\n");
+}
+
+export async function verifyTransferCupEventSignature({
+  envelope,
+  publicKeyBase64,
+  subtle = globalThis.crypto?.subtle,
+  nowMs = Date.now(),
+  maxRequestAgeMs = 5 * 60 * 1000,
+} = {}) {
+  if (!subtle || !envelope || envelope.signatureAlgorithm !== "SHA256withRSA" ||
+      typeof publicKeyBase64 !== "string" || publicKeyBase64.length > 4096 ||
+      typeof envelope.signature !== "string" || envelope.signature.length > 2048) {
+    return false;
+  }
+
+  const canonical = canonicalizeTransferCupEventRequest(envelope);
+  if (!canonical || !Number.isFinite(nowMs) || !Number.isFinite(maxRequestAgeMs) || maxRequestAgeMs < 0) {
+    return false;
+  }
+  const signedAt = Number(envelope.createdAt);
+  if (!Number.isSafeInteger(signedAt) || Math.abs(nowMs - signedAt) > maxRequestAgeMs) return false;
+
+  try {
+    const decodeBase64 = (value) => {
+      if (typeof atob === "function") {
+        const binary = atob(value);
+        return Uint8Array.from(binary, (character) => character.charCodeAt(0));
+      }
+      return new Uint8Array(Buffer.from(value, "base64"));
+    };
+    const keyBytes = decodeBase64(publicKeyBase64);
+    const signatureBytes = decodeBase64(envelope.signature);
+    if (keyBytes.length > 2048 || signatureBytes.length > 1024) return false;
+
+    const event = envelope.event;
+    const fingerprintBytes = new Uint8Array(await subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode([
+        event.packageName,
+        String(event.recipientAccountHash).toLowerCase(),
+        String(event.transactionReference).toUpperCase(),
+      ].join("|")),
+    ));
+    const expectedEventId = Array.from(fingerprintBytes, (byte) =>
+      byte.toString(16).padStart(2, "0")
+    ).join("");
+    if (expectedEventId !== String(event.eventId).toLowerCase()) return false;
+
+    const publicKey = await subtle.importKey(
+      "spki",
+      keyBytes,
+      { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+      false,
+      ["verify"],
+    );
+    return await subtle.verify(
+      { name: "RSASSA-PKCS1-v1_5" },
+      publicKey,
+      signatureBytes,
+      new TextEncoder().encode(canonical),
+    );
+  } catch {
+    return false;
+  }
+}
