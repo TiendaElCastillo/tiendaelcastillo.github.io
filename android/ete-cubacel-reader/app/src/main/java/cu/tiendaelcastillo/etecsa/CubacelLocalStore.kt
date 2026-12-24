@@ -100,11 +100,6 @@ class CubacelLocalStore(context: Context) {
     fun markPending(eventId: String) = updateState(eventId, STATE_PENDING)
 
     fun markRetry(eventId: String) = synchronized(PROCESS_LOCK) {
-        val values = ContentValues().apply {
-            put(COLUMN_SYNC_STATE, STATE_RETRY)
-            put(COLUMN_ATTEMPTS, "$COLUMN_ATTEMPTS + 1")
-            put(COLUMN_LAST_ATTEMPT_AT, System.currentTimeMillis())
-        }
         database.writableDatabase.execSQL(
             "UPDATE $TABLE_EVENTS SET $COLUMN_SYNC_STATE = ?, " +
                 "$COLUMN_ATTEMPTS = $COLUMN_ATTEMPTS + 1, $COLUMN_LAST_ATTEMPT_AT = ? " +
