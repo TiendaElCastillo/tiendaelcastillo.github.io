@@ -146,3 +146,53 @@ export function canonicalizeEtecsaEventRequest({ deviceId, nonce, createdAt, eve
     postedAt,
   ].join("\n");
 }
+
+
+/**
+ * Verifies the Android Keystore RSA signature using WebCrypto.
+ * Compatible with Deno Edge Functions and modern Node runtimes.
+ */
+export async function verifyEtecsaEventSignature({
+  envelope,
+  publicKeyBase64,
+  subtle = globalThis.crypto?.subtle,
+} = {}) {
+  if (!subtle || !envelope || envelope.signatureAlgorithm !== "SHA256withRSA" ||
+      typeof publicKeyBase64 !== "string" || publicKeyBase64.length > 4096 ||
+      typeof envelope.signature !== "string" || envelope.signature.length > 2048) {
+    return false;
+  }
+
+  const canonical = canonicalizeEtecsaEventRequest(envelope);
+  if (!canonical) return false;
+
+  try {
+    const decodeBase64 = (value) => {
+      if (typeof atob === "function") {
+        const binary = atob(value);
+        return Uint8Array.from(binary, (character) => character.charCodeAt(0));
+      }
+      return new Uint8Array(Buffer.from(value, "base64"));
+    };
+
+    const keyBytes = decodeBase64(publicKeyBase64);
+    const signatureBytes = decodeBase64(envelope.signature);
+    if (keyBytes.length > 2048 || signatureBytes.length > 1024) return false;
+
+    const publicKey = await subtle.importKey(
+      "spki",
+      keyBytes,
+      { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+      false,
+      ["verify"],
+    );
+    return await subtle.verify(
+      { name: "RSASSA-PKCS1-v1_5" },
+      publicKey,
+      signatureBytes,
+      new TextEncoder().encode(canonical),
+    );
+  } catch {
+    return false;
+  }
+}
