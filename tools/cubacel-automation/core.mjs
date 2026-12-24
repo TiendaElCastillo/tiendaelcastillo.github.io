@@ -153,8 +153,11 @@ export function parseTransfermovilNotification({
     transactionReference: reference,
     operationDate: operationDate.toISOString().slice(0, 10),
     postedAt: receivedAt.toISOString(),
-    autoEligible: Boolean(senderPhone),
-    status: senderPhone ? "awaiting_credit_verification" : "manual_review_missing_sender_phone",
+    // Sender phone is optional in PAGOxMOVIL. A signed notice without it
+    // can still be matched by exact recipient card, amount and unique reference.
+    // When present, the phone is an additional check.
+    autoEligible: true,
+    status: "awaiting_credit_verification",
   };
 }
 
@@ -499,10 +502,6 @@ export function findUniqueTransferCupOrderMatch({
     return { status: "invalid_event", order: null, candidates: [] };
   }
 
-  if (!senderPhone) {
-    return { status: "manual_review_missing_sender_phone", order: null, candidates: [] };
-  }
-
   const currentHash = String(currentRecipientAccountHash ?? "").toLowerCase();
   if (!/^[a-f0-9]{64}$/.test(currentHash) || recipientHash !== currentHash) {
     return { status: "manual_review_recipient_mismatch", order: null, candidates: [] };
@@ -530,7 +529,7 @@ export function findUniqueTransferCupOrderMatch({
     const orderPhone = normalizePhone(order?.payment_sender_phone);
     const orderAmount = normalizeAmount(order?.price);
     const orderTime = new Date(order?.created_at ?? "").getTime();
-    return orderPhone === senderPhone &&
+    return (senderPhone === null || orderPhone === senderPhone) &&
       orderAmount === amount &&
       order?.payment_reported_amount == null &&
       Number.isFinite(orderTime) &&
@@ -572,6 +571,10 @@ export function findUniqueTransferCupOrderMatch({
     creditVerified: true,
     recipientAccountHash: recipientHash,
     transactionReference: reference,
+    senderPhoneChecked: senderPhone !== null,
+    matchBasis: senderPhone === null
+      ? "recipient_amount_reference"
+      : "recipient_amount_reference_sender",
   };
 }
 
