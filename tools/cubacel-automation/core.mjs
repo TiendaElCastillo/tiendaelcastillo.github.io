@@ -122,6 +122,9 @@ export function findUniqueMobileOrderMatch({
   }
 
   const candidate = sameTransfer[0];
+  if (candidate?.status === "pending") {
+    return { status: "pending_order", order: null, candidates: [candidate] };
+  }
   if (
     candidate?.status !== "payment_review" ||
     !candidate?.proof_path ||
