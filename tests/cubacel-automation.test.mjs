@@ -40,6 +40,15 @@ const transferCupOptionalSenderMigration = readFileSync(
   "utf8"
 );
 
+const transferCupCheckoutAndEtecsaRetryMigration = readFileSync(
+  new URL("../supabase/migrations/20261224230524_transfer_cup_optional_phone_and_ete_cubacel_retry_fixes.sql", import.meta.url),
+  "utf8"
+);
+
+const checkoutHtml = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const checkoutReliability = readFileSync(new URL("../assets/checkout-reliability.js", import.meta.url), "utf8");
+
+
 const smsPackage = "com.example.sms";
 const sampleBody = "Usted ha recibido 207.0 CUP del numero 50593897.Saldo principal 5247.27 CUP, linea activa hasta 2027-11-18, vence 2028-05-16";
 
@@ -734,6 +743,52 @@ test("BANDEC acredita sin teléfono cuando tarjeta, importe y referencia identif
   });
   assert.equal(ambiguous.status, "ambiguous");
   assert.equal(ambiguous.order, null);
+});
+
+test("BANDEC comprueba el móvil solo cuando lo aportan tanto el SMS como el pedido", () => {
+  const orderWithoutSender = transferCupOrder({ payment_sender_phone: null });
+  const eventWithSender = transferCupEvent({ senderPhone: "50000001" });
+  const result = findUniqueTransferCupOrderMatch({
+    event: eventWithSender,
+    orders: [orderWithoutSender],
+    currentRecipientAccountHash: bandecSyntheticAccountHash,
+    allowlistedRecipientAccountHashes: [bandecSyntheticAccountHash],
+  });
+  assert.equal(result.status, "matched");
+  assert.equal(result.senderPhoneChecked, false);
+  assert.equal(result.matchBasis, "recipient_amount_reference");
+});
+
+test("BANDEC sigue bloqueando si ambos teléfonos existen y no coinciden", () => {
+  const result = findUniqueTransferCupOrderMatch({
+    event: transferCupEvent({ senderPhone: "50000002" }),
+    orders: [transferCupOrder({ payment_sender_phone: "50000001" })],
+    currentRecipientAccountHash: bandecSyntheticAccountHash,
+    allowlistedRecipientAccountHashes: [bandecSyntheticAccountHash],
+  });
+  assert.equal(result.status, "no_match");
+});
+
+test("el checkout no exige teléfono ni casilla de consentimiento para Transferencia CUP", () => {
+  assert.doesNotMatch(checkoutHtml, /transferMovilSenderNumberConsent/);
+  assert.doesNotMatch(checkoutHtml, /transferMovilConfirmationAcknowledged/);
+  assert.match(checkoutHtml, /senderPhone\)\.required=!isWallet&&isMobile/);
+  assert.match(checkoutHtml, /Tu móvil de contacto \(opcional\)/);
+  assert.match(checkoutHtml, /Puedes dejar este dato vacío/);
+  assert.match(checkoutReliability, /if\(phone&&!national\)/);
+  assert.doesNotMatch(checkoutReliability, /transferMovilSenderNumberConsent/);
+  assert.match(checkoutReliability, /if\(!national\)return fail\("Escribe los 8 dígitos válidos del móvil desde el que enviaste el saldo/);
+});
+
+test("la migración mantiene móvil opcional en CUP y reintenta Cubacel con reported_amount NULL", () => {
+  assert.match(transferCupCheckoutAndEtecsaRetryMigration, /nullif\(btrim\(coalesce\(p_sender_phone, ''\)\), ''\) IS NOT NULL/);
+  assert.match(transferCupCheckoutAndEtecsaRetryMigration, /payment_method = 'Saldo móvil'/);
+  assert.match(transferCupCheckoutAndEtecsaRetryMigration, /payment_method = 'Transferencia CUP'/);
+  assert.match(transferCupCheckoutAndEtecsaRetryMigration, /nullif\(btrim\(coalesce\(NEW\.payment_sender_phone, ''\)\), ''\) IS NOT NULL/);
+  assert.doesNotMatch(transferCupCheckoutAndEtecsaRetryMigration, /OR NEW\.payment_sender_phone IS NULL/);
+  assert.doesNotMatch(transferCupCheckoutAndEtecsaRetryMigration, /OR NEW\.payment_reported_amount IS NULL/);
+  assert.match(transferCupCheckoutAndEtecsaRetryMigration, /AND NEW\.payment_reported_amount IS NULL/);
+  assert.doesNotMatch(transferCupCheckoutAndEtecsaRetryMigration, /OR v_order\.payment_sender_phone IS NULL/);
 });
 
 test("BANDEC sin teléfono sigue exigiendo importe y referencia exactos", () => {
