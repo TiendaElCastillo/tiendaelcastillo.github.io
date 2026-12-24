@@ -88,9 +88,35 @@ Decisiones y comportamiento implementado:
 - Si varios avisos intentan vincular el mismo pedido, el segundo queda en conflicto. Las referencias repetidas se deduplican aunque el paquete de notificación cambie.
 - Si hay una coincidencia única y válida, el evento queda en \`awaiting_credit_verification\`. Esto **no** confirma el pago, no actualiza el pedido a \`processing\` y no llama a Central One.
 
-## Qué falta para completar la acreditación automática CUP
+## Confirmación BANDEC — criterio acordado con el propietario
 
-El aviso PAGOxMOVIL es la primera señal disponible, pero no hemos establecido todavía que sea evidencia suficiente, autenticable e independiente del crédito final de la cuenta beneficiaria. Para no enviar recargas con dinero no acreditado, la arquitectura deja \`credit_verified_at\` nulo hasta identificar y validar la notificación bancaria independiente (o una fuente autorizada de consulta de abonos).
+El propietario confirmó el 24/12/2026 que la tarjeta receptora es de **BANDEC** y que el aviso PAGOxMOVIL llega cuando se realiza la transferencia. También identificó el riesgo principal: el cliente puede poner el móvil de la tienda en «Móvil a confirmar», pero enviar el dinero a otra tarjeta. Por tanto, que el SMS llegue al teléfono de la tienda no prueba que el dinero haya llegado a la tarjeta correcta.
 
-El propietario debe confirmar qué banco recibe las transferencias y aportar un ejemplo redactado del mensaje/notificación que llega **cuando el banco ya acredita el dinero**. No se necesitan PIN, contraseñas, códigos de autenticación ni números completos de cuenta.
+La condición para acreditar automáticamente es que se cumplan **todas** estas comprobaciones:
 
+1. El aviso procede de la aplicación SMS predeterminada, con título PAGOxMOVIL, y el dispositivo emparejado firma los campos.
+2. El número de cuenta/tarjeta destinataria incluido en el SMS, convertido a SHA-256, coincide con la cuenta o tarjeta que aparece actualmente en las instrucciones activas de «Transferencia CUP» del checkout.
+3. Esa misma huella está registrada como cuenta receptora BANDEC autorizada en el panel de pruebas.
+4. El importe CUP coincide exactamente con el precio canónico del pedido.
+5. El Nro. de Transacción coincide exactamente con la referencia que el cliente introdujo en su pedido.
+6. El móvil del ordenante está presente y coincide con el móvil indicado en el pedido.
+7. Existe un único pedido compatible, con comprobante realmente almacenado, ID de jugador validado, método «Transferencia CUP», origen directo y estado `payment_review`.
+
+Si la tarjeta destinataria no coincide, el evento queda en `manual_review_recipient_mismatch`. Si el SMS no incluye el móvil del ordenante, queda en `manual_review_missing_sender_phone`. No se infiere la tarjeta correcta por el móvil de confirmación, el importe ni la referencia.
+
+La tarjeta completa se transforma a SHA-256 y se compara en el servidor. La lista privada solo conserva la huella, últimos cuatro dígitos, etiqueta interna y banco; el panel no presenta el número completo. El servidor vuelve a comprobar la configuración vigente en la conciliación y en la reclamación a Central One, de modo que un cambio de tarjeta en el checkout invalida la coincidencia automática anterior.
+
+Una coincidencia exacta y única guarda `credit_verified_at`, vincula el evento a un solo pedido, deja `payment_confirmation_source='transfermovil'` y mueve el pedido a `processing`. El envío a Central One se realiza en una cola separada, con clave de idempotencia estable y controles de producto, región, jugador, precio y comprobante. Un aviso no puede consumirse por dos pedidos.
+
+No se debe enviar dinero real para las pruebas de desarrollo. Los fixtures y comprobaciones de esta etapa usan datos sintéticos. La migración se aplicó solo a Supabase staging; no se desplegó en producción.
+
+## Desarrollo BANDEC — seguimiento técnico (24/12/2026)
+
+- Rama de trabajo: `feature/transfer-cup-bandec-auto-confirm-v1`, separada de `main`.
+- Migración de staging `20261224223434_transfer_cup_bandec_auto_confirmation_and_dispatch`: la función privada `transfer_cup_current_receiver_account()` interpreta la cuenta/tarjeta activa de checkout y devuelve solo huella SHA-256, últimos cuatro y `BANDEC`.
+- El alta de una tarjeta autorizada rechaza números cuya huella no coincida con la configuración activa del checkout.
+- La reconciliación compara destinatario actual, lista BANDEC, importe, referencia, teléfono y pedido único. Solo un evento con todos los datos completos y válidos confirma pago.
+- Nueva RPC `claim_central_one_transfer_cup_order` valida de nuevo el evento y el pedido antes de reservar el despacho.
+- La función `central-one-order` incorpora una cola de despacho para pagos Transferencia CUP confirmados, usando la sincronización periódica existente.
+- El panel de pruebas identifica explícitamente BANDEC y distingue tarjeta no coincidente.
+- No hay tarjetas ni eventos reales cargados en staging. Producción continúa intacta.

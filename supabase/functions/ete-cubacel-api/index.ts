@@ -268,13 +268,20 @@ async function verifyAndStoreTransferEvent(envelope: any) {
 
   return {
     ...result,
-    message: result?.status === "manual_review_missing_sender_phone"
+    message: result?.status === "matched" && result?.credit_verified === true
+      ? "Abono BANDEC confirmado: coinciden la tarjeta receptora configurada en la web, el importe, el número de transacción y el móvil del ordenante. El pedido pasó a la cola protegida de recarga."
+      : result?.status === "manual_review_recipient_mismatch"
+      ? "La tarjeta destinataria del aviso no coincide con la tarjeta BANDEC configurada actualmente en la web. No se acreditó ningún pedido ni se enviará una recarga."
+      : result?.status === "manual_review_missing_sender_phone"
       ? "Aviso recibido, pero no contiene el móvil del ordenante. Quedó en revisión manual y no acreditará ningún pedido automáticamente."
+      : result?.status === "manual_review_unknown_recipient"
+      ? "La tarjeta destinataria no coincide con la tarjeta BANDEC autorizada. No se acreditó ningún pedido."
       : result?.status === "awaiting_credit_verification"
-      ? "La transferencia coincide de forma única con un pedido. Todavía falta verificar que el dinero se acreditó en la cuenta receptora; no se realizará ninguna recarga."
+      ? "Aviso antiguo pendiente de conciliación. No se enviará ninguna recarga hasta verificar todos los datos."
       : result?.status === "ambiguous"
       ? "Hay varios pedidos que coinciden. El aviso quedó en revisión y no acreditará ningún pedido."
-      : "Aviso Transfermóvil recibido de forma segura. No confirma por sí solo el crédito bancario ni autoriza una recarga.",
+      : "Aviso Transfermóvil recibido y guardado. Todavía no se ha confirmado un pedido."
+
   };
 }
 
@@ -294,9 +301,10 @@ async function addTransferRecipientAccount(body: any, adminId: string) {
   return {
     account_hash: result?.account_hash,
     last_four: result?.last_four,
+    bank_code: result?.bank_code,
     label: result?.label,
     status: result?.status,
-    message: "Cuenta registrada. El número completo no se guarda; solo se conserva su hash y los últimos cuatro dígitos.",
+    message: "Tarjeta BANDEC registrada. El número completo no se guarda; solo se conserva su hash y los últimos cuatro dígitos.",
   };
 }
 

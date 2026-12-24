@@ -96,21 +96,21 @@
       <div id="devices"><p>No se ha cargado la lista.</p></div>
     </section>
     <section class="panel">
-      <h2>Cuentas receptoras de Transferencia CUP</h2>
-      <p>Registra las cuentas o tarjetas de la tienda que deben recibir transferencias. El número completo se convierte en hash en el servidor y no se almacena; aquí solo se muestran la etiqueta y los últimos cuatro dígitos.</p>
+      <h2>Tarjeta receptora BANDEC de Transferencia CUP</h2>
+      <p>Registra únicamente la tarjeta BANDEC que aparece como destino en las instrucciones activas de Transferencia CUP del checkout. El servidor compara la huella de esta tarjeta con la configuración vigente y rechaza cualquier aviso dirigido a otra tarjeta, aunque llegue al móvil de confirmación. El número completo no se guarda en esta lista; aquí solo se muestran la etiqueta y los últimos cuatro dígitos.</p>
       <form id="transfer-account-form">
-        <label for="transfer-account-number">Número de cuenta o tarjeta</label>
+        <label for="transfer-account-number">Número de tarjeta o cuenta receptora BANDEC</label>
         <input id="transfer-account-number" type="password" inputmode="numeric" autocomplete="off" maxlength="20" required>
         <label for="transfer-account-label">Nombre interno</label>
-        <input id="transfer-account-label" type="text" maxlength="80" placeholder="Ej. Cuenta principal" required>
-        <button id="transfer-account-add-button" type="submit">Registrar cuenta receptora</button>
+        <input id="transfer-account-label" type="text" maxlength="80" placeholder="Ej. BANDEC principal" required>
+        <button id="transfer-account-add-button" type="submit">Registrar tarjeta BANDEC</button>
       </form>
       <div id="transfer-accounts"><p>No se han cargado las cuentas.</p></div>
     </section>
 
     <section class="panel">
-      <h2>Avisos de transferencia recibidos</h2>
-      <p>Un aviso PAGOxMOVIL no confirma el crédito bancario. Las transferencias quedan como «Esperando verificación bancaria» y no autorizan recargas por sí solas. Si no incluyen el móvil del remitente, quedan para revisión manual.</p>
+      <h2>Avisos BANDEC / PAGOxMOVIL</h2>
+      <p>Un aviso PAGOxMOVIL solo puede confirmar un pago cuando el número de tarjeta destinataria coincide exactamente con la tarjeta BANDEC configurada actualmente en el checkout, la cuenta está autorizada y coinciden importe, número de transacción y móvil del remitente con un único pedido. Si la tarjeta no coincide o falta el móvil, no se acredita nada y queda para revisión manual.</p>
       <button id="transfer-events-refresh" class="secondary" type="button">Actualizar avisos</button>
       <div id="transfer-events"><p>No se han cargado los avisos.</p></div>
     </section>
@@ -231,9 +231,11 @@
   function transferStatusLabel(status) {
     const labels = {
       pending: "Pendiente de pedido",
-      awaiting_credit_verification: "Esperando verificación bancaria",
+      awaiting_credit_verification: "Aviso recibido · Pendiente de conciliación",
+      matched: "Pago BANDEC confirmado · En cola de recarga",
       manual_review_missing_sender_phone: "Revisión manual · Falta móvil",
       manual_review_unknown_recipient: "Revisión manual · Cuenta no registrada",
+      manual_review_recipient_mismatch: "Revisión manual · Tarjeta distinta a la web",
       ambiguous: "Revisión manual · Varios pedidos",
       conflict: "Conflicto",
       rejected: "Rechazado"
@@ -249,7 +251,7 @@
     root.replaceChildren();
     if (accounts.length === 0) {
       const empty = document.createElement("p");
-      empty.textContent = "Todavía no has registrado cuentas receptoras. Sin una cuenta activa, el sistema no vinculará avisos PAGOxMOVIL.";
+      empty.textContent = "Todavía no has registrado la tarjeta BANDEC actual del checkout. Hasta hacerlo, los avisos PAGOxMOVIL no podrán confirmarse automáticamente.";
       root.append(empty);
       return;
     }
@@ -261,7 +263,7 @@
       title.textContent = String(account.label || "Cuenta");
       const meta = document.createElement("div");
       meta.className = "meta";
-      meta.textContent = "Terminación •••• " + String(account.last_four || "????");
+      meta.textContent = String(account.bank_code || "BANDEC") + " · Terminación •••• " + String(account.last_four || "????");
       const status = document.createElement("span");
       status.className = "status " + (account.status === "active" ? "active" : "revoked");
       status.textContent = account.status === "active" ? "ACTIVA" : "REVOCADA";
@@ -311,7 +313,7 @@
       const meta = document.createElement("div");
       meta.className = "meta";
       meta.textContent = "Remitente: " + (item.sender_phone || "No incluido") +
-        " · Cuenta: •••• " + (item.recipient_last_four || "????") +
+        " · Destino " + (item.recipient_bank || "BANDEC") + " •••• " + (item.recipient_last_four || "????") +
         " · Fecha: " + dateLabel(item.operation_date);
       const status = document.createElement("span");
       const state = String(item.status || "");
@@ -323,8 +325,10 @@
       const reason = document.createElement("div");
       reason.className = "meta";
       reason.textContent = item.credit_verified
-        ? "Crédito bancario verificado."
-        : "Aviso recibido; no confirma por sí solo el crédito bancario. No se ha autorizado ninguna recarga.";
+        ? "Abono BANDEC confirmado: la tarjeta coincide con el checkout y también coinciden importe, referencia y móvil de origen. El pedido puede pasar a la cola segura de Central One."
+        : state === "manual_review_recipient_mismatch"
+          ? "La tarjeta indicada en el aviso no es la tarjeta receptora configurada actualmente en la web. No se acreditó el pedido ni se enviará ninguna recarga."
+          : "Aviso guardado sin acreditar. Falta una coincidencia exacta y única con un pedido válido.";
       row.append(title, meta, status, reason);
       root.append(row);
     }
@@ -363,7 +367,7 @@
       });
       accountInput.value = "";
       labelInput.value = "";
-      showMessage(data.message || "Cuenta registrada. Solo se guarda su huella y los últimos cuatro dígitos.");
+      showMessage(data.message || "Tarjeta BANDEC registrada. La base solo guarda su huella y los últimos cuatro dígitos.");
       await loadTransferAccounts();
     } catch (error) {
       showMessage(error.message || "No se pudo registrar la cuenta.", "error");

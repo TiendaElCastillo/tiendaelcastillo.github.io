@@ -6,6 +6,7 @@ import {
   canonicalizeEtecsaEventRequest,
   verifyEtecsaEventSignature,
   findUniqueMobileOrderMatch,
+  findUniqueTransferCupOrderMatch,
   normalizeAmount,
   normalizePhone,
   parseEtecsaNotification,
@@ -21,6 +22,16 @@ const transferCupUnlistedRecipientMigration = readFileSync(
 
 const transferCupIdempotencyMigration = readFileSync(
   new URL("../supabase/migrations/20261224214740_transfer_cup_idempotent_claim_guards.sql", import.meta.url),
+  "utf8"
+);
+
+const transferCupBandecMigration = readFileSync(
+  new URL("../supabase/migrations/20261224223434_transfer_cup_bandec_auto_confirmation_and_dispatch.sql", import.meta.url),
+  "utf8"
+);
+
+const transferCupBandecResultMigration = readFileSync(
+  new URL("../supabase/migrations/20261224223939_transfer_cup_reconcile_checkout_match_result.sql", import.meta.url),
   "utf8"
 );
 
@@ -593,3 +604,163 @@ test("una referencia bancaria repetida se deduplica aunque cambie el paquete de 
   assert.match(transferCupIdempotencyMigration, /transaction_reference = v_reference/);
   assert.match(transferCupIdempotencyMigration, /duplicate', true/);
 });
+
+const bandecSyntheticAccountHash = createHash("sha256")
+  .update("1111222233334444")
+  .digest("hex");
+
+function transferCupEvent(overrides = {}) {
+  return {
+    sender: "PAGOxMOVIL",
+    currency: "CUP",
+    amount: "1000.00",
+    senderPhone: "50000001",
+    recipientAccountHash: bandecSyntheticAccountHash,
+    recipientAccountLast4: "4444",
+    transactionReference: "TESTBAND0001",
+    postedAt: "2026-12-24T15:03:00.000Z",
+    ...overrides,
+  };
+}
+
+function transferCupOrder(overrides = {}) {
+  return {
+    id: "transfer-order-1",
+    payment_method: "Transferencia CUP",
+    payment_source: "direct",
+    status: "payment_review",
+    payment_reference: "TESTBAND0001",
+    payment_sender_phone: "+5350000001",
+    payment_reported_amount: null,
+    price: 1000,
+    proof_path: "user/order/proof.webp",
+    player_id_validated: true,
+    player_id_validated_at: "2026-12-24T15:01:00.000Z",
+    central_one_status: "not_submitted",
+    created_at: "2026-12-24T15:02:00.000Z",
+    ...overrides,
+  };
+}
+
+test("BANDEC solo confirma cuando tarjeta actual de checkout, allowlist, importe, referencia y remitente coinciden", () => {
+  const result = findUniqueTransferCupOrderMatch({
+    event: transferCupEvent(),
+    orders: [transferCupOrder()],
+    currentRecipientAccountHash: bandecSyntheticAccountHash,
+    allowlistedRecipientAccountHashes: [bandecSyntheticAccountHash],
+  });
+  assert.equal(result.status, "matched");
+  assert.equal(result.creditVerified, true);
+  assert.equal(result.order.id, "transfer-order-1");
+});
+
+test("BANDEC no acredita una transferencia enviada a otra tarjeta aunque llegue el aviso al móvil de la tienda", () => {
+  const otherCardHash = createHash("sha256").update("9999888877776666").digest("hex");
+  const result = findUniqueTransferCupOrderMatch({
+    event: transferCupEvent({ recipientAccountHash: otherCardHash }),
+    orders: [transferCupOrder()],
+    currentRecipientAccountHash: bandecSyntheticAccountHash,
+    allowlistedRecipientAccountHashes: [bandecSyntheticAccountHash, otherCardHash],
+  });
+  assert.equal(result.status, "manual_review_recipient_mismatch");
+  assert.equal(result.order, null);
+});
+
+test("BANDEC exige que la cuenta de destino esté autorizada y sea la configurada ahora en el checkout", () => {
+  const notAllowlisted = findUniqueTransferCupOrderMatch({
+    event: transferCupEvent(),
+    orders: [transferCupOrder()],
+    currentRecipientAccountHash: bandecSyntheticAccountHash,
+    allowlistedRecipientAccountHashes: [],
+  });
+  const checkoutChanged = findUniqueTransferCupOrderMatch({
+    event: transferCupEvent(),
+    orders: [transferCupOrder()],
+    currentRecipientAccountHash: createHash("sha256").update("2222333344445555").digest("hex"),
+    allowlistedRecipientAccountHashes: [bandecSyntheticAccountHash],
+  });
+  assert.equal(notAllowlisted.status, "manual_review_unknown_recipient");
+  assert.equal(checkoutChanged.status, "manual_review_recipient_mismatch");
+});
+
+test("BANDEC no concilia si importe, referencia o número del ordenante no coinciden", () => {
+  const wrongAmount = findUniqueTransferCupOrderMatch({
+    event: transferCupEvent({ amount: "999.00" }),
+    orders: [transferCupOrder()],
+    currentRecipientAccountHash: bandecSyntheticAccountHash,
+    allowlistedRecipientAccountHashes: [bandecSyntheticAccountHash],
+  });
+  const wrongReference = findUniqueTransferCupOrderMatch({
+    event: transferCupEvent({ transactionReference: "TESTBAND9999" }),
+    orders: [transferCupOrder()],
+    currentRecipientAccountHash: bandecSyntheticAccountHash,
+    allowlistedRecipientAccountHashes: [bandecSyntheticAccountHash],
+  });
+  const wrongSender = findUniqueTransferCupOrderMatch({
+    event: transferCupEvent({ senderPhone: "50000002" }),
+    orders: [transferCupOrder()],
+    currentRecipientAccountHash: bandecSyntheticAccountHash,
+    allowlistedRecipientAccountHashes: [bandecSyntheticAccountHash],
+  });
+  assert.equal(wrongAmount.status, "no_match");
+  assert.equal(wrongReference.status, "no_match");
+  assert.equal(wrongSender.status, "no_match");
+});
+
+test("BANDEC no automatiza avisos sin teléfono del remitente ni pedidos ambiguos", () => {
+  const missingSender = findUniqueTransferCupOrderMatch({
+    event: transferCupEvent({ senderPhone: null }),
+    orders: [transferCupOrder()],
+    currentRecipientAccountHash: bandecSyntheticAccountHash,
+    allowlistedRecipientAccountHashes: [bandecSyntheticAccountHash],
+  });
+  const ambiguous = findUniqueTransferCupOrderMatch({
+    event: transferCupEvent(),
+    orders: [transferCupOrder(), transferCupOrder({ id: "transfer-order-2" })],
+    currentRecipientAccountHash: bandecSyntheticAccountHash,
+    allowlistedRecipientAccountHashes: [bandecSyntheticAccountHash],
+  });
+  assert.equal(missingSender.status, "manual_review_missing_sender_phone");
+  assert.equal(ambiguous.status, "ambiguous");
+});
+
+test("BANDEC espera captura y validación de jugador, y bloquea referencias ya consumidas", () => {
+  const pendingProof = findUniqueTransferCupOrderMatch({
+    event: transferCupEvent(),
+    orders: [transferCupOrder({
+      status: "pending",
+      proof_path: null,
+      player_id_validated: false,
+      player_id_validated_at: null,
+    })],
+    currentRecipientAccountHash: bandecSyntheticAccountHash,
+    allowlistedRecipientAccountHashes: [bandecSyntheticAccountHash],
+  });
+  const usedReference = findUniqueTransferCupOrderMatch({
+    event: transferCupEvent(),
+    orders: [transferCupOrder({ status: "completed" })],
+    currentRecipientAccountHash: bandecSyntheticAccountHash,
+    allowlistedRecipientAccountHashes: [bandecSyntheticAccountHash],
+  });
+  assert.equal(pendingProof.status, "pending_order");
+  assert.equal(usedReference.status, "conflict");
+});
+
+test("la migración BANDEC compara la cuenta actual del checkout y confirma antes de reclamar Central One", () => {
+  assert.match(transferCupBandecMigration, /transfer_cup_current_receiver_account/);
+  assert.match(transferCupBandecMigration, /extensions\.digest/);
+  assert.match(transferCupBandecMigration, /notification_recipient_does_not_match_current_checkout_bandec_account/);
+  assert.match(transferCupBandecMigration, /bandec_exact_recipient_amount_reference_and_sender_match/);
+  assert.match(transferCupBandecMigration, /claim_central_one_transfer_cup_order/);
+  assert.match(transferCupBandecMigration, /payment_confirmation_transfer_event_id_uidx/);
+  assert.doesNotMatch(transferCupBandecMigration, /payment_methods[^;]{0,200}select\s+\*/i);
+});
+
+test("PAGOxMOVIL clasifica primero la tarjeta del checkout y devuelve la confirmación real", () => {
+  assert.match(transferCupBandecResultMigration, /private\.transfer_cup_current_receiver_account\(\)/);
+  assert.match(transferCupBandecResultMigration, /manual_review_recipient_mismatch/);
+  assert.match(transferCupBandecResultMigration, /'credit_verified', coalesce\(\(v_reconcile->>'credit_verified'\)::boolean, false\)/);
+  assert.doesNotMatch(transferCupBandecResultMigration, /'credit_verified', false/);
+  assert.match(transferCupBandecResultMigration, /v_reconcile := private\.transfer_cup_reconcile_event\(v_event\.id\)/);
+});
+

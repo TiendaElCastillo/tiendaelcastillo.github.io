@@ -6,6 +6,7 @@ on:
       - feature/ete-cubacel-auto-confirm
       - feature/ete-cubacel-backend-v1
       - feature/transfermovil-cup-auto
+      - feature/transfer-cup-bandec-auto-confirm-v1
     paths:
       - "tools/cubacel-automation/**"
       - "tests/cubacel-automation.test.mjs"
