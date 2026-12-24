@@ -74,23 +74,7 @@ class EtecsaNotificationListener : NotificationListenerService() {
             sbn.postTime
         )
         val prefs = diagnostics()
-        val previous = try {
-            JSONArray(prefs.getString(KEY_EVENTS, "[]"))
-        } catch (_: Exception) {
-            JSONArray()
-        }
-
-        // Android can repost/update the same notification. Do not duplicate it locally.
-        for (index in 0 until previous.length()) {
-            if (previous.optJSONObject(index)?.optString("eventId") == eventId) {
-                prefs.edit()
-                    .putString(KEY_LAST_STATUS, "aviso_duplicado_ignorado")
-                    .apply()
-                notifyUi()
-                return
-            }
-        }
-
+        // Android can repost/update the same notification. The encrypted store deduplicates by event ID.
         val record = JSONObject().apply {
             put("eventId", eventId)
             put("sender", "ETECSA")
@@ -106,16 +90,20 @@ class EtecsaNotificationListener : NotificationListenerService() {
             )
         }
 
-        val next = JSONArray().apply {
-            put(record)
-            for (index in 0 until minOf(previous.length(), MAX_LOCAL_EVENTS - 1)) {
-                val old = previous.optJSONObject(index)
-                if (old != null) put(old)
-            }
+        val inserted = try {
+            CubacelLocalStore(this).append(record)
+        } catch (_: Exception) {
+            prefs.edit().putString(KEY_LAST_STATUS, "error_almacenamiento_cifrado").apply()
+            notifyUi()
+            return
+        }
+        if (!inserted) {
+            prefs.edit().putString(KEY_LAST_STATUS, "aviso_duplicado_ignorado").apply()
+            notifyUi()
+            return
         }
 
         prefs.edit()
-            .putString(KEY_EVENTS, next.toString())
             .putLong(KEY_LAST_EVENT_AT, sbn.postTime)
             .putString(KEY_LAST_STATUS, "evento_etecsa_reconocido")
             .apply()
