@@ -80,8 +80,8 @@ class CubacelLocalStore(context: Context) {
         database.readableDatabase.query(
             TABLE_EVENTS,
             arrayOf(COLUMN_EVENT_ID, COLUMN_PAYLOAD),
-            "$COLUMN_SYNC_STATE IN (?, ?)",
-            arrayOf(STATE_PENDING, STATE_RETRY),
+            "$COLUMN_SYNC_STATE IN (?, ?, ?)",
+            arrayOf(STATE_LOCAL_ONLY, STATE_PENDING, STATE_RETRY),
             null,
             null,
             "$COLUMN_POSTED_AT ASC, $COLUMN_CREATED_AT ASC",
