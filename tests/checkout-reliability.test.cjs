@@ -364,6 +364,8 @@ test("el botón se recalcula al cargar el validador aunque el cliente ya haya co
   elements.senderPhone.value = "55886764";
   elements.reportedAmount.value = "250";
   elements.privacyConsent.checked = true;
+  elements.transferMovilSenderNumberConsent.checked =
+    method === "Transferencia CUP" ? transferSenderNumberConsent : false;
   const product = {
     id: "mlbb-mobile",
     game: "Mobile Legends: Bang Bang",
@@ -505,10 +507,10 @@ test("los pedidos directos sin captura no se mezclan con los pagos por revisar",
   assert.match(indexHtml, /data-proof-present=/);
 });
 
-function makeReliableCheckoutFixture({ game, method, amount, reference, senderPhone, zoneId = "", playerId = "123456789", proofFile = true }) {
+function makeReliableCheckoutFixture({ game, method, amount, reference, senderPhone, zoneId = "", playerId = "123456789", proofFile = true, transferSenderNumberConsent = true }) {
   const elements = Object.fromEntries([
     "placeOrderBtn","product","player","playerZone","payment","paymentProof","reference",
-    "senderPhone","reportedAmount","privacyConsent","ordermsg"
+    "senderPhone","reportedAmount","privacyConsent","ordermsg","transferMovilSenderNumberConsent"
   ].map(id => [id, makeNode(id)]));
   elements.product.value = "test-product";
   elements.player.value = playerId;
@@ -574,6 +576,22 @@ test("Free Fire bloquea un comprobante incompleto y acepta Transferencia CUP com
   valid.finish();
   assert.equal(await promise, "ok");
 });
+
+
+
+test("Transferencia CUP se bloquea si no se confirma que el destinatario recibirá el móvil del remitente", async () => {
+  const fixture = makeReliableCheckoutFixture({
+    game: "Free Fire",
+    method: "Transferencia CUP",
+    reference: "ABC123",
+    senderPhone: "55886764",
+    transferSenderNumberConsent: false,
+  });
+  await fixture.window.placeOrder();
+  assert.equal(fixture.placeOrderCalls, 0);
+  assert.match(fixture.elements.ordermsg.textContent, /El destinatario recibe mi número/i);
+});
+
 
 test("USDT exige TxID y captura, sin pedir al cliente que declare el importe", async () => {
   const incomplete = makeReliableCheckoutFixture({ game: "Blood Strike", method: "USDT", reference: "ABC" });
