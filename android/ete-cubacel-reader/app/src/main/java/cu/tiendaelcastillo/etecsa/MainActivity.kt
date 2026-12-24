@@ -116,9 +116,9 @@ class MainActivity : Activity() {
         content.addView(Button(this).apply {
             text = "Borrar ejemplos guardados en este teléfono"
             setOnClickListener {
+                runCatching { CubacelLocalStore(this).clear() }
                 getSharedPreferences(EtecsaNotificationListener.PREFS_NAME, MODE_PRIVATE)
                     .edit()
-                    .remove(EtecsaNotificationListener.KEY_EVENTS)
                     .remove(EtecsaNotificationListener.KEY_LAST_EVENT_AT)
                     .apply()
                 renderEvents()
@@ -223,17 +223,19 @@ class MainActivity : Activity() {
                 "Llegó una notificación de la aplicación SMS, pero no coincidió con el formato entrante ETECSA conocido. No se guardó su contenido."
             lastStatus == "aplicacion_sms_no_detectada" ->
                 "No se pudo consultar cuál es la aplicación SMS predeterminada."
+            lastStatus == "error_almacenamiento_cifrado" ->
+                "Se reconoció un aviso válido, pero no se pudo guardar de forma cifrada. No se enviará ni confirmará nada."
             else ->
                 "Todavía no hay un aviso ETECSA reconocido. No hagas ninguna transferencia para probar; esperaremos un mensaje que llegue normalmente."
         }
     }
 
     private fun renderEvents() {
-        val prefs = getSharedPreferences(EtecsaNotificationListener.PREFS_NAME, MODE_PRIVATE)
         val events = try {
-            JSONArray(prefs.getString(EtecsaNotificationListener.KEY_EVENTS, "[]"))
+            CubacelLocalStore(this).readEvents()
         } catch (_: Exception) {
-            JSONArray()
+            eventsView.text = "No se pudo descifrar la cola local. Conservamos los datos originales y no se enviará ni confirmará ningún pago."
+            return
         }
         if (events.length() == 0) {
             eventsView.text = "Todavía no se ha detectado ningún SMS entrante con remitente ETECSA."
