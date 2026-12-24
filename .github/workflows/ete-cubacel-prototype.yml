@@ -7,6 +7,7 @@ on:
       - feature/ete-cubacel-backend-v1
       - feature/transfermovil-cup-auto
       - feature/transfer-cup-bandec-auto-confirm-v1
+      - feature/bandec-reference-amount-without-sender
     paths:
       - "tools/cubacel-automation/**"
       - "tests/cubacel-automation.test.mjs"
