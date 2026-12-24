@@ -14,8 +14,9 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Local diagnostic reader. It never reads the SMS inbox or sends data to a server.
- * Only notifications published by the configured default SMS app are inspected.
+ * Reads only notifications published by Android's configured default SMS app.
+ * After an administrator pairs the device, normalized ETECSA event fields are
+ * signed and synchronized; full SMS text is never persisted or transmitted.
  */
 class EtecsaNotificationListener : NotificationListenerService() {
     override fun onListenerConnected() {
