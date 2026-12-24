@@ -127,7 +127,7 @@ class MainActivity : Activity() {
         }, marginParams(bottom = 16))
 
         content.addView(TextView(this).apply {
-            text = "Privacidad: esta compilación es solo de diagnóstico. No lee la bandeja de SMS, no solicita RECEIVE_SMS, no usa Internet, no envía información y no autoriza pagos ni recargas. Solo conserva localmente el importe, el número remitente y la hora de avisos que superan el filtro ETECSA."
+            text = "Privacidad: esta compilación es solo de diagnóstico. No lee la bandeja de SMS, no solicita RECEIVE_SMS, no usa Internet, no envía información y no autoriza pagos ni recargas. Cifra localmente los eventos y conserva solo los avisos ETECSA reconocidos. El identificador mostrado es una huella pública; la clave privada permanece en Android Keystore."
             textSize = 13f
             setTextColor(0xFF526274.toInt())
         })
@@ -189,6 +189,9 @@ class MainActivity : Activity() {
         } catch (_: Exception) {
             "desconocida"
         }
+        val identityStatus = runCatching {
+            CubacelDeviceIdentity(this).publicKeyFingerprint().take(16)
+        }.getOrElse { "No disponible" }
 
         statusView.text = buildString {
             append("Acceso a notificaciones: ")
@@ -197,6 +200,8 @@ class MainActivity : Activity() {
             append(if (enabled && serviceConnected) "CONECTADO" else if (enabled) "ESPERANDO CONEXIÓN" else "NO ACTIVO")
             append("\nAplicación SMS predeterminada: ")
             append(smsLabel)
+            append("\nIdentidad segura del dispositivo: ")
+            append(identityStatus)
             append("\nVersión instalada: ")
             append(appVersion)
             append("\nAndroid: ")
