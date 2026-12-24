@@ -1,0 +1,169 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  findUniqueMobileOrderMatch,
+  normalizeAmount,
+  normalizePhone,
+  parseEtecsaNotification,
+} from "../tools/cubacel-automation/core.mjs";
+
+const smsPackage = "com.example.sms";
+const sampleBody = "Usted ha recibido 207.0 CUP del numero 50593897.Saldo principal 5247.27 CUP, linea activa hasta 2027-11-18, vence 2028-05-16";
+
+function order(overrides = {}) {
+  return {
+    id: "order-1",
+    payment_method: "Saldo móvil",
+    payment_source: "direct",
+    status: "payment_review",
+    proof_path: "user/order/proof.webp",
+    player_id_validated: true,
+    player_id_validated_at: "2026-12-24T15:01:00.000Z",
+    payment_sender_phone: "+5350593897",
+    price: 207,
+    created_at: "2026-12-24T15:02:00.000Z",
+    ...overrides,
+  };
+}
+
+function event(overrides = {}) {
+  return {
+    sender: "ETECSA",
+    amount: "207.00",
+    currency: "CUP",
+    senderPhone: "50593897",
+    receivedAt: "2026-12-24T15:03:00.000Z",
+    ...overrides,
+  };
+}
+
+test("normaliza teléfono Cubacel con y sin prefijo +53", () => {
+  assert.equal(normalizePhone("50593897"), "50593897");
+  assert.equal(normalizePhone("+53 50593897"), "50593897");
+  assert.equal(normalizePhone("12345678"), null);
+});
+
+test("normaliza importes decimales sin perder céntimos", () => {
+  assert.equal(normalizeAmount("207.0"), "207.00");
+  assert.equal(normalizeAmount("207,25"), "207.25");
+  assert.equal(normalizeAmount("0"), null);
+});
+
+test("acepta solo SMS ETECSA de entrada desde la app SMS predeterminada", () => {
+  const parsed = parseEtecsaNotification({
+    packageName: smsPackage,
+    defaultSmsPackage: smsPackage,
+    title: "ETECSA",
+    body: sampleBody,
+    postedAt: "2026-12-24T15:03:00.000Z",
+  });
+  assert.equal(parsed.accepted, true);
+  assert.equal(parsed.amount, "207.00");
+  assert.equal(parsed.senderPhone, "50593897");
+});
+
+test("descarta transferencias salientes", () => {
+  const parsed = parseEtecsaNotification({
+    packageName: smsPackage,
+    defaultSmsPackage: smsPackage,
+    title: "ETECSA",
+    body: "Usted ha transferido 360 CUP al numero 51664918. Saldo principal 4517.27 CUP",
+    postedAt: "2026-12-24T15:03:00.000Z",
+  });
+  assert.deepEqual(parsed, { accepted: false, reason: "outgoing_transfer" });
+});
+
+test("descarta remitente falso o aviso publicado por otra aplicación", () => {
+  const wrongSender = parseEtecsaNotification({
+    packageName: smsPackage,
+    defaultSmsPackage: smsPackage,
+    title: "ETECSA copia",
+    body: sampleBody,
+    postedAt: "2026-12-24T15:03:00.000Z",
+  });
+  const wrongPackage = parseEtecsaNotification({
+    packageName: "com.fake.notifications",
+    defaultSmsPackage: smsPackage,
+    title: "ETECSA",
+    body: sampleBody,
+    postedAt: "2026-12-24T15:03:00.000Z",
+  });
+  assert.equal(wrongSender.reason, "sender_not_etecsa");
+  assert.equal(wrongPackage.reason, "not_default_sms_app");
+});
+
+test("reconcilia cuando el SMS llega antes de que el cliente envíe el pedido", () => {
+  const result = findUniqueMobileOrderMatch({
+    event: event({ receivedAt: "2026-12-24T15:03:00.000Z" }),
+    orders: [order({ created_at: "2026-12-24T15:05:00.000Z" })],
+  });
+  assert.equal(result.status, "matched");
+  assert.equal(result.order.id, "order-1");
+});
+
+test("reconcilia cuando el pedido llega antes que el SMS retrasado", () => {
+  const result = findUniqueMobileOrderMatch({
+    event: event({ receivedAt: "2026-12-24T15:05:00.000Z" }),
+    orders: [order({ created_at: "2026-12-24T15:02:00.000Z" })],
+  });
+  assert.equal(result.status, "matched");
+});
+
+test("no concilia cuando el SMS llega fuera de la ventana temporal", () => {
+  const result = findUniqueMobileOrderMatch({
+    event: event({ receivedAt: "2026-12-24T15:03:00.000Z" }),
+    orders: [order({ created_at: "2026-12-24T15:12:00.000Z" })],
+  });
+  assert.equal(result.status, "no_match");
+});
+
+test("no acepta eventos que no estén identificados como ETECSA/CUP", () => {
+  const wrongSender = findUniqueMobileOrderMatch({
+    event: event({ sender: "Otro remitente" }),
+    orders: [order()],
+  });
+  const wrongCurrency = findUniqueMobileOrderMatch({
+    event: event({ currency: "USD" }),
+    orders: [order()],
+  });
+  assert.equal(wrongSender.status, "invalid_event");
+  assert.equal(wrongCurrency.status, "invalid_event");
+});
+
+test("no concilia un pedido cuyo ID de jugador no está validado", () => {
+  const result = findUniqueMobileOrderMatch({
+    event: event(),
+    orders: [order({ player_id_validated: false, player_id_validated_at: null })],
+  });
+  assert.equal(result.status, "no_match");
+});
+
+test("no concilia con número o importe diferente", () => {
+  const phoneMismatch = findUniqueMobileOrderMatch({
+    event: event(),
+    orders: [order({ payment_sender_phone: "+5351111111" })],
+  });
+  const amountMismatch = findUniqueMobileOrderMatch({
+    event: event(),
+    orders: [order({ price: 208 })],
+  });
+  assert.equal(phoneMismatch.status, "no_match");
+  assert.equal(amountMismatch.status, "no_match");
+});
+
+test("envía los casos con dos pedidos compatibles a revisión, nunca adivina", () => {
+  const result = findUniqueMobileOrderMatch({
+    event: event(),
+    orders: [order(), order({ id: "order-2", created_at: "2026-12-24T15:04:00.000Z" })],
+  });
+  assert.equal(result.status, "ambiguous");
+  assert.equal(result.order, null);
+  assert.equal(result.candidates.length, 2);
+});
+
+test("ignora pedidos que no tienen comprobante o ya están pagados", () => {
+  const noProof = order({ proof_path: null });
+  const paid = order({ payment_confirmed_at: "2026-12-24T15:03:30.000Z" });
+  assert.equal(findUniqueMobileOrderMatch({ event: event(), orders: [noProof] }).status, "no_match");
+  assert.equal(findUniqueMobileOrderMatch({ event: event(), orders: [paid] }).status, "no_match");
+});
