@@ -71,7 +71,8 @@ const TRANSFER_CUP_OUTGOING =
 
 /**
  * Parses only PAGOxMOVIL recipient notifications from the configured default SMS app.
- * Missing sender phone is retained for manual review and is never eligible for automatic matching.
+ * The sender phone is optional: exact recipient-account, amount and transaction-reference
+ * matching remains possible without it; when both sides contain a phone, it is an extra check.
  * The recipient account is returned transiently so Android can hash it before local persistence.
  */
 export function parseTransfermovilNotification({
@@ -490,13 +491,16 @@ export function findUniqueTransferCupOrderMatch({
 
   const amount = normalizeAmount(event.amount);
   const eventTime = new Date(event.postedAt ?? event.posted_at ?? "").getTime();
-  const senderPhone = normalizePhone(event.senderPhone ?? event.sender_phone);
+  const rawEventPhone = event.senderPhone ?? event.sender_phone;
+  const eventPhoneProvided = rawEventPhone != null && String(rawEventPhone).trim() !== "";
+  const senderPhone = eventPhoneProvided ? normalizePhone(rawEventPhone) : null;
   const recipientHash = String(event.recipientAccountHash ?? event.recipient_account_hash ?? "").toLowerCase();
   const reference = String(event.transactionReference ?? event.transaction_reference ?? "")
     .trim().replace(/\s+/g, "").toUpperCase();
 
   if (event.sender !== "PAGOxMOVIL" || event.currency !== "CUP" ||
       !amount || !Number.isFinite(eventTime) ||
+      (eventPhoneProvided && senderPhone === null) ||
       !/^[a-f0-9]{64}$/.test(recipientHash) ||
       !/^[A-Z0-9]{8,32}$/.test(reference)) {
     return { status: "invalid_event", order: null, candidates: [] };
@@ -526,10 +530,15 @@ export function findUniqueTransferCupOrderMatch({
   }
 
   const candidates = sameReference.filter((order) => {
-    const orderPhone = normalizePhone(order?.payment_sender_phone);
+    const rawOrderPhone = order?.payment_sender_phone;
+    const orderPhoneProvided = rawOrderPhone != null && String(rawOrderPhone).trim() !== "";
+    const orderPhone = orderPhoneProvided ? normalizePhone(rawOrderPhone) : null;
     const orderAmount = normalizeAmount(order?.price);
     const orderTime = new Date(order?.created_at ?? "").getTime();
-    return (senderPhone === null || orderPhone === null || orderPhone === senderPhone) &&
+    const phoneMatches = senderPhone === null ||
+      !orderPhoneProvided ||
+      (orderPhone !== null && orderPhone === senderPhone);
+    return phoneMatches &&
       orderAmount === amount &&
       order?.payment_reported_amount == null &&
       Number.isFinite(orderTime) &&
