@@ -321,6 +321,19 @@ BEGIN
     RETURN jsonb_build_object('status', v_event.status, 'order_id', v_event.matched_order_id);
   END IF;
 
+  -- Revocation also invalidates events that were received but not yet matched.
+  IF NOT EXISTS (
+    SELECT 1 FROM private.ete_cubacel_devices
+    WHERE id = v_event.device_id AND status = 'active'
+  ) THEN
+    UPDATE private.ete_cubacel_events
+    SET status = 'rejected', match_reason = 'device_revoked_before_match'
+    WHERE id = p_event_id AND status = 'pending';
+    INSERT INTO private.ete_cubacel_audit(event_id, device_id, action, reason)
+    VALUES (p_event_id, v_event.device_id, 'event_rejected', 'device_revoked_before_match');
+    RETURN jsonb_build_object('status', 'rejected', 'reason', 'device_revoked_before_match');
+  END IF;
+
   SELECT count(*), min(o.id::text)::uuid
   INTO v_count, v_candidate_id
   FROM public.orders o
@@ -372,21 +385,38 @@ BEGIN
     RETURN jsonb_build_object('status', 'pending', 'reason', 'candidate_disappeared');
   END IF;
 
-  IF v_order.status <> 'payment_review'
-     OR v_order.payment_confirmed_at IS NOT NULL
+  IF v_order.payment_confirmed_at IS NOT NULL
      OR v_order.payment_confirmed_by IS NOT NULL
      OR v_order.payment_confirmation_event_id IS NOT NULL
      OR v_order.paid_at IS NOT NULL
      OR v_order.central_one_order_id IS NOT NULL
      OR v_order.central_one_submitted_at IS NOT NULL
      OR v_order.central_one_idempotency_key IS NOT NULL
-     OR v_order.central_one_status <> 'not_submitted' THEN
+     OR v_order.central_one_status IS DISTINCT FROM 'not_submitted' THEN
     UPDATE private.ete_cubacel_events
     SET status = 'conflict', match_reason = 'order_not_eligible_or_already_consumed'
     WHERE id = p_event_id;
     INSERT INTO private.ete_cubacel_audit(event_id, order_id, device_id, action, reason)
     VALUES (p_event_id, v_order.id, v_event.device_id, 'event_conflict', 'order_not_eligible_or_already_consumed');
     RETURN jsonb_build_object('status', 'conflict', 'reason', 'order_not_eligible_or_already_consumed');
+  END IF;
+
+  -- The customer may have created the order before uploading the proof.
+  -- Keep the signed ETECSA event pending; the order trigger retries when it enters payment_review.
+  IF v_order.status = 'pending' THEN
+    UPDATE private.ete_cubacel_events
+    SET match_reason = 'order_not_yet_submitted'
+    WHERE id = p_event_id;
+    RETURN jsonb_build_object('status', 'pending', 'reason', 'order_not_yet_submitted');
+  END IF;
+
+  IF v_order.status IS DISTINCT FROM 'payment_review' THEN
+    UPDATE private.ete_cubacel_events
+    SET status = 'conflict', match_reason = 'order_not_eligible_status'
+    WHERE id = p_event_id;
+    INSERT INTO private.ete_cubacel_audit(event_id, order_id, device_id, action, reason)
+    VALUES (p_event_id, v_order.id, v_event.device_id, 'event_conflict', 'order_not_eligible_status');
+    RETURN jsonb_build_object('status', 'conflict', 'reason', 'order_not_eligible_status');
   END IF;
 
   IF v_order.proof_path IS NULL

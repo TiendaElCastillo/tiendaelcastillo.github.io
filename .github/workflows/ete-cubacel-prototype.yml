@@ -4,16 +4,25 @@ on:
   push:
     branches:
       - feature/ete-cubacel-auto-confirm
+      - feature/ete-cubacel-backend-v1
     paths:
       - "tools/cubacel-automation/**"
       - "tests/cubacel-automation.test.mjs"
       - "android/ete-cubacel-reader/**"
+      - "supabase/functions/**"
+      - "supabase/migrations/**"
+      - "supabase/config.toml"
+      - "admin/ete-cubacel-pruebas.html"
       - ".github/workflows/ete-cubacel-prototype.yml"
   pull_request:
     paths:
       - "tools/cubacel-automation/**"
       - "tests/cubacel-automation.test.mjs"
       - "android/ete-cubacel-reader/**"
+      - "supabase/functions/**"
+      - "supabase/migrations/**"
+      - "supabase/config.toml"
+      - "admin/ete-cubacel-pruebas.html"
       - ".github/workflows/ete-cubacel-prototype.yml"
 
 permissions:
@@ -30,6 +39,17 @@ jobs:
           node-version: 22
       - name: Ejecutar pruebas de parser y conciliación
         run: node --test tests/cubacel-automation.test.mjs
+
+  backend-check:
+    name: Validar funciones Edge de Cubacel y Central One
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Comprobar tipos de las funciones Edge
+        run: deno check supabase/functions/ete-cubacel-api/index.ts supabase/functions/central-one-order/index.ts
 
   android-diagnostic:
     name: Compilar lector Android de diagnóstico

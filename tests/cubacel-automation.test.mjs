@@ -138,6 +138,19 @@ test("conserva el evento si el pedido ya existe pero todavía está en pending",
   assert.equal(result.candidates.length, 1);
 });
 
+test("respeta el límite de seis minutos y rechaza el milisegundo siguiente", () => {
+  const atBoundary = findUniqueMobileOrderMatch({
+    event: event({ postedAt: "2026-12-24T15:03:00.000Z" }),
+    orders: [order({ created_at: "2026-12-24T15:09:00.000Z" })],
+  });
+  const outside = findUniqueMobileOrderMatch({
+    event: event({ postedAt: "2026-12-24T15:03:00.000Z" }),
+    orders: [order({ created_at: "2026-12-24T15:09:00.001Z" })],
+  });
+  assert.equal(atBoundary.status, "matched");
+  assert.equal(outside.status, "no_match");
+});
+
 test("no concilia cuando el SMS llega fuera de la ventana temporal", () => {
   const result = findUniqueMobileOrderMatch({
     event: event({ receivedAt: "2026-12-24T15:03:00.000Z" }),
