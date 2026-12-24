@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createPrivateKey, createPublicKey, generateKeyPairSync, sign, verify } from "node:crypto";
 import {
   findUniqueMobileOrderMatch,
   normalizeAmount,
@@ -222,4 +223,42 @@ test("acepta teléfonos móviles cubanos que comienzan por 6, igual que la valid
     },
     orders: [order({ payment_sender_phone: "+53 61234567" })],
   }).status, "matched");
+});
+
+test("el contrato de firma del dispositivo se verifica con RSA y detecta cambios en el evento", () => {
+  const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const envelope = {
+    deviceId: "11111111-2222-4333-8444-555555555555",
+    nonce: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+    createdAt: "1798124580000",
+    event: {
+      eventId: "a".repeat(64),
+      sender: "ETECSA",
+      amount: "207.00",
+      currency: "CUP",
+      senderPhone: "61234567",
+      postedAt: "1798124500000",
+    },
+  };
+  const canonical = canonicalizeEtecsaEventRequest(envelope);
+  assert.ok(canonical);
+  const signature = sign("RSA-SHA256", Buffer.from(canonical, "utf8"), privateKey);
+  assert.equal(verify("RSA-SHA256", Buffer.from(canonical, "utf8"), publicKey, signature), true);
+
+  const modified = canonicalizeEtecsaEventRequest({
+    ...envelope,
+    event: { ...envelope.event, amount: "208.00" },
+  });
+  assert.notEqual(modified, canonical);
+  assert.equal(verify("RSA-SHA256", Buffer.from(modified, "utf8"), publicKey, signature), false);
+});
+
+test("no construye una firma para envelopes incompletos o con números mal formados", () => {
+  const invalid = canonicalizeEtecsaEventRequest({
+    deviceId: "bad",
+    nonce: "bad",
+    createdAt: "today",
+    event: {},
+  });
+  assert.equal(invalid, null);
 });
