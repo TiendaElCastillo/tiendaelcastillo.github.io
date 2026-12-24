@@ -160,6 +160,145 @@ async function pairDevice(body: any) {
   return { ...result, message: "Lector emparejado. La clave privada permanece en Android Keystore." };
 }
 
+async function verifyAndStoreTransferEvent(envelope: any) {
+  const deviceId = String(envelope?.deviceId ?? "");
+  const nonce = String(envelope?.nonce ?? "");
+  const createdAt = String(envelope?.createdAt ?? "");
+  const event = envelope?.event ?? {};
+  const eventId = String(event?.eventId ?? "").toLowerCase();
+  const sender = String(event?.sender ?? "");
+  const amount = normalizeAmount(event?.amount);
+  const currency = String(event?.currency ?? "");
+  const senderPhoneRaw = event?.senderPhone == null ? "" : String(event.senderPhone);
+  const senderPhone = senderPhoneRaw ? normalizePhone(senderPhoneRaw) : null;
+  const accountHash = String(event?.recipientAccountHash ?? "").toLowerCase();
+  const accountLast4 = String(event?.recipientAccountLast4 ?? "");
+  const reference = String(event?.transactionReference ?? "").toUpperCase();
+  const operationDate = String(event?.operationDate ?? "");
+  const packageName = String(event?.packageName ?? "");
+  const messageTime = String(event?.messageTime ?? "");
+  const postedAt = String(event?.postedAt ?? "");
+  const signature = String(envelope?.signature ?? "");
+
+  if (!isUuid(deviceId) || !isUuid(nonce) || !/^\d{13}$/.test(createdAt) ||
+      !/^[a-f0-9]{64}$/.test(eventId) || event?.eventType !== "transfer_cup" ||
+      sender !== "PAGOxMOVIL" || !amount || currency !== "CUP" ||
+      (senderPhoneRaw && !senderPhone) ||
+      !/^[a-f0-9]{64}$/.test(accountHash) || !/^\d{4}$/.test(accountLast4) ||
+      !/^[A-Z0-9]{8,32}$/.test(reference) ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(operationDate) ||
+      !/^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+$/.test(packageName) || packageName.length > 255 ||
+      !/^\d{13}$/.test(messageTime) || !/^\d{13}$/.test(postedAt) ||
+      envelope?.signatureAlgorithm !== "SHA256withRSA" ||
+      !/^[A-Za-z0-9+/]+={0,2}$/.test(signature) || signature.length > 2048) {
+    throw Object.assign(new Error("El aviso PAGOxMOVIL firmado contiene datos incompletos o no válidos."), { status: 400 });
+  }
+
+  const date = new Date(operationDate + "T00:00:00.000Z");
+  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== operationDate) {
+    throw Object.assign(new Error("La fecha de la transferencia no es válida."), { status: 400 });
+  }
+
+  const requestTime = Number(createdAt);
+  if (!Number.isSafeInteger(requestTime) || Math.abs(Date.now() - requestTime) > 5 * 60 * 1000) {
+    throw Object.assign(new Error("La firma caducó. La app debe volver a firmar el aviso antes de sincronizarlo."), { status: 401 });
+  }
+
+  const recomputedFingerprint = await sha256Hex([packageName, accountHash, reference].join("|"));
+  if (recomputedFingerprint !== eventId) {
+    throw Object.assign(new Error("La huella no coincide con la cuenta protegida y la referencia bancaria."), { status: 400 });
+  }
+
+  const device = await rpc("ete_cubacel_get_device_key", { p_device_id: deviceId });
+  if (device?.found !== true || device?.status !== "active" || typeof device?.public_key_b64 !== "string") {
+    throw Object.assign(new Error("El lector no está emparejado o fue revocado."), { status: 401 });
+  }
+
+  const publicKeyBytes = decodeBase64(device.public_key_b64);
+  const publicKey = await crypto.subtle.importKey(
+    "spki",
+    publicKeyBytes,
+    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+    false,
+    ["verify"],
+  );
+  const canonical = [
+    "TRANSFER_CUP_EVENT_V1",
+    deviceId,
+    nonce,
+    createdAt,
+    eventId,
+    sender,
+    amount,
+    currency,
+    senderPhone || "",
+    accountHash,
+    reference,
+    operationDate,
+    packageName,
+    messageTime,
+    postedAt,
+  ].join("\n");
+
+  const signatureBytes = decodeBase64(signature);
+  const valid = await crypto.subtle.verify(
+    { name: "RSASSA-PKCS1-v1_5" },
+    publicKey,
+    signatureBytes,
+    encoder.encode(canonical),
+  );
+  if (!valid) throw Object.assign(new Error("No se pudo verificar la firma del aviso PAGOxMOVIL."), { status: 401 });
+
+  const result = await rpc("transfer_cup_ingest_event", {
+    p_device_id: deviceId,
+    p_nonce: nonce,
+    p_fingerprint: eventId,
+    p_amount: amount,
+    p_currency: currency,
+    p_sender_phone: senderPhone,
+    p_recipient_account_hash: accountHash,
+    p_recipient_account_last4: accountLast4,
+    p_transaction_reference: reference,
+    p_operation_date: operationDate,
+    p_package_name: packageName,
+    p_message_time_ms: Number(messageTime),
+    p_posted_at: new Date(Number(postedAt)).toISOString(),
+  });
+
+  return {
+    ...result,
+    message: result?.status === "manual_review_missing_sender_phone"
+      ? "Aviso recibido, pero no contiene el móvil del ordenante. Quedó en revisión manual y no acreditará ningún pedido automáticamente."
+      : result?.status === "awaiting_credit_verification"
+      ? "La transferencia coincide de forma única con un pedido. Todavía falta verificar que el dinero se acreditó en la cuenta receptora; no se realizará ninguna recarga."
+      : result?.status === "ambiguous"
+      ? "Hay varios pedidos que coinciden. El aviso quedó en revisión y no acreditará ningún pedido."
+      : "Aviso Transfermóvil recibido de forma segura. No confirma por sí solo el crédito bancario ni autoriza una recarga.",
+  };
+}
+
+async function addTransferRecipientAccount(body: any, adminId: string) {
+  const rawAccount = String(body?.account_number ?? "").replace(/\D/g, "");
+  const label = String(body?.label ?? "").trim();
+  if (!/^\d{12,20}$/.test(rawAccount) || !label || label.length > 80) {
+    throw Object.assign(new Error("Indica una cuenta receptora válida y un nombre interno."), { status: 400 });
+  }
+  const accountHash = await sha256Hex(rawAccount);
+  const result = await rpc("transfer_cup_add_recipient_account", {
+    p_account_hash: accountHash,
+    p_last_four: rawAccount.slice(-4),
+    p_label: label,
+    p_admin_id: adminId,
+  });
+  return {
+    account_hash: result?.account_hash,
+    last_four: result?.last_four,
+    label: result?.label,
+    status: result?.status,
+    message: "Cuenta registrada. El número completo no se guarda; solo se conserva su hash y los últimos cuatro dígitos.",
+  };
+}
+
 async function verifyAndStoreEvent(envelope: any) {
   const deviceId = String(envelope?.deviceId ?? "");
   const nonce = String(envelope?.nonce ?? "");
@@ -275,6 +414,32 @@ Deno.serve(async (req: Request) => {
         return reply(200, { ok: true, ...(await pairDevice(body)) });
       case "sync_event":
         return reply(200, { ok: true, ...(await verifyAndStoreEvent(body?.envelope)) });
+      case "sync_transfer_event":
+        return reply(200, { ok: true, ...(await verifyAndStoreTransferEvent(body?.envelope)) });
+      case "add_transfer_account": {
+        const admin = await adminContext(req);
+        return reply(200, { ok: true, ...(await addTransferRecipientAccount(body, admin.userId)) });
+      }
+      case "list_transfer_accounts": {
+        const admin = await adminContext(req);
+        const accounts = await rpc("transfer_cup_list_recipient_accounts", { p_admin_id: admin.userId });
+        return reply(200, { ok: true, accounts: Array.isArray(accounts) ? accounts : [] });
+      }
+      case "revoke_transfer_account": {
+        const admin = await adminContext(req);
+        const accountHash = String(body?.account_hash ?? "").toLowerCase();
+        if (!/^[a-f0-9]{64}$/.test(accountHash)) return reply(400, { error: "invalid_account_hash" });
+        const revoked = await rpc("transfer_cup_revoke_recipient_account", {
+          p_account_hash: accountHash,
+          p_admin_id: admin.userId,
+        });
+        return reply(200, { ok: true, revoked });
+      }
+      case "list_transfer_events": {
+        const admin = await adminContext(req);
+        const events = await rpc("transfer_cup_list_events", { p_admin_id: admin.userId });
+        return reply(200, { ok: true, events: Array.isArray(events) ? events : [] });
+      }
       case "list_devices": {
         const admin = await adminContext(req);
         const devices = await rpc("ete_cubacel_list_devices", { p_admin_id: admin.userId });
@@ -293,14 +458,14 @@ Deno.serve(async (req: Request) => {
       default:
         return reply(400, {
           error: "unsupported_action",
-          allowed_actions: ["create_pairing_code", "pair_device", "sync_event", "list_devices", "revoke_device"],
+          allowed_actions: ["create_pairing_code", "pair_device", "sync_event", "sync_transfer_event", "list_devices", "revoke_device", "add_transfer_account", "list_transfer_accounts", "revoke_transfer_account", "list_transfer_events"],
         });
     }
   } catch (error) {
     const status = Number((error as any)?.status) || 400;
     return reply(status, {
       error: "ete_cubacel_api_failed",
-      message: error instanceof Error ? error.message : "No se pudo procesar el evento ETECSA.",
+      message: error instanceof Error ? error.message : "No se pudo procesar el aviso de pago.",
     });
   }
 });
