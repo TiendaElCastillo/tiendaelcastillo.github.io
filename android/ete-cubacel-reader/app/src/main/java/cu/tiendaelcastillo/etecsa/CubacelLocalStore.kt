@@ -73,7 +73,7 @@ class CubacelLocalStore(context: Context) {
         result
     }
 
-    /** Reserved for the server-sync phase; diagnostic builds do not call it. */
+    /** Reads only encrypted events still awaiting server acknowledgement. */
     fun readPendingEvents(limit: Int = SYNC_BATCH_LIMIT): JSONArray = synchronized(PROCESS_LOCK) {
         val safeLimit = limit.coerceIn(1, MAX_SYNC_BATCH_LIMIT)
         val result = JSONArray()
