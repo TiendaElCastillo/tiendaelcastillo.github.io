@@ -94,8 +94,35 @@ class CubacelLocalStore(context: Context) {
         result
     }
 
-    /** Server acknowledgement is persisted only after the backend accepts an event. */
-    fun markAccepted(eventId: String) = updateState(eventId, STATE_ACCEPTED)
+    /**
+     * Persist the server's reconciliation result inside the encrypted event payload.
+     * "accepted" means the server safely received the notice; creditVerified separately
+     * indicates whether a unique payment/order match actually confirmed the payment.
+     */
+    fun markAccepted(eventId: String, serverStatus: String, creditVerified: Boolean) = synchronized(PROCESS_LOCK) {
+        val db = database.writableDatabase
+        val encryptedPayload = db.query(
+            TABLE_EVENTS,
+            arrayOf(COLUMN_PAYLOAD),
+            "$COLUMN_EVENT_ID = ?",
+            arrayOf(eventId),
+            null,
+            null,
+            null,
+            "1"
+        ).use { cursor ->
+            if (cursor.moveToFirst()) cursor.getBlob(0) else null
+        } ?: return@synchronized
+
+        val event = JSONObject(String(decrypt(encryptedPayload), StandardCharsets.UTF_8))
+        event.put("serverStatus", serverStatus.take(80))
+        event.put("creditVerified", creditVerified)
+        val values = ContentValues().apply {
+            put(COLUMN_PAYLOAD, encrypt(event.toString().toByteArray(StandardCharsets.UTF_8)))
+            put(COLUMN_SYNC_STATE, STATE_ACCEPTED)
+        }
+        db.update(TABLE_EVENTS, values, "$COLUMN_EVENT_ID = ?", arrayOf(eventId))
+    }
 
     fun markPending(eventId: String) = updateState(eventId, STATE_PENDING)
 
