@@ -61,6 +61,103 @@ export function parseEtecsaNotification({
   };
 }
 
+const TRANSFER_CUP_SENDER = "PAGOxMOVIL";
+const TRANSFER_CUP_WITH_PHONE =
+  /^el titular del tel[eé]fono\s+(\+?53[56]\d{7})\s+le ha realizado una transferencia a la cuenta\s+(\d{12,20})\s+de\s+([0-9]+(?:[.,][0-9]{1,2})?)\s+CUP\b/i;
+const TRANSFER_CUP_WITHOUT_PHONE =
+  /^se ha realizado una transferencia a la cuenta\s+(\d{12,20})\s+de\s+([0-9]+(?:[.,][0-9]{1,2})?)\s+CUP\b/i;
+const TRANSFER_CUP_OUTGOING =
+  /^(?:usted\s+ha\s+(?:realizado|hecho|enviado)|ha\s+realizado\s+una\s+transferencia\s+desde)\b/i;
+
+/**
+ * Parses only PAGOxMOVIL recipient notifications from the configured default SMS app.
+ * Missing sender phone is retained for manual review and is never eligible for automatic matching.
+ * The recipient account is returned transiently so Android can hash it before local persistence.
+ */
+export function parseTransfermovilNotification({
+  packageName,
+  defaultSmsPackage,
+  title,
+  body,
+  postedAt,
+} = {}) {
+  if (!packageName || !defaultSmsPackage || packageName !== defaultSmsPackage) {
+    return { accepted: false, reason: "not_default_sms_app" };
+  }
+  if (String(title ?? "").trim().toUpperCase() !== TRANSFER_CUP_SENDER) {
+    return { accepted: false, reason: "sender_not_pagoxmovil" };
+  }
+
+  const text = String(body ?? "").replace(/\s+/g, " ").trim();
+  if (!text) return { accepted: false, reason: "empty_message" };
+  if (TRANSFER_CUP_OUTGOING.test(text)) {
+    return { accepted: false, reason: "outgoing_transfer" };
+  }
+
+  let senderPhone = null;
+  let recipientAccount = null;
+  let amountRaw = null;
+  let reference = null;
+
+  const withPhone = text.match(TRANSFER_CUP_WITH_PHONE);
+  if (withPhone) {
+    senderPhone = normalizePhone(withPhone[1]);
+    recipientAccount = withPhone[2];
+    amountRaw = withPhone[3];
+  } else {
+    const withoutPhone = text.match(TRANSFER_CUP_WITHOUT_PHONE);
+    if (withoutPhone) {
+      recipientAccount = withoutPhone[1];
+      amountRaw = withoutPhone[2];
+    } else {
+      return { accepted: false, reason: "unrecognized_message" };
+    }
+  }
+
+  const referenceMatch = text.match(/nro\.?\s*transacci[oó]n\s*:?\s*([a-z0-9]{8,32})\b/i);
+  const dateMatch = text.match(/fecha\s*:?\s*(\d{1,2})\/(\d{1,2})\/(\d{4})\b/i);
+  reference = referenceMatch?.[1]?.toUpperCase() || null;
+
+  if (!senderPhone && withPhone) return { accepted: false, reason: "invalid_sender_phone" };
+  if (!recipientAccount || !/^\d{12,20}$/.test(recipientAccount) ||
+      !reference || !dateMatch) {
+    return { accepted: false, reason: "missing_required_fields" };
+  }
+
+  const amount = normalizeAmount(amountRaw);
+  if (!amount) return { accepted: false, reason: "invalid_amount" };
+
+  const day = Number(dateMatch[1]);
+  const month = Number(dateMatch[2]);
+  const year = Number(dateMatch[3]);
+  const operationDate = new Date(Date.UTC(year, month - 1, day));
+  if (operationDate.getUTCFullYear() !== year ||
+      operationDate.getUTCMonth() !== month - 1 ||
+      operationDate.getUTCDate() !== day) {
+    return { accepted: false, reason: "invalid_operation_date" };
+  }
+
+  const receivedAt = new Date(postedAt);
+  if (Number.isNaN(receivedAt.getTime())) {
+    return { accepted: false, reason: "invalid_notification_time" };
+  }
+
+  return {
+    accepted: true,
+    sender: TRANSFER_CUP_SENDER,
+    currency: "CUP",
+    amount,
+    senderPhone,
+    recipientAccount,
+    recipientAccountLast4: recipientAccount.slice(-4),
+    transactionReference: reference,
+    operationDate: operationDate.toISOString().slice(0, 10),
+    postedAt: receivedAt.toISOString(),
+    autoEligible: Boolean(senderPhone),
+    status: senderPhone ? "awaiting_credit_verification" : "manual_review_missing_sender_phone",
+  };
+}
+
 /**
  * Reconciles an SMS event against orders created around the payment window.
  * The event may arrive before or after the customer submits the order.
