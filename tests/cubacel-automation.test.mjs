@@ -35,6 +35,11 @@ const transferCupBandecResultMigration = readFileSync(
   "utf8"
 );
 
+const transferCupOptionalSenderMigration = readFileSync(
+  new URL("../supabase/migrations/20261224225508_transfer_cup_allow_exact_match_without_sender_phone.sql", import.meta.url),
+  "utf8"
+);
+
 const smsPackage = "com.example.sms";
 const sampleBody = "Usted ha recibido 207.0 CUP del numero 50593897.Saldo principal 5247.27 CUP, linea activa hasta 2027-11-18, vence 2028-05-16";
 
@@ -786,5 +791,13 @@ test("PAGOxMOVIL clasifica primero la tarjeta del checkout y devuelve la confirm
   assert.match(transferCupBandecResultMigration, /'credit_verified', coalesce\(\(v_reconcile->>'credit_verified'\)::boolean, false\)/);
   assert.doesNotMatch(transferCupBandecResultMigration, /'credit_verified', false/);
   assert.match(transferCupBandecResultMigration, /v_reconcile := private\.transfer_cup_reconcile_event\(v_event\.id\)/);
+});
+
+test("la migración permite conciliar BANDEC sin móvil mediante tarjeta, importe y referencia únicos", () => {
+  assert.match(transferCupOptionalSenderMigration, /v_event\.sender_phone IS NULL/);
+  assert.match(transferCupOptionalSenderMigration, /v_event\.sender_phone IS NOT NULL AND v_order_phone IS DISTINCT FROM v_event\.sender_phone/);
+  assert.match(transferCupOptionalSenderMigration, /retry_after_optional_sender_phone_rule/);
+  assert.match(transferCupOptionalSenderMigration, /claim_central_one_transfer_cup_order/);
+  assert.doesNotMatch(transferCupOptionalSenderMigration, /manual_review_missing_sender_phone/);
 });
 
