@@ -62,7 +62,10 @@ class CubacelSyncWorker(
                 if (response.statusCode in 200..299 &&
                     response.body.optBoolean("ok") &&
                     response.body.optBoolean("accepted")) {
-                    store.markAccepted(eventId)
+                    val serverStatus = response.body.optString("status", "accepted")
+                    val creditVerified = response.body.optBoolean("credit_verified") ||
+                        serverStatus == "matched"
+                    store.markAccepted(eventId, serverStatus, creditVerified)
                     accepted++
                 } else if (response.statusCode in 400..499) {
                     store.markRejected(eventId)
