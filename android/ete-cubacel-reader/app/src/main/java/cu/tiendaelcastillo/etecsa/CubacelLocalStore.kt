@@ -99,6 +99,9 @@ class CubacelLocalStore(context: Context) {
 
     fun markPending(eventId: String) = updateState(eventId, STATE_PENDING)
 
+    /** Permanently rejected by the server; kept locally for owner review, never auto-deleted. */
+    fun markRejected(eventId: String) = updateState(eventId, STATE_REJECTED)
+
     fun markRetry(eventId: String) = synchronized(PROCESS_LOCK) {
         database.writableDatabase.execSQL(
             "UPDATE $TABLE_EVENTS SET $COLUMN_SYNC_STATE = ?, " +
@@ -226,6 +229,7 @@ class CubacelLocalStore(context: Context) {
         private const val STATE_PENDING = "pending"
         private const val STATE_RETRY = "retry"
         private const val STATE_ACCEPTED = "accepted"
+        private const val STATE_REJECTED = "rejected"
 
         private const val ANDROID_KEYSTORE = "AndroidKeyStore"
         private const val KEY_ALIAS = "tienda_el_castillo_ete_cubacel_events_v1"
