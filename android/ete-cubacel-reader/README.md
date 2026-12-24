@@ -44,12 +44,3 @@ No hagas una transferencia solo para probar. Usa el próximo aviso real que lleg
 
 Los APK de diagnóstico de CI son de desarrollo y no tienen una firma estable para actualizaciones. Antes de distribuir la versión final hay que configurar una clave privada de firma persistente mediante secretos de GitHub Actions. Esa clave no se almacenará en este repositorio ni dentro del APK. Así las futuras versiones podrán actualizarse sin desinstalar y sin perder permisos.
 
-## Compilar
-
-Requiere JDK 17 y Android SDK. Desde esta carpeta:
-
-```bash
-gradle assembleDebug
-```
-
-El APK se genera en `app/build/outputs/apk/debug/app-debug.apk`.
