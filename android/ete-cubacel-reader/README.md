@@ -1,6 +1,6 @@
 # Lector ETECSA — diagnóstico Android
 
-**Versión del prototipo:** 0.2.0  
+**Versión del prototipo:** 0.2.1  
 **Estado:** lector local de diagnóstico. Todavía no confirma pagos, no envía eventos a Supabase ni inicia recargas.
 
 ## Qué comprueba
@@ -11,7 +11,7 @@
 - Acepta únicamente el título `ETECSA` y el patrón conocido `Usted ha recibido ... CUP del numero ...`.
 - Rechaza transferencias salientes, avisos incompletos y números que no coinciden con el formato móvil cubano que valida el checkout.
 - Muestra por separado el permiso de notificaciones, la conexión viva del servicio, la aplicación SMS detectada, Android y la versión instalada.
-- Guarda el importe, el teléfono remitente, la hora y una huella del evento. El contenido de cada evento se cifra con AES-GCM usando una clave no exportable de Android Keystore y se almacena en SQLite. No conserva el texto completo del SMS.
+- Guarda el importe, el teléfono remitente, la hora y una huella del evento. El contenido de cada evento se cifra con AES-GCM usando una clave no exportable de Android Keystore y se almacena en SQLite. No conserva el texto completo del SMS. La app crea además una identidad RSA 2048 en Android Keystore y muestra una huella pública corta para verificar que pudo generarla.
 - Deduplica los reavisos locales mediante una clave de evento.
 
 ## Privacidad y límites de esta versión
@@ -33,7 +33,7 @@ El APK se genera en `app/build/outputs/apk/debug/app-debug.apk`.
 ## Instalación para esta prueba
 
 1. Si está instalada una compilación de diagnóstico anterior procedente de GitHub Actions, desinstálala antes de instalar la nueva. Las claves de firma de los APK de diagnóstico generados en runners distintos no son las mismas; al desinstalar se borran los ejemplos locales y los permisos.
-2. Instala el APK 0.2.0.
+2. Instala el APK 0.2.1.
 3. Abre la app y toca **Abrir acceso a notificaciones**. Activa **Lector ETECSA (prueba)**.
 4. Vuelve y verifica: acceso **ACTIVADO**, servicio **CONECTADO** y nombre de la aplicación SMS predeterminada (no debe decir «No detectada»).
 5. Espera el próximo mensaje ETECSA que llegue normalmente y comprueba si aparecen importe y número.
