@@ -9,9 +9,12 @@ export function normalizePhone(value) {
 
 export function normalizeAmount(value) {
   const normalized = String(value ?? "").trim().replace(",", ".");
-  if (!/^\d+(?:\.\d{1,2})?$/.test(normalized)) return null;
+  if (!/^\d+(?:\.\d{1,4})?$/.test(normalized)) return null;
   const amount = Number(normalized);
-  return Number.isFinite(amount) && amount > 0 ? amount.toFixed(2) : null;
+  if (!Number.isFinite(amount) || amount <= 0) return null;
+  const cents = Math.round(amount * 100);
+  if (Math.abs(amount - cents / 100) > 0.0000001) return null;
+  return (cents / 100).toFixed(2);
 }
 
 /**
