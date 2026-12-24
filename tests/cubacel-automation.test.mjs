@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { generateKeyPairSync, sign, verify } from "node:crypto";
+import { createHash, generateKeyPairSync, sign, verify } from "node:crypto";
 import {
   canonicalizeEtecsaEventRequest,
   verifyEtecsaEventSignature,
@@ -12,6 +12,12 @@ import {
 
 const smsPackage = "com.example.sms";
 const sampleBody = "Usted ha recibido 207.0 CUP del numero 50593897.Saldo principal 5247.27 CUP, linea activa hasta 2027-11-18, vence 2028-05-16";
+
+function eventFingerprint(packageName, amount, senderPhone, messageTime) {
+  return createHash("sha256")
+    .update([packageName, amount, senderPhone, messageTime].join("|"))
+    .digest("hex");
+}
 
 function order(overrides = {}) {
   return {
@@ -234,12 +240,14 @@ test("el contrato de firma del dispositivo se verifica con RSA y detecta cambios
     nonce: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
     createdAt: "1798124580000",
     event: {
-      eventId: "a".repeat(64),
+      eventId: eventFingerprint("com.example.sms", "207.00", "61234567", "1798124500000"),
       sender: "ETECSA",
       amount: "207.00",
       currency: "CUP",
       senderPhone: "61234567",
-      postedAt: "1798124500000",
+      packageName: "com.example.sms",
+      messageTime: "1798124500000",
+      postedAt: "1798124520000",
     },
   };
   const canonical = canonicalizeEtecsaEventRequest(envelope);
@@ -274,12 +282,14 @@ test("el verificador WebCrypto acepta la firma Android y rechaza importe alterad
     createdAt: "1798124580000",
     signatureAlgorithm: "SHA256withRSA",
     event: {
-      eventId: "a".repeat(64),
+      eventId: eventFingerprint("com.example.sms", "207.00", "61234567", "1798124500000"),
       sender: "ETECSA",
       amount: "207.00",
       currency: "CUP",
       senderPhone: "61234567",
-      postedAt: "1798124500000",
+      packageName: "com.example.sms",
+      messageTime: "1798124500000",
+      postedAt: "1798124520000",
     },
   };
   const canonical = canonicalizeEtecsaEventRequest(envelope);
@@ -291,5 +301,9 @@ test("el verificador WebCrypto acepta la firma Android y rechaza importe alterad
     event: { ...envelope.event, amount: "208.00" },
   };
   assert.equal(await verifyEtecsaEventSignature({ envelope: altered, publicKeyBase64 }), false);
+  assert.equal(await verifyEtecsaEventSignature({
+    envelope: { ...envelope, event: { ...envelope.event, packageName: "com.fake.sms" } },
+    publicKeyBase64,
+  }), false, "la huella debe corresponder también al paquete y la hora originales");
   assert.equal(await verifyEtecsaEventSignature({ envelope, publicKeyBase64: "not-base64!" }), false);
 });
