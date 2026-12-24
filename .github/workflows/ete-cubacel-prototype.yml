@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/ete-cubacel-auto-confirm
+      - feature/ete-cubacel-backend-v1
     paths:
       - "tools/cubacel-automation/**"
       - "tests/cubacel-automation.test.mjs"
@@ -18,6 +19,10 @@ on:
       - "tools/cubacel-automation/**"
       - "tests/cubacel-automation.test.mjs"
       - "android/ete-cubacel-reader/**"
+      - "supabase/functions/**"
+      - "supabase/migrations/**"
+      - "supabase/config.toml"
+      - "admin/ete-cubacel-pruebas.html"
       - ".github/workflows/ete-cubacel-prototype.yml"
 
 permissions:
