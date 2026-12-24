@@ -268,6 +268,11 @@ Deno.serve(async (req: Request) => {
         return reply(200, { ok: true, ...(await pairDevice(body)) });
       case "sync_event":
         return reply(200, { ok: true, ...(await verifyAndStoreEvent(body?.envelope)) });
+      case "list_devices": {
+        const admin = await adminContext(req);
+        const devices = await rpc("ete_cubacel_list_devices", { p_admin_id: admin.userId });
+        return reply(200, { ok: true, devices: Array.isArray(devices) ? devices : [] });
+      }
       case "revoke_device": {
         const admin = await adminContext(req);
         const deviceId = String(body?.device_id ?? "");
@@ -281,7 +286,7 @@ Deno.serve(async (req: Request) => {
       default:
         return reply(400, {
           error: "unsupported_action",
-          allowed_actions: ["create_pairing_code", "pair_device", "sync_event", "revoke_device"],
+          allowed_actions: ["create_pairing_code", "pair_device", "sync_event", "list_devices", "revoke_device"],
         });
     }
   } catch (error) {
