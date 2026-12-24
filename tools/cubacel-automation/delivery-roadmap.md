@@ -130,3 +130,16 @@ La entrega no se considera terminada hasta que: (a) el Redmi identifica el SMS E
 - Pruebas Node nuevas para importe declarado diferente, reutilización de pedidos, hora de notificación y prefijo 6. En CI, el job de pruebas terminó correctamente en el run 32 (`51659117820`); el job Android estaba compilando al registrar este estado.
 - El proyecto de pruebas aparece `ACTIVE_HEALTHY`, pero Postgres/API de consultas sigue devolviendo timeout; la herramienta de incidencias indica que el proyecto interno está terminando de restaurarse. No se ha podido leer el esquema de pruebas y no se han aplicado migraciones ni desplegado Edge Functions.
 - APK de diagnóstico sigue desconectado del servidor y no es aún la aplicación final. La siguiente prueba en el dispositivo requiere el APK 0.2.0; por las claves debug cambiantes de CI, puede ser necesario desinstalar la versión anterior y volver a habilitar el permiso. La entrega final usará firma persistente configurada fuera del repositorio.
+
+
+## Avance validado — identidad y huella verificable (24-12-2026)
+
+- Android guarda ahora `packageName` y `messageTime` para cada aviso que supera el filtro ETECSA.
+- La identidad RSA de Android Keystore firma: versión, UUID de dispositivo, nonce, hora de envío, ID del evento, remitente, importe, divisa, teléfono de origen, paquete SMS, hora original del mensaje y hora de publicación de la notificación.
+- El backend de referencia ya puede verificar esa firma mediante WebCrypto y recalcula `eventId = SHA-256(packageName|amount|senderPhone|messageTime)`; una alteración del importe o del paquete hace fallar la verificación.
+- El flujo de verificación no añade permisos de Internet ni envía datos todavía: continúa aislado del servidor y no puede autorizar pagos.
+- PR de desarrollo #139: `https://github.com/TiendaElCastillo/tiendaelcastillo.github.io/pull/139`, borrador dirigido a `feature/ete-cubacel-auto-confirm`, nunca a `main`. Se exige integrar mediante PR por protección de rama.
+- GitHub Actions run 49 (`51660427035`) aprobó pruebas Node y compilación Android con el APK 0.2.0. Artefacto ID `17798806362`; APK verificado `lector-etecsa-diagnostico-0.2.0.apk`, 898730 bytes, SHA-256 `c05b48177fdf3028dcdb38da7cc68cf332139b80b9d6d7cadb156a7ca86c3fa4`.
+- Run 50 (`51660695822`) ya aprobó pruebas Node con las pruebas temporales corregidas; la compilación Android del mismo código sigue ejecutándose al registrar esta actualización.
+- La ventana de conciliación sigue siendo un margen inicial de diseño de ±6 minutos. Los tests ahora usan `postedAt` directamente para comprobar la llegada anterior y posterior al pedido, no un campo secundario ignorado por el comparador.
+- Las consultas SQL del proyecto de pruebas continúan terminando en timeout, incluso con estado `ACTIVE_HEALTHY`; no se puede aplicar ni validar migraciones ni desplegar la ingesta Cubacel. Solo se consultaron metadatos de producción en modo lectura. No se modificó producción.
