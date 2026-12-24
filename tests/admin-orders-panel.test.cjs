@@ -57,6 +57,6 @@ test("las clases visuales del resumen tienen ajustes móviles", () => {
 
 test("la versión de estilos y caché se renueva junto con la página", () => {
   assert.match(html, /admin-panel\.css\?v=35/);
-  assert.match(sw, /shell-v230/);
+  assert.match(sw, /shell-v231/);
   assert.match(sw, /admin-panel\.css\?v=35/);
 });
