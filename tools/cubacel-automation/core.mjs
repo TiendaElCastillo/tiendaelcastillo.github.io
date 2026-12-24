@@ -396,6 +396,7 @@ export function canonicalizeTransferCupEventRequest({ deviceId, nonce, createdAt
     currency,
     senderPhone || "",
     accountHash,
+    String(event?.recipientAccountLast4 ?? ""),
     reference,
     operationDate,
     packageName,
