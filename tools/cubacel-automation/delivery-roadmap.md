@@ -35,15 +35,17 @@ La aplicación debe mostrar claramente su estado: permisos, aplicación SMS iden
 
 ## Fase 1 — Lector Android fiable en el Redmi Note 13
 
+**Avance de implementación (24-12-2026):** la rama ya incluye la consulta de visibilidad Android 11+, extracción de título/cuerpo en varios formatos, estado vivo del servicio, deduplicación local y SQLite con cifrado AES-GCM de eventos mediante Android Keystore. El prototipo sigue sin Internet ni permisos SMS; no puede enviar ni confirmar pagos. El build Android aún debe quedar verde y después requiere prueba en el Redmi.
+
 - Completar la comprobación de `Telephony.Sms.getDefaultSmsPackage()` con la declaración de visibilidad de Android 11+ (`SMS_DELIVER`) y mostrar el nombre del paquete reconocido.
 - Revisar la extracción de título y cuerpo en distintos formatos de notificación: texto simple, texto ampliado y líneas de mensajes. No depender de una sola presentación visual.
 - Aceptar solo el paquete SMS predeterminado y el patrón de entrada `Usted ha recibido … CUP del numero …`; descartar `Usted ha transferido`, otros remitentes, avisos incompletos y cuerpos recortados.
 - Añadir pruebas de parser y de normalización de teléfono/importe, sin asumir formatos no observados.
 - Mejorar la pantalla de estado e instrucciones Xiaomi: acceso a notificaciones, paquete SMS, servicio conectado, autoinicio y ausencia de restricciones de batería.
-- Compilar APK firmado para distribución privada, versionado y con hash registrado. Verificar instalación/actualización sobre la versión previa.
+- Compilar APK versionado y verificar la instalación. Los APK de diagnóstico CI se firman con claves de desarrollo que pueden cambiar entre ejecuciones; para la entrega final será obligatorio configurar una clave de firma persistente como secreto de GitHub Actions, nunca subirla al repositorio.
 - Prueba de campo con el próximo SMS ETECSA que llegue normalmente; no generar una operación artificial.
 
-**Salida:** el Redmi identifica el paquete Mensajes, detecta el SMS real completo y presenta importe, teléfono de origen y hora sin enviar todavía datos al servidor.
+**Salida:** el Redmi identifica el paquete Mensajes, detecta el SMS real completo y presenta importe, teléfono de origen y hora sin enviar todavía datos al servidor. El siguiente punto de validación es instalar el build 0.2.0 y comprobar la lectura real en el Redmi Note 13.
 
 ## Fase 2 — Aplicación operativa: cola local y sincronización
 
@@ -118,3 +120,13 @@ La aplicación debe mostrar claramente su estado: permisos, aplicación SMS iden
 ## Criterio final de aceptación
 
 La entrega no se considera terminada hasta que: (a) el Redmi identifica el SMS ETECSA real y completo; (b) la app lo conserva y sincroniza de forma segura; (c) el servidor concilia ambos órdenes de llegada con coincidencia única; (d) el pago queda auditado como automático; (e) Central One recibe como máximo una orden con su idempotency key estable; (f) el pedido solo aparece entregado con `completed`; y (g) Transferencia CUP, USDT, Coronas y el checkout actual siguen funcionando sin cambios.
+
+## Estado de ejecución tras iniciar el trabajo (24-12-2026)
+
+- Código Android actualizado a versión 0.2.0: estado de conexión real del `NotificationListenerService`, más formatos de extracción del cuerpo, filtro por la app SMS predeterminada y eliminación de datos de SMS en texto plano.
+- Cola local migrada a SQLite; payload de cada evento cifrado AES-GCM con clave Android Keystore. Incluye deduplicación por `event_id`, estados locales y estructura de reintentos prevista para la sincronización.
+- Núcleo de conciliación endurecido: ahora exige coincidencia del importe ETECSA, `payment_reported_amount` y `orders.price`; excluye pedidos con `paid_at`, `payment_confirmed_by`, clave de idempotencia o reclamación de Central One.
+- Lector y comparador alineados con el validador actual del checkout, que acepta teléfonos con prefijos 5 y 6.
+- Pruebas Node nuevas para importe declarado diferente, reutilización de pedidos, hora de notificación y prefijo 6. En CI, el job de pruebas terminó correctamente en el run 32 (`51659117820`); el job Android estaba compilando al registrar este estado.
+- El proyecto de pruebas aparece `ACTIVE_HEALTHY`, pero Postgres/API de consultas sigue devolviendo timeout; la herramienta de incidencias indica que el proyecto interno está terminando de restaurarse. No se ha podido leer el esquema de pruebas y no se han aplicado migraciones ni desplegado Edge Functions.
+- APK de diagnóstico sigue desconectado del servidor y no es aún la aplicación final. La siguiente prueba en el dispositivo requiere el APK 0.2.0; por las claves debug cambiantes de CI, puede ser necesario desinstalar la versión anterior y volver a habilitar el permiso. La entrega final usará firma persistente configurada fuera del repositorio.
