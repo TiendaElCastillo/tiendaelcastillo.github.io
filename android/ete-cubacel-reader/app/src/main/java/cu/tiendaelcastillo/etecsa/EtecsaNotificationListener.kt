@@ -20,6 +20,7 @@ import java.util.Locale
 class EtecsaNotificationListener : NotificationListenerService() {
     override fun onListenerConnected() {
         super.onListenerConnected()
+        isConnected = true
         diagnostics().edit()
             .putBoolean(KEY_LISTENER_CONNECTED, true)
             .putString(KEY_LAST_STATUS, "servicio_conectado")
@@ -28,6 +29,7 @@ class EtecsaNotificationListener : NotificationListenerService() {
     }
 
     override fun onListenerDisconnected() {
+        isConnected = false
         diagnostics().edit()
             .putBoolean(KEY_LISTENER_CONNECTED, false)
             .putString(KEY_LAST_STATUS, "servicio_desconectado")
@@ -155,6 +157,10 @@ class EtecsaNotificationListener : NotificationListenerService() {
     }
 
     companion object {
+        @Volatile
+        var isConnected: Boolean = false
+            private set
+
         const val ACTION_SMS_UPDATED = "cu.tiendaelcastillo.etecsa.SMS_UPDATED"
         const val PREFS_NAME = "ete_cubacel_diagnostic"
         const val KEY_EVENTS = "accepted_events"
