@@ -1,6 +1,6 @@
-# Lector ETECSA — automatización Cubacel en pruebas
+# Lector de pagos — Cubacel y Transfermóvil en pruebas
 
-**Versión del prototipo:** 0.3.0  
+**Versión del prototipo:** 0.4.0  
 **Estado:** lector Android conectado al backend de pruebas. No confirma pagos por sí mismo y no contiene credenciales del proveedor ni service_role.
 
 La automatización de pagos solo puede activarse después de que el servidor valide la firma del dispositivo y encuentre una coincidencia única con un pedido elegible. La versión de pruebas apunta al proyecto Supabase de pruebas y no a producción.
@@ -11,6 +11,10 @@ La automatización de pagos solo puede activarse después de que el servidor val
 - Solo inspecciona notificaciones publicadas por esa aplicación SMS.
 - Extrae título y texto desde los formatos comunes de notificación: texto ampliado, texto normal, líneas y mensajes de `MessagingStyle`.
 - Acepta únicamente el título `ETECSA` y el patrón conocido `Usted ha recibido ... CUP del numero ...`.
+- Acepta por separado notificaciones entrantes con título `PAGOxMOVIL` en los dos formatos de Transfermóvil observados: con el móvil del ordenante o sin él.
+- En eventos Transfermóvil guarda solo importe, referencia, fecha, paquete, móvil cuando aparezca, hash SHA-256 de la cuenta receptora y sus últimos cuatro dígitos. Nunca conserva el número completo de cuenta ni el texto íntegro del SMS.
+- Un aviso PAGOxMOVIL sin móvil de ordenante queda marcado para revisión manual y nunca se asocia automáticamente a un pedido.
+- Incluso con teléfono y coincidencia única, el aviso PAGOxMOVIL solo vincula el candidato al pedido: el estado queda esperando una señal independiente que confirme el crédito real en la cuenta bancaria. No dispara recargas.
 - Rechaza transferencias salientes, avisos incompletos y números que no coinciden con el formato móvil cubano que valida el checkout.
 - Muestra por separado el permiso de notificaciones, la conexión viva del servicio, la aplicación SMS detectada, Android y la versión instalada.
 - Guarda el importe, el teléfono remitente, la hora y una huella del evento. El contenido de cada evento se cifra con AES-GCM usando una clave no exportable de Android Keystore y se almacena en SQLite. No conserva el texto completo del SMS. La app crea además una identidad RSA 2048 en Android Keystore y muestra una huella pública corta para verificar que pudo generarla.
@@ -38,12 +42,22 @@ El APK se genera en `app/build/outputs/apk/debug/app-debug.apk`.
 ## Instalación para esta prueba
 
 1. Si está instalada una compilación de diagnóstico anterior procedente de GitHub Actions, desinstálala antes de instalar la nueva. Las claves de firma de los APK de diagnóstico generados en runners distintos no son las mismas; al desinstalar se borran los ejemplos locales y los permisos.
-2. Instala el APK 0.3.0.
-3. Abre la app y toca **Abrir acceso a notificaciones**. Activa **Lector ETECSA · Pruebas**.
+2. Instala el APK 0.4.0.
+3. Abre la app y toca **Abrir acceso a notificaciones**. Activa **Lector de pagos · Pruebas**.
 4. Vuelve y verifica: acceso **ACTIVADO**, servicio **CONECTADO** y nombre de la aplicación SMS predeterminada (no debe decir «No detectada»).
 5. Espera el próximo mensaje ETECSA que llegue normalmente y comprueba si aparecen importe y número.
 
 No hagas una transferencia solo para probar. Usa el próximo aviso real que llegue por una operación normal.
+
+## Transferencia CUP y PAGOxMOVIL
+
+La app solo recibe avisos que publica la aplicación SMS predeterminada. PAGOxMOVIL se trata como un flujo separado de ETECSA. El cliente deberá:
+
+1. Introducir el teléfono de la tienda en el campo «Móvil a confirmar» de Transfermóvil.
+2. Activar también «El destinatario recibe mi número…» para que la notificación incluya el móvil que envió el dinero.
+3. Adjuntar en el checkout su captura y referencia de transacción como siempre.
+
+Si el aviso no contiene el móvil del remitente, queda para revisión manual. Si lo contiene y coincide con un único pedido, se marca como candidato, pero sigue esperando una comprobación bancaria independiente: PAGOxMOVIL no confirma por sí solo que el beneficiario recibió el dinero. La integración no debe marcar un pedido pagado ni enviar una recarga hasta recibir una señal bancaria fiable.
 
 ## Conectar el lector al proyecto de pruebas
 
