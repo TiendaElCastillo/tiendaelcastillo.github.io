@@ -798,6 +798,6 @@ test("la migración permite conciliar BANDEC sin móvil mediante tarjeta, import
   assert.match(transferCupOptionalSenderMigration, /v_event\.sender_phone IS NOT NULL AND v_order_phone IS DISTINCT FROM v_event\.sender_phone/);
   assert.match(transferCupOptionalSenderMigration, /retry_after_optional_sender_phone_rule/);
   assert.match(transferCupOptionalSenderMigration, /claim_central_one_transfer_cup_order/);
-  assert.doesNotMatch(transferCupOptionalSenderMigration, /manual_review_missing_sender_phone/);
+  assert.match(transferCupOptionalSenderMigration, /WHERE status = 'manual_review_missing_sender_phone'/);
 });
 
