@@ -505,10 +505,10 @@ test("los pedidos directos sin captura no se mezclan con los pagos por revisar",
   assert.match(indexHtml, /data-proof-present=/);
 });
 
-function makeReliableCheckoutFixture({ game, method, amount, reference, senderPhone, zoneId = "", playerId = "123456789", proofFile = true, transferSenderNumberConsent = true }) {
+function makeReliableCheckoutFixture({ game, method, amount, reference, senderPhone, zoneId = "", playerId = "123456789", proofFile = true }) {
   const elements = Object.fromEntries([
     "placeOrderBtn","product","player","playerZone","payment","paymentProof","reference",
-    "senderPhone","reportedAmount","privacyConsent","ordermsg","transferMovilSenderNumberConsent"
+    "senderPhone","reportedAmount","privacyConsent","ordermsg"
   ].map(id => [id, makeNode(id)]));
   elements.product.value = "test-product";
   elements.player.value = playerId;
@@ -519,8 +519,6 @@ function makeReliableCheckoutFixture({ game, method, amount, reference, senderPh
   elements.senderPhone.value = senderPhone || "";
   elements.reportedAmount.value = amount === undefined ? "" : String(amount);
   elements.privacyConsent.checked = true;
-  elements.transferMovilSenderNumberConsent.checked =
-    method === "Transferencia CUP" ? transferSenderNumberConsent : false;
   const product = {
     id: "test-product", game, provider_product_id: "provider-test",
     provider_validation_supported: true, provider_region: game === "Free Fire" ? "LATAM" : game === "Mobile Legends: Bang Bang" ? "GLOBAL" : "LATAM",
@@ -579,17 +577,45 @@ test("Free Fire bloquea un comprobante incompleto y acepta Transferencia CUP com
 
 
 
-test("Transferencia CUP se bloquea si no se confirma que el destinatario recibirá el móvil del remitente", async () => {
+test("Transferencia CUP permite el pedido sin teléfono remitente ni casilla de consentimiento", async () => {
   const fixture = makeReliableCheckoutFixture({
     game: "Free Fire",
     method: "Transferencia CUP",
     reference: "ABC123",
-    senderPhone: "55886764",
-    transferSenderNumberConsent: false,
+    senderPhone: "",
   });
-  await fixture.window.placeOrder();
-  assert.equal(fixture.placeOrderCalls, 0);
-  assert.match(fixture.elements.ordermsg.textContent, /El destinatario recibe mi número/i);
+  const promise = fixture.window.placeOrder();
+  assert.equal(fixture.placeOrderCalls, 1);
+  fixture.finish();
+  assert.equal(await promise, "ok");
+});
+
+test("Transferencia CUP valida el móvil solo cuando el cliente decide facilitarlo", async () => {
+  const invalid = makeReliableCheckoutFixture({
+    game: "Free Fire", method: "Transferencia CUP",
+    reference: "ABC123", senderPhone: "1234",
+  });
+  await invalid.window.placeOrder();
+  assert.equal(invalid.placeOrderCalls, 0);
+  assert.match(invalid.elements.ordermsg.textContent, /móvil de contacto/i);
+
+  const valid = makeReliableCheckoutFixture({
+    game: "Free Fire", method: "Transferencia CUP",
+    reference: "ABC123", senderPhone: "55886764",
+  });
+  const promise = valid.window.placeOrder();
+  assert.equal(valid.placeOrderCalls, 1);
+  valid.finish();
+  assert.equal(await promise, "ok");
+});
+
+test("Saldo móvil mantiene el número remitente obligatorio", async () => {
+  const missing = makeReliableCheckoutFixture({
+    game: "Free Fire", method: "Saldo móvil", senderPhone: "",
+  });
+  await missing.window.placeOrder();
+  assert.equal(missing.placeOrderCalls, 0);
+  assert.match(missing.elements.ordermsg.textContent, /móvil desde el que enviaste el saldo/i);
 });
 
 
@@ -1594,12 +1620,13 @@ test("el aviso del plazo de entrega tiene jerarquía visual y conserva los tiemp
 });
 
 
-test("Transferencia CUP explica y exige activar el envío del móvil del remitente", () => {
+test("Transferencia CUP explica que compartir el móvil es opcional y añade seguridad", () => {
   assert.match(indexHtml, /Móvil a confirmar/);
   assert.match(indexHtml, /El destinatario recibe mi número/);
-  assert.match(indexHtml, /transferMovilSenderNumberConsent/);
-  assert.match(checkoutReliabilitySource, /transferMovilSenderNumberConsent/);
-  assert.match(indexHtml, /pago no podrá identificarse automáticamente/);
+  assert.match(indexHtml, /Tu móvil de contacto \(opcional\)/);
+  assert.match(indexHtml, /Nro\. de Transacción exactos/);
+  assert.doesNotMatch(indexHtml, /transferMovilSenderNumberConsent|transferMovilConfirmationAcknowledged/);
+  assert.doesNotMatch(checkoutReliabilitySource, /transferMovilSenderNumberConsent/);
 });
 
 test("las instrucciones administrativas aceptan cuenta o tarjeta bancaria receptora", () => {
