@@ -30,7 +30,7 @@ function order(overrides = {}) {
     player_id_validated_at: "2026-12-24T15:01:00.000Z",
     payment_sender_phone: "+5350593897",
     price: 207,
-    payment_reported_amount: 207,
+    payment_reported_amount: null,
     created_at: "2026-12-24T15:02:00.000Z",
     ...overrides,
   };
@@ -182,10 +182,18 @@ test("ignora pedidos que no tienen comprobante o ya están pagados", () => {
   assert.equal(findUniqueMobileOrderMatch({ event: event(), orders: [paid] }).status, "conflict_with_confirmed_order");
 });
 
-test("no concilia si el importe declarado por el cliente no coincide con el SMS", () => {
+test("usa el precio CUP calculado por el servidor porque el checkout móvil deja payment_reported_amount nulo", () => {
   const result = findUniqueMobileOrderMatch({
     event: event(),
-    orders: [order({ payment_reported_amount: 206 })],
+    orders: [order({ payment_reported_amount: null, price: 207 })],
+  });
+  assert.equal(result.status, "matched");
+});
+
+test("rechaza un pedido móvil que tenga payment_reported_amount poblado de forma inesperada", () => {
+  const result = findUniqueMobileOrderMatch({
+    event: event(),
+    orders: [order({ payment_reported_amount: 207 })],
   });
   assert.equal(result.status, "no_match");
 });
