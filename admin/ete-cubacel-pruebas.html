@@ -110,7 +110,7 @@
 
     <section class="panel">
       <h2>Avisos BANDEC / PAGOxMOVIL</h2>
-      <p>Un aviso PAGOxMOVIL solo puede confirmar un pago cuando el número de tarjeta destinataria coincide exactamente con la tarjeta BANDEC configurada actualmente en el checkout, la cuenta está autorizada y coinciden importe, número de transacción y móvil del remitente con un único pedido. Si la tarjeta no coincide o falta el móvil, no se acredita nada y queda para revisión manual.</p>
+      <p>Un aviso PAGOxMOVIL puede confirmar un pago cuando la tarjeta destinataria coincide exactamente con la tarjeta BANDEC configurada en el checkout y coinciden el importe y el número de transacción con un único pedido. El móvil del ordenante es opcional: si aparece en el aviso, también se verifica; si no aparece, no bloquea la conciliación.</p>
       <button id="transfer-events-refresh" class="secondary" type="button">Actualizar avisos</button>
       <div id="transfer-events"><p>No se han cargado los avisos.</p></div>
     </section>
@@ -233,7 +233,7 @@
       pending: "Pendiente de pedido",
       awaiting_credit_verification: "Aviso recibido · Pendiente de conciliación",
       matched: "Pago BANDEC confirmado · En cola de recarga",
-      manual_review_missing_sender_phone: "Revisión manual · Falta móvil",
+      manual_review_missing_sender_phone: "Aviso anterior · Pendiente de reintento",
       manual_review_unknown_recipient: "Revisión manual · Cuenta no registrada",
       manual_review_recipient_mismatch: "Revisión manual · Tarjeta distinta a la web",
       ambiguous: "Revisión manual · Varios pedidos",
@@ -325,10 +325,12 @@
       const reason = document.createElement("div");
       reason.className = "meta";
       reason.textContent = item.credit_verified
-        ? "Abono BANDEC confirmado: la tarjeta coincide con el checkout y también coinciden importe, referencia y móvil de origen. El pedido puede pasar a la cola segura de Central One."
+        ? "Abono BANDEC confirmado: coinciden tarjeta destinataria, importe y referencia. El móvil del ordenante también se cotejó cuando el aviso lo incluía. El pedido puede pasar a la cola segura de Central One."
         : state === "manual_review_recipient_mismatch"
           ? "La tarjeta indicada en el aviso no es la tarjeta receptora configurada actualmente en la web. No se acreditó el pedido ni se enviará ninguna recarga."
-          : "Aviso guardado sin acreditar. Falta una coincidencia exacta y única con un pedido válido.";
+          : state === "pending" && !item.sender_phone
+            ? "El aviso no incluye móvil, pero puede conciliarse automáticamente por tarjeta destinataria, importe y número de transacción cuando exista un único pedido compatible."
+            : "Aviso guardado sin acreditar. Falta una coincidencia exacta y única con un pedido válido.";
       row.append(title, meta, status, reason);
       root.append(row);
     }
