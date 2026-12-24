@@ -30,6 +30,11 @@ const transferCupBandecMigration = readFileSync(
   "utf8"
 );
 
+const transferCupBandecResultMigration = readFileSync(
+  new URL("../supabase/migrations/20261224223939_transfer_cup_reconcile_checkout_match_result.sql", import.meta.url),
+  "utf8"
+);
+
 const smsPackage = "com.example.sms";
 const sampleBody = "Usted ha recibido 207.0 CUP del numero 50593897.Saldo principal 5247.27 CUP, linea activa hasta 2027-11-18, vence 2028-05-16";
 
@@ -749,5 +754,13 @@ test("la migración BANDEC compara la cuenta actual del checkout y confirma ante
   assert.match(transferCupBandecMigration, /claim_central_one_transfer_cup_order/);
   assert.match(transferCupBandecMigration, /payment_confirmation_transfer_event_id_uidx/);
   assert.doesNotMatch(transferCupBandecMigration, /payment_methods[^;]{0,200}select\s+\*/i);
+});
+
+test("PAGOxMOVIL clasifica primero la tarjeta del checkout y devuelve la confirmación real", () => {
+  assert.match(transferCupBandecResultMigration, /private\.transfer_cup_current_receiver_account\(\)/);
+  assert.match(transferCupBandecResultMigration, /manual_review_recipient_mismatch/);
+  assert.match(transferCupBandecResultMigration, /'credit_verified', coalesce\(\(v_reconcile->>'credit_verified'\)::boolean, false\)/);
+  assert.doesNotMatch(transferCupBandecResultMigration, /'credit_verified', false/);
+  assert.match(transferCupBandecResultMigration, /v_reconcile := private\.transfer_cup_reconcile_event\(v_event\.id\)/);
 });
 
