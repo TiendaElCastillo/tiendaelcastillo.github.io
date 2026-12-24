@@ -1,4 +1,5 @@
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { createHash, generateKeyPairSync, sign, verify } from "node:crypto";
 import {
@@ -8,7 +9,20 @@ import {
   normalizeAmount,
   normalizePhone,
   parseEtecsaNotification,
+  parseTransfermovilNotification,
+  canonicalizeTransferCupEventRequest,
+  verifyTransferCupEventSignature,
 } from "../tools/cubacel-automation/core.mjs";
+
+const transferCupUnlistedRecipientMigration = readFileSync(
+  new URL("../supabase/migrations/20261224214544_transfer_cup_unlisted_recipient_inbox.sql", import.meta.url),
+  "utf8"
+);
+
+const transferCupIdempotencyMigration = readFileSync(
+  new URL("../supabase/migrations/20261224214740_transfer_cup_idempotent_claim_guards.sql", import.meta.url),
+  "utf8"
+);
 
 const smsPackage = "com.example.sms";
 const sampleBody = "Usted ha recibido 207.0 CUP del numero 50593897.Saldo principal 5247.27 CUP, linea activa hasta 2027-11-18, vence 2028-05-16";
@@ -401,4 +415,181 @@ test("no elige un pedido validado si hay otro pedido potencial duplicado aún pe
   assert.equal(result.status, "ambiguous");
   assert.equal(result.order, null);
   assert.equal(result.candidates.length, 2);
+});
+
+const transferMovilSampleWithPhone =
+  "El titular del telefono 5350000001 le ha realizado una transferencia a la cuenta 0000000000000001 de 4000.00 CUP. Nro. Transaccion TESTCUP00000001. Fecha: 22/12/2026.";
+const transferMovilSampleWithoutPhone =
+  "Se ha realizado una transferencia a la cuenta 0000000000000001 de 1700.00 CUP. Nro. Transaccion TESTCUP00000002. Fecha: 24/12/2026.";
+
+test("reconoce una notificación entrante PAGOxMOVIL con teléfono, cuenta, importe y referencia", () => {
+  const parsed = parseTransfermovilNotification({
+    packageName: smsPackage,
+    defaultSmsPackage: smsPackage,
+    title: "PAGOxMOVIL",
+    body: transferMovilSampleWithPhone,
+    postedAt: "2026-12-22T13:05:00.000Z",
+  });
+  assert.equal(parsed.accepted, true);
+  assert.equal(parsed.sender, "PAGOxMOVIL");
+  assert.equal(parsed.senderPhone, "50000001");
+  assert.equal(parsed.amount, "4000.00");
+  assert.equal(parsed.recipientAccount, "0000000000000001");
+  assert.equal(parsed.recipientAccountLast4, "0001");
+  assert.equal(parsed.transactionReference, "TESTCUP00000001");
+  assert.equal(parsed.operationDate, "2026-12-22");
+  assert.equal(parsed.autoEligible, true);
+});
+
+test("recibe un aviso sin teléfono del remitente pero lo deja fuera de la acreditación automática", () => {
+  const parsed = parseTransfermovilNotification({
+    packageName: smsPackage,
+    defaultSmsPackage: smsPackage,
+    title: "PAGOxMOVIL",
+    body: transferMovilSampleWithoutPhone,
+    postedAt: "2026-12-24T11:05:00.000Z",
+  });
+  assert.equal(parsed.accepted, true);
+  assert.equal(parsed.senderPhone, null);
+  assert.equal(parsed.amount, "1700.00");
+  assert.equal(parsed.transactionReference, "TESTCUP00000002");
+  assert.equal(parsed.autoEligible, false);
+  assert.equal(parsed.status, "manual_review_missing_sender_phone");
+});
+
+test("rechaza PAGOxMOVIL falso desde otro remitente o aplicación", () => {
+  const wrongTitle = parseTransfermovilNotification({
+    packageName: smsPackage,
+    defaultSmsPackage: smsPackage,
+    title: "PAGOxMOVIL 2",
+    body: transferMovilSampleWithPhone,
+    postedAt: "2026-12-22T13:05:00.000Z",
+  });
+  const wrongPackage = parseTransfermovilNotification({
+    packageName: "com.fake.sms",
+    defaultSmsPackage: smsPackage,
+    title: "PAGOxMOVIL",
+    body: transferMovilSampleWithPhone,
+    postedAt: "2026-12-22T13:05:00.000Z",
+  });
+  assert.equal(wrongTitle.reason, "sender_not_pagoxmovil");
+  assert.equal(wrongPackage.reason, "not_default_sms_app");
+});
+
+test("rechaza operaciones salientes y avisos PAGOxMOVIL incompletos", () => {
+  const outgoing = parseTransfermovilNotification({
+    packageName: smsPackage,
+    defaultSmsPackage: smsPackage,
+    title: "PAGOxMOVIL",
+    body: "Usted ha realizado una transferencia a la cuenta 0000000000000001 de 1700.00 CUP. Nro. Transaccion TESTCUP00000002. Fecha: 24/12/2026.",
+    postedAt: "2026-12-24T11:05:00.000Z",
+  });
+  const missingReference = parseTransfermovilNotification({
+    packageName: smsPackage,
+    defaultSmsPackage: smsPackage,
+    title: "PAGOxMOVIL",
+    body: "Se ha realizado una transferencia a la cuenta 0000000000000001 de 1700.00 CUP. Fecha: 24/12/2026.",
+    postedAt: "2026-12-24T11:05:00.000Z",
+  });
+  const outgoingTransferido = parseTransfermovilNotification({
+    packageName: smsPackage,
+    defaultSmsPackage: smsPackage,
+    title: "PAGOxMOVIL",
+    body: "Usted ha transferido 1700.00 CUP a la cuenta 0000000000000001. Nro. Transaccion TESTCUP00000002. Fecha: 24/12/2026.",
+    postedAt: "2026-12-24T11:05:00.000Z",
+  });
+  assert.equal(outgoing.reason, "outgoing_transfer");
+  assert.equal(outgoingTransferido.reason, "outgoing_transfer");
+  assert.equal(missingReference.reason, "missing_required_fields");
+});
+
+
+test("la firma RSA de Transfermóvil enlaza cuenta hash, referencia y datos del remitente", async () => {
+  const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const publicKeyBase64 = publicKey.export({ type: "spki", format: "der" }).toString("base64");
+  const accountHash = createHash("sha256").update("0000000000000001").digest("hex");
+  const eventId = createHash("sha256")
+    .update(["com.example.sms", accountHash, "TESTCUP00000001"].join("|"))
+    .digest("hex");
+  const envelope = {
+    deviceId: "11111111-2222-4333-8444-555555555555",
+    nonce: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+    createdAt: "1798124580000",
+    signatureAlgorithm: "SHA256withRSA",
+    event: {
+      eventType: "transfer_cup",
+      eventId,
+      sender: "PAGOxMOVIL",
+      amount: "4000.00",
+      currency: "CUP",
+      senderPhone: "50000001",
+      recipientAccountHash: accountHash,
+      recipientAccountLast4: "0001",
+      transactionReference: "TESTCUP00000001",
+      operationDate: "2026-12-22",
+      packageName: "com.example.sms",
+      messageTime: "1798124500000",
+      postedAt: "1798124520000",
+    },
+  };
+  const canonical = canonicalizeTransferCupEventRequest(envelope);
+  assert.ok(canonical);
+  const signature = sign("RSA-SHA256", Buffer.from(canonical, "utf8"), privateKey);
+  envelope.signature = signature.toString("base64");
+  assert.equal(await verifyTransferCupEventSignature({
+    envelope, publicKeyBase64, nowMs: Number(envelope.createdAt),
+  }), true);
+
+  const altered = {
+    ...envelope,
+    event: { ...envelope.event, recipientAccountLast4: "9999" },
+  };
+  assert.equal(await verifyTransferCupEventSignature({
+    envelope: altered, publicKeyBase64, nowMs: Number(envelope.createdAt),
+  }), false, "la terminación mostrada de la cuenta también debe ir firmada");
+
+  const changedReference = {
+    ...envelope,
+    event: { ...envelope.event, transactionReference: "TESTCUP00000009" },
+  };
+  assert.equal(await verifyTransferCupEventSignature({
+    envelope: changedReference, publicKeyBase64, nowMs: Number(envelope.createdAt),
+  }), false);
+
+  const withoutPhone = {
+    ...envelope,
+    event: { ...envelope.event, senderPhone: null },
+  };
+  const noPhoneCanonical = canonicalizeTransferCupEventRequest(withoutPhone);
+  assert.ok(noPhoneCanonical);
+  const noPhoneSignature = sign("RSA-SHA256", Buffer.from(noPhoneCanonical, "utf8"), privateKey);
+  withoutPhone.signature = noPhoneSignature.toString("base64");
+  assert.equal(await verifyTransferCupEventSignature({
+    envelope: withoutPhone, publicKeyBase64, nowMs: Number(envelope.createdAt),
+  }), true);
+});
+
+test("conserva avisos PAGOxMOVIL de cuentas no registradas para revisión y conciliación posterior", () => {
+  assert.match(transferCupUnlistedRecipientMigration, /DROP CONSTRAINT IF EXISTS transfer_cup_events_recipient_account_hash_fkey/);
+  assert.match(transferCupUnlistedRecipientMigration, /manual_review_unknown_recipient/);
+  assert.match(transferCupUnlistedRecipientMigration, /recipient_account_now_allowlisted/);
+  assert.match(transferCupUnlistedRecipientMigration, /transfer_cup_retry_new_account_events/);
+  assert.doesNotMatch(
+    transferCupUnlistedRecipientMigration,
+    /UPDATE\s+public\.orders\s+SET\s+status\s*=\s*'processing'/i
+  );
+});
+
+
+test("Transfermóvil no puede vincular dos avisos diferentes al mismo pedido", () => {
+  assert.match(transferCupIdempotencyMigration, /other_event\.candidate_order_id = v_order\.id/);
+  assert.match(transferCupIdempotencyMigration, /order_already_linked_to_other_transfer_event/);
+  assert.match(transferCupIdempotencyMigration, /event_conflict/);
+});
+
+test("una referencia bancaria repetida se deduplica aunque cambie el paquete de notificación", () => {
+  assert.match(transferCupIdempotencyMigration, /ON CONFLICT DO NOTHING/);
+  assert.match(transferCupIdempotencyMigration, /recipient_account_hash = p_recipient_account_hash/);
+  assert.match(transferCupIdempotencyMigration, /transaction_reference = v_reference/);
+  assert.match(transferCupIdempotencyMigration, /duplicate', true/);
 });

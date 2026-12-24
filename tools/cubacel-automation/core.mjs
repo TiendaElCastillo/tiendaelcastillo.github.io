@@ -61,6 +61,103 @@ export function parseEtecsaNotification({
   };
 }
 
+const TRANSFER_CUP_SENDER = "PAGOxMOVIL";
+const TRANSFER_CUP_WITH_PHONE =
+  /^el titular del tel[eé]fono\s+(\+?53[56]\d{7})\s+le ha realizado una transferencia a la cuenta\s+(\d{12,20})\s+de\s+([0-9]+(?:[.,][0-9]{1,2})?)\s+CUP\b/i;
+const TRANSFER_CUP_WITHOUT_PHONE =
+  /^se ha realizado una transferencia a la cuenta\s+(\d{12,20})\s+de\s+([0-9]+(?:[.,][0-9]{1,2})?)\s+CUP\b/i;
+const TRANSFER_CUP_OUTGOING =
+  /^(?:usted\s+ha\s+(?:transferido|realizado|hecho|enviado)|ha\s+realizado\s+una\s+transferencia\s+desde)\b/i;
+
+/**
+ * Parses only PAGOxMOVIL recipient notifications from the configured default SMS app.
+ * Missing sender phone is retained for manual review and is never eligible for automatic matching.
+ * The recipient account is returned transiently so Android can hash it before local persistence.
+ */
+export function parseTransfermovilNotification({
+  packageName,
+  defaultSmsPackage,
+  title,
+  body,
+  postedAt,
+} = {}) {
+  if (!packageName || !defaultSmsPackage || packageName !== defaultSmsPackage) {
+    return { accepted: false, reason: "not_default_sms_app" };
+  }
+  if (String(title ?? "").trim().toUpperCase() !== TRANSFER_CUP_SENDER.toUpperCase()) {
+    return { accepted: false, reason: "sender_not_pagoxmovil" };
+  }
+
+  const text = String(body ?? "").replace(/\s+/g, " ").trim();
+  if (!text) return { accepted: false, reason: "empty_message" };
+  if (TRANSFER_CUP_OUTGOING.test(text)) {
+    return { accepted: false, reason: "outgoing_transfer" };
+  }
+
+  let senderPhone = null;
+  let recipientAccount = null;
+  let amountRaw = null;
+  let reference = null;
+
+  const withPhone = text.match(TRANSFER_CUP_WITH_PHONE);
+  if (withPhone) {
+    senderPhone = normalizePhone(withPhone[1]);
+    recipientAccount = withPhone[2];
+    amountRaw = withPhone[3];
+  } else {
+    const withoutPhone = text.match(TRANSFER_CUP_WITHOUT_PHONE);
+    if (withoutPhone) {
+      recipientAccount = withoutPhone[1];
+      amountRaw = withoutPhone[2];
+    } else {
+      return { accepted: false, reason: "unrecognized_message" };
+    }
+  }
+
+  const referenceMatch = text.match(/nro\.?\s*transacci[oó]n\s*:?\s*([a-z0-9]{8,32})\b/i);
+  const dateMatch = text.match(/fecha\s*:?\s*(\d{1,2})\/(\d{1,2})\/(\d{4})\b/i);
+  reference = referenceMatch?.[1]?.toUpperCase() || null;
+
+  if (!senderPhone && withPhone) return { accepted: false, reason: "invalid_sender_phone" };
+  if (!recipientAccount || !/^\d{12,20}$/.test(recipientAccount) ||
+      !reference || !dateMatch) {
+    return { accepted: false, reason: "missing_required_fields" };
+  }
+
+  const amount = normalizeAmount(amountRaw);
+  if (!amount) return { accepted: false, reason: "invalid_amount" };
+
+  const day = Number(dateMatch[1]);
+  const month = Number(dateMatch[2]);
+  const year = Number(dateMatch[3]);
+  const operationDate = new Date(Date.UTC(year, month - 1, day));
+  if (operationDate.getUTCFullYear() !== year ||
+      operationDate.getUTCMonth() !== month - 1 ||
+      operationDate.getUTCDate() !== day) {
+    return { accepted: false, reason: "invalid_operation_date" };
+  }
+
+  const receivedAt = new Date(postedAt);
+  if (Number.isNaN(receivedAt.getTime())) {
+    return { accepted: false, reason: "invalid_notification_time" };
+  }
+
+  return {
+    accepted: true,
+    sender: TRANSFER_CUP_SENDER,
+    currency: "CUP",
+    amount,
+    senderPhone,
+    recipientAccount,
+    recipientAccountLast4: recipientAccount.slice(-4),
+    transactionReference: reference,
+    operationDate: operationDate.toISOString().slice(0, 10),
+    postedAt: receivedAt.toISOString(),
+    autoEligible: Boolean(senderPhone),
+    status: senderPhone ? "awaiting_credit_verification" : "manual_review_missing_sender_phone",
+  };
+}
+
 /**
  * Reconciles an SMS event against orders created around the payment window.
  * The event may arrive before or after the customer submits the order.
@@ -227,6 +324,127 @@ export async function verifyEtecsaEventSignature({
     const fingerprintBytes = new Uint8Array(await subtle.digest(
       "SHA-256",
       new TextEncoder().encode(fingerprintInput),
+    ));
+    const expectedEventId = Array.from(fingerprintBytes, (byte) =>
+      byte.toString(16).padStart(2, "0")
+    ).join("");
+    if (expectedEventId !== String(event.eventId).toLowerCase()) return false;
+
+    const publicKey = await subtle.importKey(
+      "spki",
+      keyBytes,
+      { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+      false,
+      ["verify"],
+    );
+    return await subtle.verify(
+      { name: "RSASSA-PKCS1-v1_5" },
+      publicKey,
+      signatureBytes,
+      new TextEncoder().encode(canonical),
+    );
+  } catch {
+    return false;
+  }
+}
+
+
+/**
+ * Canonical Transfermóvil PAGOxMOVIL envelope signed by the Android reader.
+ * The recipient account is represented only by its SHA-256 digest.
+ */
+export function canonicalizeTransferCupEventRequest({ deviceId, nonce, createdAt, event } = {}) {
+  const eventId = String(event?.eventId ?? "").toLowerCase();
+  const sender = String(event?.sender ?? "");
+  const amount = normalizeAmount(event?.amount);
+  const currency = String(event?.currency ?? "");
+  const senderPhone = event?.senderPhone == null ? "" : normalizePhone(event.senderPhone);
+  const accountHash = String(event?.recipientAccountHash ?? "").toLowerCase();
+  const reference = String(event?.transactionReference ?? "").toUpperCase();
+  const operationDate = String(event?.operationDate ?? "");
+  const packageName = String(event?.packageName ?? "");
+  const messageTime = String(event?.messageTime ?? "");
+  const postedAt = String(event?.postedAt ?? "");
+
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(deviceId ?? "")) ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(nonce ?? "")) ||
+      !/^\d{13}$/.test(String(createdAt ?? "")) ||
+      !/^[a-f0-9]{64}$/.test(eventId) ||
+      sender !== "PAGOxMOVIL" || currency !== "CUP" || !amount ||
+      (event?.senderPhone != null && !senderPhone) ||
+      !/^[a-f0-9]{64}$/.test(accountHash) ||
+      !/^[A-Z0-9]{8,32}$/.test(reference) ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(operationDate) ||
+      !/^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+$/.test(packageName) || packageName.length > 255 ||
+      !/^\d{13}$/.test(messageTime) || !/^\d{13}$/.test(postedAt)) {
+    return null;
+  }
+
+  const operation = new Date(operationDate + "T00:00:00.000Z");
+  if (!Number.isFinite(operation.getTime()) || operation.toISOString().slice(0, 10) !== operationDate) {
+    return null;
+  }
+
+  return [
+    "TRANSFER_CUP_EVENT_V1",
+    String(deviceId),
+    String(nonce),
+    String(createdAt),
+    eventId,
+    sender,
+    amount,
+    currency,
+    senderPhone || "",
+    accountHash,
+    String(event?.recipientAccountLast4 ?? ""),
+    reference,
+    operationDate,
+    packageName,
+    messageTime,
+    postedAt,
+  ].join("\n");
+}
+
+export async function verifyTransferCupEventSignature({
+  envelope,
+  publicKeyBase64,
+  subtle = globalThis.crypto?.subtle,
+  nowMs = Date.now(),
+  maxRequestAgeMs = 5 * 60 * 1000,
+} = {}) {
+  if (!subtle || !envelope || envelope.signatureAlgorithm !== "SHA256withRSA" ||
+      typeof publicKeyBase64 !== "string" || publicKeyBase64.length > 4096 ||
+      typeof envelope.signature !== "string" || envelope.signature.length > 2048) {
+    return false;
+  }
+
+  const canonical = canonicalizeTransferCupEventRequest(envelope);
+  if (!canonical || !Number.isFinite(nowMs) || !Number.isFinite(maxRequestAgeMs) || maxRequestAgeMs < 0) {
+    return false;
+  }
+  const signedAt = Number(envelope.createdAt);
+  if (!Number.isSafeInteger(signedAt) || Math.abs(nowMs - signedAt) > maxRequestAgeMs) return false;
+
+  try {
+    const decodeBase64 = (value) => {
+      if (typeof atob === "function") {
+        const binary = atob(value);
+        return Uint8Array.from(binary, (character) => character.charCodeAt(0));
+      }
+      return new Uint8Array(Buffer.from(value, "base64"));
+    };
+    const keyBytes = decodeBase64(publicKeyBase64);
+    const signatureBytes = decodeBase64(envelope.signature);
+    if (keyBytes.length > 2048 || signatureBytes.length > 1024) return false;
+
+    const event = envelope.event;
+    const fingerprintBytes = new Uint8Array(await subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode([
+        event.packageName,
+        String(event.recipientAccountHash).toLowerCase(),
+        String(event.transactionReference).toUpperCase(),
+      ].join("|")),
     ));
     const expectedEventId = Array.from(fingerprintBytes, (byte) =>
       byte.toString(16).padStart(2, "0")

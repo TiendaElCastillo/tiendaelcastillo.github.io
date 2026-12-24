@@ -34,6 +34,15 @@
     .status{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:3px 8px;background:#eaf1f7;color:#334f68}
     .status.active{background:#e8f6ed;color:#21623a}
     .status.revoked{background:#fff0f0;color:#8b2525}
+    .event-row{padding:12px 0;border-top:1px solid var(--line)}
+    .event-row:first-child{border-top:0}
+    .event-row strong{display:block}
+    .event-row .meta{margin:3px 0}
+    .status.pending{background:#fff6e5;color:#835616}
+    .status.manual{background:#fff0f0;color:#8b2525}
+    .status.verified{background:#e8f6ed;color:#21623a}
+    .transfer-account-row{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+    .transfer-account-row:first-child{border-top:0}
     .hidden{display:none!important}
     footer{font-size:12px;color:var(--muted);margin-top:18px}
     @media(max-width:620px){.grid{grid-template-columns:1fr}.panel{padding:16px}.device{grid-template-columns:1fr}.device button{justify-self:start}}
@@ -86,6 +95,26 @@
       <button id="refresh-button" class="secondary" type="button">Actualizar lista</button>
       <div id="devices"><p>No se ha cargado la lista.</p></div>
     </section>
+    <section class="panel">
+      <h2>Cuentas receptoras de Transferencia CUP</h2>
+      <p>Registra las cuentas o tarjetas de la tienda que deben recibir transferencias. El número completo se convierte en hash en el servidor y no se almacena; aquí solo se muestran la etiqueta y los últimos cuatro dígitos.</p>
+      <form id="transfer-account-form">
+        <label for="transfer-account-number">Número de cuenta o tarjeta</label>
+        <input id="transfer-account-number" type="password" inputmode="numeric" autocomplete="off" maxlength="20" required>
+        <label for="transfer-account-label">Nombre interno</label>
+        <input id="transfer-account-label" type="text" maxlength="80" placeholder="Ej. Cuenta principal" required>
+        <button id="transfer-account-add-button" type="submit">Registrar cuenta receptora</button>
+      </form>
+      <div id="transfer-accounts"><p>No se han cargado las cuentas.</p></div>
+    </section>
+
+    <section class="panel">
+      <h2>Avisos de transferencia recibidos</h2>
+      <p>Un aviso PAGOxMOVIL no confirma el crédito bancario. Las transferencias quedan como «Esperando verificación bancaria» y no autorizan recargas por sí solas. Si no incluyen el móvil del remitente, quedan para revisión manual.</p>
+      <button id="transfer-events-refresh" class="secondary" type="button">Actualizar avisos</button>
+      <div id="transfer-events"><p>No se han cargado los avisos.</p></div>
+    </section>
+
     <section class="panel">
       <button id="logout-button" class="secondary" type="button">Cerrar sesión</button>
     </section>
@@ -199,18 +228,158 @@
     await showAdmin();
   });
 
+  function transferStatusLabel(status) {
+    const labels = {
+      pending: "Pendiente de pedido",
+      awaiting_credit_verification: "Esperando verificación bancaria",
+      manual_review_missing_sender_phone: "Revisión manual · Falta móvil",
+      manual_review_unknown_recipient: "Revisión manual · Cuenta no registrada",
+      ambiguous: "Revisión manual · Varios pedidos",
+      conflict: "Conflicto",
+      rejected: "Rechazado"
+    };
+    return labels[status] || status || "Sin estado";
+  }
+
+  async function loadTransferAccounts() {
+    const root = byId("transfer-accounts");
+    root.textContent = "Cargando cuentas…";
+    const data = await callApi({ action: "list_transfer_accounts" });
+    const accounts = Array.isArray(data.accounts) ? data.accounts : [];
+    root.replaceChildren();
+    if (accounts.length === 0) {
+      const empty = document.createElement("p");
+      empty.textContent = "Todavía no has registrado cuentas receptoras. Sin una cuenta activa, el sistema no vinculará avisos PAGOxMOVIL.";
+      root.append(empty);
+      return;
+    }
+    for (const account of accounts) {
+      const row = document.createElement("div");
+      row.className = "transfer-account-row";
+      const info = document.createElement("div");
+      const title = document.createElement("strong");
+      title.textContent = String(account.label || "Cuenta");
+      const meta = document.createElement("div");
+      meta.className = "meta";
+      meta.textContent = "Terminación •••• " + String(account.last_four || "????");
+      const status = document.createElement("span");
+      status.className = "status " + (account.status === "active" ? "active" : "revoked");
+      status.textContent = account.status === "active" ? "ACTIVA" : "REVOCADA";
+      info.append(title, meta, status);
+      row.append(info);
+      if (account.status === "active") {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "danger";
+        button.textContent = "Revocar";
+        button.addEventListener("click", async () => {
+          if (!confirm("¿Revocar esta cuenta? Los avisos nuevos dirigidos a ella no se vincularán automáticamente.")) return;
+          button.disabled = true;
+          try {
+            await callApi({ action: "revoke_transfer_account", account_hash: account.account_hash });
+            showMessage("Cuenta receptora revocada.");
+            await loadTransferAccounts();
+          } catch (error) {
+            showMessage(error.message || "No se pudo revocar la cuenta.", "error");
+            button.disabled = false;
+          }
+        });
+        row.append(button);
+      }
+      root.append(row);
+    }
+  }
+
+  async function loadTransferEvents() {
+    const root = byId("transfer-events");
+    root.textContent = "Cargando avisos…";
+    const data = await callApi({ action: "list_transfer_events" });
+    const events = Array.isArray(data.events) ? data.events : [];
+    root.replaceChildren();
+    if (events.length === 0) {
+      const empty = document.createElement("p");
+      empty.textContent = "Todavía no se ha recibido ningún aviso PAGOxMOVIL.";
+      root.append(empty);
+      return;
+    }
+    for (const item of events) {
+      const row = document.createElement("div");
+      row.className = "event-row";
+      const title = document.createElement("strong");
+      title.textContent = String(item.transaction_reference || "Sin referencia") + " · " +
+        Number(item.amount || 0).toLocaleString("es") + " CUP";
+      const meta = document.createElement("div");
+      meta.className = "meta";
+      meta.textContent = "Remitente: " + (item.sender_phone || "No incluido") +
+        " · Cuenta: •••• " + (item.recipient_last_four || "????") +
+        " · Fecha: " + dateLabel(item.operation_date);
+      const status = document.createElement("span");
+      const state = String(item.status || "");
+      status.className = "status " +
+        (state === "awaiting_credit_verification" ? "pending" :
+          state.startsWith("manual_review") || state === "ambiguous" ? "manual" :
+          item.credit_verified ? "verified" : "");
+      status.textContent = transferStatusLabel(state);
+      const reason = document.createElement("div");
+      reason.className = "meta";
+      reason.textContent = item.credit_verified
+        ? "Crédito bancario verificado."
+        : "Aviso recibido; no confirma por sí solo el crédito bancario. No se ha autorizado ninguna recarga.";
+      row.append(title, meta, status, reason);
+      root.append(row);
+    }
+  }
+
   async function showAdmin() {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) return;
     byId("login-panel").classList.add("hidden");
     byId("admin-panel").classList.remove("hidden");
     try {
-      await loadDevices();
+      await Promise.all([loadDevices(), loadTransferAccounts(), loadTransferEvents()]);
       clearMessage();
     } catch (error) {
       showMessage(error.message || "No se pudo cargar la administración.", "error");
     }
   }
+
+  byId("transfer-account-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    clearMessage();
+    const button = byId("transfer-account-add-button");
+    const accountInput = byId("transfer-account-number");
+    const labelInput = byId("transfer-account-label");
+    const account = accountInput.value.replace(/\D/g, "");
+    if (!/^\d{12,20}$/.test(account)) {
+      showMessage("La cuenta receptora debe tener entre 12 y 20 dígitos.", "error");
+      return;
+    }
+    setBusy(button, true, "Registrando…");
+    try {
+      const data = await callApi({
+        action: "add_transfer_account",
+        account_number: account,
+        label: labelInput.value.trim()
+      });
+      accountInput.value = "";
+      labelInput.value = "";
+      showMessage(data.message || "Cuenta registrada. Solo se guarda su huella y los últimos cuatro dígitos.");
+      await loadTransferAccounts();
+    } catch (error) {
+      showMessage(error.message || "No se pudo registrar la cuenta.", "error");
+    } finally {
+      setBusy(button, false, "Registrar cuenta receptora");
+    }
+  });
+
+  byId("transfer-events-refresh").addEventListener("click", async () => {
+    try {
+      await loadTransferEvents();
+      showMessage("Avisos actualizados.");
+    } catch (error) {
+      showMessage(error.message || "No se pudieron cargar los avisos.", "error");
+    }
+  });
 
   byId("generate-button").addEventListener("click", async () => {
     clearMessage();

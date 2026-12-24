@@ -66,3 +66,31 @@ No se necesitan contraseñas, PIN, claves bancarias, números completos de tarje
 ## Aislamiento obligatorio
 
 La primera implementación se hará en una rama de desarrollo y un proyecto Supabase de pruebas. La revisión manual seguirá disponible en todo momento. No se modificarán checkout ni producción hasta superar las pruebas y recibir autorización explícita.
+
+
+## Implementación PAGOxMOVIL — 24/12/2026
+
+El propietario compartió dos formatos reales de notificación (se usan datos sintéticos en los fixtures del repositorio):
+
+- Aviso entrante con móvil del ordenante: «El titular del teléfono ... le ha realizado una transferencia a la cuenta ... de ... CUP. Nro. Transacción ... Fecha: ...».
+- Aviso entrante sin móvil del ordenante: «Se ha realizado una transferencia a la cuenta ... de ... CUP. Nro. Transacción ... Fecha: ...».
+
+Decisiones y comportamiento implementado:
+
+- «Móvil a confirmar» es el móvil de la tienda donde se recibe el aviso.
+- La casilla «El destinatario recibe mi número…» es separada. El checkout explica ambos pasos y exige una confirmación del cliente antes de enviar el pedido.
+- La confirmación del cliente no se considera prueba. El parser debe encontrar realmente el móvil del ordenante en el SMS.
+- Se acepta solo el título PAGOxMOVIL y la aplicación SMS predeterminada. Se reconocen los dos formatos entrantes; se rechazan avisos salientes, incluyendo «Usted ha transferido…».
+- Si el móvil del ordenante falta, el evento entra en \`manual_review_missing_sender_phone\` y no se vincula automáticamente.
+- El móvil presente se normaliza a los ocho dígitos nacionales. La conciliación utiliza referencia, teléfono, importe CUP canónico, cuenta receptora permitida, fecha/tiempo y una única coincidencia.
+- La cuenta completa se transforma a SHA-256 dentro de Android. En cola local, API, base de datos y panel solo se conservan hash, últimos cuatro dígitos y etiqueta interna.
+- Una cuenta aún no registrada no impide guardar el aviso: queda en \`manual_review_unknown_recipient\`. Al registrarse/reactivarse la cuenta, el trigger reintenta la conciliación.
+- Si varios avisos intentan vincular el mismo pedido, el segundo queda en conflicto. Las referencias repetidas se deduplican aunque el paquete de notificación cambie.
+- Si hay una coincidencia única y válida, el evento queda en \`awaiting_credit_verification\`. Esto **no** confirma el pago, no actualiza el pedido a \`processing\` y no llama a Central One.
+
+## Qué falta para completar la acreditación automática CUP
+
+El aviso PAGOxMOVIL es la primera señal disponible, pero no hemos establecido todavía que sea evidencia suficiente, autenticable e independiente del crédito final de la cuenta beneficiaria. Para no enviar recargas con dinero no acreditado, la arquitectura deja \`credit_verified_at\` nulo hasta identificar y validar la notificación bancaria independiente (o una fuente autorizada de consulta de abonos).
+
+El propietario debe confirmar qué banco recibe las transferencias y aportar un ejemplo redactado del mensaje/notificación que llega **cuando el banco ya acredita el dinero**. No se necesitan PIN, contraseñas, códigos de autenticación ni números completos de cuenta.
+

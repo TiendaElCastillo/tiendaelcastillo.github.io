@@ -51,9 +51,11 @@ class CubacelSyncWorker(
             if (eventId.isBlank()) continue
 
             try {
-                val envelope = CubacelDeviceIdentity(applicationContext).signEvent(event)
+                val identity = CubacelDeviceIdentity(applicationContext)
+                val isTransferCup = event.optString("eventType") == "transfer_cup"
+                val envelope = if (isTransferCup) identity.signTransferEvent(event) else identity.signEvent(event)
                 val payload = JSONObject()
-                    .put("action", "sync_event")
+                    .put("action", if (isTransferCup) "sync_transfer_event" else "sync_event")
                     .put("envelope", envelope)
                 val response = CubacelApiClient.post(applicationContext, payload)
 

@@ -1,0 +1,89 @@
+package cu.tiendaelcastillo.etecsa
+
+import java.security.MessageDigest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class TransfermovilSmsParserTest {
+    private val account = "0000000000000001"
+    private val withPhone =
+        "El titular del telefono 5350000001 le ha realizado una transferencia a la cuenta " +
+            "$account de 4000.00 CUP. Nro. Transaccion TESTCUP00000001. Fecha: 22/12/2026."
+    private val withoutPhone =
+        "Se ha realizado una transferencia a la cuenta $account de 1700.00 CUP. " +
+            "Nro. Transaccion TESTCUP00000002. Fecha: 24/12/2026."
+
+    @Test
+    fun parsesIncomingNoticeWithSenderPhone() {
+        val parsed = TransfermovilSmsParser.parse("PAGOxMOVIL", withPhone)
+
+        assertNotNull(parsed)
+        assertEquals("4000.00", parsed!!.amount)
+        assertEquals("50000001", parsed.senderPhone)
+        assertEquals("0001", parsed.recipientAccountLast4)
+        assertEquals("TESTCUP00000001", parsed.transactionReference)
+        assertEquals("2026-12-22", parsed.operationDate)
+        assertTrue(parsed.autoEligible)
+
+        val expectedHash = MessageDigest.getInstance("SHA-256")
+            .digest(account.toByteArray(Charsets.UTF_8))
+            .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+        assertEquals(expectedHash, parsed.recipientAccountHash)
+    }
+
+    @Test
+    fun keepsNoticeWithoutSenderPhoneOutOfAutomaticMatching() {
+        val parsed = TransfermovilSmsParser.parse("PAGOxMOVIL", withoutPhone)
+
+        assertNotNull(parsed)
+        assertEquals("1700.00", parsed!!.amount)
+        assertNull(parsed.senderPhone)
+        assertEquals("TESTCUP00000002", parsed.transactionReference)
+        assertFalse(parsed.autoEligible)
+    }
+
+    @Test
+    fun rejectsOutgoingTransferNotices() {
+        val outgoing =
+            "Usted ha transferido 1700.00 CUP a la cuenta $account. " +
+                "Nro. Transaccion TESTCUP00000002. Fecha: 24/12/2026."
+
+        assertNull(TransfermovilSmsParser.parse("PAGOxMOVIL", outgoing))
+        assertNull(TransfermovilSmsParser.parse("ETECSA", withPhone))
+    }
+
+    @Test
+    fun rejectsMessagesWithMissingReferenceOrInvalidDate() {
+        val missingReference =
+            "Se ha realizado una transferencia a la cuenta $account de 1700.00 CUP. " +
+                "Fecha: 24/12/2026."
+        val invalidDate =
+            "Se ha realizado una transferencia a la cuenta $account de 1700.00 CUP. " +
+                "Nro. Transaccion TESTCUP00000002. Fecha: 32/12/2026."
+
+        assertNull(TransfermovilSmsParser.parse("PAGOxMOVIL", missingReference))
+        assertNull(TransfermovilSmsParser.parse("PAGOxMOVIL", invalidDate))
+    }
+
+    @Test
+    fun stableFingerprintDoesNotDependOnNotificationTimestamp() {
+        val parsed = TransfermovilSmsParser.parse("PAGOxMOVIL", withPhone)!!
+        val first = TransfermovilSmsParser.fingerprint(
+            "com.android.messaging",
+            parsed.recipientAccountHash,
+            parsed.transactionReference
+        )
+        val second = TransfermovilSmsParser.fingerprint(
+            "com.android.messaging",
+            parsed.recipientAccountHash,
+            parsed.transactionReference
+        )
+
+        assertEquals(first, second)
+        assertEquals(64, first.length)
+    }
+}

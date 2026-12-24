@@ -505,10 +505,10 @@ test("los pedidos directos sin captura no se mezclan con los pagos por revisar",
   assert.match(indexHtml, /data-proof-present=/);
 });
 
-function makeReliableCheckoutFixture({ game, method, amount, reference, senderPhone, zoneId = "", playerId = "123456789", proofFile = true }) {
+function makeReliableCheckoutFixture({ game, method, amount, reference, senderPhone, zoneId = "", playerId = "123456789", proofFile = true, transferSenderNumberConsent = true }) {
   const elements = Object.fromEntries([
     "placeOrderBtn","product","player","playerZone","payment","paymentProof","reference",
-    "senderPhone","reportedAmount","privacyConsent","ordermsg"
+    "senderPhone","reportedAmount","privacyConsent","ordermsg","transferMovilSenderNumberConsent"
   ].map(id => [id, makeNode(id)]));
   elements.product.value = "test-product";
   elements.player.value = playerId;
@@ -519,6 +519,8 @@ function makeReliableCheckoutFixture({ game, method, amount, reference, senderPh
   elements.senderPhone.value = senderPhone || "";
   elements.reportedAmount.value = amount === undefined ? "" : String(amount);
   elements.privacyConsent.checked = true;
+  elements.transferMovilSenderNumberConsent.checked =
+    method === "Transferencia CUP" ? transferSenderNumberConsent : false;
   const product = {
     id: "test-product", game, provider_product_id: "provider-test",
     provider_validation_supported: true, provider_region: game === "Free Fire" ? "LATAM" : game === "Mobile Legends: Bang Bang" ? "GLOBAL" : "LATAM",
@@ -574,6 +576,22 @@ test("Free Fire bloquea un comprobante incompleto y acepta Transferencia CUP com
   valid.finish();
   assert.equal(await promise, "ok");
 });
+
+
+
+test("Transferencia CUP se bloquea si no se confirma que el destinatario recibirá el móvil del remitente", async () => {
+  const fixture = makeReliableCheckoutFixture({
+    game: "Free Fire",
+    method: "Transferencia CUP",
+    reference: "ABC123",
+    senderPhone: "55886764",
+    transferSenderNumberConsent: false,
+  });
+  await fixture.window.placeOrder();
+  assert.equal(fixture.placeOrderCalls, 0);
+  assert.match(fixture.elements.ordermsg.textContent, /El destinatario recibe mi número/i);
+});
+
 
 test("USDT exige TxID y captura, sin pedir al cliente que declare el importe", async () => {
   const incomplete = makeReliableCheckoutFixture({ game: "Blood Strike", method: "USDT", reference: "ABC" });
@@ -1573,4 +1591,25 @@ test("el aviso del plazo de entrega tiene jerarquía visual y conserva los tiemp
   assert.match(indexHtml, /el pago está confirmado y el ID y la región están validados/i);
   assert.ok(indexHtml.includes(".castle-delivery-promise:before"));
   assert.match(indexHtml, /#auth \.castle-delivery-promise-copy p\{[\s\S]*text-align:left!important/);
+});
+
+
+test("Transferencia CUP explica y exige activar el envío del móvil del remitente", () => {
+  assert.match(indexHtml, /Móvil a confirmar/);
+  assert.match(indexHtml, /El destinatario recibe mi número/);
+  assert.match(indexHtml, /transferMovilSenderNumberConsent/);
+  assert.match(checkoutReliabilitySource, /transferMovilSenderNumberConsent/);
+  assert.match(indexHtml, /pago no podrá identificarse automáticamente/);
+});
+
+test("las instrucciones administrativas aceptan cuenta o tarjeta bancaria receptora", () => {
+  assert.match(indexHtml, /Cuenta o tarjeta para transferir/);
+  const accountPattern = /(?:cuenta(?:\s+o\s+tarjeta)?|tarjeta)(?:\s+(?:bancaria|receptora|de\s+destino))?\s*:?\s*([0-9][0-9\s-]{8,})/i;
+  for (const label of ["Cuenta o tarjeta", "Cuenta", "Tarjeta"]) {
+    const parsed = label + ": 9234069997302710";
+    assert.equal(parsed.match(accountPattern)?.[1], "9234069997302710", label);
+  }
+  const sharedPattern = String.raw`cuenta(?:\s+o\s+tarjeta)?`;
+  assert.equal(indexHtml.split(sharedPattern).length - 1, 2,
+    "el checkout y el validador administrativo deben usar el mismo formato");
 });

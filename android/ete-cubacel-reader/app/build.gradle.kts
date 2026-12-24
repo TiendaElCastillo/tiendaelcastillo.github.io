@@ -10,8 +10,8 @@ android {
         applicationId = "cu.tiendaelcastillo.etecsa"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.3.0"
+        versionCode = 5
+        versionName = "0.4.0"
 
         buildConfigField("String", "CUBACEL_SUPABASE_URL", "\"https://kmotmgpzmeooznyymcxl.supabase.co\"")
         buildConfigField("String", "CUBACEL_SUPABASE_ANON_KEY", "\"sb_publishable_HoBvYGVzKvsY29k9bSs6wQ_wFCgAHJC\"")
@@ -24,4 +24,5 @@ android {
 
 dependencies {
     implementation("androidx.work:work-runtime-ktx:2.12.0")
+    testImplementation("junit:junit:4.13.2")
 }

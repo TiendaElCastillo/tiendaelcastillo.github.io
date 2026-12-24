@@ -5,14 +5,21 @@ on:
     branches:
       - feature/ete-cubacel-auto-confirm
       - feature/ete-cubacel-backend-v1
+      - feature/transfermovil-cup-auto
     paths:
       - "tools/cubacel-automation/**"
       - "tests/cubacel-automation.test.mjs"
+      - "tests/checkout-reliability.test.cjs"
       - "android/ete-cubacel-reader/**"
+      - ".github/workflows/checkout-reliability.yml"
       - "supabase/functions/**"
       - "supabase/migrations/**"
       - "supabase/config.toml"
       - "admin/ete-cubacel-pruebas.html"
+      - "como-pagar-recargas-juegos-cuba.html"
+      - "assets/checkout-reliability.js"
+      - "assets/checkout-reliability.css"
+      - "index.html"
       - ".github/workflows/ete-cubacel-prototype.yml"
   pull_request:
     paths:
@@ -38,10 +45,10 @@ jobs:
         with:
           node-version: 22
       - name: Ejecutar pruebas de parser y conciliación
-        run: node --test tests/cubacel-automation.test.mjs
+        run: node --test tests/cubacel-automation.test.mjs tests/checkout-reliability.test.cjs
 
   backend-check:
-    name: Validar funciones Edge de Cubacel y Central One
+    name: Validar APIs de pagos y Central One
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -76,6 +83,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "9.6.0"
+      - name: Ejecutar pruebas unitarias de parsers Android
+        run: gradle -p android/ete-cubacel-reader testDebugUnitTest
       - name: Compilar APK de diagnóstico
         run: gradle -p android/ete-cubacel-reader assembleDebug
       - name: Guardar APK de diagnóstico

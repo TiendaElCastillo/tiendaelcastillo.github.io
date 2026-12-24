@@ -46,3 +46,29 @@ Supabase reporta RLS desactivado en \`public.pricing_settings\` y \`public.prici
 Documento: \`tools/cubacel-automation/transfer-cup-design.md\`.
 
 El checkout actual usa una referencia bancaria única normalizada, teléfono de origen, captura subida y precio CUP canónico. No requiere ni almacena importe declarado por el cliente. La futura automatización debe cotejar el importe de la notificación con \`orders.price\`, y la referencia exacta con \`orders.payment_reference\`. Antes de codificar un parser falta identificar la aplicación bancaria/notificación real, el formato de entrada, cómo se distingue la transferencia recibida de la saliente y cómo se identifica cada tarjeta/cuenta receptora.
+
+
+## Transferencia CUP — avance técnico PAGOxMOVIL (24-12-2026)
+
+- Rama de implementación: \`feature/transfermovil-cup-auto\`, basada en \`feature/ete-cubacel-backend-v1\`.
+- PR #141 integra el bloque de pagos CUP hacia la rama de desarrollo; PR #142 integró el extractor que acepta \`Cuenta o tarjeta\`, \`Cuenta\` y \`Tarjeta\`.
+- PR #143 añade el inbox de cuentas receptoras no registradas y protecciones idempotentes; está en revisión/CI.
+- Checkout exige que el cliente confirme que activará \`El destinatario recibe mi número…\`, explica \`Móvil a confirmar\` como el teléfono receptor de la tienda y mantiene móvil del ordenante y referencia bancaria como datos de pedido.
+- Android lector 0.4.0 maneja ETECSA y PAGOxMOVIL en parsers separados, firma RSA, encola datos normalizados, cifra la cola y sincroniza por HTTPS.
+- Se sustituyeron los números y referencias reales compartidos en los fixtures por datos sintéticos antes de publicar la rama.
+- Supabase de pruebas contiene tablas privadas con RLS para cuentas receptoras, eventos y auditoría. La FK a cuentas permitidas se retiró para que avisos no registrados también queden guardados para revisión.
+- Una cuenta que se registra/reactiva reintenta los eventos pendientes de esa cuenta. Las referencias repetidas se deduplican y el pedido solo puede tener un evento candidato.
+- PAGOxMOVIL con móvil y candidato único queda \`awaiting_credit_verification\`. Sin móvil queda \`manual_review_missing_sender_phone\`. No se acredita ni despacha desde el aviso PAGOxMOVIL aislado.
+- Edge Function \`ete-cubacel-api\` versión 5 activa solo en staging. No se han cargado cuentas reales ni eventos; contadores siguen en cero.
+
+### Validación
+
+- Checkout/SEO/promociones y las 159 pruebas de fiabilidad pasan en el commit base de la fase CUP.
+- Deno y parser/conciliación pasaron; el build de Android 0.4.0 ya se generó desde GitHub Actions y se verificó como APK. Hash del APK: \`0c6921cd6ae84390339f1943a0c30a78c94c3305529702ec60e4343c9ff37697\`.
+- La prueba final de la corrección de cuentas no registradas, idempotencia y filtro de «Usted ha transferido» está en ejecución.
+- Ningún pago, cuenta real, pedido o recarga de prueba se ha ejecutado. La app aún no se ha instalado físicamente.
+
+### Bloqueo restante
+
+Identificar el banco de la cuenta receptora y la notificación/servicio independiente que demuestra el crédito efectivo. Mientras no exista esta señal, la bandeja puede reconocer y vincular candidatos, pero no acreditar el pago ni iniciar automáticamente la recarga CUP.
+
