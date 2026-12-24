@@ -46,3 +46,34 @@ Supabase reporta RLS desactivado en \`public.pricing_settings\` y \`public.prici
 Documento: \`tools/cubacel-automation/transfer-cup-design.md\`.
 
 El checkout actual usa una referencia bancaria única normalizada, teléfono de origen, captura subida y precio CUP canónico. No requiere ni almacena importe declarado por el cliente. La futura automatización debe cotejar el importe de la notificación con \`orders.price\`, y la referencia exacta con \`orders.payment_reference\`. Antes de codificar un parser falta identificar la aplicación bancaria/notificación real, el formato de entrada, cómo se distingue la transferencia recibida de la saliente y cómo se identifica cada tarjeta/cuenta receptora.
+
+
+## Transferencia CUP — implementación inicial de PAGOxMOVIL (24-12-2026)
+
+- Nueva rama separada: \`feature/transfermovil-cup-auto\`; no modifica \`main\`.
+- Checkout actualizado para aceptar instrucciones con "Cuenta o tarjeta", mantener "Móvil a confirmar" como teléfono receptor de la tienda e informar de la casilla "El destinatario recibe mi número…". Se exige que el cliente confirme que marcará esa casilla; el servidor sigue validando el móvil real que aparece en el aviso.
+- Parser JavaScript y Android para los dos formatos PAGOxMOVIL compartidos: con móvil del ordenante y sin él. El parser separa avisos entrantes de salientes y exige título PAGOxMOVIL y aplicación SMS predeterminada.
+- El número completo de cuenta se convierte a SHA-256 en Android. Cola local y API solo reciben el hash, últimos cuatro dígitos, referencia, importe, fecha, móvil remitente cuando aparezca y metadatos de tiempo/paquete.
+- Android firmado con RSA Android Keystore y contrato independiente \`TRANSFER_CUP_EVENT_V1\`; huella vincula paquete, hash cuenta, referencia, teléfono, importe, fecha y terminación de cuenta.
+- Migración de staging \`20261224230000_transfer_cup_notification_inbox\` aplicada correctamente. Tablas privadas con RLS: cuentas receptoras permitidas, eventos Transfermóvil y auditoría. Añade \`payment_confirmation_transfer_event_id\` y permite \`payment_confirmation_source='transfermovil'\` para futura verificación; aún no se está usando para confirmar pagos.
+- Función Edge \`ete-cubacel-api\` versión 5 activa en staging, con ruta \`sync_transfer_event\` y operaciones administrativas para registrar/listar/revocar cuentas receptoras y consultar eventos.
+- Panel administrativo de pruebas actualizado; muestra solo etiqueta y últimos cuatro dígitos de cada cuenta y lista avisos con referencia, importe, teléfono y estado.
+- Verificación SQL staging: las tres tablas existen; RLS de eventos está activo; el trigger de órdenes CUP está instalado; contadores de cuentas, eventos y auditoría siguen en cero. No se ha registrado ninguna cuenta ni notificación real.
+- La lógica deja los avisos sin móvil en \`manual_review_missing_sender_phone\`; candidatos únicos con móvil quedan \`awaiting_credit_verification\`. Ningún evento PAGOxMOVIL por sí solo confirma el pedido o llama a Central One.
+
+### Pruebas
+
+- La suite de parser/conciliación aprobó después de corregir la comparación de mayúsculas del remitente PAGOxMOVIL.
+- La suite de fiabilidad del checkout terminó con éxito después de actualizar los fixtures para simular la casilla marcada y añadir una prueba negativa para casilla no marcada (run 51671709038).
+- El chequeo Deno/TypeScript de la función Edge pasó en un ciclo anterior a la última actualización de la firma; después se desplegó la versión 5. Se está ejecutando una nueva validación de CI.
+- El APK 0.4.0 compiló correctamente en GitHub Actions run 51671495632 antes de la corrección final de los tests. Las modificaciones posteriores fueron pruebas/workflow, no cambios Android.
+- No se ha instalado la app en el teléfono físico, por decisión del propietario: primero terminar código y validación automatizada, y probar el teléfono al final.
+
+### Lo que falta para completar Transferencia CUP
+
+1. Identificar banco de la cuenta receptora y encontrar la notificación bancaria independiente que confirma el abono efectivo. No usar PAGOxMOVIL como prueba bancaria definitiva.
+2. Implementar parser y tabla para ese comprobante bancario independiente, incluyendo identificación de cuenta destino, referencia y monto, deduplicación y firma.
+3. Añadir RPC segura que valide crédito real y solo entonces confirme el pedido y habilite el despacho automático Central One con idempotencia.
+4. Registrar en el panel privado las cuentas receptoras que el propietario autorice. No guardar números completos en repositorio ni logs.
+5. Completar CI, prueba final de la app y validación física al final.
+
