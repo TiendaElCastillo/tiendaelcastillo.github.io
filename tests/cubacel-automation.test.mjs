@@ -527,7 +527,7 @@ test("la firma RSA de Transfermóvil enlaza cuenta hash, referencia y datos del 
   };
   assert.equal(await verifyTransferCupEventSignature({
     envelope: altered, publicKeyBase64, nowMs: Number(envelope.createdAt),
-  }), true, "el texto no firmado de visualización no debe afectar la prueba");
+  }), false, "la terminación mostrada de la cuenta también debe ir firmada");
 
   const changedReference = {
     ...envelope,
