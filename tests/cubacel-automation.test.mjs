@@ -70,13 +70,18 @@ const providerRefundMigration = readFileSync(
   "utf8"
 );
 
-const transferCupBankLedgerGateMigration = readFileSync(
-  new URL("../supabase/migrations/20261225013825_hold_transfer_cup_for_bank_ledger_verification.sql", import.meta.url),
+const transferCupTrustMigration = readFileSync(
+  new URL("../supabase/migrations/20261225020844_trust_pagoxmovil_notice_with_periodic_audit.sql", import.meta.url),
   "utf8"
 );
 
 const androidNotificationListenerSource = readFileSync(
   new URL("../android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/EtecsaNotificationListener.kt", import.meta.url),
+  "utf8"
+);
+
+const androidReaderReadme = readFileSync(
+  new URL("../android/ete-cubacel-reader/README.md", import.meta.url),
   "utf8"
 );
 
@@ -97,6 +102,11 @@ const androidMainActivitySource = readFileSync(
 
 const eteCubacelApiSource = readFileSync(
   new URL("../supabase/functions/ete-cubacel-api/index.ts", import.meta.url),
+  "utf8"
+);
+
+const adminPaymentReaderHtml = readFileSync(
+  new URL("../admin/ete-cubacel-pruebas.html", import.meta.url),
   "utf8"
 );
 
@@ -1004,30 +1014,43 @@ test("detecta EnZona solo para diagnóstico y nunca acredita automáticamente", 
   assert.doesNotMatch(enZonaBlock, /CubacelLocalStore|enqueue|transfer_cup_ingest_event|payment_confirmed/);
 });
 
-test("el estado de verificación bancaria se conserva y se muestra claramente en el lector", () => {
-  assert.match(eteCubacelApiSource, /result\?\.reason === "awaiting_independent_bank_ledger_credit_confirmation"/);
-  assert.match(androidSyncWorkerSource, /response\.body\.optString\("reason"\)/);
-  assert.match(androidSyncWorkerSource, /serverReason,/);
-  assert.match(androidLocalStoreSource, /event\.put\("serverReason", serverReason\.take\(120\)\)/);
-  assert.match(androidMainActivitySource, /Aviso PAGOxMOVIL recibido; falta comprobar el abono real en la cuenta BANDEC/);
+test("el lector explica la confirmación PAGOxMOVIL por coincidencia exacta y deja la revisión bancaria como control periódico", () => {
+  assert.match(eteCubacelApiSource, /result\?\.status === "pending"/);
+  assert.match(eteCubacelApiSource, /Aviso PAGOxMOVIL recibido y guardado/);
+  assert.match(androidMainActivitySource, /PAGOxMOVIL confirma el pago automáticamente solo cuando coinciden la cuenta receptora configurada, el importe, la referencia única/);
+  assert.doesNotMatch(androidMainActivitySource, /awaiting_independent_bank_ledger_credit_confirmation/);
   assert.match(androidMainActivitySource, /Consulta «Últimas Operaciones» PAGOxMOVIL detectada/);
   assert.match(androidMainActivitySource, /Aviso EnZona detectado/);
+  assert.match(androidReaderReadme, /revisará periódicamente «Últimas Operaciones»/);
+  assert.doesNotMatch(eteCubacelApiSource, /awaiting_independent_bank_ledger_credit_confirmation/);
 });
 
-test("PAGOxMOVIL no confirma por sí solo el abono bancario ni puede despachar", () => {
-  const reconcileFunction = transferCupBankLedgerGateMigration.match(
+test("el lector y el panel explican por qué un aviso CUP sigue pendiente", () => {
+  assert.match(androidMainActivitySource, /order_waiting_for_proof_or_player_validation/);
+  assert.match(androidMainActivitySource, /la captura esté almacenada en el servidor y que el ID del jugador esté validado/);
+  assert.match(androidMainActivitySource, /no existe un pedido con la misma tarjeta destinataria, importe y referencia/);
+  assert.match(adminPaymentReaderHtml, /item\.match_reason/);
+  assert.match(adminPaymentReaderHtml, /order_waiting_for_proof_or_player_validation/);
+  assert.match(adminPaymentReaderHtml, /no_exact_order_yet/);
+});
+
+test("PAGOxMOVIL confirma automáticamente al coincidir cuenta, importe y referencia con un pedido elegible", () => {
+  const reconcileFunction = transferCupTrustMigration.match(
     /CREATE OR REPLACE FUNCTION private\.transfer_cup_reconcile_event\(p_event_id uuid\)[\s\S]*?\$function\$;/
   )?.[0] || "";
   assert.ok(reconcileFunction.length > 0);
-  const gateIndex = reconcileFunction.indexOf("awaiting_independent_bank_ledger_credit_confirmation");
-  const orderMatchIndex = reconcileFunction.indexOf("SELECT count(*), (array_agg(o.id ORDER BY o.created_at ASC, o.id ASC))[1]");
-  assert.ok(gateIndex > 0, "el aviso PAGOxMOVIL debe quedar pendiente");
-  assert.ok(orderMatchIndex > gateIndex, "la barrera debe ejecutarse antes de elegir o despachar un pedido");
-  const beforeMatching = reconcileFunction.slice(0, orderMatchIndex);
-  assert.match(beforeMatching, /'credit_verified', false/);
-  assert.doesNotMatch(beforeMatching, /credit_verified_at\s*=/);
-  assert.doesNotMatch(beforeMatching, /SET status = 'matched'/);
-  assert.match(beforeMatching, /SET last_attempt_at = now\(\),[\s\S]*?match_reason = 'awaiting_independent_bank_ledger_credit_confirmation'/);
+  assert.doesNotMatch(reconcileFunction, /awaiting_independent_bank_ledger_credit_confirmation/);
+  assert.match(reconcileFunction, /private\.transfer_cup_current_receiver_account\(\)/);
+  assert.match(reconcileFunction, /v_event\.recipient_account_hash IS DISTINCT FROM v_current->>'account_hash'/);
+  assert.match(reconcileFunction, /round\(coalesce\(o\.price, 0\), 2\) = v_event\.amount/);
+  assert.match(reconcileFunction, /v_order_reference IS DISTINCT FROM v_event\.transaction_reference/);
+  assert.match(reconcileFunction, /v_event\.sender_phone IS NULL/);
+  assert.match(reconcileFunction, /credit_verified_at = coalesce\(credit_verified_at, now\(\)\)/);
+  assert.match(reconcileFunction, /SET status = 'matched'/);
+  assert.match(reconcileFunction, /SET status = 'processing'/);
+  assert.match(reconcileFunction, /'credit_verified', true/);
+  assert.match(reconcileFunction, /order_waiting_for_proof_or_player_validation/);
+  assert.match(reconcileFunction, /order_already_linked_to_other_transfer_event/);
 });
 
 test("solo acredita Coronas cuando Central One confirma el reembolso y el pago está verificado", () => {

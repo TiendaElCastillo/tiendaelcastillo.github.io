@@ -149,7 +149,7 @@ class MainActivity : Activity() {
         content.addView(eventsView, marginParams(bottom = 16))
 
         content.addView(TextView(this).apply {
-            text = "Seguridad: solo se guardan y sincronizan avisos entrantes validados de ETECSA y PAGOxMOVIL. EnZona y las consultas de Últimas Operaciones se detectan solo para diagnóstico, sin guardar su contenido ni acreditar pagos. El contenido completo del SMS y el número de cuenta bancaria no se conservan ni se transmiten; la cuenta receptora se resume en un hash y los últimos cuatro dígitos. Cada evento se cifra y firma en el teléfono. Un aviso PAGOxMOVIL del pagador no acredita por sí solo que el dinero entró en la cuenta: el servidor lo deja pendiente de verificación bancaria."
+            text = "Seguridad: solo se guardan y sincronizan avisos entrantes validados de ETECSA y PAGOxMOVIL. EnZona y las consultas de Últimas Operaciones se detectan solo para diagnóstico, sin guardar su contenido ni acreditar pagos. El contenido completo del SMS y el número de cuenta bancaria no se conservan ni se transmiten; la cuenta receptora se resume en un hash y los últimos cuatro dígitos. Cada evento se cifra y firma en el teléfono. PAGOxMOVIL confirma el pago automáticamente solo cuando coinciden la cuenta receptora configurada, el importe, la referencia única y un pedido elegible con su captura almacenada e ID de jugador validado."
             textSize = 13f
             setTextColor(0xFF526274.toInt())
         })
@@ -411,9 +411,6 @@ class MainActivity : Activity() {
         }
 
         if (event.optString("localState") == "accepted") {
-            if (serverReason == "awaiting_independent_bank_ledger_credit_confirmation") {
-                return "Aviso PAGOxMOVIL recibido; falta comprobar el abono real en la cuenta BANDEC de la tienda. No se ha autorizado ninguna recarga."
-            }
             return when (serverStatus) {
                 "manual_review_recipient_mismatch" ->
                     "No coincide la tarjeta destinataria con la configurada en la web. No se acreditó el pago."
@@ -421,12 +418,19 @@ class MainActivity : Activity() {
                     "La tarjeta destinataria todavía no está autorizada. No se acreditó el pago."
                 "ambiguous", "conflict" ->
                     "Hay una coincidencia ambigua o un conflicto. No se autorizó ninguna recarga."
-                "pending" ->
-                    if (hasSender) {
+                "pending" -> when (serverReason) {
+                    "no_exact_order_yet" ->
+                        "Aviso PAGOxMOVIL recibido y guardado; todavía no existe un pedido con la misma tarjeta destinataria, importe y referencia. Se volverá a conciliar automáticamente."
+                    "order_waiting_for_proof_or_player_validation" ->
+                        "Los datos del pago coinciden, pero el pedido aún necesita que la captura esté almacenada en el servidor y que el ID del jugador esté validado. No se enviará antes de cumplir ambos requisitos."
+                    "candidate_disappeared" ->
+                        "El pedido compatible cambió mientras se conciliaba. El servidor conservará el aviso y volverá a intentarlo."
+                    else -> if (hasSender) {
                         "Aviso recibido; esperando un pedido con tarjeta, importe y referencia exactos. También se comprueba el móvil."
                     } else {
                         "Aviso sin móvil remitente; el servidor lo conciliará por tarjeta destinataria, importe y referencia únicos."
                     }
+                }
                 else ->
                     if (hasSender) {
                         "Aviso recibido por el servidor; se están comprobando tarjeta, importe, referencia y móvil remitente."

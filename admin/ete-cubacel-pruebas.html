@@ -230,9 +230,9 @@
 
   function transferStatusLabel(status) {
     const labels = {
-      pending: "Pendiente de pedido",
+      pending: "Pendiente de conciliación",
       awaiting_credit_verification: "Aviso recibido · Pendiente de conciliación",
-      matched: "Pago BANDEC confirmado · En cola de recarga",
+      matched: "Transferencia CUP confirmada · En cola de recarga",
       manual_review_missing_sender_phone: "Aviso anterior · Pendiente de reintento",
       manual_review_unknown_recipient: "Revisión manual · Cuenta no registrada",
       manual_review_recipient_mismatch: "Revisión manual · Tarjeta distinta a la web",
@@ -324,13 +324,20 @@
       status.textContent = transferStatusLabel(state);
       const reason = document.createElement("div");
       reason.className = "meta";
+      const matchReason = String(item.match_reason || "");
       reason.textContent = item.credit_verified
-        ? "Abono BANDEC confirmado: coinciden tarjeta destinataria, importe y referencia. El móvil del ordenante también se cotejó cuando el aviso lo incluía. El pedido puede pasar a la cola segura de Central One."
+        ? "Transferencia CUP confirmada desde PAGOxMOVIL: coinciden tarjeta destinataria, importe y referencia. El móvil del ordenante también se cotejó cuando el aviso lo incluía. El pedido puede pasar a la cola segura de Central One."
         : state === "manual_review_recipient_mismatch"
           ? "La tarjeta indicada en el aviso no es la tarjeta receptora configurada actualmente en la web. No se acreditó el pedido ni se enviará ninguna recarga."
-          : state === "pending" && !item.sender_phone
-            ? "El aviso no incluye móvil, pero puede conciliarse automáticamente por tarjeta destinataria, importe y número de transacción cuando exista un único pedido compatible."
-            : "Aviso guardado sin acreditar. Falta una coincidencia exacta y única con un pedido válido.";
+          : state === "manual_review_unknown_recipient"
+            ? "La cuenta destinataria todavía no está registrada como cuenta BANDEC autorizada."
+            : state === "pending" && matchReason === "order_waiting_for_proof_or_player_validation"
+              ? "Los datos de la transferencia coinciden, pero el pedido todavía necesita que su captura esté almacenada en el servidor y que el ID del jugador esté validado."
+              : state === "pending" && matchReason === "no_exact_order_yet"
+                ? "Aviso guardado. Todavía no existe un pedido con la misma tarjeta destinataria, importe y referencia; el servidor volverá a conciliarlo."
+                : state === "pending" && !item.sender_phone
+                  ? "El aviso no incluye móvil, pero puede conciliarse por tarjeta destinataria, importe y número de transacción cuando exista un único pedido compatible."
+                  : "Aviso guardado sin acreditar. Falta una coincidencia exacta y única con un pedido válido.";
       row.append(title, meta, status, reason);
       root.append(row);
     }

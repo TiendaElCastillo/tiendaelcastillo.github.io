@@ -269,7 +269,7 @@ async function verifyAndStoreTransferEvent(envelope: any) {
   return {
     ...result,
     message: result?.status === "matched" && result?.credit_verified === true
-      ? "Abono BANDEC confirmado: coinciden la tarjeta destinataria, el importe y el número de transacción. El móvil del ordenante también se comprobó cuando el aviso lo incluía. El pedido pasó a la cola protegida de recarga."
+      ? "Transferencia CUP por Transfermóvil confirmada: el aviso PAGOxMOVIL coincide con la tarjeta destinataria, el importe y el número de transacción del pedido. El móvil del ordenante también se comprobó cuando el aviso lo incluía. El pedido pasó a la cola protegida de recarga."
       : result?.status === "manual_review_recipient_mismatch"
       ? "La tarjeta destinataria del aviso no coincide con la tarjeta BANDEC configurada actualmente en la web. No se acreditó ningún pedido ni se enviará una recarga."
       : result?.status === "manual_review_unknown_recipient"
@@ -278,10 +278,8 @@ async function verifyAndStoreTransferEvent(envelope: any) {
       ? "Aviso anterior pendiente de conciliación. No se enviará ninguna recarga hasta comprobar los datos."
       : result?.status === "ambiguous"
       ? "Hay varios pedidos compatibles con el aviso. No se acreditó ninguno y no se enviará una recarga."
-      : result?.reason === "awaiting_independent_bank_ledger_credit_confirmation"
-      ? "Aviso PAGOxMOVIL recibido, pero todavía no confirma el abono en la cuenta de la tienda. El pedido no se enviará a Central One hasta comprobar el crédito bancario real."
       : result?.status === "pending"
-      ? "Aviso recibido. El servidor espera un pedido con la misma tarjeta destinataria, el importe y el número de transacción. El teléfono solo se comprueba cuando aparece en el SMS."
+      ? "Aviso PAGOxMOVIL recibido y guardado. El servidor lo conciliará cuando encuentre un único pedido con la misma tarjeta destinataria, importe y número de transacción; si el móvil aparece, también lo comprobará."
       : "Aviso Transfermóvil recibido y guardado. Todavía no se ha confirmado ningún pedido."
 
   };
