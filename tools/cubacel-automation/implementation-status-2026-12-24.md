@@ -172,3 +172,11 @@ Informe detallado y fuentes: `tools/cubacel-automation/cuba-cup-payment-notifica
 - No se insertaron eventos sintéticos ni reales. La bandeja `private.transfer_cup_events` sigue en cero. No se ha hecho prueba de compra ni recarga real.
 - Esta barrera queda activa solo en staging. Producción no fue modificada.
 - Nota de CI: los jobs Node/Deno y PostgreSQL 17 consultados para el commit con el cambio EnZona estaban en verde; Android seguía compilando. Al renombrarse la migración y actualizar la ruta de importación del test, el CI debe volver a ejecutarse y el resultado del HEAD actual debe consultarse antes de declarar todo en verde.
+
+
+### Segundo aviso PAGOxMOVIL y prueba Android adicional
+
+- El lector ahora distingue, por título exacto `PAGOxMOVIL` y los campos `Número de Transacción` / `Últimas Operaciones`, el SMS que devuelve el historial bancario de hasta diez movimientos.
+- Solo se registra el estado diagnóstico `historial_págoxmovil_detectado_revision_muestra`; el cuerpo no se guarda, no se sincroniza y no crea una acreditación.
+- Se añadió prueba Kotlin para garantizar que el parser de aviso entrante de un pagador rechaza el formato de historial «Últimas Operaciones» y no lo trata como una transferencia individual.
+- La prueba todavía no reemplaza una muestra real: falta comprobar el formato del SMS que recibe la cuenta BANDEC del negocio.
