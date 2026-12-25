@@ -114,3 +114,39 @@ La migración de confianza PAGOxMOVIL posterior sustituye la barrera temporal. L
 - Se añadió detección del título exacto `PAGOxMOVIL` cuando el cuerpo contiene los marcadores de consulta `Número de Transacción` o `Últimas Operaciones`.
 - El lector solo marca `historial_págoxmovil_detectado_revision_muestra`; no persiste el cuerpo, no crea evento de pago y no acredita ni despacha.
 - El parser completo de diez movimientos sigue pendiente de una muestra real. Antes de automatizar debe comprobar cada registro por separado: fecha, `TRAN`, `CR`, CUP, importe, referencia única y cuenta receptora vinculada.
+
+## Comparación concreta con las cuatro opciones de Next Level
+
+Next Level enumera para el cobro CUP: **Transfermóvil, EnZona, iPhone y Bolsa MiTransfer**, indicando que se envía a la tarjeta mostrada en el checkout ([ejemplo de 8 Ball Pool](https://oficialnextlevel.com/game/8-ball-pool)). Esa lista mezcla aplicaciones/orígenes de pago con un tipo de dispositivo; no son cuatro integraciones de servidor necesariamente distintas.
+
+| Opción que muestra Next Level | Qué es realmente | Estado en Tienda El Castillo |
+|---|---|---|
+| Transfermóvil | Aplicación bancaria móvil que puede transferir a la tarjeta receptora. | **Implementado en desarrollo**: aviso PAGOxMOVIL firmado, validación exacta de cuenta BANDEC actual/permitida, importe, referencia, pedido único, captura almacenada, jugador validado, teléfono opcional y despacho idempotente. La política de confianza del negocio y auditoría manual periódica quedó fusionada en desarrollo por PR #148. |
+| EnZona | Plataforma separada; envía avisos al receptor bajo el remitente EnZona. | **Diagnóstico ampliado**: se reconoce el formato de referencia aportado por el propietario, pero todavía no autoriza ni crea eventos de pago. El ejemplo carece de cuenta receptora y fecha; hace falta una muestra legítima completa y confirmar qué campos ofrece EnZona realmente. |
+| iPhone | Tipo de dispositivo, no una pasarela de pago independiente. La información consultada indica que iPhone no es compatible con Transfermóvil; EnZona es accesible desde Safari. | **No requiere integración separada**: queda cubierto como escenario de uso de EnZona, una vez que EnZona se valide. No crear un método duplicado «iPhone». |
+| Bolsa MiTransfer | Monedero móvil de Transfermóvil con cuentas virtuales CUP y USD. Su saldo es distinto del saldo principal de la línea; puede transferirse desde la Bolsa CUP hacia tarjetas bancarias. | **Pendiente de verificación automática propia**: no se ha recibido una notificación real del negocio que permita confirmar remitente, texto, cuenta destino, referencia y fecha. No asumir que genera el mismo SMS PAGOxMOVIL ni confundirlo con saldo móvil ETECSA. Mientras falte evidencia, el negocio podrá revisar manualmente el pago. |
+
+### Muestra EnZona provisional proporcionada por el propietario
+
+~~~text
+ENZONA transferencia recibida Importe: 700.00 CUP No.: D7M70sRlkv1z
+~~~
+
+Se utiliza únicamente como ejemplo de parser de diagnóstico. El reconocedor exige el título EnZona, el texto entrante completo con importe CUP a dos decimales y No. alfanumérico. Normaliza la referencia a mayúsculas para mostrar una forma consistente. No interpreta que No. sea una referencia oficial única hasta comprobarlo con otra muestra; no asocia automáticamente el mensaje con una tarjeta, pedido o pago acreditado. No guarda el importe ni la referencia ni manda el texto al servidor.
+
+### Qué falta para completar CUP
+
+1. EnZona: verificar al menos una notificación real recibida por el teléfono de la tienda; contrastar si el remitente, el texto, el campo No., la fecha y el importe son consistentes. Si la notificación no identifica la tarjeta receptora, el dispositivo deberá estar vinculado de forma inequívoca a una única cuenta receptora de EnZona antes de cualquier conciliación. La muestra actual no permite afirmar eso.
+2. Bolsa MiTransfer: obtener una notificación real generada por una transferencia desde la Bolsa CUP del cliente a la tarjeta receptora del comercio. Confirmar si llega como PAGOxMOVIL, bajo otro remitente o si no llega alerta individual; no inferirlo.
+3. iPhone: validar EnZona en Safari desde ese dispositivo, no programar una cuarta pasarela independiente.
+4. Mantener un solo método de checkout «Transferencia CUP» mientras el dinero llega a la misma tarjeta y se puede identificar el origen con evidencia. Los textos de ayuda pueden indicar aplicaciones compatibles, pero no presentar una vía como automática antes de validar el evento.
+5. No cambiar el flujo aprobado de PAGOxMOVIL: coincidencia exacta y confianza por pedido, con revisión periódica manual de «Últimas Operaciones»; no exigir Kiosco Bandec.
+
+### Fuentes externas
+
+- Next Level Official, ejemplos de producto y métodos que enumera: https://oficialnextlevel.com/game/8-ball-pool
+- elTOQUE (24-02-2025), incompatibilidad de Transfermóvil con iPhone y uso de EnZona desde Safari: https://eltoque.com/como-evitar-estafas-mediante-pagos-electronicos-a-negocios-privados-en-cuba
+- Transfermóvil, explicación de Bolsa MiTransfer como monedero móvil y operaciones hacia tarjetas bancarias: https://t.me/s/TransfermovilCuba/670
+- BANDEC, información sobre transferencias desde Bolsa MiTransfer hacia tarjetas bancarias: https://t.me/s/Bandec97?after=17695
+
+La información pública de Next Level solo demuestra las opciones que anuncia, no cómo implementa internamente la confirmación de cada origen. La investigación no asume acceso a su código ni a sus integraciones privadas.
