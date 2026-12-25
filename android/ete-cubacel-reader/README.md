@@ -91,7 +91,7 @@ El lector reconoce EnZona aparte de PAGOxMOVIL. Se añadió un reconocedor estri
 ENZONA transferencia recibida Importe: 700.00 CUP No.: D7M70sRlkv1z
 ~~~
 
-Ese texto se considera una referencia provisional, no una muestra bancaria validada. El parser solo identifica importe y referencia, y el estado se conserva como diagnóstico local. No almacena el texto, no crea eventos, no sincroniza información de EnZona y nunca autoriza pedidos. El ejemplo no incluye la cuenta receptora, la fecha ni el teléfono del ordenante.
+Ese texto se considera una referencia provisional, no una muestra bancaria validada. El parser solo identifica importe y referencia, y el estado se conserva como diagnóstico local. No almacena el texto, no crea eventos, no sincroniza información de EnZona y no autoriza pedidos. El ejemplo no incluye la cuenta receptora, la fecha ni el teléfono del ordenante.
 
 **iPhone** no es otra pasarela: los iPhone no ejecutan Transfermóvil; la alternativa descrita para sus usuarios es realizar EnZona desde Safari. Por tanto, el soporte EnZona debe cubrir ese uso sin duplicar un método llamado «iPhone».
 
