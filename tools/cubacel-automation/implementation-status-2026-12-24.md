@@ -102,3 +102,40 @@
 4. Comprobar la ruta de despacho con un entorno y credenciales aisladas, sin gastar saldo real.
 5. Confirmar que un fallo de Central One con reembolso externo pendiente mantiene la devolución pendiente y no acredita Coronas.
 6. Revisar por separado los despliegues, cron y migraciones productivas, y solicitar autorización explícita antes de modificar producción.
+
+
+## Investigación de notificaciones CUP y barrera de abono bancario — 25/12/2026
+
+### Conclusiones de la investigación externa
+
+- PAGOxMOVIL no es universal. Es el remitente documentado de Transfermóvil.
+- EnZona utiliza el remitente EnZona para los SMS al receptor; la documentación de la plataforma limita su SMS a transferencias a tarjeta y pagos por QR. El parser todavía no se ha implementado porque falta una muestra real del formato completo.
+- BANDEC permite activar en Kiosco Bandec notificaciones de cada transferencia recibida/enviada, pagos/operaciones de EnZona, Transfermóvil y Kiosco, depósitos y otros movimientos. Puede entregarlas por SMS o correo. También se puede seleccionar toDus como canal de notificación. No se ha confirmado todavía el sender ID ni la estructura exacta del SMS de Kiosco/toDus.
+- Algunas apps bancarias alternativas no notifican por SMS al receptor; no hay un remitente común que permita aceptarlas todas.
+- Advertencia de BANDEC: el SMS PAGOxMOVIL dirigido al número que el pagador introduce como notificación del receptor no certifica que el dinero ya se acreditó al beneficiario. La tienda debe comprobar su propio saldo/últimas operaciones o recibir una alerta bancaria de abono real.
+
+Informe detallado y fuentes: `tools/cubacel-automation/cuba-cup-payment-notifications-research-2026-12-25.md`.
+
+### Cambios preventivos en la rama de investigación
+
+- Creada rama `feature/bandec-bank-ledger-verification` desde `b766030575c150e16332e2e6fb522984a3052c55`, para revisión antes de integrarla en `feature/ete-cubacel-backend-v1`.
+- Migración nueva `20261225013230_hold_transfer_cup_for_bank_ledger_verification.sql`: mantiene los eventos PAGOxMOVIL en `pending`, con motivo `awaiting_independent_bank_ledger_credit_confirmation`. No los marca como `matched`, no escribe `credit_verified_at`, no confirma órdenes ni despacha a Central One.
+- Prueba de regresión añadida para garantizar que el aviso PAGOxMOVIL no sea suficiente para confirmar el abono bancario.
+- README Android actualizado para distinguir Transfermóvil, EnZona, Kiosco Bandec y toDus, y para registrar que el parser EnZona y el parser del aviso bancario están pendientes de muestras.
+- Esta migración todavía **no se ha aplicado a staging**. Primero debe pasar CI y revisión SQL, luego se aplicará solo a staging. Producción no se toca.
+
+### CI y APK diagnóstico más recientes
+
+- Workflow run `51696242495`, commit de origen `b766030575c150e16332e2e6fb522984a3052c55`: los tres jobs terminaron SUCCESS (parser/conciliación, validación Deno de APIs y Android).
+- Las pruebas Android `testDebugUnitTest` y la compilación `assembleDebug` terminaron con BUILD SUCCESSFUL.
+- Artefacto CI `17812139802`, ZIP `lector-etecsa-diagnostico`, SHA-256 del ZIP `00c39f0394bf4e973c6d7ebf6d727ca1798ac32ad22fd788aeb5eca7be9aff19`.
+- APK extraído y verificado en el entorno de trabajo: `/mnt/data/lector-etecsa-run146/app-debug.apk`, tamaño 2,983,803 bytes, SHA-256 `4198700c5feacb21d2d3c25aef7351b9a9a8f2d6a2e97a6ef5e7ef145f5de0d9`.
+- APK 0.4.0 de diagnóstico, no release firmado. Todavía no probado físicamente en el Redmi Note 13.
+
+### Límites y pendientes
+
+1. Recibir muestras legítimas de EnZona y Kiosco Bandec/toDus para identificar sender ID, estructura, referencias y campos.
+2. Implementar el evento independiente `bank_ledger_credit` y la conciliación del libro bancario, con idempotencia y asociación de un solo pedido más antiguo.
+3. Ejecutar los tests de integración PostgreSQL y Deno para la migración nueva, aplicarla después únicamente a staging y comprobar que PAGOxMOVIL permanece pendiente.
+4. Probar físicamente el lector en el Redmi Note 13 con notificaciones legítimas, sin crear transferencias artificiales.
+5. Mantener `main` en `80cd3578ab8404840977cbbf57b28cd2ea577c96`; no hay despliegue en producción ni operaciones reales.
