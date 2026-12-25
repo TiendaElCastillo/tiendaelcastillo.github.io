@@ -86,6 +86,31 @@ const transferCupReconciliationStatesMigration = readFileSync(
   "utf8"
 );
 
+const cupSubmethodLedgerMigrationSource = readFileSync(
+  new URL("../supabase/migrations/20261225123000_create_cup_submethods_and_enzona_event_ledger.sql", import.meta.url),
+  "utf8"
+);
+
+const cupSubmethodCheckoutMigrationSource = readFileSync(
+  new URL("../supabase/migrations/20261225124500_add_protected_cup_submethod_checkout_rpc.sql", import.meta.url),
+  "utf8"
+);
+
+const transferCupSubmethodIsolationMigrationSource = readFileSync(
+  new URL("../supabase/migrations/20261225125500_restrict_pagoxmovil_to_transfermovil.sql", import.meta.url),
+  "utf8"
+);
+
+const enzonaEventLedgerMigrationSource = readFileSync(
+  new URL("../supabase/migrations/20261225130000_add_signed_enzona_event_ingestion_and_reconciliation.sql", import.meta.url),
+  "utf8"
+);
+
+const enzonaCentralOneClaimMigrationSource = readFileSync(
+  new URL("../supabase/migrations/20261225130500_add_enzona_central_one_claim_guard.sql", import.meta.url),
+  "utf8"
+);
+
 const androidNotificationListenerSource = readFileSync(
   new URL("../android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/EtecsaNotificationListener.kt", import.meta.url),
   "utf8"
@@ -106,6 +131,11 @@ const androidSyncWorkerSource = readFileSync(
   "utf8"
 );
 
+const androidDeviceIdentitySource = readFileSync(
+  new URL("../android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/CubacelDeviceIdentity.kt", import.meta.url),
+  "utf8"
+);
+
 const androidHttpRetryPolicySource = readFileSync(
   new URL("../android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/HttpRetryPolicy.kt", import.meta.url),
   "utf8"
@@ -123,6 +153,11 @@ const androidMainActivitySource = readFileSync(
 
 const eteCubacelApiSource = readFileSync(
   new URL("../supabase/functions/ete-cubacel-api/index.ts", import.meta.url),
+  "utf8"
+);
+
+const centralOneOrderSource = readFileSync(
+  new URL("../supabase/functions/central-one-order/index.ts", import.meta.url),
   "utf8"
 );
 
@@ -1142,23 +1177,34 @@ test("detecta Últimas Operaciones de PAGOxMOVIL solo para diagnóstico", () => 
   assert.doesNotMatch(historyBlock, /CubacelLocalStore|enqueue|transfer_cup_ingest_event|payment_confirmed/);
 });
 
-test("EnZona reconoce el ejemplo dudoso solo como diagnóstico y no lo sincroniza", () => {
+test("EnZona se convierte en un evento firmado y se concilia por importe y referencia", () => {
   assert.match(androidNotificationListenerSource, /equals\("EnZona", ignoreCase = true\)/);
-  assert.match(androidNotificationListenerSource, /aviso_enzona_detectado_revision_muestra/);
-  assert.match(androidNotificationListenerSource, /aviso_enzona_formato_referencia_detectado_revision_muestra/);
-  assert.match(androidNotificationListenerSource, /EnzonaSmsParser\.parse\(enZonaTitle, body\)/);
-  const enZonaStart = androidNotificationListenerSource.indexOf("val enZonaTitle");
-  const enZonaEnd = androidNotificationListenerSource.indexOf("val transfer =", enZonaStart);
-  const enZonaBlock = androidNotificationListenerSource.slice(enZonaStart, enZonaEnd);
-  assert.ok(enZonaStart >= 0 && enZonaEnd > enZonaStart);
-  assert.doesNotMatch(enZonaBlock, /CubacelLocalStore|enqueue|transfer_cup_ingest_event|payment_confirmed/);
-  assert.match(androidEnzonaParserSource, /DiagnosticCandidate/);
-  assert.ok(androidEnzonaParserSource.includes("No\\\\.\\\\s*"));
-  assert.match(androidEnzonaParserSource, /diagnostic/i);
-  assert.doesNotMatch(androidEnzonaParserSource, /autoEligible|eventType|recipientAccount|creditVerified/);
-  assert.match(androidReaderReadme, /no autoriza pedidos/);
-  assert.match(androidReaderReadme, /Bolsa MiTransfer/);
-  assert.match(androidReaderReadme, /Safari/);
+  assert.match(androidNotificationListenerSource, /eventType", "enzona_cup"/);
+  assert.match(androidNotificationListenerSource, /CubacelLocalStore\(this\)\.append\(record\)/);
+  assert.match(androidNotificationListenerSource, /CubacelSyncScheduler\.enqueue\(this\)/);
+  assert.match(androidEnzonaParserSource, /data class IncomingPayment/);
+  assert.match(androidEnzonaParserSource, /transactionReference/);
+  assert.match(androidEnzonaParserSource, /fun fingerprint/);
+  assert.match(androidDeviceIdentitySource, /fun signEnzonaEvent/);
+  assert.match(androidDeviceIdentitySource, /ENZONA_CUP_SIGNING_VERSION/);
+  assert.match(androidSyncWorkerSource, /"sync_enzona_event"/);
+  assert.match(eteCubacelApiSource, /async function verifyAndStoreEnzonaEvent/);
+  assert.match(eteCubacelApiSource, /ENZONA_CUP_EVENT_V1/);
+  assert.match(eteCubacelApiSource, /"enzona_cup_ingest_event"/);
+  assert.match(enzonaEventLedgerMigrationSource, /INSERT INTO private\.ete_cubacel_nonces/);
+  assert.match(enzonaEventLedgerMigrationSource, /CREATE OR REPLACE FUNCTION private\.enzona_cup_reconcile_event/);
+  assert.match(enzonaEventLedgerMigrationSource, /o\.payment_submethod='enzona'/);
+  assert.match(enzonaEventLedgerMigrationSource, /o\.payment_reference/);
+  assert.match(enzonaEventLedgerMigrationSource, /v_order\.price/);
+  assert.match(enzonaEventLedgerMigrationSource, /status='ambiguous'/);
+  assert.match(enzonaEventLedgerMigrationSource, /payment_confirmation_source='enzona'/);
+  assert.match(centralOneOrderSource, /dispatchPendingEnzonaOrders/);
+  assert.match(centralOneOrderSource, /"claim_central_one_enzona_order"/);
+  assert.match(enzonaCentralOneClaimMigrationSource, /credit_verified|status='matched'/);
+  assert.match(enzonaCentralOneClaimMigrationSource, /provider_target_schema/);
+  assert.match(androidReaderReadme, /EnZona.*importe.*referencia/i);
+  assert.match(androidReaderReadme, /MiTransfer.*revisión manual/i);
+  assert.doesNotMatch(centralOneOrderSource, /payment_submethod.*(?:mitransfer|hipone)/);
 });
 
 test("el lector explica la confirmación PAGOxMOVIL por coincidencia exacta y deja la revisión bancaria como control periódico", () => {
