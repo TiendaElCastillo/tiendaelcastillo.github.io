@@ -1087,9 +1087,9 @@ test("solo acredita Coronas cuando Central One confirma el reembolso y el pago e
 });
 
 test("el lector reintenta 408, 425, 429 y 5xx sin descartar avisos válidos", () => {
-  assert.match(androidHttpRetryPolicySource, /statusCode === 408/);
-  assert.match(androidHttpRetryPolicySource, /statusCode === 425/);
-  assert.match(androidHttpRetryPolicySource, /statusCode === 429/);
+  assert.match(androidHttpRetryPolicySource, /statusCode == 408/);
+  assert.match(androidHttpRetryPolicySource, /statusCode == 425/);
+  assert.match(androidHttpRetryPolicySource, /statusCode == 429/);
   assert.match(androidHttpRetryPolicySource, /statusCode in 500\.\.599/);
   assert.match(androidSyncWorkerSource, /!HttpRetryPolicy\.shouldRetry\(response\.statusCode\)/);
   assert.match(androidSyncWorkerSource, /store\.markRetry\(eventId\)/);
