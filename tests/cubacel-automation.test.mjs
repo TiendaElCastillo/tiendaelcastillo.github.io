@@ -1023,6 +1023,9 @@ test("EnZona reconoce el ejemplo dudoso solo como diagnóstico y no lo sincroniz
   assert.match(androidEnzonaParserSource, /No\.\\s\*/);
   assert.match(androidEnzonaParserSource, /diagnostic/i);
   assert.doesNotMatch(androidEnzonaParserSource, /autoEligible|eventType|recipientAccount|creditVerified/);
+  assert.match(androidReaderReadme, /no autoriza pedidos/);
+  assert.match(androidReaderReadme, /Bolsa MiTransfer/);
+  assert.match(androidReaderReadme, /Safari/);
 });
 
 test("el lector explica la confirmación PAGOxMOVIL por coincidencia exacta y deja la revisión bancaria como control periódico", () => {
