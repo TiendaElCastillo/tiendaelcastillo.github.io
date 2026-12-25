@@ -14,7 +14,7 @@ La automatización de pagos solo puede activarse después de que el servidor val
 - Acepta por separado notificaciones entrantes con título `PAGOxMOVIL` en los dos formatos de Transfermóvil observados: con el móvil del ordenante o sin él.
 - En eventos Transfermóvil guarda solo importe, referencia, fecha, paquete, móvil cuando aparezca, hash SHA-256 de la cuenta receptora y sus últimos cuatro dígitos. Nunca conserva el número completo de cuenta ni el texto íntegro del SMS.
 - Un aviso PAGOxMOVIL sin móvil de ordenante sigue siendo elegible: el servidor puede asociarlo por tarjeta destinataria exacta, importe y Nro. de Transacción. Si el móvil aparece, se añade como comprobación extra.
-- Cuando tarjeta destinataria, importe y referencia identifican un único pedido válido, el servidor confirma el pago y lo pasa a la cola protegida de Central One. La entrega solo se marca completada cuando el proveedor devuelve `completed`.
+- **Bloqueo de seguridad actual:** PAGOxMOVIL no demuestra por sí solo que BANDEC haya acreditado el dinero en la cuenta receptora. El evento se conserva pendiente y no puede confirmar el pago ni despachar a Central One hasta que llegue una verificación independiente del libro bancario de la cuenta.
 - Rechaza transferencias salientes, avisos incompletos y números que no coinciden con el formato móvil cubano que valida el checkout.
 - Muestra por separado el permiso de notificaciones, la conexión viva del servicio, la aplicación SMS detectada, Android y la versión instalada.
 - Guarda el importe, el teléfono remitente, la hora y una huella del evento. El contenido de cada evento se cifra con AES-GCM usando una clave no exportable de Android Keystore y se almacena en SQLite. No conserva el texto completo del SMS. La app crea además una identidad RSA 2048 en Android Keystore y muestra una huella pública corta para verificar que pudo generarla.
@@ -71,3 +71,13 @@ Si el aviso no contiene el móvil del remitente, el servidor puede conciliarlo c
 
 Los APK de diagnóstico de CI son de desarrollo y no tienen una firma estable para actualizaciones. Antes de distribuir la versión final hay que configurar una clave privada de firma persistente mediante secretos de GitHub Actions. Esa clave no se almacenará en este repositorio ni dentro del APK. Así las futuras versiones podrán actualizarse sin desinstalar y sin perder permisos.
 
+
+
+## Otros avisos de transferencias CUP investigados
+
+- **Transfermóvil:** sus mensajes oficiales utilizan el remitente `PAGOxMOVIL`. El mensaje enviado al móvil que el pagador introduce como aviso de destinatario no es prueba de que el dinero ya se haya acreditado en la cuenta del negocio; BANDEC indica que hay que comprobar el saldo/últimas operaciones.
+- **EnZona:** utiliza el remitente `EnZona` para avisos SMS al receptor. La documentación de EnZona describe SMS para transferencias a tarjeta y pagos por QR. El parser todavía no está implementado porque falta una muestra real y completa del SMS para definir campos, referencias y fecha sin adivinar.
+- **Kiosco Bandec:** permite configurar avisos bancarios por SMS o correo de transferencias recibidas/enviadas, depósitos y operaciones originadas por EnZona, Transfermóvil y Kiosco Bandec. También admite toDus como canal de notificaciones. Aún no se ha confirmado públicamente el identificador exacto del remitente SMS ni el formato completo; se necesita una muestra real de la cuenta de la tienda.
+- **Banca Remota y otras apps alternativas:** las fuentes consultadas no acreditan un remitente SMS universal para ellas; algunas alternativas no ofrecen aviso SMS al receptor. Una captura enviada por el cliente no sustituye la verificación del abono.
+
+Hasta que se integre una notificación bancaria independiente de crédito, el flujo CUP permanece en espera. El lector no debe tratar un SMS del pagador como confirmación de dinero recibido.
