@@ -71,7 +71,7 @@ const providerRefundMigration = readFileSync(
 );
 
 const transferCupBankLedgerGateMigration = readFileSync(
-  new URL("../supabase/migrations/20261225013230_hold_transfer_cup_for_bank_ledger_verification.sql", import.meta.url),
+  new URL("../supabase/migrations/20261225013825_hold_transfer_cup_for_bank_ledger_verification.sql", import.meta.url),
   "utf8"
 );
 
