@@ -278,6 +278,8 @@ async function verifyAndStoreTransferEvent(envelope: any) {
       ? "Aviso anterior pendiente de conciliación. No se enviará ninguna recarga hasta comprobar los datos."
       : result?.status === "ambiguous"
       ? "Hay varios pedidos compatibles con el aviso. No se acreditó ninguno y no se enviará una recarga."
+      : result?.reason === "awaiting_independent_bank_ledger_credit_confirmation"
+      ? "Aviso PAGOxMOVIL recibido, pero todavía no confirma el abono en la cuenta de la tienda. El pedido no se enviará a Central One hasta comprobar el crédito bancario real."
       : result?.status === "pending"
       ? "Aviso recibido. El servidor espera un pedido con la misma tarjeta destinataria, el importe y el número de transacción. El teléfono solo se comprueba cuando aparece en el SMS."
       : "Aviso Transfermóvil recibido y guardado. Todavía no se ha confirmado ningún pedido."
