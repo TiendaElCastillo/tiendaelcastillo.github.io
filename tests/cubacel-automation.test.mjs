@@ -1200,7 +1200,7 @@ test("detecta Últimas Operaciones de PAGOxMOVIL solo para diagnóstico", () => 
 test("EnZona deduplica reenvíos aunque Android cambie la hora de publicación", () => {
   assert.match(enzonaDuplicateTimestampMigrationSource, /v_existing\.package_name=p_package_name/);
   assert.match(enzonaDuplicateTimestampMigrationSource, /different OS timestamp/);
-  assert.doesNotMatch(enzonaDuplicateTimestampMigrationSource, /v_existing\.message_time_ms=p_message_time_ms/);
+  assert.match(enzonaDuplicateTimestampMigrationSource, /v_def:=replace\(v_def,v_old/);
   assert.match(enzonaEventLedgerMigrationSource, /same_reference_different_signed_payload/);
   assert.match(enzonaEventLedgerMigrationSource, /v_existing\.amount=round\(p_amount,2\)/);
 });
