@@ -56,6 +56,19 @@ class TransfermovilSmsParserTest {
     }
 
     @Test
+    fun doesNotAutoParseMiTransferPhoneDestinationNotice() {
+        val phoneDestination =
+            "PAGOxMOVIL transferencia recibida Importe: 700.00 CUP. " +
+                "Número de teléfono: 5350000001. Nro. Transaccion TESTCUP00000003. " +
+                "Fecha: 25/12/2026."
+
+        // MiTransfer also uses the PAGOxMOVIL sender, but its phone destination
+        // is not a Transfermóvil recipient card. Keep it manual until its format
+        // is explicitly implemented and validated with a real sample.
+        assertNull(TransfermovilSmsParser.parse("PAGOxMOVIL", phoneDestination))
+    }
+
+    @Test
     fun rejectsMessagesWithMissingReferenceOrInvalidDate() {
         val missingReference =
             "Se ha realizado una transferencia a la cuenta $account de 1700.00 CUP. " +
