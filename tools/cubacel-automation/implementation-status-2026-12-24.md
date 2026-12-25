@@ -194,3 +194,34 @@ Informe detallado y fuentes: `tools/cubacel-automation/cuba-cup-payment-notifica
 - Nuevo workflow post-merge `51704515454` se encontraba en cola al registrar esta nota.
 - Pendiente crítico: muestra real completa del SMS de «Últimas Operaciones» consultado desde la cuenta BANDEC de la tienda y del aviso EnZona/Kiosco Bandec. No adivinar formatos ni liberar automatización CUP hasta validar crédito real.
 - No se hicieron transferencias, pagos, pedidos o recargas reales. Producción no fue tocada.
+
+
+## Nueva decisión del propietario — confiar en PAGOxMOVIL con revisión periódica (25/12/2026)
+
+### Política aprobada
+
+- El propietario confirma que, por experiencia real del negocio, los avisos entrantes PAGOxMOVIL que llegan al móvil de la tienda han coincidido con transferencias acreditadas; decide utilizarlos como señal operativa suficiente por pedido.
+- Ya no será obligatorio esperar una consulta «Últimas Operaciones» ni una alerta Kiosco Bandec antes de cada recarga.
+- Se mantienen las comprobaciones estrictas: aplicación SMS predeterminada, remitente/formato entrante, dispositivo emparejado y firma válida, tarjeta BANDEC destinataria exacta por hash, importe CUP idéntico al precio calculado en servidor, Nro. de Transacción único, un solo pedido elegible, captura realmente almacenada, ID de jugador validado, protección contra reutilización/duplicados y reclamación idempotente de Central One.
+- El móvil del ordenante es opcional: si aparece en SMS y pedido, debe coincidir; si falta en cualquiera, no bloquea por sí solo.
+- La consulta de «Últimas Operaciones» queda como auditoría manual periódica. Frecuencia recomendada: al cierre de cada día con transferencias; si el volumen es bajo, cada 2–3 días. El propietario comparará créditos TRAN/CR/CUP, importe y Nro. de Transacción con pedidos confirmados; diferencias persistentes se reclamarán a BANDEC.
+- Kiosco Bandec no es necesario y no se configurará como requisito.
+- EnZona se mantiene pendiente de la muestra real que el propietario enviará; no se inventará su formato.
+
+### Implementación preparada en rama separada
+
+- Nueva rama: feature/pagoxmovil-trust-with-periodic-audit, creada desde desarrollo HEAD e0772eda296b7f392f68868a246bb7265fd94de7.
+- Nueva migración 20261225020330_trust_pagoxmovil_notice_with_periodic_audit.sql: sustituye la barrera temporal PR #147 y restaura la conciliación automática cuando el PAGOxMOVIL firmado cumple las reglas exactas y el pedido está completo. No cambia precios, catálogo, pagos USDT, Wallet ni flujo ETECSA.
+- README Android y API actualizados para describir confirmación operativa por coincidencia exacta.
+- Panel administrador actualizado: el estado genérico pending ahora se presenta como «Pendiente de conciliación»; matched como «Transferencia CUP confirmada · En cola de recarga».
+- Informe de investigación corregido para dejar claro que la decisión del negocio es confiar en PAGOxMOVIL con auditoría periódica, no exigir Kiosco ni historial bancario previo a cada recarga.
+- Procedimiento operacional añadido en tools/cubacel-automation/pagoxmovil-periodic-reconciliation-procedure.md.
+- Prueba de regresión actualizada para exigir que la migración nueva restaure credit_verified_at, matched, la confirmación del pedido y las verificaciones exactas, sin conservar la barrera antigua.
+
+### Estado / límites al momento de esta nota
+
+- Los cambios están en la rama nueva y todavía deben pasar CI.
+- La migración nueva aún no se ha aplicado en Supabase staging. Una vez que CI esté verde, se aplicará solo a staging y se verificará la función de conciliación; producción no se tocará.
+- La migración de retención anterior 20261225013825 permanece en el historial. La migración nueva la supersede de forma reversible/auditable sin borrar historia.
+- main debe permanecer en 80cd3578ab8404840977cbbf57b28cd2ea577c96.
+- No se hicieron transferencias, pagos, compras ni recargas reales.
