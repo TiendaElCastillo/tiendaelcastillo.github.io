@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" role="img" aria-label="MiTransfer">
+  <rect width="108" height="108" rx="22" fill="#E9F8FC"/>
+  <path d="M22 36a10 10 0 0 1 10-10h44a10 10 0 0 1 10 10v37a10 10 0 0 1-10 10H32a10 10 0 0 1-10-10z" fill="#0876B9"/>
+  <path d="M22 43h64v12H22z" fill="#30B8D4"/>
+  <path d="M63 26v-5a8 8 0 0 0-8-8H35a8 8 0 0 0-8 8v15" fill="none" stroke="#0C5C98" stroke-width="6" stroke-linecap="round"/>
+  <path d="M65 62h21v18H65a9 9 0 0 1 0-18z" fill="#fff"/>
+  <circle cx="70" cy="71" r="3.5" fill="#0876B9"/>
+  <path d="M34 64v14m8-14v14" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+</svg>

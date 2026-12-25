@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" role="img" aria-label="EnZona">
+  <defs><linearGradient id="ez" x1="12" y1="10" x2="96" y2="100" gradientUnits="userSpaceOnUse"><stop stop-color="#35BCEB"/><stop offset="1" stop-color="#0874B8"/></linearGradient></defs>
+  <circle cx="54" cy="54" r="52" fill="url(#ez)"/>
+  <circle cx="54" cy="54" r="46" fill="none" stroke="#fff" stroke-opacity=".42" stroke-width="2"/>
+  <g fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M28 32h34M28 45h25M28 58h34"/>
+    <path d="M73 32 48 58h31M52 71h28"/>
+  </g>
+</svg>

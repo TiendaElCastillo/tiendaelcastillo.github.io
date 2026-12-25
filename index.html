@@ -250,7 +250,7 @@ body{background:radial-gradient(ellipse at 50% -15%,#e8effd 0,transparent 48%),v
 .blood-strike-status-card{display:flex;gap:14px;align-items:flex-start;margin:14px 0 22px;padding:20px 18px;border:1px solid #e4dce5;border-radius:18px;background:linear-gradient(135deg,#151c2b 0%,#263448 62%,#4a2430 100%);color:#fff;box-shadow:0 14px 30px rgba(16,28,48,.12)}.blood-strike-status-mark{flex:0 0 42px;width:42px;height:42px;display:grid;place-items:center;border-radius:13px;background:rgba(255,255,255,.13);font-size:24px}.blood-strike-status-copy{min-width:0}.blood-strike-status-kicker{display:block;margin:1px 0 7px;color:#ffbd9c;font-size:10px;font-weight:900;letter-spacing:.12em}.blood-strike-status-copy h2{margin:0 0 8px;color:#fff;font-size:19px;line-height:1.15}.blood-strike-status-copy p{margin:0;color:#e5eaf2;font-size:13px;line-height:1.55}.blood-strike-region-note{display:inline-flex;margin-top:12px;padding:7px 9px;border:1px solid rgba(255,255,255,.16);border-radius:9px;background:rgba(255,255,255,.08);color:#fff;font-size:10px;font-weight:750}.page-view-title{display:block;font-size:2em;font-weight:700;margin-block-start:.67em;margin-block-end:.67em;line-height:normal}
 </style>
 
-<link rel="preload" as="image" href="./assets/el-castillo-logo.webp" type="image/webp"><link rel="stylesheet" href="./assets/admin-panel.css?v=35"><link rel="stylesheet" href="./assets/checkout-reliability.css?v=2">
+<link rel="preload" as="image" href="./assets/el-castillo-logo.webp" type="image/webp"><link rel="stylesheet" href="./assets/admin-panel.css?v=36"><link rel="stylesheet" href="./assets/checkout-reliability.css?v=2">
 <script>
 /* Salvavidas independiente: incluso si falla otro script externo, la pantalla inicial no queda bloqueada. */
 window.addEventListener("DOMContentLoaded",function(){
@@ -2205,6 +2205,17 @@ body{min-width:0}
  .castle-delivery-promise-copy strong{font-size:15px}
  #auth .castle-delivery-promise-copy p{font-size:11px!important;line-height:1.45!important}
 }
+</style>
+<style id="payment-brand-icons-v1">
+#checkoutView .checkout-method-icon{flex:0 0 38px;width:38px;height:38px;padding:0;background:#fff!important;border:1px solid #e3eaf3;overflow:hidden}
+#checkoutView .payment-brand-logo{display:block;width:100%;height:100%;object-fit:contain}
+#checkoutView .checkout-method-copy{display:grid;gap:3px;min-width:0;flex:1}
+#checkoutView .checkout-method-copy strong{display:block}
+#checkoutView .checkout-method-copy small{display:block;line-height:1.35}
+#checkoutView .checkout-method-choice.active{border-color:#6e9fe7!important;background:linear-gradient(135deg,#f0f6ff,#e7f0ff)!important;box-shadow:0 0 0 2px rgba(44,105,210,.13),0 8px 18px rgba(32,78,150,.09)!important}
+#checkoutView .checkout-method-selected{display:grid;place-items:center;flex:0 0 22px;width:22px;height:22px;border-radius:50%;background:#2468d8;color:#fff;font-size:13px;font-weight:950;box-shadow:0 2px 5px rgba(36,104,216,.22)}
+#checkoutView .checkout-method-choice:focus-visible{outline:3px solid rgba(36,104,216,.28);outline-offset:2px}
+@media(max-width:760px){#checkoutView .checkout-method-icon{flex-basis:34px;width:34px;height:34px}#checkoutView .checkout-method-selected{flex-basis:20px;width:20px;height:20px}}
 </style>
 </head>
 <body>
@@ -4694,12 +4705,34 @@ function openGamePlanCheckout(button){
 }
 
 const transferCupSubmethodChoices=[
- {id:"transfermovil",label:"Transfermóvil",description:"Transferencia a tarjeta o cuenta",icon:"▣"},
- {id:"enzona",label:"EnZona",description:"Transferencia con número de operación",icon:"◈"},
- {id:"mitransfer",label:"Bolsa MiTransfer",description:"Envío al teléfono de la Bolsa",icon:"▤"},
- {id:"hipone",label:"Hipone",description:"Comprobante con aprobación manual",icon:"◉"}
+ {id:"transfermovil",label:"Transfermóvil",description:"Transferencia a tarjeta o cuenta",iconFile:"transfermovil.svg",brandVerified:true},
+ {id:"enzona",label:"EnZona",description:"Transferencia con número de operación",iconFile:"enzona.svg",brandVerified:true},
+ {id:"mitransfer",label:"Bolsa MiTransfer",description:"Envío al teléfono de la Bolsa",iconFile:"mitransfer.svg",brandVerified:true},
+ {id:"hipone",label:"Hipone",description:"Comprobante con aprobación manual",iconFile:"hipone-placeholder.svg",brandVerified:false}
 ];
 function transferCupSubmethodLabel(value){return transferCupSubmethodChoices.find(item=>item.id===String(value||""))?.label||"";}
+function transferCupSubmethodIcon(item,variant="checkout"){
+ if(!item?.iconFile)return "";
+ const size=variant==="admin-summary"?30:variant==="admin-detail"?34:38;
+ return '<img class="payment-brand-logo payment-brand-logo-'+variant+'" src="./assets/payment-logos/'+item.iconFile+'" alt="" aria-hidden="true" width="'+size+'" height="'+size+'" loading="lazy" decoding="async">';
+}
+function adminOrderCupSubmethod(order){
+ if(order?.payment_method!=="Transferencia CUP")return null;
+ const id=String(order.payment_submethod||(order.payment_source==="direct"?"transfermovil":""));
+ return transferCupSubmethodChoices.find(item=>item.id===id)||null;
+}
+function adminOrderPaymentBrandHtml(order,variant="admin-detail"){
+ const item=adminOrderCupSubmethod(order);
+ if(!item)return '<strong class="admin-order-payment-label">'+clean(orderPaymentDisplayName(order))+'</strong>';
+ return '<strong class="admin-order-payment-brand">'+transferCupSubmethodIcon(item,variant)+'<span>'+clean(item.label)+'</span></strong>';
+}
+function adminOrderPaymentReviewLabel(order){
+ const item=adminOrderCupSubmethod(order);
+ if(!item)return clean(orderPaymentDisplayName(order));
+ if(item.id==="enzona")return "Conciliación EnZona · referencia e importe";
+ if(item.id==="transfermovil")return "Transfermóvil · conciliación PAGOxMOVIL";
+ return "Revisión manual";
+}
 function transferCupSubmethodPaymentConfig(value){
  if(value==="transfermovil")return paymentMethods.find(item=>item.name==="Transferencia CUP")||null;
  if(value==="enzona")return paymentMethods.find(item=>item.name==="EnZona")||null;
@@ -4719,7 +4752,7 @@ function renderTransferCupSubmethods(){
  if(!visible){box.innerHTML="";return;}
  box.innerHTML=transferCupSubmethodChoices.map(item=>{
   const active=checkoutPaymentSubmethod===item.id,ready=isTransferCupSubmethodReady(item.id);
-  return '<button type="button" class="checkout-method-choice'+(active?" active":"")+(ready?"":" is-unavailable")+'" data-transfer-cup-submethod="'+item.id+'" aria-pressed="'+(active?"true":"false")+'"'+(ready?"":' disabled aria-disabled="true"')+'><span class="checkout-method-icon">'+item.icon+'</span><span><strong>'+clean(item.label)+'</strong><small>'+clean(ready?item.description:"Pendiente de configurar por la tienda")+'</small></span>'+(ready?"":'<span class="checkout-method-lock" aria-hidden="true">🔒</span>')+'</button>';
+  return '<button type="button" class="checkout-method-choice'+(active?" active":"")+(ready?"":" is-unavailable")+'" data-transfer-cup-submethod="'+item.id+'" aria-pressed="'+(active?"true":"false")+'"'+(ready?"":' disabled aria-disabled="true"')+'><span class="checkout-method-icon">'+transferCupSubmethodIcon(item,"checkout")+'</span><span class="checkout-method-copy"><strong>'+clean(item.label)+'</strong><small>'+clean(ready?item.description:"Pendiente de configurar por la tienda")+'</small></span>'+(active?'<span class="checkout-method-selected" aria-hidden="true">✓</span>':"")+(ready?"":'<span class="checkout-method-lock" aria-hidden="true">🔒</span>')+'</button>';
  }).join("");
  box.querySelectorAll("[data-transfer-cup-submethod]").forEach(button=>button.addEventListener("click",()=>chooseTransferCupSubmethod(button.dataset.transferCupSubmethod)));
  const note=$("transferCupSubmethodNote");
@@ -8345,7 +8378,8 @@ async function loadAllOrders(options={}){
       '<span class="admin-order-summary-field is-customer"><span>Cliente de la tienda</span><strong>'+clean(customerNameLabel)+'</strong>'+customerEmailHtml+'</span>'+
       '<span class="admin-order-summary-field"><span>Juego y paquete</span><strong>'+clean(o.game)+' · '+clean(o.package_name)+'</strong></span>'+
       '<span class="admin-order-summary-field"><span>Jugador destino</span><strong>'+clean(o.player_id)+' '+(o.player_name?"("+clean(o.player_name)+")":"")+'</strong></span>'+
-      '<span class="admin-order-summary-field"><span>Importe</span><strong>'+money(o.price)+' '+clean(orderPaymentDisplayName(o))+'</strong></span>'+
+      '<span class="admin-order-summary-field"><span>Importe</span><strong>'+money(o.price)+' '+clean(o.payment_method==="Transferencia CUP"?"CUP":orderPaymentDisplayName(o))+'</strong></span>'+
+      '<span class="admin-order-summary-field admin-order-payment-method-summary"><span>Método de pago</span>'+adminOrderPaymentBrandHtml(o,"admin-summary")+'<small>'+adminOrderPaymentReviewLabel(o)+'</small></span>'+
      '</span>'+
      '<span class="admin-order-expand-hint"><span>Pedido creado · '+clean(createdOrderLabel)+'</span><span>Ver información y revisar pedido <b aria-hidden="true">⌄</b></span></span>'+
     '</summary>'+
@@ -8356,7 +8390,7 @@ async function loadAllOrders(options={}){
       '<div class="admin-order-field"><span>Juego y paquete</span><strong>'+clean(o.game)+' · '+clean(o.package_name)+'</strong></div>'+
       '<div class="admin-order-field"><span>Jugador</span><strong>'+clean(o.player_id)+' '+(o.player_name?"("+clean(o.player_name)+")":"")+'</strong></div>'+
       '<div class="admin-order-field"><span>Precio cobrado</span><strong>'+money(o.price)+' '+clean(orderPaymentDisplayName(o))+'</strong></div>'+
-      (o.payment_method==="Transferencia CUP"?'<div class="admin-order-field"><span>Método de transferencia</span><strong>'+clean(transferCupSubmethodLabel(o.payment_submethod||(o.payment_source==="direct"?"transfermovil":""))||"No especificado")+(["hipone","mitransfer"].includes(o.payment_submethod)?' · Revisión manual':'')+'</strong></div>':"")+
+      (o.payment_method==="Transferencia CUP"?'<div class="admin-order-field"><span>Método de pago</span>'+adminOrderPaymentBrandHtml(o,"admin-detail")+'<small>'+adminOrderPaymentReviewLabel(o)+'</small></div>':"")+
       '<div class="admin-order-field"><span>'+(o.payment_method==="Saldo móvil"?"Remitente del SMS":"Móvil de origen")+'</span><strong>'+clean(o.payment_sender_phone||"No indicado")+'</strong></div>'+
       (o.payment_method==="Saldo móvil"?'<div class="admin-order-field"><span>Importe esperado (CUP)</span><strong>'+money(o.price)+' CUP</strong></div><div class="admin-order-field"><span>Compara con el SMS que recibes</span><strong>Usted ha recibido '+money(o.price)+' CUP del numero '+clean(String(o.payment_sender_phone||"").replace(/^\+?53/,""))+'</strong></div>':"")+
       ((o.payment_method==="Transferencia CUP"||o.payment_method==="USDT")?'<div class="admin-order-field"><span>'+(o.payment_method==="USDT"?"Hash / TxID":"N.º transacción")+'</span><strong>'+clean(o.payment_reference||"No indicado")+'</strong></div>':"")+

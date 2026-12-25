@@ -57,6 +57,41 @@ test("las clases visuales del resumen tienen ajustes móviles", () => {
 
 test("la versión de estilos y caché se renueva junto con la página", () => {
   assert.match(html, /admin-panel\.css\?v=35/);
-  assert.match(sw, /shell-v231/);
+  assert.match(sw, /shell-v232/);
   assert.match(sw, /admin-panel\.css\?v=35/);
+});
+
+
+test("cada submétodo CUP tiene un recurso de marca local y conserva el estado seleccionado", () => {
+  const choicesStart = html.indexOf("const transferCupSubmethodChoices=[");
+  const choicesEnd = html.indexOf("function transferCupSubmethodLabel", choicesStart);
+  assert.ok(choicesStart >= 0 && choicesEnd > choicesStart);
+  const choices = html.slice(choicesStart, choicesEnd);
+  for (const [id, file] of [
+    ["transfermovil", "transfermovil.svg"],
+    ["enzona", "enzona.svg"],
+    ["mitransfer", "mitransfer.svg"],
+    ["hipone", "hipone-placeholder.svg"]
+  ]) {
+    assert.match(choices, new RegExp('id:"' + id + '"[^\\n]*iconFile:"' + file + '"'));
+    const svgPath = path.join(root, "assets", "payment-logos", file);
+    assert.ok(fs.existsSync(svgPath), "Falta el icono local " + file);
+    assert.match(fs.readFileSync(svgPath, "utf8"), /<svg[\\s>]/);
+    assert.ok(html.includes('data-transfer-cup-submethod="\'+item.id+\'"'));
+  }
+  assert.match(choices, /id:"hipone"[^\\n]*brandVerified:false/);
+  assert.match(choices, /id:"transfermovil"[^\\n]*brandVerified:true/);
+  assert.match(choices, /id:"enzona"[^\\n]*brandVerified:true/);
+  assert.match(choices, /id:"mitransfer"[^\\n]*brandVerified:true/);
+  assert.match(html, /aria-pressed="\'+\(active\?"true":"false"\)\+'/);
+  assert.match(html, /checkout-method-selected/);
+});
+
+test("el resumen cerrado del pedido muestra importe, método CUP concreto y su identidad visual", () => {
+  assert.match(loader, /adminOrderPaymentBrandHtml\(o,"admin-summary"\)/);
+  assert.match(loader, /adminOrderPaymentReviewLabel\(o\)/);
+  assert.match(loader, /Método de pago/);
+  assert.match(loader, /payment_submethod/);
+  assert.match(loader, /data-payment-submethod=/);
+  assert.match(loader, /adminOrderPaymentBrandHtml\(o,"admin-detail"\)/);
 });
