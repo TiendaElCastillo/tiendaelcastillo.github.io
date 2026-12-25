@@ -62,3 +62,43 @@
 3. Completar la verificación de la ruta de despacho con credenciales de pruebas aisladas o en un entorno controlado sin compras reales.
 4. Firmar el APK de distribución con una clave persistente y protegida; no distribuir una compilación debug como actualización permanente.
 5. Revisar y aprobar por separado cualquier migración/despliegue/actualización de Edge Functions y cron en producción. No fusionar a `main` ni publicar hasta la autorización final del propietario.
+
+
+## Actualización de conciliación demorada, pedidos duplicados y reembolsos — 25/12/2026
+
+### Decisiones del propietario
+
+- Las notificaciones ETECSA y PAGOxMOVIL pueden llegar tarde o no llegar de inmediato. La ausencia temporal de aviso no demuestra que el cliente no haya pagado; se conserva el evento pendiente y se reintenta.
+- Si una notificación coincide con varios pedidos, solo puede asignarse al pedido más antiguo. Si ese pedido sigue incompleto (captura o validación), el evento permanece pendiente y no salta al siguiente pedido.
+- Para ETECSA se estableció una ventana automática acotada de ±60 minutos porque el SMS no aporta un timestamp bancario fiable. Fuera de ese límite no se acredita automáticamente y requiere revisión; la ventana no se amplía indefinidamente.
+- PAGOxMOVIL continúa usando importe, tarjeta destinataria y referencia de transacción única; el móvil del ordenante es opcional como factor adicional.
+- Una devolución de Coronas al cliente solo ocurre después de que Central One confirme expresamente `refund.refunded = true`. Un estado fallido/rechazado sin reembolso real no acredita saldo.
+- El equivalente en Coronas se toma de `orders.wallet_refund_amount`, snapshot USD guardado al crear el pedido. No se recalcula con tarifas CUP ni precios actuales.
+- El movimiento de devolución debe registrarse una sola vez. Eventos no conciliados, comprobantes no almacenados o pedidos sin verificación no pueden recibir el abono.
+
+### Cambios nuevos en desarrollo
+
+- Migración `20261225004254_payment_event_oldest_order_and_delayed_notices.sql`: los conciliadores ETECSA y PAGOxMOVIL seleccionan el pedido creado primero, registran auditoría de candidatos duplicados y aplican la ventana de 60 minutos a ETECSA y a su reclamación previa al despacho.
+- Helpers `tools/cubacel-automation/core.mjs` y pruebas alineados con la selección del pedido más antiguo, la espera del pedido antiguo incompleto y el bloqueo de reutilización de un pedido ya consumido.
+- Migración `20261225004216_allow_verified_auto_payment_refunds.sql`: la RPC `public.refund_wallet_order_after_provider_refund` mantiene obligatoria la confirmación del reembolso de Central One. Acepta pago externo confirmado manualmente o evento ETECSA/PAGOxMOVIL conciliado y vinculado exactamente al pedido; exige captura almacenada y acredita el snapshot USD de forma idempotente.
+- Ambas migraciones se aplicaron únicamente en Supabase staging `kmotmgpzmeooznyymcxl`; sus versiones coinciden con el historial de staging.
+- Verificación de staging: la RPC de reembolso solo concede ejecución a `service_role`; `anon` y `authenticated` no pueden ejecutarla. La consulta confirma soporte de eventos ETECSA y Transfermóvil, requisito de reembolso confirmado por el proveedor y uso del snapshot USD. Ambos conciliadores seleccionan el pedido más antiguo.
+- No se cargaron cuentas reales, SMS, pedidos ni comprobantes; no se efectuaron transferencias, compras ni recargas reales.
+
+### GitHub Actions y estado al cierre de esta actualización
+
+- Workflow más reciente consultado: run `51696111735`, commit `50c3a4d4fc7a1ad6dc61da08579af12ab37ea797`.
+- Jobs `Probar lectura y conciliación` y `Validar APIs de pagos y Central One`: SUCCESS.
+- Job `Compilar lector Android de diagnóstico`: al último chequeo seguía ejecutando pruebas unitarias Android; compilación APK y guardado del artefacto aún pendientes. No se considera workflow completo hasta que termine.
+- Los correos Gmail de fallos de intentos intermedios corresponden a commits anteriores durante el ajuste de pruebas. El run más reciente es el que debe usarse para informar el estado definitivo.
+- Rama de desarrollo actual al guardar esta nota: `feature/ete-cubacel-backend-v1`, HEAD `50c3a4d4fc7a1ad6dc61da08579af12ab37ea797`.
+- Producción `main` permanece en `80cd3578ab8404840977cbbf57b28cd2ea577c96`. No se fusionaron cambios a `main`, no se desplegaron funciones/migraciones nuevas en producción y no se cambiaron precios.
+
+### Pendientes antes de activar producción
+
+1. Esperar el resultado final del job Android del run más reciente y usar el APK solo si compilación y pruebas terminan en verde.
+2. Validar el lector físicamente en el Redmi Note 13 con avisos legítimos; no generar transferencias artificiales.
+3. Ejecutar pruebas controladas con datos sintéticos para eventos tardíos, pedido previo/posterior, duplicados, pedido antiguo pendiente y reintentos.
+4. Comprobar la ruta de despacho con un entorno y credenciales aisladas, sin gastar saldo real.
+5. Confirmar que un fallo de Central One con reembolso externo pendiente mantiene la devolución pendiente y no acredita Coronas.
+6. Revisar por separado los despliegues, cron y migraciones productivas, y solicitar autorización explícita antes de modificar producción.
