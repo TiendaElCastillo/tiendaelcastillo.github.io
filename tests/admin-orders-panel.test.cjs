@@ -99,6 +99,6 @@ test("el resumen cerrado del pedido muestra importe, método CUP concreto y su i
 
 test("los pedidos CUP antiguos no reciben un submétodo inventado", () => {
   assert.doesNotMatch(html, /payment_source==="direct"\?"transfermovil"/);
-  assert.match(loader, /Pedido anterior · método específico no registrado/);
+  assert.match(html, /Pedido anterior · método específico no registrado/);
   assert.match(loader, /data-payment-submethod=.*o\.payment_submethod\|\|""/);
 });
