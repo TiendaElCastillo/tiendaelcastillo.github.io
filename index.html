@@ -4817,12 +4817,20 @@ function updatePaymentInstructions(){
  const name=$("payment")?.value||"";
  const product=products.find(item=>String(item.id)===$("product").value);
  const isWallet=name==="Saldo de Tienda El Castillo";
+ const submethod=name==="Transferencia CUP"?checkoutPaymentSubmethod:"";
+ const isCup=name==="Transferencia CUP";
+ if(isCup&&!submethod){
+  box.classList.remove("hidden");
+  box.innerHTML='<div class="payment-unavailable"><strong>Selecciona cómo vas a pagar</strong><span>Elige Transfermóvil, EnZona, Bolsa MiTransfer o Hipone para ver las instrucciones correctas.</span></div>';
+  return;
+ }
+ const instructionName=isCup?(submethod==="mitransfer"?"Bolsa MiTransfer":submethod==="hipone"?"Hipone":"Transferencia CUP"):name;
  if(isWallet){
   box.classList.remove("hidden");
   box.innerHTML='<div class="payment-panel-head"><span class="payment-panel-icon">✓</span><div><strong>Pago con Coronas</strong><small>No necesitas hacer una transferencia para esta compra.</small></div></div><p>Se descontarán <strong>'+moneyUSD(product?.price_usdt||0)+' Coronas</strong> de tu Cartera. El pedido se creará únicamente si tienes fondos suficientes y el ID del jugador está verificado.</p>';
   return;
  }
- const method=paymentMethods.find(item=>item.name===name&&item.active),raw=method?.instructions||"";
+ const method=paymentMethods.find(item=>item.name===instructionName&&item.active),raw=method?.instructions||"";
  if(!method||!raw){box.classList.remove("hidden");box.innerHTML='<div class="payment-unavailable"><strong>Datos de pago no disponibles</strong><span>No realices ningún pago con este método hasta que la tienda lo configure.</span></div>';return;}
  const amount=name==="USDT"?product?.price_usdt:name==="Saldo móvil"?product?.price_mobile:product?.price_transfer;
  const moneyText=Number(amount)>0?money(amount)+(name==="USDT"?" USDT":" CUP"):"";
