@@ -325,7 +325,7 @@
       const reason = document.createElement("div");
       reason.className = "meta";
       reason.textContent = item.credit_verified
-        ? "Abono BANDEC confirmado: coinciden tarjeta destinataria, importe y referencia. El móvil del ordenante también se cotejó cuando el aviso lo incluía. El pedido puede pasar a la cola segura de Central One."
+        ? "Transferencia CUP confirmada desde PAGOxMOVIL: coinciden tarjeta destinataria, importe y referencia. El móvil del ordenante también se cotejó cuando el aviso lo incluía. El pedido puede pasar a la cola segura de Central One."
         : state === "manual_review_recipient_mismatch"
           ? "La tarjeta indicada en el aviso no es la tarjeta receptora configurada actualmente en la web. No se acreditó el pedido ni se enviará ninguna recarga."
           : state === "pending" && !item.sender_phone
