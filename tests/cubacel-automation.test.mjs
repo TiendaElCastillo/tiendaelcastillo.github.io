@@ -111,6 +111,11 @@ const enzonaCentralOneClaimMigrationSource = readFileSync(
   "utf8"
 );
 
+const centralOneSyncAuthorizationMigrationSource = readFileSync(
+  new URL("../supabase/migrations/20261225191000_restore_central_one_sync_authorization_rpc.sql", import.meta.url),
+  "utf8"
+);
+
 const androidNotificationListenerSource = readFileSync(
   new URL("../android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/EtecsaNotificationListener.kt", import.meta.url),
   "utf8"
@@ -1175,6 +1180,16 @@ test("detecta Últimas Operaciones de PAGOxMOVIL solo para diagnóstico", () => 
   assert.match(historyBlock, /Número de Transacción/);
   assert.match(historyBlock, /Últimas Operaciones/);
   assert.doesNotMatch(historyBlock, /CubacelLocalStore|enqueue|transfer_cup_ingest_event|payment_confirmed/);
+});
+
+test("la sincronización de pedidos exige el token privado del sincronizador", () => {
+  assert.match(centralOneOrderSource, /authorize_central_one_sync/);
+  assert.match(centralOneSyncAuthorizationMigrationSource, /CREATE OR REPLACE FUNCTION public\.authorize_central_one_sync/);
+  assert.match(centralOneSyncAuthorizationMigrationSource, /SECURITY DEFINER/);
+  assert.match(centralOneSyncAuthorizationMigrationSource, /REVOKE ALL ON FUNCTION public\.authorize_central_one_sync\(text\) FROM PUBLIC, anon, authenticated/);
+  assert.match(centralOneSyncAuthorizationMigrationSource, /GRANT EXECUTE ON FUNCTION public\.authorize_central_one_sync\(text\) TO anon/);
+  assert.match(centralOneSyncAuthorizationMigrationSource, /private\.is_central_one_sync_token_valid\(p_token\)/);
+  assert.doesNotMatch(centralOneSyncAuthorizationMigrationSource, /CENTRAL_ONE_API_KEY|SUPABASE_SERVICE_ROLE_KEY/);
 });
 
 test("EnZona se convierte en un evento firmado y se concilia por importe y referencia", () => {
