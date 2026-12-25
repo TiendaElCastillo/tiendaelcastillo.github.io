@@ -225,3 +225,16 @@ Informe detallado y fuentes: `tools/cubacel-automation/cuba-cup-payment-notifica
 - La migración de retención anterior 20261225013825 permanece en el historial. La migración nueva la supersede de forma reversible/auditable sin borrar historia.
 - main debe permanecer en 80cd3578ab8404840977cbbf57b28cd2ea577c96.
 - No se hicieron transferencias, pagos, compras ni recargas reales.
+
+
+### Aplicación y verificación de confianza PAGOxMOVIL en staging — 25/12/2026
+
+- La migración nueva se aplicó en Supabase staging correctamente. Supabase la registró con versión real `20261225020844`; el archivo del repositorio y la ruta del test se alinearon a `20261225020844_trust_pagoxmovil_notice_with_periodic_audit.sql`.
+- La función `private.transfer_cup_reconcile_event(uuid)` de staging ya no contiene el bloqueo `awaiting_independent_bank_ledger_credit_confirmation`.
+- SQL confirmó que la función conserva `SECURITY DEFINER`, `search_path` vacío, admite remitente ausente, y mantiene las comprobaciones de cuenta destinataria, importe, referencia, captura y validación del jugador antes de marcar `matched`.
+- SQL confirmó escrituras de `credit_verified_at`, `status='matched'` en el evento y `status='processing'` en el pedido cuando la coincidencia exacta pasa.
+- La RPC de ingestión continúa siendo ejecutable por `service_role` solamente; `anon` y `authenticated` siguen sin permiso.
+- Staging permanece con cero eventos CUP y ETECSA; cero pagos o recargas reales.
+- El CI del commit previo antes de renombrar el archivo terminó con los cinco jobs SUCCESS, incluidas pruebas Android y PostgreSQL 17. Tras alinear el nombre al timestamp real de staging, el nuevo CI del HEAD `58ee0e176652d991e80f5c840242fdabdc0b1c08` inició con cinco checks en cola.
+- PR #148 continúa abierto hacia `feature/ete-cubacel-backend-v1`; no se fusionó todavía.
+- Producción main continúa en `80cd3578ab8404840977cbbf57b28cd2ea577c96`, sin cambios ni despliegues.
