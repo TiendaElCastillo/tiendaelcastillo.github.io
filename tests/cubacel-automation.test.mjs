@@ -71,7 +71,7 @@ const providerRefundMigration = readFileSync(
 );
 
 const transferCupTrustMigration = readFileSync(
-  new URL("../supabase/migrations/20261225020330_trust_pagoxmovil_notice_with_periodic_audit.sql", import.meta.url),
+  new URL("../supabase/migrations/20261225020844_trust_pagoxmovil_notice_with_periodic_audit.sql", import.meta.url),
   "utf8"
 );
 
