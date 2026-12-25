@@ -8,6 +8,7 @@ const root = path.join(__dirname, "..");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 const css = fs.readFileSync(path.join(root, "assets/admin-panel.css"), "utf8");
 const sw = fs.readFileSync(path.join(root, "sw.js"), "utf8");
+const brandCss = fs.readFileSync(path.join(root, "assets/brand-identity.css"), "utf8");
 
 const loadStart = html.indexOf("async function loadAllOrders(options={})");
 const loadEnd = html.indexOf("async function logout()", loadStart);
@@ -58,7 +59,7 @@ test("las clases visuales del resumen tienen ajustes móviles", () => {
 
 test("la versión de estilos y caché se renueva junto con la página", () => {
   assert.match(html, /admin-panel\.css\?v=36/);
-  assert.match(sw, /shell-v233/);
+  assert.match(sw, /shell-v234/);
   assert.match(sw, /admin-panel\.css\?v=36/);
 });
 
@@ -150,4 +151,15 @@ test("el servidor exige los datos receptores mínimos de Transfermóvil y MiTran
   assert.ok(migration.includes("n[uú]mero|telefono|teléfono"));
   assert.match(migration, /\^\(53\)\?\[56\]\[0-9\]\{7\}\$/);
   assert.match(migration, /Transfermóvil-only/);
+});
+
+
+test("los iconos del método CUP quedan alineados en checkout e historial y se precargan offline", () => {
+  assert.match(html, /brand-identity\.css\?v=3/);
+  assert.match(sw, /brand-identity\.css\?v=3/);
+  assert.match(sw, /shell-v234/);
+  assert.match(brandCss, /\.checkout-method-icon\{[\s\S]*?width:42px;[\s\S]*?height:42px/);
+  assert.match(brandCss, /\.checkout-method-icon \.payment-brand-logo/);
+  assert.match(brandCss, /\.customer-order-payment-brand\{[\s\S]*?display:inline-flex/);
+  assert.match(brandCss, /\.customer-order-payment-brand \.payment-brand-logo/);
 });
