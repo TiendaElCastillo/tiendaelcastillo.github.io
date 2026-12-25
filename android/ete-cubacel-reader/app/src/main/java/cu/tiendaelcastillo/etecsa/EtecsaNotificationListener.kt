@@ -153,25 +153,68 @@ class EtecsaNotificationListener : NotificationListenerService() {
             return
         }
 
-        // EnZona is recognized only as a local diagnostic. The owner's single
-        // sample is not yet independently validated and lacks the recipient
-        // account/date, so this candidate must never become a payment event.
+        // EnZona has its own signed queue and reconciliation path. Its notice
+        // provides only the CUP amount and operation reference, not a recipient card.
         val enZonaTitle = titleCandidates.firstOrNull {
             it.toString().trim().equals("EnZona", ignoreCase = true)
         }
         if (enZonaTitle != null) {
-            val enZonaCandidate = notificationBodies(extras).firstNotNullOfOrNull { body ->
+            val candidate = notificationBodies(extras).firstNotNullOfOrNull { body ->
                 EnzonaSmsParser.parse(enZonaTitle, body)
             }
+            if (candidate == null) {
+                diagnostics().edit()
+                    .putLong(KEY_LAST_EVENT_AT, sbn.postTime)
+                    .putString(KEY_LAST_STATUS, "aviso_enzona_no_reconocido_revision_manual")
+                    .apply()
+                notifyUi()
+                return
+            }
+
+            val messageTime = notificationMessageTime(extras, sbn)
+            val eventId = EnzonaSmsParser.fingerprint(
+                sbn.packageName,
+                candidate.transactionReference
+            )
+            val record = JSONObject().apply {
+                put("eventType", "enzona_cup")
+                put("eventId", eventId)
+                put("sender", "EnZona")
+                put("amount", candidate.amount)
+                put("currency", "CUP")
+                put("transactionReference", candidate.transactionReference)
+                put("packageName", sbn.packageName)
+                put("messageTime", messageTime)
+                put("postedAt", sbn.postTime)
+                put(
+                    "postedAtLabel",
+                    SimpleDateFormat("dd/MM/yyyy HH:mm:ss", Locale("es", "CU"))
+                        .format(Date(sbn.postTime))
+                )
+            }
+
+            val inserted = try {
+                CubacelLocalStore(this).append(record)
+            } catch (_: Exception) {
+                diagnostics().edit().putString(KEY_LAST_STATUS, "error_almacenamiento_enzona").apply()
+                notifyUi()
+                return
+            }
+
+            if (!inserted) {
+                diagnostics().edit().putString(KEY_LAST_STATUS, "aviso_enzona_duplicado_ignorado").apply()
+                notifyUi()
+                return
+            }
+
+            if (getSharedPreferences(CubacelSyncWorker.PREFS_NAME, MODE_PRIVATE)
+                    .getBoolean(CubacelSyncWorker.KEY_PAIRED, false)) {
+                CubacelSyncScheduler.enqueue(this)
+            }
+
             diagnostics().edit()
                 .putLong(KEY_LAST_EVENT_AT, sbn.postTime)
-                .putString(
-                    KEY_LAST_STATUS,
-                    if (enZonaCandidate != null)
-                        "aviso_enzona_formato_referencia_detectado_revision_muestra"
-                    else
-                        "aviso_enzona_detectado_revision_muestra"
-                )
+                .putString(KEY_LAST_STATUS, "aviso_enzona_recibido_pendiente_de_conciliacion")
                 .apply()
             notifyUi()
             return
