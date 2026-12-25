@@ -269,7 +269,7 @@ async function verifyAndStoreTransferEvent(envelope: any) {
   return {
     ...result,
     message: result?.status === "matched" && result?.credit_verified === true
-      ? "Abono BANDEC confirmado: coinciden la tarjeta destinataria, el importe y el número de transacción. El móvil del ordenante también se comprobó cuando el aviso lo incluía. El pedido pasó a la cola protegida de recarga."
+      ? "Transferencia CUP por Transfermóvil confirmada: el aviso PAGOxMOVIL coincide con la tarjeta destinataria, el importe y el número de transacción del pedido. El móvil del ordenante también se comprobó cuando el aviso lo incluía. El pedido pasó a la cola protegida de recarga."
       : result?.status === "manual_review_recipient_mismatch"
       ? "La tarjeta destinataria del aviso no coincide con la tarjeta BANDEC configurada actualmente en la web. No se acreditó ningún pedido ni se enviará una recarga."
       : result?.status === "manual_review_unknown_recipient"
