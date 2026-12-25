@@ -218,7 +218,7 @@ function refreshCheckoutButton(){
  const validFile=isWallet||(Boolean(proof)&&typeof validateProofFile==="function"&&!validateProofFile(proof));
  const cupSubmethod=method==="Transferencia CUP"&&typeof checkoutPaymentSubmethod!=="undefined"?String(checkoutPaymentSubmethod||""):"";
  const hasCupSubmethod=method==="Transferencia CUP";
- const submethodReady=!hasCupSubmethod||(typeof isTransferCupSubmethodReady==="function"&&isTransferCupSubmethodReady(cupSubmethod));
+ const submethodReady=!hasCupSubmethod||(typeof checkoutPaymentSubmethod==="undefined"&&typeof isTransferCupSubmethodReady!=="function")||(typeof isTransferCupSubmethodReady==="function"&&isTransferCupSubmethodReady(cupSubmethod));
  const needsReference=method==="USDT"||(hasCupSubmethod&&["transfermovil","enzona"].includes(cupSubmethod));
  const optionalReference=hasCupSubmethod&&["mitransfer","hipone"].includes(cupSubmethod);
  const needsSender=method==="Saldo móvil";
