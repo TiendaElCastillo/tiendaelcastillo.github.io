@@ -149,7 +149,7 @@ class MainActivity : Activity() {
         content.addView(eventsView, marginParams(bottom = 16))
 
         content.addView(TextView(this).apply {
-            text = "Seguridad: solo se guardan y sincronizan avisos entrantes validados de ETECSA y PAGOxMOVIL. EnZona y las consultas de Últimas Operaciones se detectan solo para diagnóstico, sin guardar su contenido ni acreditar pagos. El contenido completo del SMS y el número de cuenta bancaria no se conservan ni se transmiten; la cuenta receptora se resume en un hash y los últimos cuatro dígitos. Cada evento se cifra y firma en el teléfono. Un aviso PAGOxMOVIL del pagador no acredita por sí solo que el dinero entró en la cuenta: el servidor lo deja pendiente de verificación bancaria."
+            text = "Seguridad: solo se guardan y sincronizan avisos entrantes validados de ETECSA y PAGOxMOVIL. EnZona y las consultas de Últimas Operaciones se detectan solo para diagnóstico, sin guardar su contenido ni acreditar pagos. El contenido completo del SMS y el número de cuenta bancaria no se conservan ni se transmiten; la cuenta receptora se resume en un hash y los últimos cuatro dígitos. Cada evento se cifra y firma en el teléfono. PAGOxMOVIL confirma el pago automáticamente solo cuando coinciden la cuenta receptora configurada, el importe, la referencia única y un pedido elegible con su captura almacenada e ID de jugador validado."
             textSize = 13f
             setTextColor(0xFF526274.toInt())
         })
@@ -405,15 +405,11 @@ class MainActivity : Activity() {
     private fun transferCupStateLabel(event: JSONObject): String {
         val hasSender = !event.isNull("senderPhone") && event.optString("senderPhone").isNotBlank()
         val serverStatus = event.optString("serverStatus")
-        val serverReason = event.optString("serverReason")
         if (event.optBoolean("creditVerified") || serverStatus == "matched") {
             return "Pago confirmado por el servidor; el pedido pasó a la cola protegida de recarga."
         }
 
         if (event.optString("localState") == "accepted") {
-            if (serverReason == "awaiting_independent_bank_ledger_credit_confirmation") {
-                return "Aviso PAGOxMOVIL recibido; falta comprobar el abono real en la cuenta BANDEC de la tienda. No se ha autorizado ninguna recarga."
-            }
             return when (serverStatus) {
                 "manual_review_recipient_mismatch" ->
                     "No coincide la tarjeta destinataria con la configurada en la web. No se acreditó el pago."
