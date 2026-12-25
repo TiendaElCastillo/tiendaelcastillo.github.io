@@ -133,6 +133,21 @@ class EtecsaNotificationListener : NotificationListenerService() {
             return
         }
 
+        // EnZona is a separate CUP payment source. We recognize its sender
+        // for diagnostics only until a real, complete receiver SMS sample is
+        // available and its parser can be validated. Never auto-credit it yet.
+        val enZonaNotice = titleCandidates.any {
+            it.toString().trim().equals("EnZona", ignoreCase = true)
+        }
+        if (enZonaNotice) {
+            diagnostics().edit()
+                .putLong(KEY_LAST_EVENT_AT, sbn.postTime)
+                .putString(KEY_LAST_STATUS, "aviso_enzona_detectado_revision_muestra")
+                .apply()
+            notifyUi()
+            return
+        }
+
         val transfer = notificationBodies(extras)
             .asSequence()
             .flatMap { body -> titleCandidates.asSequence().mapNotNull { title ->
