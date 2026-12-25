@@ -98,3 +98,7 @@ Ese texto se considera una referencia provisional, no una muestra bancaria valid
 **Bolsa MiTransfer** es un monedero móvil con saldos CUP/USD separado del saldo principal de la línea. Puede mover fondos hacia tarjetas bancarias, pero aún no tenemos una muestra verificada de la notificación que recibe el negocio cuando un cliente paga desde su Bolsa MiTransfer. El lector no inventa un remitente ni trata ese pago como saldo móvil. Hasta obtener esa muestra, la conciliación automática específica de MiTransfer queda pendiente y el pago requiere el flujo manual de revisión existente.
 
 La auditoría manual de «Últimas Operaciones» para PAGOxMOVIL sigue siendo periódica, no un requisito previo de cada compra.
+
+## Reintentos seguros del lector
+
+La cola conserva los avisos si el backend responde con errores temporales. Los HTTP 408 (timeout), 425 (reintento temprano), 429 (límite de solicitudes) y 5xx se marcan para reintento mediante WorkManager; no se descartan como avisos inválidos. Los errores 4xx permanentes de autenticación, validación o conflicto sí pasan a revisión y no se reintentan indefinidamente.
