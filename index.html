@@ -2401,7 +2401,7 @@ body{min-width:0}
  </div>
  <div id="checkoutStagePayment" class="checkout-stage-panel hidden">
   <div class="checkout-stage-title"><strong>Completa los datos de pago</strong><small>Envía la cantidad exacta y conserva el comprobante original.</small></div>
-  <div class="field"><label>Selecciona el método de pago</label><div id="checkoutPaymentMethods" class="checkout-payment-methods" role="group" aria-label="Método de pago"></div><select id="payment" class="hidden" aria-hidden="true" tabindex="-1" onchange="updateCheckoutSummary()"><option value="Transferencia CUP">Transferencia CUP</option><option value="Saldo móvil">Saldo móvil</option><option value="USDT">USDT</option><option value="Saldo de Tienda El Castillo">Coronas</option></select></div>
+  <div class="field"><label>Selecciona el método de pago</label><div id="checkoutPaymentMethods" class="checkout-payment-methods" role="group" aria-label="Método de pago"></div><select id="payment" class="hidden" aria-hidden="true" tabindex="-1" onchange="updateCheckoutSummary()"><option value="Transferencia CUP">Transferencia CUP</option><option value="Saldo móvil">Saldo móvil</option><option value="USDT">USDT</option><option value="Saldo de Tienda El Castillo">Coronas</option></select></div><section id="transferCupSubmethodWrap" class="field hidden" aria-labelledby="transferCupSubmethodTitle"><label id="transferCupSubmethodTitle">¿Con qué aplicación vas a pagar la Transferencia CUP?</label><div id="transferCupSubmethods" class="checkout-payment-methods" role="group" aria-label="Selecciona uno de los cuatro métodos de transferencia CUP"></div><small id="transferCupSubmethodNote" class="field-hint">Elige exactamente el método que utilizarás. El pedido quedará identificado con esa selección.</small></section>
   <div id="checkoutSummary" class="checkout-summary" aria-live="polite"></div><p id="walletCheckoutNote" class="track-note" aria-live="polite"></p>
   <div class="field hidden" id="senderPhoneWrap"><label id="senderPhoneLabel" for="senderPhone">¿Desde qué número haces el pago? (obligatorio)</label><div class="cuba-phone-control"><span class="cuba-phone-prefix">🇨🇺 +53</span><input id="senderPhone" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="xxxxxxxx" maxlength="20" aria-label="Ocho dígitos del móvil cubano desde el que pagaste"></div><small class="field-hint" id="senderPhoneHelp">Escribe los 8 dígitos de la línea desde la que realizaste el pago.</small></div>
   <div id="paymentInstructions" class="payment-data-panel" role="status" aria-live="polite"></div>
@@ -2944,7 +2944,7 @@ const STORE_SUPABASE_KEY="sb_publishable_HoBvYGVzKvsY29k9bSs6wQ_wFCgAHJC";
 function storeFunctionUrl(name){
  return STORE_SUPABASE_URL+"/functions/v1/"+name;
 }
-let db=null, currentUser=null, currentProfile=null, products=[], paymentMethods=[], paymentLoadError=null, editingProductId=null, pendingCheckoutAfterLogin=false, pendingCheckoutProductId="", pendingCheckoutPaymentMethod="", checkoutPaymentMethodPrevious="", checkoutLockedPaymentMethod="", walletBalanceUSD=0, walletRequestMemory={}, walletDepositMethodPrevious="Transferencia CUP", walletSettings={cup_per_corona:1200,mobile_units_per_corona:255,usdt_network:"BNB Smart Chain (BEP20)",usdt_address:""}, validatedPlayerCheckout=null, adminOrderPoll=null, adminOrderChannel=null, customerOrderChannel=null, customerOrderPoll=null, playerValidationRequest=0, playerValidationInFlightKey="", playerValidationDebounceTimer=null, activeFreeFireCategory="diamonds", activeMobileLegendsCategory="diamonds", notificationPoll=null;
+let db=null, currentUser=null, currentProfile=null, products=[], paymentMethods=[], paymentLoadError=null, editingProductId=null, pendingCheckoutAfterLogin=false, pendingCheckoutProductId="", pendingCheckoutPaymentMethod="", checkoutPaymentMethodPrevious="", checkoutLockedPaymentMethod="", checkoutPaymentSubmethod="", activeAdminPaymentSubmethodFilter="all", walletBalanceUSD=0, walletRequestMemory={}, walletDepositMethodPrevious="Transferencia CUP", walletSettings={cup_per_corona:1200,mobile_units_per_corona:255,usdt_network:"BNB Smart Chain (BEP20)",usdt_address:""}, validatedPlayerCheckout=null, adminOrderPoll=null, adminOrderChannel=null, customerOrderChannel=null, customerOrderPoll=null, playerValidationRequest=0, playerValidationInFlightKey="", playerValidationDebounceTimer=null, activeFreeFireCategory="diamonds", activeMobileLegendsCategory="diamonds", notificationPoll=null;
 
 const $=id=>document.getElementById(id);
 const clean=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -4661,7 +4661,7 @@ function openCheckout(productId,preferredMethod){
  }
  const productField=$("product"),paymentField=$("payment");
  if(!productField||!paymentField)return false;
- checkoutLockedPaymentMethod=method;paymentField.value=method;paymentField.disabled=true;
+ checkoutLockedPaymentMethod=method;checkoutPaymentSubmethod="";paymentField.value=method;paymentField.disabled=true;
  resetPlayerValidation();updateCheckoutStage("player");
  if($("checkoutPlayerMsg"))$("checkoutPlayerMsg").textContent="";
  productField.innerHTML='<option value="'+clean(p.id)+'">'+clean(p.game)+' - '+clean(freeFireDisplayName(p))+'</option>';
@@ -4691,6 +4691,46 @@ function openGamePlanCheckout(button){
   if(status)status.textContent="El formulario tuvo un error al abrirse: "+String(error?.message||error)+". No se ha creado ningún pedido ni se ha enviado ninguna recarga.";
  }
  return false;
+}
+
+const transferCupSubmethodChoices=[
+ {id:"transfermovil",label:"Transfermóvil",description:"Transferencia a tarjeta o cuenta",icon:"▣"},
+ {id:"enzona",label:"EnZona",description:"Transferencia con número de operación",icon:"◈"},
+ {id:"mitransfer",label:"Bolsa MiTransfer",description:"Envío al teléfono de la Bolsa",icon:"▤"},
+ {id:"hipone",label:"Hipone",description:"Comprobante con aprobación manual",icon:"◉"}
+];
+function transferCupSubmethodLabel(value){return transferCupSubmethodChoices.find(item=>item.id===String(value||""))?.label||"";}
+function transferCupSubmethodPaymentConfig(value){
+ if(value==="transfermovil"||value==="enzona")return paymentMethods.find(item=>item.name==="Transferencia CUP")||null;
+ if(value==="mitransfer")return paymentMethods.find(item=>item.name==="Bolsa MiTransfer")||null;
+ if(value==="hipone")return paymentMethods.find(item=>item.name==="Hipone")||null;
+ return null;
+}
+function isTransferCupSubmethodReady(value){
+ const config=transferCupSubmethodPaymentConfig(value);
+ return Boolean(config&&config.active===true&&String(config.instructions||"").trim());
+}
+function renderTransferCupSubmethods(){
+ const wrap=$("transferCupSubmethodWrap"),box=$("transferCupSubmethods"),parent=$("payment")?.value||"";
+ if(!wrap||!box)return;
+ const visible=parent==="Transferencia CUP";
+ wrap.classList.toggle("hidden",!visible);
+ if(!visible){box.innerHTML="";return;}
+ box.innerHTML=transferCupSubmethodChoices.map(item=>{
+  const active=checkoutPaymentSubmethod===item.id,ready=isTransferCupSubmethodReady(item.id);
+  return '<button type="button" class="checkout-method-choice'+(active?" active":"")+(ready?"":" is-unavailable")+'" data-transfer-cup-submethod="'+item.id+'" aria-pressed="'+(active?"true":"false")+'"'+(ready?"":' disabled aria-disabled="true"')+'><span class="checkout-method-icon">'+item.icon+'</span><span><strong>'+clean(item.label)+'</strong><small>'+clean(ready?item.description:"Pendiente de configurar por la tienda")+'</small></span>'+(ready?"":'<span class="checkout-method-lock" aria-hidden="true">🔒</span>')+'</button>';
+ }).join("");
+ box.querySelectorAll("[data-transfer-cup-submethod]").forEach(button=>button.addEventListener("click",()=>chooseTransferCupSubmethod(button.dataset.transferCupSubmethod)));
+ const note=$("transferCupSubmethodNote");
+ if(note)note.textContent=checkoutPaymentSubmethod==="hipone"?"Hipone requiere aprobación manual.":checkoutPaymentSubmethod==="mitransfer"?"MiTransfer se revisa manualmente hasta validar el formato real de su aviso.":checkoutPaymentSubmethod==="enzona"?"EnZona se concilia por importe y número de operación.":"Elige el medio exacto que usarás para pagar.";
+}
+function chooseTransferCupSubmethod(value){
+ const id=String(value||"");
+ if(!transferCupSubmethodChoices.some(item=>item.id===id)||!isTransferCupSubmethodReady(id))return false;
+ checkoutPaymentSubmethod=id;
+ updateCheckoutSummary();
+ window.updateCheckoutSubmitState?.();
+ return true;
 }
 function updateCheckoutSummary(){
  const p=products.find(item=>String(item.id)===$("product").value);if(!p)return;
