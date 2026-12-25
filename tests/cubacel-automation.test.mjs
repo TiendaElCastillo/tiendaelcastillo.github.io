@@ -105,6 +105,11 @@ const eteCubacelApiSource = readFileSync(
   "utf8"
 );
 
+const adminPaymentReaderHtml = readFileSync(
+  new URL("../admin/ete-cubacel-pruebas.html", import.meta.url),
+  "utf8"
+);
+
 const checkoutHtml = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const checkoutReliability = readFileSync(new URL("../assets/checkout-reliability.js", import.meta.url), "utf8");
 
@@ -1018,6 +1023,15 @@ test("el lector explica la confirmación PAGOxMOVIL por coincidencia exacta y de
   assert.match(androidMainActivitySource, /Aviso EnZona detectado/);
   assert.match(androidReaderReadme, /revisará periódicamente «Últimas Operaciones»/);
   assert.doesNotMatch(eteCubacelApiSource, /awaiting_independent_bank_ledger_credit_confirmation/);
+});
+
+test("el lector y el panel explican por qué un aviso CUP sigue pendiente", () => {
+  assert.match(androidMainActivitySource, /order_waiting_for_proof_or_player_validation/);
+  assert.match(androidMainActivitySource, /la captura esté almacenada en el servidor y que el ID del jugador esté validado/);
+  assert.match(androidMainActivitySource, /no existe un pedido con la misma tarjeta destinataria, importe y referencia/);
+  assert.match(adminPaymentReaderHtml, /item\.match_reason/);
+  assert.match(adminPaymentReaderHtml, /order_waiting_for_proof_or_player_validation/);
+  assert.match(adminPaymentReaderHtml, /no_exact_order_yet/);
 });
 
 test("PAGOxMOVIL confirma automáticamente al coincidir cuenta, importe y referencia con un pedido elegible", () => {
