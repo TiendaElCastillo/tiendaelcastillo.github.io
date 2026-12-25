@@ -59,7 +59,17 @@ BEGIN
       END
     ) = v_event.sender_phone
     AND o.created_at BETWEEN v_event.posted_at - interval '60 minutes'
-                         AND v_event.posted_at + interval '60 minutes';
+                         AND v_event.posted_at + interval '60 minutes'
+    AND o.status IN ('pending', 'payment_review')
+    AND o.payment_confirmed_at IS NULL
+    AND o.payment_confirmed_by IS NULL
+    AND o.payment_confirmation_event_id IS NULL
+    AND o.payment_confirmation_transfer_event_id IS NULL
+    AND o.paid_at IS NULL
+    AND o.central_one_order_id IS NULL
+    AND o.central_one_submitted_at IS NULL
+    AND o.central_one_idempotency_key IS NULL
+    AND o.central_one_status IS NOT DISTINCT FROM 'not_submitted';
 
   v_phone_digits := v_event.sender_phone;
 
