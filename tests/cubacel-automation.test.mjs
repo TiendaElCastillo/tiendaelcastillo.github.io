@@ -80,6 +80,26 @@ const androidNotificationListenerSource = readFileSync(
   "utf8"
 );
 
+const androidSyncWorkerSource = readFileSync(
+  new URL("../android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/CubacelSyncWorker.kt", import.meta.url),
+  "utf8"
+);
+
+const androidLocalStoreSource = readFileSync(
+  new URL("../android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/CubacelLocalStore.kt", import.meta.url),
+  "utf8"
+);
+
+const androidMainActivitySource = readFileSync(
+  new URL("../android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/MainActivity.kt", import.meta.url),
+  "utf8"
+);
+
+const eteCubacelApiSource = readFileSync(
+  new URL("../supabase/functions/ete-cubacel-api/index.ts", import.meta.url),
+  "utf8"
+);
+
 const checkoutHtml = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const checkoutReliability = readFileSync(new URL("../assets/checkout-reliability.js", import.meta.url), "utf8");
 
@@ -982,6 +1002,16 @@ test("detecta EnZona solo para diagnóstico y nunca acredita automáticamente", 
   const enZonaBlock = androidNotificationListenerSource.slice(enZonaStart, enZonaEnd);
   assert.ok(enZonaStart >= 0 && enZonaEnd > enZonaStart);
   assert.doesNotMatch(enZonaBlock, /CubacelLocalStore|enqueue|transfer_cup_ingest_event|payment_confirmed/);
+});
+
+test("el estado de verificación bancaria se conserva y se muestra claramente en el lector", () => {
+  assert.match(eteCubacelApiSource, /result\?\.reason === "awaiting_independent_bank_ledger_credit_confirmation"/);
+  assert.match(androidSyncWorkerSource, /response\.body\.optString\("reason"\)/);
+  assert.match(androidSyncWorkerSource, /serverReason,/);
+  assert.match(androidLocalStoreSource, /event\.put\("serverReason", serverReason\.take\(120\)\)/);
+  assert.match(androidMainActivitySource, /Aviso PAGOxMOVIL recibido; falta comprobar el abono real en la cuenta BANDEC/);
+  assert.match(androidMainActivitySource, /Consulta «Últimas Operaciones» PAGOxMOVIL detectada/);
+  assert.match(androidMainActivitySource, /Aviso EnZona detectado/);
 });
 
 test("PAGOxMOVIL no confirma por sí solo el abono bancario ni puede despachar", () => {
