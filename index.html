@@ -4915,7 +4915,7 @@ function updatePaymentFields(){
  $("reportedAmountWrap")?.classList.add("hidden");
  $("proofWrap")?.classList.toggle("hidden",isWallet);
  $("reference").required=!isWallet&&(isUsdt||cupNeedsReference);
- $("reference").minLength=isUsdt?64:(cupNeedsReference||cupOptionalReference)?3:0;$("reference").maxLength=isUsdt?64:100;
+ $("reference").minLength=isUsdt?64:cupNeedsReference?8:cupOptionalReference?3:0;$("reference").maxLength=isUsdt?64:cupNeedsReference?32:100;
  $("senderPhone").required=!isWallet&&isMobile;
  $("reportedAmount").required=false;
  $("reportedAmount").value="";
@@ -5145,7 +5145,7 @@ async function uploadAndCreateDirectOrderWithProof(args){
  if(!currentUser||!requestInfo?.orderId||!product||!player)throw new Error("Faltan datos para identificar la compra.");
  const invalid=validateProofFile(file);if(invalid)throw new Error(invalid);
  const tx=String(reference||"").trim().toUpperCase().replace(/\s+/g,"");
- if(method==="Transferencia CUP"&&(!["transfermovil","enzona","mitransfer","hipone"].includes(String(paymentSubmethod||""))||(["transfermovil","enzona"].includes(paymentSubmethod)&&(!tx||tx.length<3||tx.length>100))||(["mitransfer","hipone"].includes(paymentSubmethod)&&tx&&(tx.length<3||tx.length>100))))throw new Error("Selecciona el método CUP y completa la referencia obligatoria cuando corresponda.");
+ if(method==="Transferencia CUP"&&(!["transfermovil","enzona","mitransfer","hipone"].includes(String(paymentSubmethod||""))||(["transfermovil","enzona"].includes(paymentSubmethod)&&!(/^[A-Z0-9]{8,32}$/.test(tx)))||(["mitransfer","hipone"].includes(paymentSubmethod)&&tx&&(tx.length<3||tx.length>100))))throw new Error("Escribe una referencia CUP válida (8 a 32 letras o números para Transfermóvil y EnZona).");
  if(method==="Saldo móvil"&&tx)throw new Error("Saldo móvil no utiliza número de transferencia. Deja ese campo vacío.");
  if(method==="USDT"&&!/^[A-F0-9]{64}$/i.test(tx))throw new Error("Escribe el hash/TxID válido de 64 caracteres hexadecimales.");
  const nationalPhone=cubaMobileNational(senderPhone),phone=nationalPhone?"+53"+nationalPhone:"";
@@ -5338,7 +5338,7 @@ async function placeOrder(){
  const file=$("paymentProof")?.files?.[0],invalid=validateProofFile(file);
  if(invalid){$("ordermsg").textContent=invalid;return;}
  const reference=$("reference").value.trim().toUpperCase().replace(/\s+/g,"");
- if(method==="Transferencia CUP"&&(["transfermovil","enzona"].includes(paymentSubmethod)&&(reference.length<3||reference.length>100))){$("ordermsg").textContent="Escribe el número de operación de "+(paymentSubmethod==="enzona"?"EnZona":"Transfermóvil")+" (entre 3 y 100 caracteres).";return;}
+ if(method==="Transferencia CUP"&&["transfermovil","enzona"].includes(paymentSubmethod)&&!(/^[A-Z0-9]{8,32}$/.test(reference))){$("ordermsg").textContent="El número de operación debe tener entre 8 y 32 letras o números, sin espacios.";return;}
  if(method==="Transferencia CUP"&&["mitransfer","hipone"].includes(paymentSubmethod)&&reference&&(reference.length<3||reference.length>100)){$("ordermsg").textContent="La referencia opcional debe tener entre 3 y 100 caracteres.";return;}
  if(method==="USDT"&&!/^[A-F0-9]{64}$/i.test(reference)){$("ordermsg").textContent="Escribe el hash/TxID de 64 caracteres hexadecimales de la red indicada.";return;}
  const senderPhoneNational=cubaMobileNational($("senderPhone").value);
