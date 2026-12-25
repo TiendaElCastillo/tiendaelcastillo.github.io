@@ -5248,6 +5248,8 @@ async function placeOrder(){
  }
  if(!$("privacyConsent")?.checked){$("ordermsg").textContent="Lee y acepta la Política de privacidad y los Términos de compra para enviar tu solicitud.";return;}
  const method=String(checkoutLockedPaymentMethod||""),isWallet=method==="Saldo de Tienda El Castillo";
+ const paymentSubmethod=method==="Transferencia CUP"?String(checkoutPaymentSubmethod||""):null;
+ if(method==="Transferencia CUP"&&(!["transfermovil","enzona","mitransfer","hipone"].includes(paymentSubmethod)||!isTransferCupSubmethodReady(paymentSubmethod))){$("ordermsg").textContent="Selecciona un método CUP que esté configurado antes de continuar.";window.updateCheckoutSubmitState?.();return;}
  if(!method||$("payment").value!==method){$("ordermsg").textContent="La forma de pago seleccionada no coincide. Vuelve al catálogo y elige el método antes de continuar.";return;}
  const price=isWallet||method==="USDT"?product.price_usdt:method==="Saldo móvil"?product.price_mobile:method==="Transferencia CUP"?product.price_transfer:null;
  if(!(Number(price)>0)){$("ordermsg").textContent="Este producto no tiene precio para este método de pago.";return;}
@@ -5321,11 +5323,13 @@ async function placeOrder(){
  const file=$("paymentProof")?.files?.[0],invalid=validateProofFile(file);
  if(invalid){$("ordermsg").textContent=invalid;return;}
  const reference=$("reference").value.trim().toUpperCase().replace(/\s+/g,"");
- if(method==="Transferencia CUP"&&(reference.length<3||reference.length>100)){$("ordermsg").textContent="Escribe el N.º de transacción bancaria (entre 3 y 100 caracteres).";return;}
+ if(method==="Transferencia CUP"&&(["transfermovil","enzona"].includes(paymentSubmethod)&&(reference.length<3||reference.length>100))){$("ordermsg").textContent="Escribe el número de operación de "+(paymentSubmethod==="enzona"?"EnZona":"Transfermóvil")+" (entre 3 y 100 caracteres).";return;}
+ if(method==="Transferencia CUP"&&["mitransfer","hipone"].includes(paymentSubmethod)&&reference&&(reference.length<3||reference.length>100)){$("ordermsg").textContent="La referencia opcional debe tener entre 3 y 100 caracteres.";return;}
  if(method==="USDT"&&!/^[A-F0-9]{64}$/i.test(reference)){$("ordermsg").textContent="Escribe el hash/TxID de 64 caracteres hexadecimales de la red indicada.";return;}
  const senderPhoneNational=cubaMobileNational($("senderPhone").value);
  if(method==="Saldo móvil"&&!senderPhoneNational){$("ordermsg").textContent="Escribe los 8 dígitos válidos de tu móvil cubano (empieza por 5).";return;}
-  if(method==="Transferencia CUP"&&$("senderPhone").value.trim()&&!senderPhoneNational){$("ordermsg").textContent="Si indicas un móvil de contacto, escribe sus 8 dígitos cubanos válidos.";return;}
+  if(method==="Transferencia CUP"&&paymentSubmethod==="transfermovil"&&$("senderPhone").value.trim()&&!senderPhoneNational){$("ordermsg").textContent="Si indicas un móvil de origen, escribe sus 8 dígitos cubanos válidos.";return;}
+ if(method==="Transferencia CUP"&&paymentSubmethod!=="transfermovil"&&$("senderPhone").value.trim()){$("ordermsg").textContent="Este método no solicita teléfono de origen. Deja ese campo vacío.";return;}
  const senderPhone=senderPhoneNational?"+53"+senderPhoneNational:"";
  if(button){button.disabled=true;button.textContent="Comprobando datos…";}
  window.castleSetProofUploadProgress?.("prepare",0,"Comprobando los datos y preparando la captura…");
@@ -5341,12 +5345,12 @@ async function placeOrder(){
     return;
    }
   }
-  const requestInfo=getDirectOrderProofAttempt(product.id,player,method);
+  const requestInfo=getDirectOrderProofAttempt(product.id,player,method,paymentSubmethod);
   let data;
   try{
    data=await uploadAndCreateDirectOrderWithProof({
     requestInfo,product,player,playerName:validatedPlayerCheckout?.playerName||$("playername").value.trim(),
-    method,file,reference,senderPhone,
+    method,paymentSubmethod,file,reference,senderPhone,
     playerValidationToken:product.provider_product_id?validatedPlayerCheckout?.token||null:null,
     privacyPolicyVersion:"2026-11-06-v1"
    });
@@ -5356,10 +5360,10 @@ async function placeOrder(){
    return;
   }
   resetPlayerValidation();
-  window.castleAnalytics?.capture?.("store_order_submitted",{game:product.game,package:product.name,payment_method:method});
+  window.castleAnalytics?.capture?.("store_order_submitted",{game:product.game,package:product.name,payment_method:method,payment_submethod:paymentSubmethod||null});
   $("ordermsg").textContent="Comprobante y datos recibidos. Pedido "+data.order_code+" enviado a revisión. La recarga se realizará únicamente después de verificar el pago.";
   $("checkoutDoneMessage").textContent="Tu pedido "+data.order_code+" fue recibido y quedó pendiente de revisión del pago.";
-  $("player").value="";$("playername").value="";resetPlayerValidation();$("reference").value="";$("senderPhone").value="";$("reportedAmount").value="";$("paymentProof").value="";previewPaymentProof();
+  $("player").value="";$("playername").value="";resetPlayerValidation();$("reference").value="";$("senderPhone").value="";$("reportedAmount").value="";$("paymentProof").value="";checkoutPaymentSubmethod="";previewPaymentProof();
   try{await loadMyOrders();}catch(refreshError){
    console.warn("Pedido y comprobante recibidos; no se pudo refrescar el historial:",refreshError);
    $("checkoutDoneMessage").textContent+=" Tu pedido está registrado, pero el historial no pudo actualizarse todavía. Vuelve a abrir «Pedidos» y no repitas el pago.";
