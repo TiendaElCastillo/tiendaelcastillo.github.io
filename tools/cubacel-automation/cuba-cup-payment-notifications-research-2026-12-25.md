@@ -83,3 +83,19 @@ La versión Android 0.4.0 solo reconoce títulos ETECSA y PAGOxMOVIL. No reconoc
 5. No habilitar despacho CUP automático hasta comprobar el abono bancario real.
 
 ---
+
+
+## Distinción adicional: dos clases de SMS PAGOxMOVIL
+
+La documentación oficial de Transfermóvil y BANDEC muestra que PAGOxMOVIL puede entregar al menos dos clases de mensajes con distinto valor:
+
+1. **Aviso de operación iniciado por el pagador:** cuando el ordenante activa la notificación adicional al móvil del beneficiario. No acredita por sí solo la recepción en la cuenta.
+2. **Respuesta de consulta bancaria «Últimas Operaciones»:** cuando el titular consulta desde Transfermóvil las últimas diez operaciones de su propia cuenta (o su monedero), recibe un SMS de PAGOxMOVIL con la lista de movimientos. Para cada movimiento se documentan fecha, servicio (por ejemplo `TRAN`), operación (`CR` crédito / `DB` débito), importe, moneda CUP/USD y número único de transacción.
+
+La segunda clase sí puede ser una fuente independiente para comprobar que una transferencia aparece como crédito en la cuenta consultada, porque el mensaje contiene el historial devuelto por el banco y no solo el aviso solicitado por el pagador. No obstante, el parser todavía necesita una muestra real íntegra recibida al consultar la cuenta BANDEC de la tienda. También debe quedar vinculado el lector/dispositivo a la cuenta receptora específica para no aceptar el historial de otra tarjeta.
+
+**Plan técnico posible:** comparar el número de transacción del aviso PAGOxMOVIL del pagador con una entrada del historial de la cuenta de tienda que tenga servicio `TRAN`, operación `CR`, moneda `CUP` e importe exacto. Una sola coincidencia consumible puede verificar el abono. Deben tratarse como no confirmados los movimientos `DB`, `USD`, referencias repetidas, importe distinto o cuentas distintas.
+
+Fuente oficial de estructura de «Últimas Operaciones»: https://t.me/s/bancocentral_1997/3925 y https://t.me/s/Bandec97/33322.
+
+Por seguridad, la barrera de PR #147 se mantiene hasta implementar y probar este segundo tipo de mensaje (o un aviso Kiosco Bandec del libro bancario) con muestras reales. No se permitirá reactivar la conciliación con solo el aviso del pagador.
