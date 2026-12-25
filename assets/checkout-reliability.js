@@ -134,7 +134,7 @@
   const phone=String($("senderPhone")?.value||"").trim();
   const national=typeof cubaMobileNational==="function"?cubaMobileNational(phone):"";
   const reference=String($("reference")?.value||"").trim().toUpperCase().replace(/\\s+/g,"");
-  const cupSubmethod=method==="Transferencia CUP"&&typeof checkoutPaymentSubmethod!=="undefined"?String(checkoutPaymentSubmethod||""):"";
+  const cupSubmethod=method==="Transferencia CUP"?(typeof checkoutPaymentSubmethod!=="undefined"?String(checkoutPaymentSubmethod||""):"transfermovil"):"";
   if(method==="Transferencia CUP"){
     if(!["transfermovil","enzona","mitransfer","hipone"].includes(cupSubmethod))return fail("Selecciona uno de los cuatro métodos de Transferencia CUP.","transferCupSubmethods");
     const referenceRequired=["transfermovil","enzona"].includes(cupSubmethod);
