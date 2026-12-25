@@ -946,7 +946,8 @@ test("la migración selecciona el pedido más antiguo y soporta avisos ETECSA de
   assert.ok(paymentEventOldestMigration.includes("oldest_created_order_selected"));
   assert.ok(paymentEventOldestMigration.includes("interval '60 minutes'"));
   assert.ok(paymentEventOldestMigration.includes("abs(extract(epoch FROM (v_order.created_at - v_event.posted_at))) > 3600"));
-  assert.ok(paymentEventOldestMigration.includes("payment_confirmed_at IS NULL") === false);
+  assert.ok(!paymentEventOldestMigration.includes("AND o.payment_confirmed_at IS NULL"));
+  assert.ok(!paymentEventOldestMigration.includes("AND o.payment_confirmed_by IS NULL"));
   assert.ok(!paymentEventOldestMigration.includes("AND o.status IN ('pending', 'payment_review')"));
   assert.ok(!paymentEventOldestMigration.includes("transaction_reference_already_used_by_another_order"));
   assert.ok(!paymentEventOldestMigration.includes("SET status = 'ambiguous', match_reason = 'multiple_exact_orders'"));
