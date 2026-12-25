@@ -189,37 +189,34 @@ export function findUniqueMobileOrderMatch({
     const orderPhone = normalizePhone(order?.payment_sender_phone);
     const orderAmount = normalizeAmount(order?.price);
     const orderTime = new Date(order?.created_at).getTime();
-    // The canonical amount is orders.price, rebuilt by the database from products.price_mobile.
     if (!orderPhone || !orderAmount || order?.payment_reported_amount != null || !Number.isFinite(orderTime)) return false;
     if (orderPhone !== eventPhone || orderAmount !== eventAmount) return false;
     return Math.abs(orderTime - eventTime) <= windowMs;
   });
 
-  const manuallyConfirmed = sameTransfer.filter((order) =>
-    Boolean(order?.payment_confirmed_by) ||
+  // If the oldest matching order is already consumed, this receipt must not be
+  // reassigned to a later duplicate. ETECSA has no unique transaction reference
+  // in the notification, so this conservative rule prevents double credit.
+  const consumed = sameTransfer.filter((order) =>
+    !["pending", "payment_review"].includes(String(order?.status || "")) ||
     Boolean(
-      order?.payment_confirmed_at &&
-      !order?.payment_confirmation_event_id &&
-      !order?.payment_confirmation_transfer_event_id
+      order?.payment_confirmation_source ||
+      order?.payment_confirmation_event_id ||
+      order?.payment_confirmation_transfer_event_id ||
+      order?.payment_confirmed_at ||
+      order?.payment_confirmed_by ||
+      order?.paid_at ||
+      order?.central_one_order_id ||
+      order?.central_one_submitted_at ||
+      order?.central_one_idempotency_key ||
+      order?.central_one_status !== "not_submitted"
     )
   );
-  if (manuallyConfirmed.length > 0) {
-    return { status: "conflict_with_confirmed_order", order: null, candidates: manuallyConfirmed };
+  if (consumed.length > 0) {
+    return { status: "conflict_with_confirmed_order", order: null, candidates: consumed };
   }
 
-  // A distinct ETECSA receipt may pay a second open order with the same amount
-  // and sender. Orders already consumed by another event/dispatch are excluded.
   const candidates = sameTransfer
-    .filter((order) =>
-      !order?.payment_confirmed_at &&
-      !order?.paid_at &&
-      !order?.central_one_order_id &&
-      !order?.central_one_submitted_at &&
-      !order?.central_one_idempotency_key &&
-      !order?.payment_confirmation_event_id &&
-      !order?.payment_confirmation_transfer_event_id &&
-      ["pending", "payment_review"].includes(String(order?.status || ""))
-    )
     .sort((a, b) => {
       const timeDifference = new Date(a?.created_at).getTime() - new Date(b?.created_at).getTime();
       if (timeDifference !== 0) return timeDifference;
@@ -227,17 +224,17 @@ export function findUniqueMobileOrderMatch({
     });
 
   if (candidates.length === 0) {
-    if (manuallyConfirmed.length > 0) {
-      return { status: "conflict_with_confirmed_order", order: null, candidates: manuallyConfirmed };
-    }
     return { status: "no_match", order: null, candidates: [] };
   }
 
   // Multiple exact matches are not ambiguous: this event can select only the
-  // oldest eligible, unconsumed order. Later matches remain unpaid.
+  // oldest order. Later matching orders remain unpaid and await another receipt.
   const candidate = candidates[0];
+  if (candidate?.status === "pending") {
+    return { status: "pending_order", order: null, candidates };
+  }
   if (
-    candidate?.status === "pending" ||
+    candidate?.status !== "payment_review" ||
     !candidate?.proof_path ||
     candidate?.player_id_validated !== true ||
     !candidate?.player_id_validated_at
@@ -246,8 +243,7 @@ export function findUniqueMobileOrderMatch({
   }
 
   return { status: "matched", order: candidate, candidates };
-}
-/**
+}/**
  * Canonical request string signed by CubacelDeviceIdentity.kt.
  * The Edge Function verifies this exact UTF-8 sequence with the registered RSA public key.
  */
