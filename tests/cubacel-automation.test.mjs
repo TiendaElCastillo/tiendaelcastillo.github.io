@@ -111,6 +111,11 @@ const enzonaCentralOneClaimMigrationSource = readFileSync(
   "utf8"
 );
 
+const enzonaDuplicateTimestampMigrationSource = readFileSync(
+  new URL("../supabase/migrations/20261225193000_ignore_enzona_notification_repost_timestamp_drift.sql", import.meta.url),
+  "utf8"
+);
+
 const centralOneSyncAuthorizationMigrationSource = readFileSync(
   new URL("../supabase/migrations/20261225191000_restore_central_one_sync_authorization_rpc.sql", import.meta.url),
   "utf8"
@@ -1185,6 +1190,14 @@ test("detecta Últimas Operaciones de PAGOxMOVIL solo para diagnóstico", () => 
   assert.match(historyBlock, /Número de Transacción/);
   assert.match(historyBlock, /Últimas Operaciones/);
   assert.doesNotMatch(historyBlock, /CubacelLocalStore|enqueue|transfer_cup_ingest_event|payment_confirmed/);
+});
+
+test("EnZona deduplica reenvíos aunque Android cambie la hora de publicación", () => {
+  assert.match(enzonaDuplicateTimestampMigrationSource, /v_existing\.package_name=p_package_name/);
+  assert.match(enzonaDuplicateTimestampMigrationSource, /different OS timestamp/);
+  assert.doesNotMatch(enzonaDuplicateTimestampMigrationSource, /v_existing\.message_time_ms=p_message_time_ms/);
+  assert.match(enzonaEventLedgerMigrationSource, /same_reference_different_signed_payload/);
+  assert.match(enzonaEventLedgerMigrationSource, /v_existing\.amount=round\(p_amount,2\)/);
 });
 
 test("el servidor exige un submétodo CUP activo y con instrucciones", () => {
