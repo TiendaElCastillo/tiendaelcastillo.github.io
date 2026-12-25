@@ -75,6 +75,11 @@ const transferCupBankLedgerGateMigration = readFileSync(
   "utf8"
 );
 
+const androidNotificationListenerSource = readFileSync(
+  new URL("../android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/EtecsaNotificationListener.kt", import.meta.url),
+  "utf8"
+);
+
 const checkoutHtml = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const checkoutReliability = readFileSync(new URL("../assets/checkout-reliability.js", import.meta.url), "utf8");
 
@@ -956,6 +961,16 @@ test("la migración selecciona el pedido más antiguo y soporta avisos ETECSA de
   assert.ok(!paymentEventOldestMigration.includes("AND o.status IN ('pending', 'payment_review')"));
   assert.ok(!paymentEventOldestMigration.includes("transaction_reference_already_used_by_another_order"));
   assert.ok(!paymentEventOldestMigration.includes("SET status = 'ambiguous', match_reason = 'multiple_exact_orders'"));
+});
+
+test("detecta EnZona solo para diagnóstico y nunca acredita automáticamente", () => {
+  assert.match(androidNotificationListenerSource, /equals\("EnZona", ignoreCase = true\)/);
+  assert.match(androidNotificationListenerSource, /aviso_enzona_detectado_revision_muestra/);
+  const enZonaBlock = androidNotificationListenerSource.match(
+    /val enZonaNotice[\\s\\S]*?if \(enZonaNotice\) \{[\\s\\S]*?return\\n        \}/
+  )?.[0] || "";
+  assert.ok(enZonaBlock.length > 0);
+  assert.doesNotMatch(enZonaBlock, /CubacelLocalStore|enqueue\(|transfer_cup_ingest_event|payment_confirmed/);
 });
 
 test("PAGOxMOVIL no confirma por sí solo el abono bancario ni puede despachar", () => {
