@@ -75,7 +75,12 @@ class CubacelSyncWorker(
                         serverMessage
                     )
                     accepted++
-                } else if (response.statusCode in 400..499) {
+                } else if (
+                    response.statusCode in 400..499 &&
+                    !HttpRetryPolicy.shouldRetry(response.statusCode)
+                ) {
+                    // Authentication/validation/conflict failures are permanent for this
+                    // event. Transient 408/425/429 responses must stay queued for retry.
                     store.markRejected(eventId)
                     rejected++
                 } else {

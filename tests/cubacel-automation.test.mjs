@@ -7,6 +7,7 @@ import {
   verifyEtecsaEventSignature,
   findUniqueMobileOrderMatch,
   findUniqueTransferCupOrderMatch,
+  compareTransferCupDuplicatePayload,
   normalizeAmount,
   normalizePhone,
   parseEtecsaNotification,
@@ -75,6 +76,16 @@ const transferCupTrustMigration = readFileSync(
   "utf8"
 );
 
+const transferCupDuplicatePayloadMigration = readFileSync(
+  new URL("../supabase/migrations/20261225024606_harden_pagoxmovil_duplicate_payload_matching.sql", import.meta.url),
+  "utf8"
+);
+
+const transferCupReconciliationStatesMigration = readFileSync(
+  new URL("../supabase/migrations/20261225024930_allow_active_transfer_cup_reconciliation_states.sql", import.meta.url),
+  "utf8"
+);
+
 const androidNotificationListenerSource = readFileSync(
   new URL("../android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/EtecsaNotificationListener.kt", import.meta.url),
   "utf8"
@@ -92,6 +103,11 @@ const androidReaderReadme = readFileSync(
 
 const androidSyncWorkerSource = readFileSync(
   new URL("../android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/CubacelSyncWorker.kt", import.meta.url),
+  "utf8"
+);
+
+const androidHttpRetryPolicySource = readFileSync(
+  new URL("../android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/HttpRetryPolicy.kt", import.meta.url),
   "utf8"
 );
 
@@ -729,6 +745,123 @@ function transferCupOrder(overrides = {}) {
   };
 }
 
+test("un aviso PAGOxMOVIL repetido se acepta como duplicado solo si todo el pago coincide", () => {
+  const stored = {
+    source_sender: "PAGOxMOVIL",
+    amount: "1000.00",
+    currency: "CUP",
+    sender_phone: "50000001",
+    recipient_account_hash: bandecSyntheticAccountHash,
+    recipient_account_last4: "4444",
+    transaction_reference: "TESTBAND0001",
+    operation_date: "2026-12-24",
+  };
+  const incoming = {
+    sender: "PAGOxMOVIL",
+    amount: "1000.00",
+    currency: "CUP",
+    senderPhone: "+5350000001",
+    recipientAccountHash: bandecSyntheticAccountHash,
+    recipientAccountLast4: "4444",
+    transactionReference: "TESTBAND0001",
+    operationDate: "2026-12-24",
+  };
+
+  assert.deepEqual(compareTransferCupDuplicatePayload(stored, incoming), {
+    compatible: true,
+    mismatches: [],
+  });
+});
+
+test("misma referencia con importe, tarjeta, fecha o teléfono distinto no se trata como pago duplicado válido", () => {
+  const stored = {
+    source_sender: "PAGOxMOVIL",
+    amount: "1000.00",
+    currency: "CUP",
+    sender_phone: "50000001",
+    recipient_account_hash: bandecSyntheticAccountHash,
+    recipient_account_last4: "4444",
+    transaction_reference: "TESTBAND0001",
+    operation_date: "2026-12-24",
+  };
+  const base = {
+    sender: "PAGOxMOVIL",
+    amount: "1000.00",
+    currency: "CUP",
+    senderPhone: "50000001",
+    recipientAccountHash: bandecSyntheticAccountHash,
+    recipientAccountLast4: "4444",
+    transactionReference: "TESTBAND0001",
+    operationDate: "2026-12-24",
+  };
+
+  const differentAmount = compareTransferCupDuplicatePayload(stored, { ...base, amount: "700.00" });
+  const differentAccount = compareTransferCupDuplicatePayload(stored, {
+    ...base,
+    recipientAccountHash: createHash("sha256").update("9999888877776666").digest("hex"),
+    recipientAccountLast4: "6666",
+  });
+  const differentDate = compareTransferCupDuplicatePayload(stored, { ...base, operationDate: "2026-12-23" });
+  const differentPhone = compareTransferCupDuplicatePayload(stored, { ...base, senderPhone: "50000002" });
+  const differentReference = compareTransferCupDuplicatePayload(stored, { ...base, transactionReference: "TESTBAND9999" });
+
+  assert.ok(differentAmount.mismatches.includes("amount"));
+  assert.ok(differentAccount.mismatches.includes("recipient_account_hash"));
+  assert.ok(differentDate.mismatches.includes("operation_date"));
+  assert.ok(differentPhone.mismatches.includes("sender_phone"));
+  assert.ok(differentReference.mismatches.includes("transaction_reference"));
+  for (const result of [differentAmount, differentAccount, differentDate, differentPhone, differentReference]) {
+    assert.equal(result.compatible, false);
+  }
+});
+
+test("teléfono ausente en cualquiera de los dos avisos no invalida un duplicado con el resto de datos exactos", () => {
+  const stored = {
+    source_sender: "PAGOxMOVIL",
+    amount: "1000.00",
+    currency: "CUP",
+    sender_phone: null,
+    recipient_account_hash: bandecSyntheticAccountHash,
+    recipient_account_last4: "4444",
+    transaction_reference: "TESTBAND0001",
+    operation_date: "2026-12-24",
+  };
+  const incoming = {
+    sender: "PAGOxMOVIL",
+    amount: "1000.00",
+    currency: "CUP",
+    senderPhone: "50000001",
+    recipientAccountHash: bandecSyntheticAccountHash,
+    recipientAccountLast4: "4444",
+    transactionReference: "TESTBAND0001",
+    operationDate: "2026-12-24",
+  };
+  assert.deepEqual(compareTransferCupDuplicatePayload(stored, incoming), {
+    compatible: true,
+    mismatches: [],
+  });
+});
+
+
+test("el backend no hereda la verificación de una referencia repetida con contenido distinto", () => {
+  const ingestStart = transferCupDuplicatePayloadMigration.indexOf(
+    "CREATE OR REPLACE FUNCTION public.transfer_cup_ingest_event"
+  );
+  const ingest = ingestStart >= 0
+    ? transferCupDuplicatePayloadMigration.slice(ingestStart)
+    : "";
+  assert.ok(ingest.length > 0);
+  assert.ok(ingest.includes("v_payload_compatible"));
+  assert.ok(ingest.includes("v_event.amount IS NOT DISTINCT FROM round(p_amount,2)"));
+  assert.ok(ingest.includes("v_event.operation_date IS NOT DISTINCT FROM p_operation_date"));
+  assert.ok(ingest.includes("v_event.recipient_account_hash IS NOT DISTINCT FROM p_recipient_account_hash"));
+  assert.ok(ingest.includes("v_event.recipient_account_last4 IS NOT DISTINCT FROM p_recipient_account_last4"));
+  assert.ok(ingest.includes("v_phone_compatible"));
+  assert.ok(ingest.includes("duplicate_reference_payload_conflict"));
+  assert.ok(ingest.includes("'credit_verified', false"));
+  assert.ok(ingest.includes("FOR UPDATE"));
+});
+
 test("BANDEC solo confirma cuando tarjeta actual de checkout, allowlist, importe, referencia y remitente coinciden", () => {
   const result = findUniqueTransferCupOrderMatch({
     event: transferCupEvent(),
@@ -1079,4 +1212,34 @@ test("solo acredita Coronas cuando Central One confirma el reembolso y el pago e
   assert.ok(providerRefundMigration.includes("ON CONFLICT (order_id)"));
   assert.ok(providerRefundMigration.includes("GRANT EXECUTE ON FUNCTION public.refund_wallet_order_after_provider_refund(uuid,uuid) TO service_role"));
   assert.ok(!providerRefundMigration.includes("ELSEIF v_order.payment_source = 'direct'"));
+});
+
+test("el lector reintenta 408, 425, 429 y 5xx sin descartar avisos válidos", () => {
+  assert.match(androidHttpRetryPolicySource, /statusCode == 408/);
+  assert.match(androidHttpRetryPolicySource, /statusCode == 425/);
+  assert.match(androidHttpRetryPolicySource, /statusCode == 429/);
+  assert.match(androidHttpRetryPolicySource, /statusCode in 500\.\.599/);
+  assert.match(androidSyncWorkerSource, /!HttpRetryPolicy\.shouldRetry\(response\.statusCode\)/);
+  assert.match(androidSyncWorkerSource, /store\.markRetry\(eventId\)/);
+  assert.match(androidReaderReadme, /HTTP 408.*425.*429.*5xx/);
+});
+
+test("la restricción CUP admite los estados que escribe el conciliador y conserva los históricos", () => {
+  assert.match(transferCupReconciliationStatesMigration, /DROP CONSTRAINT IF EXISTS transfer_cup_events_status_check/);
+  for (const status of [
+    "pending",
+    "matched",
+    "awaiting_credit_verification",
+    "manual_review_missing_sender_phone",
+    "manual_review_unknown_recipient",
+    "manual_review_recipient_mismatch",
+    "ambiguous",
+    "conflict",
+    "rejected",
+  ]) {
+    assert.ok(
+      transferCupReconciliationStatesMigration.includes("'" + status + "'"),
+      "Missing permitted CUP event status: " + status
+    );
+  }
 });

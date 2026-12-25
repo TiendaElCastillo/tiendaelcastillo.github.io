@@ -18,6 +18,53 @@ export function normalizeAmount(value) {
 }
 
 /**
+ * Compares a repeated PAGOxMOVIL transaction reference with its already stored
+ * event. A stable fingerprint intentionally excludes the amount and operation
+ * date so Android can deduplicate notification reposts; therefore the server
+ * must compare the rest of the signed payload before reporting a duplicate as
+ * previously verified.
+ *
+ * Sender phone is an optional extra signal: it conflicts only when both the
+ * stored event and the repeated notice contain a phone and they differ.
+ */
+export function compareTransferCupDuplicatePayload(existing, incoming) {
+  const get = (obj, ...keys) => {
+    for (const key of keys) {
+      if (obj?.[key] != null) return obj[key];
+    }
+    return null;
+  };
+
+  const existingPhoneRaw = get(existing, "sender_phone", "senderPhone");
+  const incomingPhoneRaw = get(incoming, "sender_phone", "senderPhone");
+  const existingPhone = existingPhoneRaw == null || String(existingPhoneRaw).trim() === ""
+    ? null
+    : normalizePhone(existingPhoneRaw);
+  const incomingPhone = incomingPhoneRaw == null || String(incomingPhoneRaw).trim() === ""
+    ? null
+    : normalizePhone(incomingPhoneRaw);
+
+  const mismatches = [];
+  if (get(existing, "source_sender", "sender") !== "PAGOxMOVIL" ||
+      get(incoming, "sender", "source_sender") !== "PAGOxMOVIL") mismatches.push("sender");
+  if (normalizeAmount(get(existing, "amount")) !== normalizeAmount(get(incoming, "amount"))) mismatches.push("amount");
+  if (String(get(existing, "currency") ?? "") !== String(get(incoming, "currency") ?? "")) mismatches.push("currency");
+  if (String(get(existing, "recipient_account_hash", "recipientAccountHash") ?? "").toLowerCase() !==
+      String(get(incoming, "recipient_account_hash", "recipientAccountHash") ?? "").toLowerCase()) mismatches.push("recipient_account_hash");
+  if (String(get(existing, "recipient_account_last4", "recipientAccountLast4") ?? "") !==
+      String(get(incoming, "recipient_account_last4", "recipientAccountLast4") ?? "")) mismatches.push("recipient_account_last4");
+  if (String(get(existing, "transaction_reference", "transactionReference") ?? "").trim().toUpperCase() !==
+      String(get(incoming, "transaction_reference", "transactionReference") ?? "").trim().toUpperCase()) mismatches.push("transaction_reference");
+  if (String(get(existing, "operation_date", "operationDate") ?? "") !==
+      String(get(incoming, "operation_date", "operationDate") ?? "")) mismatches.push("operation_date");
+  if ((existingPhoneRaw != null && String(existingPhoneRaw).trim() !== "" && !existingPhone) ||
+      (incomingPhoneRaw != null && String(incomingPhoneRaw).trim() !== "" && !incomingPhone)) mismatches.push("invalid_sender_phone");
+  if (existingPhone && incomingPhone && existingPhone !== incomingPhone) mismatches.push("sender_phone");
+
+  return { compatible: mismatches.length === 0, mismatches };
+}
+
+/**
  * Parses only notifications posted by the configured Android default SMS app.
  * This is a local parser: it does not access the SMS inbox or send data anywhere.
  */
