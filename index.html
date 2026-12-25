@@ -5090,8 +5090,8 @@ async function uploadProofForOrder(orderId,method,file,reference,senderPhone,rep
  return result.data;
 }
 
-function getDirectOrderProofAttempt(productId,playerId,method){
- const identity=String(currentUser?.id||"")+"|"+String(productId)+"|"+String(playerId)+"|"+String(method);
+function getDirectOrderProofAttempt(productId,playerId,method,paymentSubmethod){
+ const identity=String(currentUser?.id||"")+"|"+String(productId)+"|"+String(playerId)+"|"+String(method)+"|"+String(paymentSubmethod||"");
  const storageKey="castle_direct_proof_attempt_v1:"+identity;
  let orderId=null;
  try{orderId=localStorage.getItem(storageKey);}catch(e){}
@@ -5126,22 +5126,24 @@ async function convertProofToWebP(file){
  }finally{try{bitmap.close();}catch(e){}}
 }
 async function uploadAndCreateDirectOrderWithProof(args){
- const {requestInfo,product,player,playerName,method,file,reference,senderPhone,playerValidationToken,privacyPolicyVersion}=args||{};
+ const {requestInfo,product,player,playerName,method,paymentSubmethod,file,reference,senderPhone,playerValidationToken,privacyPolicyVersion}=args||{};
  if(!currentUser||!requestInfo?.orderId||!product||!player)throw new Error("Faltan datos para identificar la compra.");
  const invalid=validateProofFile(file);if(invalid)throw new Error(invalid);
  const tx=String(reference||"").trim().toUpperCase().replace(/\s+/g,"");
- if(method==="Transferencia CUP"&&(!tx||tx.length<3||tx.length>100))throw new Error("Escribe el número de transacción bancaria.");
+ if(method==="Transferencia CUP"&&(!["transfermovil","enzona","mitransfer","hipone"].includes(String(paymentSubmethod||""))||(["transfermovil","enzona"].includes(paymentSubmethod)&&(!tx||tx.length<3||tx.length>100))||(["mitransfer","hipone"].includes(paymentSubmethod)&&tx&&(tx.length<3||tx.length>100))))throw new Error("Selecciona el método CUP y completa la referencia obligatoria cuando corresponda.");
  if(method==="Saldo móvil"&&tx)throw new Error("Saldo móvil no utiliza número de transferencia. Deja ese campo vacío.");
  if(method==="USDT"&&!/^[A-F0-9]{64}$/i.test(tx))throw new Error("Escribe el hash/TxID válido de 64 caracteres hexadecimales.");
  const nationalPhone=cubaMobileNational(senderPhone),phone=nationalPhone?"+53"+nationalPhone:"";
  if(method==="Saldo móvil"&&!nationalPhone)throw new Error("Escribe los 8 dígitos válidos del móvil remitente.");
-  if(method==="Transferencia CUP"&&String(senderPhone||"").trim()&&!nationalPhone)throw new Error("Si indicas un móvil de contacto, escribe sus 8 dígitos cubanos válidos.");
+  if(method==="Transferencia CUP"&&paymentSubmethod==="transfermovil"&&String(senderPhone||"").trim()&&!nationalPhone)throw new Error("Si indicas un móvil de origen, escribe sus 8 dígitos cubanos válidos.");
+ if(method==="Transferencia CUP"&&paymentSubmethod!=="transfermovil"&&String(senderPhone||"").trim())throw new Error("Este método no utiliza teléfono de origen.");
  window.castleSetProofUploadProgress?.("prepare",0,"Preparando y comprimiendo la captura…");
  const uploadFile=await convertProofToWebP(file);
  const prepared=await db.rpc("prepare_direct_order_proof",{
   p_order_id:requestInfo.orderId,
   p_content_type:uploadFile.type,
-  p_file_size:uploadFile.size
+  p_file_size:uploadFile.size,
+  p_payment_submethod:paymentSubmethod||null
  });
  if(prepared.error)throw new Error("No se pudo preparar la subida: "+prepared.error.message);
  const objectPath=prepared.data?.object_path;
@@ -5160,6 +5162,7 @@ async function uploadAndCreateDirectOrderWithProof(args){
  const result=await db.rpc("create_direct_order_with_payment_proof",{
   p_order_id:requestInfo.orderId,
   p_product_id:product.id,
+  p_payment_submethod:paymentSubmethod||null,
   p_player_id:player,
   p_player_name:playerName||"",
   p_payment_method:method,
