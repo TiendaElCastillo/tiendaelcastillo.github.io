@@ -282,3 +282,50 @@ Esta nota actualiza el estado de los PR y workflows descritos en los registros d
 - No se añadió migración ni se insertaron eventos en Supabase por PR #149. No hubo operaciones financieras reales.
 - Verificación de ramas después de las fusiones: desarrollo feature/ete-cubacel-backend-v1 = 678c7ed01d8af2da18607fd1c6cc377579a3bd82; producción main = 80cd3578ab8404840977cbbf57b28cd2ea577c96, sin modificación.
 - Pendiente: prueba física del APK en Redmi Note 13 con notificaciones reales; muestra íntegra y confirmada de EnZona; muestra de aviso individual de MiTransfer. No activar confirmación automática de estos dos últimos métodos antes de validar remitente, estructura, cuenta receptora, importe y referencia.
+
+## Auditoría teórica y correcciones de fiabilidad — 25/12/2026
+
+### Hallazgos de staging y correcciones
+
+- Android CubacelSyncWorker rechazaba permanentemente cualquier HTTP 4xx, incluidos 408, 425 y 429. PR #150 añadió HttpRetryPolicy: 408/425/429 y 5xx se conservan para reintento WorkManager; los 4xx permanentes siguen rechazándose/revisándose.
+- La huella estable PAGOxMOVIL no incluye importe/fecha para poder deduplicar reavisos cuyo timestamp de Android cambia. La ingestión SQL anterior devolvía el estado ya guardado ante conflicto por huella/referencia sin comparar el payload repetido. PR #150 ahora compara remitente, importe, moneda CUP, cuenta hash, últimos cuatro, referencia, fecha de operación y compatibilidad del teléfono cuando ambos avisos lo incluyen. Si no coincide todo, devuelve conflict, credit_verified=false y registra auditoría; una repetición exacta sigue idempotente. Si el evento coincidente sigue pending, vuelve a intentar conciliación.
+- La restricción private.transfer_cup_events_status_check solo permitía estados históricos y omitía matched y manual_review_recipient_mismatch, que sí escribía el conciliador. Nueva migración permite esos dos estados y conserva los anteriores.
+- Se comprobó la tabla ETECSA por separado: su restricción de estados ya incluye matched y no presenta este problema.
+
+### Migraciones solo en staging
+
+- 20261225024606_harden_pagoxmovil_duplicate_payload_matching
+- 20261225024930_allow_active_transfer_cup_reconciliation_states
+
+Las migraciones están incluidas en PR #150 para mantener código y esquema sincronizados; staging es el único proyecto donde se aplicaron durante esta auditoría.
+
+### Simulación SQL sintética, reversible
+
+- Se ejecutó public.transfer_cup_ingest_event con dispositivos/cuenta/eventos sintéticos dentro de una transacción que terminó en ROLLBACK.
+- Misma cuenta y referencia con importe alterado devolvió conflict, duplicate=true, credit_verified=false.
+- Reaviso idéntico devolvió matched, duplicate=true, credit_verified=true.
+- Reaviso sin teléfono se aceptó como duplicado compatible porque el otro aviso lo contenía y el resto de datos coincidía.
+- Se comprobó que la simulación no dejó más de un evento.
+- Después del rollback: cero filas en private.transfer_cup_events, private.ete_cubacel_events, private.ete_cubacel_devices y private.transfer_cup_recipient_accounts.
+- SQL posterior confirmó la nueva restricción con los nueve estados previstos.
+
+### Edge Function y permisos
+
+- ete-cubacel-api se desplegó solo en staging, versión 6, para igualar el código de desarrollo. verify_jwt=false se conservó como estaba; la API autentica la asociación del dispositivo, firma y nonce de cada evento.
+- transfer_cup_ingest_event y claim_central_one_transfer_cup_order mantienen SECURITY DEFINER, search_path vacío y ejecución solo para service_role; anon y authenticated no tienen EXECUTE.
+- Las funciones privadas de conciliación siguen cerradas a roles cliente.
+- No se desplegó central-one-order ni hay cron.job en staging. Sin credenciales de proveedor aisladas, no se probó despacho completo ni se llamó a Central One.
+
+### PR #150 y resultados
+
+- PR #150 se fusionó con squash solo en feature/ete-cubacel-backend-v1, commit 26022bba2eb8ebb8d0ddfed87ec4b5d7154fa305.
+- PR HEAD e1ac15ad112d793094a4552493dda3846c099d52: workflows 51712255351 y 51712255434 terminaron SUCCESS en lectura/conciliación, APIs Deno, Android (pruebas y APK), PostgreSQL 17 y tienda/SEO.
+- Workflow posterior al merge en dev 51712567640: lectura/conciliación y APIs Deno SUCCESS; Android seguía ejecutando pruebas unitarias en la última consulta, sin fallos reportados.
+- La main productiva se verificó después de la fusión y continúa en 80cd3578ab8404840977cbbf57b28cd2ea577c96.
+
+### Otras observaciones no bloqueantes
+
+- Supabase Advisor continúa mostrando dos índices únicos idénticos en public.orders: orders_payment_confirmation_transfer_event_id_uidx y orders_payment_confirmation_transfer_event_unique. Mantener uno y retirar el duplicado requiere una migración de limpieza separada; no afecta al flujo actual.
+- auth_leaked_password_protection sigue desactivada en staging. No se cambió porque es una decisión de autenticación independiente y puede afectar al acceso/registro.
+- Sigue pendiente la prueba física del APK en Redmi Note 13, así como muestras reales de EnZona y Bolsa MiTransfer. Staging no contiene pagos ni órdenes de prueba y no se hicieron operaciones financieras.
+- No se modificó producción, precios, checkout, Wallet ni USDT.
