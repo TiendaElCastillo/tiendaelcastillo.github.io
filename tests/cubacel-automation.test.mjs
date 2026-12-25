@@ -839,19 +839,22 @@ test("teléfono ausente en cualquiera de los dos avisos no invalida un duplicado
 
 
 test("el backend no hereda la verificación de una referencia repetida con contenido distinto", () => {
-  const ingest = transferCupDuplicatePayloadMigration.match(
-    /CREATE OR REPLACE FUNCTION public\\.transfer_cup_ingest_event[\\s\\S]*?\\$function\\$;/
-  )?.[0] || "";
+  const ingestStart = transferCupDuplicatePayloadMigration.indexOf(
+    "CREATE OR REPLACE FUNCTION public.transfer_cup_ingest_event"
+  );
+  const ingest = ingestStart >= 0
+    ? transferCupDuplicatePayloadMigration.slice(ingestStart)
+    : "";
   assert.ok(ingest.length > 0);
-  assert.match(ingest, /v_payload_compatible/);
-  assert.match(ingest, /v_event\\.amount IS NOT DISTINCT FROM round\\(p_amount,2\\)/);
-  assert.match(ingest, /v_event\\.operation_date IS NOT DISTINCT FROM p_operation_date/);
-  assert.match(ingest, /v_event\\.recipient_account_hash IS NOT DISTINCT FROM p_recipient_account_hash/);
-  assert.match(ingest, /v_event\\.recipient_account_last4 IS NOT DISTINCT FROM p_recipient_account_last4/);
-  assert.match(ingest, /v_phone_compatible/);
-  assert.match(ingest, /duplicate_reference_payload_conflict/);
-  assert.match(ingest, /'credit_verified', false/);
-  assert.match(ingest, /FOR UPDATE/);
+  assert.ok(ingest.includes("v_payload_compatible"));
+  assert.ok(ingest.includes("v_event.amount IS NOT DISTINCT FROM round(p_amount,2)"));
+  assert.ok(ingest.includes("v_event.operation_date IS NOT DISTINCT FROM p_operation_date"));
+  assert.ok(ingest.includes("v_event.recipient_account_hash IS NOT DISTINCT FROM p_recipient_account_hash"));
+  assert.ok(ingest.includes("v_event.recipient_account_last4 IS NOT DISTINCT FROM p_recipient_account_last4"));
+  assert.ok(ingest.includes("v_phone_compatible"));
+  assert.ok(ingest.includes("duplicate_reference_payload_conflict"));
+  assert.ok(ingest.includes("'credit_verified', false"));
+  assert.ok(ingest.includes("FOR UPDATE"));
 });
 
 test("BANDEC solo confirma cuando tarjeta actual de checkout, allowlist, importe, referencia y remitente coinciden", () => {
