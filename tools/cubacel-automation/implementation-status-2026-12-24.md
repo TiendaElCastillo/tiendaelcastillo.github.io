@@ -119,7 +119,7 @@ Informe detallado y fuentes: `tools/cubacel-automation/cuba-cup-payment-notifica
 ### Cambios preventivos en la rama de investigación
 
 - Creada rama `feature/bandec-bank-ledger-verification` desde `b766030575c150e16332e2e6fb522984a3052c55`, para revisión antes de integrarla en `feature/ete-cubacel-backend-v1`.
-- Migración nueva `20261225013230_hold_transfer_cup_for_bank_ledger_verification.sql`: mantiene los eventos PAGOxMOVIL en `pending`, con motivo `awaiting_independent_bank_ledger_credit_confirmation`. No los marca como `matched`, no escribe `credit_verified_at`, no confirma órdenes ni despacha a Central One.
+- Migración nueva `20261225013825_hold_transfer_cup_for_bank_ledger_verification.sql`: mantiene los eventos PAGOxMOVIL en `pending`, con motivo `awaiting_independent_bank_ledger_credit_confirmation`. No los marca como `matched`, no escribe `credit_verified_at`, no confirma órdenes ni despacha a Central One.
 - Prueba de regresión añadida para garantizar que el aviso PAGOxMOVIL no sea suficiente para confirmar el abono bancario.
 - README Android actualizado para distinguir Transfermóvil, EnZona, Kiosco Bandec y toDus, y para registrar que el parser EnZona y el parser del aviso bancario están pendientes de muestras.
 - Esta migración todavía **no se ha aplicado a staging**. Primero debe pasar CI y revisión SQL, luego se aplicará solo a staging. Producción no se toca.
@@ -150,7 +150,7 @@ Informe detallado y fuentes: `tools/cubacel-automation/cuba-cup-payment-notifica
 - HEAD más reciente al registrar esta nota: `004b1ea570999a5b1624518c98fd1bd76beb0c34`.
 - CI del HEAD más reciente: pruebas de lectura/conciliación y validación Deno SUCCESS; compilación/test Android y PostgreSQL 17 aún estaban en curso al momento de la consulta. No marcar CI global como verde hasta terminar.
 - Workflow previo del PR, HEAD `96ff05b706703d9875a6cbea9ea98cfd1ff5bd8e`, terminó con Android, parser/conciliación y Deno en SUCCESS; después se añadió la detección diagnóstica de EnZona y se lanzó el CI nuevo.
-- La migración `20261225013230_hold_transfer_cup_for_bank_ledger_verification.sql` se encuentra creada y versionada en la rama; aún no aplicada en Supabase staging al momento de esta nota.
+- La migración `20261225013825_hold_transfer_cup_for_bank_ledger_verification.sql` se encuentra creada y versionada en la rama; aún no aplicada en Supabase staging al momento de esta nota.
 - Producción `main` continúa sin cambios en `80cd3578ab8404840977cbbf57b28cd2ea577c96`. No se han realizado pagos, transferencias ni recargas reales.
 
 
