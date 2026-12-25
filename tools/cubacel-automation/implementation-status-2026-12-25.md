@@ -95,7 +95,7 @@ No se han realizado transferencias, compras ni recargas reales.
 - Nueva migración 20261225203000_require_valid_cup_receiver_details.sql, aplicada exclusivamente a Supabase de pruebas kmotmgpzmeooznyymcxl. Actualiza las RPC de 10 argumentos (submétodo explícito) y de 9 argumentos (compatibilidad antigua de Transfermóvil) para exigir en servidor la tarjeta/cuenta y móvil receptor correctos; MiTransfer debe tener número receptor cubano válido. Esto evita confiar solo en la interfaz.
 - Verificación de configuración de staging: solo la fila Transferencia CUP está activa y usa instrucciones rotuladas como entorno de prueba; no contiene datos productivos. No existen filas activas configuradas para EnZona, Bolsa MiTransfer o Hipone, por lo que esos tres botones permanecen deshabilitados. No se activó ningún método.
 - Prueba nueva en tests/admin-orders-panel.test.cjs: las cuatro opciones pasan la validación con fixtures configurados; Transfermóvil falla si falta tarjeta/cuenta o móvil; MiTransfer falla con móvil no cubano; un método desactivado falla. También se prueba que los iconos/estilos estén alineados y se precarguen offline.
-- CI del commit de código 086abe2bdfe11e44f9bba77d3f8884cba219ea48: workflow tienda 51839812389 terminó exitosamente en pruebas de tienda/SEO/promociones y PostgreSQL 17. En el workflow del lector 51839812404 ya pasaron conciliación y validación de API; la compilación del APK diagnóstico seguía en curso al anotar este cierre.
+- CI del commit de código 086abe2bdfe11e44f9bba77d3f8884cba219ea48: workflow tienda 51839812389 terminó exitosamente en pruebas de tienda/SEO/promociones y PostgreSQL 17. Workflow del lector 51839812404 terminó con éxito en sus tres jobs: conciliación, validación de APIs y compilación del APK diagnóstico.
 - La simulación anterior de RPC en staging probó un pedido EnZona sintético y rechazo de Hipone sin configuración; los cuatro métodos se prueban a nivel de checkout con configuraciones ficticias. No significa que las cuatro vías estén listas para clientes: el staging actual solo tiene Transfermóvil configurado, y EnZona aún necesita validación física de notificación y despacho aislado de Central One.
 
 ### Presentación administrativa
@@ -110,3 +110,9 @@ No se han realizado transferencias, compras ni recargas reales.
 4. Probar el despacho Central One contra credenciales aisladas no productivas antes de afirmar que el ciclo automático está completo.
 5. PR #151 continúa en Draft, base feature/ete-cubacel-backend-v1. No fusionar ni desplegar a producción sin autorización explícita.
 6. main y Supabase productivo permanecen intactos. No se hicieron pagos, compras ni recargas reales.
+
+
+### Cierre final de CI para el selector CUP (25-12-2026)
+- Workflow de tienda 51839812389: ambos jobs SUCCESS.
+- Workflow del lector 51839812404: los tres jobs SUCCESS, incluida la compilación del APK de diagnóstico.
+- La última cabecera de código revisada fue 086abe2bdfe11e44f9bba77d3f8884cba219ea48; después solo se añadieron documentación y bitácora. El PR #151 continúa Draft.
