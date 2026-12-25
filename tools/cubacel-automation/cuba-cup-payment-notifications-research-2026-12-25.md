@@ -107,3 +107,10 @@ Por seguridad, la barrera de PR #147 se mantiene hasta implementar y probar este
 - Se comprobó con SQL que el guard está antes de la selección del pedido y de las escrituras que marcan `matched`/despachan.
 - Los triggers de órdenes y cuentas receptoras permanecen habilitados y llaman a funciones privadas `SECURITY DEFINER`; el ingest público es `service_role` solamente. `anon` y `authenticated` no pueden ingerir eventos ni llamar directamente al conciliador privado.
 - La bandeja de eventos CUP de staging permanecía vacía durante la prueba. No se ejecutó ningún pago real.
+
+
+### Reconocimiento diagnóstico del historial en el lector
+
+- Se añadió detección del título exacto `PAGOxMOVIL` cuando el cuerpo contiene los marcadores de consulta `Número de Transacción` o `Últimas Operaciones`.
+- El lector solo marca `historial_págoxmovil_detectado_revision_muestra`; no persiste el cuerpo, no crea evento de pago y no acredita ni despacha.
+- El parser completo de diez movimientos sigue pendiente de una muestra real. Antes de automatizar debe comprobar cada registro por separado: fecha, `TRAN`, `CR`, CUP, importe, referencia única y cuenta receptora vinculada.
