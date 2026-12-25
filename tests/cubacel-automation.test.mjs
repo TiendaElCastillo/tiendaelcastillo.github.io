@@ -236,7 +236,7 @@ test("no concilia un pedido cuyo ID de jugador no está validado", () => {
     event: event(),
     orders: [order({ player_id_validated: false, player_id_validated_at: null })],
   });
-  assert.equal(result.status, "no_match");
+  assert.equal(result.status, "pending_order");
 });
 
 test("no concilia con número o importe diferente", () => {
@@ -267,7 +267,7 @@ test("un mismo pago ETECSA selecciona solo el pedido compatible creado primero",
 test("ignora pedidos que no tienen comprobante o ya están pagados", () => {
   const noProof = order({ proof_path: null });
   const paid = order({ payment_confirmed_at: "2026-12-24T15:03:30.000Z" });
-  assert.equal(findUniqueMobileOrderMatch({ event: event(), orders: [noProof] }).status, "no_match");
+  assert.equal(findUniqueMobileOrderMatch({ event: event(), orders: [noProof] }).status, "pending_order");
   assert.equal(findUniqueMobileOrderMatch({ event: event(), orders: [paid] }).status, "conflict_with_confirmed_order");
 });
 
@@ -941,6 +941,8 @@ test("la migración selecciona el pedido más antiguo y soporta avisos ETECSA de
   assert.ok(paymentEventOldestMigration.includes("oldest_created_order_selected"));
   assert.ok(paymentEventOldestMigration.includes("interval '60 minutes'"));
   assert.ok(paymentEventOldestMigration.includes("abs(extract(epoch FROM (v_order.created_at - v_event.posted_at))) > 3600"));
-  assert.ok(paymentEventOldestMigration.includes("o.status IN ('pending', 'payment_review')"));
+  assert.ok(paymentEventOldestMigration.includes("payment_confirmed_at IS NULL") === false);
+  assert.ok(!paymentEventOldestMigration.includes("AND o.status IN ('pending', 'payment_review')"));
+  assert.ok(!paymentEventOldestMigration.includes("transaction_reference_already_used_by_another_order"));
   assert.ok(!paymentEventOldestMigration.includes("SET status = 'ambiguous', match_reason = 'multiple_exact_orders'"));
 });
