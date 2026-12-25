@@ -59,7 +59,7 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, dp(8))
         })
         content.addView(TextView(this).apply {
-            text = "Detecta avisos entrantes de Cubacel y Transfermóvil, guarda los datos normalizados con cifrado y los sincroniza con Tienda El Castillo cuando hay conexión."
+            text = "Detecta avisos entrantes de Cubacel y Transfermóvil, y reconoce EnZona y las consultas de Últimas Operaciones solo para diagnóstico. Los eventos de pago se guardan cifrados y se sincronizan con Tienda El Castillo cuando hay conexión."
             textSize = 15f
             setTextColor(0xFF35465A.toInt())
             setPadding(0, 0, 0, dp(16))
@@ -149,7 +149,7 @@ class MainActivity : Activity() {
         content.addView(eventsView, marginParams(bottom = 16))
 
         content.addView(TextView(this).apply {
-            text = "Seguridad: solo se procesan avisos de la aplicación SMS predeterminada con el remitente y formato exactos de ETECSA o PAGOxMOVIL. El contenido completo del SMS y el número de cuenta bancaria no se conservan ni se transmiten; la cuenta receptora se resume en un hash y últimos cuatro dígitos. Cada evento se cifra y firma en el teléfono. Un aviso PAGOxMOVIL no acredita por sí solo que el dinero entró en la cuenta: el servidor lo deja pendiente de verificación bancaria. Los eventos sin móvil remitente quedan para revisión manual."
+            text = "Seguridad: solo se guardan y sincronizan avisos entrantes validados de ETECSA y PAGOxMOVIL. EnZona y las consultas de Últimas Operaciones se detectan solo para diagnóstico, sin guardar su contenido ni acreditar pagos. El contenido completo del SMS y el número de cuenta bancaria no se conservan ni se transmiten; la cuenta receptora se resume en un hash y los últimos cuatro dígitos. Cada evento se cifra y firma en el teléfono. Un aviso PAGOxMOVIL del pagador no acredita por sí solo que el dinero entró en la cuenta: el servidor lo deja pendiente de verificación bancaria."
             textSize = 13f
             setTextColor(0xFF526274.toInt())
         })
@@ -265,6 +265,7 @@ class MainActivity : Activity() {
         val prefs = getSharedPreferences(EtecsaNotificationListener.PREFS_NAME, MODE_PRIVATE)
         val serviceConnected = EtecsaNotificationListener.isConnected
         val lastEventAt = prefs.getLong(EtecsaNotificationListener.KEY_LAST_EVENT_AT, 0L)
+        val lastReaderStatus = prefs.getString(EtecsaNotificationListener.KEY_LAST_STATUS, "sin_avisos")
         val appVersion = try {
             packageManager.getPackageInfo(packageName, 0).versionName ?: "desconocida"
         } catch (_: Exception) {
@@ -300,6 +301,8 @@ class MainActivity : Activity() {
                 append("\nÚltimo aviso reconocido: ")
                 append(formatDate(lastEventAt))
             }
+            append("\\nÚltimo resultado del lector: ")
+            append(readerStatusLabel(lastReaderStatus))
         }
 
         pairingCodeInput.visibility = if (paired) View.GONE else View.VISIBLE
@@ -334,7 +337,7 @@ class MainActivity : Activity() {
             return
         }
         if (events.length() == 0) {
-            eventsView.text = "Todavía no se ha detectado ningún aviso entrante ETECSA."
+            eventsView.text = "Todavía no se ha guardado ningún aviso de pago ETECSA o Transfermóvil."
             return
         }
 
@@ -379,14 +382,38 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun readerStatusLabel(status: String?): String = when (status) {
+        "historial_págoxmovil_detectado_revision_muestra" ->
+            "Consulta «Últimas Operaciones» PAGOxMOVIL detectada; falta validar una muestra real."
+        "aviso_enzona_detectado_revision_muestra" ->
+            "Aviso EnZona detectado; falta validar su formato real."
+        "aviso_transfermovil_recibido" ->
+            "Aviso Transfermóvil recibido."
+        "aviso_transfermovil_sin_movil_remitente_revision_manual" ->
+            "Aviso Transfermóvil recibido sin móvil remitente."
+        "evento_etecsa_reconocido" ->
+            "Aviso entrante ETECSA reconocido."
+        "aviso_sms_no_reconocido" ->
+            "Aviso no reconocido; el contenido no se guardó."
+        "servicio_conectado" ->
+            "Servicio lector conectado."
+        "servicio_desconectado" ->
+            "Servicio lector desconectado."
+        else -> status?.takeIf { it.isNotBlank() } ?: "Sin avisos recientes."
+    }
+
     private fun transferCupStateLabel(event: JSONObject): String {
         val hasSender = !event.isNull("senderPhone") && event.optString("senderPhone").isNotBlank()
         val serverStatus = event.optString("serverStatus")
+        val serverReason = event.optString("serverReason")
         if (event.optBoolean("creditVerified") || serverStatus == "matched") {
             return "Pago confirmado por el servidor; el pedido pasó a la cola protegida de recarga."
         }
 
         if (event.optString("localState") == "accepted") {
+            if (serverReason == "awaiting_independent_bank_ledger_credit_confirmation") {
+                return "Aviso PAGOxMOVIL recibido; falta comprobar el abono real en la cuenta BANDEC de la tienda. No se ha autorizado ninguna recarga."
+            }
             return when (serverStatus) {
                 "manual_review_recipient_mismatch" ->
                     "No coincide la tarjeta destinataria con la configurada en la web. No se acreditó el pago."
