@@ -4851,7 +4851,7 @@ function updatePaymentInstructions(){
  }else if(isCup&&submethod==="hipone"){
   rows+=paymentCopyCard("Importe exacto a pagar",moneyText,"payment-card-amount");
   warning='<div class="payment-transfer-note"><strong>Hipone requiere aprobación manual.</strong> Sube el comprobante y espera la revisión; no se utiliza SMS para confirmar este método.</div>';
- }else if(name==="Saldo móvil"){{
+ }else if(name==="Saldo móvil"){
   const phone=digits.match(/n[uú]mero\s*:?\s*([+]?[0-9][0-9\s-]{7,})/i)?.[1]?.trim().replace(/[.\s]+$/,"")||"";
   rows+=paymentCopyCubaPhoneCard("Número al que debes enviar el saldo",phone,"payment-card-number","Envía exactamente el importe que aparece arriba. No tienes que escribirlo de nuevo. Después indica tu número remitente y adjunta la captura de la confirmación.");
   rows+=paymentCopyCard("Importe exacto a enviar",moneyText,"payment-card-amount");
@@ -4867,24 +4867,15 @@ function updatePaymentInstructions(){
   rows+=paymentCopyCard("Dirección USDT de la tienda",walletSettings.usdt_address,"payment-card-number","Comprueba que la red y la dirección coincidan antes de confirmar. Después pega el TxID real.");
  }else rows+=paymentCopyCard("Importe exacto a pagar",moneyText,"payment-card-amount");
  const fallback=rows.includes("payment-copy-card")?"":'<p class="payment-instructions-fallback">'+clean(raw)+'</p>';
- const transferNotice=name==="Transferencia CUP"
-  ?'<p class="payment-transfer-note"><strong>Importante:</strong> escribe el número de la tienda en «Móvil a confirmar». Activar «El destinatario recibe mi número…» es recomendable: si el aviso incluye tu teléfono, se usará como comprobación adicional, pero no es obligatorio.</p>'
-  :"";
+ const transferNotice=isCup&&submethod==="transfermovil"
+  ?'<p class="payment-transfer-note"><strong>Importante:</strong> escribe el número de la tienda en «Móvil a confirmar». Si el aviso incluye tu teléfono, se cotejará como comprobación adicional.</p>'
+  :isCup&&submethod==="enzona"
+   ?'<p class="payment-transfer-note"><strong>Importante:</strong> configura el móvil de confirmación de la tienda. EnZona se concilia por importe y número de operación, sin exigir una tarjeta receptora dentro del SMS.</p>'
+   :"";
  box.classList.remove("hidden");
- box.innerHTML='<div class="payment-panel-head"><span class="payment-panel-icon">↗</span><div><strong>'+(name==="Transferencia CUP"?"Datos para Transfermóvil":name==="USDT"?"Datos para pago USDT":"Datos para enviar saldo")+'</strong><small>Copia cada dato y paga exactamente el importe indicado</small></div></div>'+warning+'<div class="payment-copy-grid">'+rows+'</div>'+transferNotice+fallback;
- }
-async function copyPaymentText(value){
- try{
-  if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(value);return true}
-  const field=document.createElement("textarea");field.value=value;field.style.position="fixed";field.style.opacity="0";document.body.appendChild(field);field.select();const ok=document.execCommand("copy");field.remove();return ok;
- }catch(e){return false}
-}
-async function copyPaymentButton(button){
- const value=button?.dataset.copy||"";if(!value)return;
- const ok=await copyPaymentText(value),original=button.textContent;
- button.textContent=ok?"¡Copiado!":"No se pudo copiar";
- if(ok)button.classList.add("copied");
- setTimeout(()=>{button.textContent=original;button.classList.remove("copied")},1600);
+ const instructionTitle=isCup?({transfermovil:"Datos para Transfermóvil",enzona:"Datos para EnZona",mitransfer:"Datos para Bolsa MiTransfer",hipone:"Datos para Hipone"}[submethod]||"Datos de pago CUP"):name==="USDT"?"Datos para pago USDT":"Datos para enviar saldo";
+ box.classList.remove("hidden");
+ box.innerHTML='<div class="payment-panel-head"><span class="payment-panel-icon">↗</span><div><strong>'+instructionTitle+'</strong><small>Copia los datos y paga exactamente el importe indicado</small></div></div>'+warning+'<div class="payment-copy-grid">'+rows+'</div>'+transferNotice+fallback
 }
 function previewPaymentProof(){
  const input=$("paymentProof"),file=input?.files?.[0],title=$("proofTitle"),help=$("proofHelp"),preview=$("proofPreview"),icon=document.querySelector(".proof-icon");
