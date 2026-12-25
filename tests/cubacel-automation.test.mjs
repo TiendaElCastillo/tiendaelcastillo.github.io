@@ -95,6 +95,11 @@ const androidSyncWorkerSource = readFileSync(
   "utf8"
 );
 
+const androidHttpRetryPolicySource = readFileSync(
+  new URL("../android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/HttpRetryPolicy.kt", import.meta.url),
+  "utf8"
+);
+
 const androidLocalStoreSource = readFileSync(
   new URL("../android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/CubacelLocalStore.kt", import.meta.url),
   "utf8"
@@ -1079,4 +1084,14 @@ test("solo acredita Coronas cuando Central One confirma el reembolso y el pago e
   assert.ok(providerRefundMigration.includes("ON CONFLICT (order_id)"));
   assert.ok(providerRefundMigration.includes("GRANT EXECUTE ON FUNCTION public.refund_wallet_order_after_provider_refund(uuid,uuid) TO service_role"));
   assert.ok(!providerRefundMigration.includes("ELSEIF v_order.payment_source = 'direct'"));
+});
+
+test("el lector reintenta 408, 425, 429 y 5xx sin descartar avisos válidos", () => {
+  assert.match(androidHttpRetryPolicySource, /statusCode === 408/);
+  assert.match(androidHttpRetryPolicySource, /statusCode === 425/);
+  assert.match(androidHttpRetryPolicySource, /statusCode === 429/);
+  assert.match(androidHttpRetryPolicySource, /statusCode in 500\.\.599/);
+  assert.match(androidSyncWorkerSource, /!HttpRetryPolicy\.shouldRetry\(response\.statusCode\)/);
+  assert.match(androidSyncWorkerSource, /store\.markRetry\(eventId\)/);
+  assert.match(androidReaderReadme, /HTTP 408.*425.*429.*5xx/);
 });
