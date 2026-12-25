@@ -8142,6 +8142,33 @@ function showOrderProofPreview(url,details={}){
  image.src=url;
  close.focus();
 }
+function applyAdminPaymentSubmethodFilter(filter){
+ activeAdminPaymentSubmethodFilter=["all","hipone","mitransfer"].includes(filter)?filter:"all";
+ const container=$("allorders");if(!container)return;
+ const cards=Array.from(container.querySelectorAll(":scope > .admin-order-card"));
+ let visible=0;
+ cards.forEach(card=>{
+  const subtype=String(card.dataset.paymentSubmethod||"").toLowerCase();
+  const show=activeAdminPaymentSubmethodFilter==="all"||subtype===activeAdminPaymentSubmethodFilter;
+  card.classList.toggle("hidden",!show);if(show)visible++;
+ });
+ const nav=$("adminPaymentSubmethodTabs");
+ nav?.querySelectorAll("[data-admin-payment-filter]").forEach(button=>{
+  button.classList.toggle("active",button.dataset.adminPaymentFilter===activeAdminPaymentSubmethodFilter);
+ });
+ const note=$("adminPaymentSubmethodEmpty");
+ if(note){note.classList.toggle("show",cards.length>0&&visible===0);note.textContent=activeAdminPaymentSubmethodFilter==="hipone"?"No hay pedidos de Hipone pendientes de revisión.":"No hay pedidos de MiTransfer pendientes de revisión.";}
+}
+function installAdminPaymentSubmethodFilters(){
+ const nav=$("adminPaymentSubmethodTabs");if(!nav||nav.dataset.ready==="1")return;
+ nav.dataset.ready="1";
+ nav.addEventListener("click",event=>{
+  const button=event.target.closest("[data-admin-payment-filter]");
+  if(button)applyAdminPaymentSubmethodFilter(button.dataset.adminPaymentFilter);
+ });
+ const empty=document.createElement("p");empty.id="adminPaymentSubmethodEmpty";empty.className="empty-note";
+ nav.insertAdjacentElement("afterend",empty);
+}
 async function loadAllOrders(options={}){
  if(currentProfile?.role!=="admin"||!currentUser)return;
  const container=$("allorders");
@@ -8336,6 +8363,7 @@ async function loadAllOrders(options={}){
   '</article>';
  }))).join("");
  container.innerHTML=(securitySummaryError?'<p class="track-note">Aviso: no se pudo cargar el resumen antifraude: '+clean(securitySummaryError)+'</p>':"")+cards;
+ installAdminPaymentSubmethodFilters();applyAdminPaymentSubmethodFilter(activeAdminPaymentSubmethodFilter);
  container.querySelectorAll("details.admin-order-collapsible").forEach(details=>{
   details.addEventListener("toggle",()=>{
    if(!details.open)return;
