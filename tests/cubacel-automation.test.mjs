@@ -81,6 +81,11 @@ const transferCupDuplicatePayloadMigration = readFileSync(
   "utf8"
 );
 
+const transferCupReconciliationStatesMigration = readFileSync(
+  new URL("../supabase/migrations/20261225024930_allow_active_transfer_cup_reconciliation_states.sql", import.meta.url),
+  "utf8"
+);
+
 const androidNotificationListenerSource = readFileSync(
   new URL("../android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/EtecsaNotificationListener.kt", import.meta.url),
   "utf8"
@@ -1217,4 +1222,24 @@ test("el lector reintenta 408, 425, 429 y 5xx sin descartar avisos válidos", ()
   assert.match(androidSyncWorkerSource, /!HttpRetryPolicy\.shouldRetry\(response\.statusCode\)/);
   assert.match(androidSyncWorkerSource, /store\.markRetry\(eventId\)/);
   assert.match(androidReaderReadme, /HTTP 408.*425.*429.*5xx/);
+});
+
+test("la restricción CUP admite los estados que escribe el conciliador y conserva los históricos", () => {
+  assert.match(transferCupReconciliationStatesMigration, /DROP CONSTRAINT IF EXISTS transfer_cup_events_status_check/);
+  for (const status of [
+    "pending",
+    "matched",
+    "awaiting_credit_verification",
+    "manual_review_missing_sender_phone",
+    "manual_review_unknown_recipient",
+    "manual_review_recipient_mismatch",
+    "ambiguous",
+    "conflict",
+    "rejected",
+  ]) {
+    assert.ok(
+      transferCupReconciliationStatesMigration.includes("'" + status + "'"),
+      "Missing permitted CUP event status: " + status
+    );
+  }
 });
