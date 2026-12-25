@@ -505,7 +505,7 @@ test("los pedidos directos sin captura no se mezclan con los pagos por revisar",
   assert.match(indexHtml, /data-proof-present=/);
 });
 
-function makeReliableCheckoutFixture({ game, method, amount, reference, senderPhone, zoneId = "", playerId = "123456789", proofFile = true }) {
+function makeReliableCheckoutFixture({ game, method, amount, reference, senderPhone, paymentSubmethod = method === "Transferencia CUP" ? "transfermovil" : "", zoneId = "", playerId = "123456789", proofFile = true }) {
   const elements = Object.fromEntries([
     "placeOrderBtn","product","player","playerZone","payment","paymentProof","reference",
     "senderPhone","reportedAmount","privacyConsent","ordermsg"
@@ -543,7 +543,9 @@ function makeReliableCheckoutFixture({ game, method, amount, reference, senderPh
     window, document, XMLHttpRequest: function () {},
     currentUser: { id: "user-1" }, products: [product],
     checkoutLockedPaymentMethod: method,
+    checkoutPaymentSubmethod: paymentSubmethod,
     paymentMethods: [{ name: method, active: true, instructions: "Instrucciones" }],
+    isTransferCupSubmethodReady(value) { return ["transfermovil","enzona","mitransfer","hipone"].includes(value); },
     walletBalanceUSD: 10,
     currentPlayerTarget(p) { return p.game === "Mobile Legends: Bang Bang" ? elements.player.value + "::" + elements.playerZone.value : elements.player.value; },
     providerPlayerTargetConfig(p) { return p.game === "Mobile Legends: Bang Bang" ? { ok: true, zoneKey: "zone_id" } : { ok: true, zoneKey: null }; },
@@ -693,7 +695,7 @@ test("todos los juegos publicados admiten los tres métodos con sus campos corre
       const details = game === "Mobile Legends: Bang Bang" ? { zoneId: "5394" } : {};
       if (method === "Transferencia CUP") {
         details.paymentSubmethod = "transfermovil";
-        details.reference = "ABC123";
+        details.reference = "ABC12345";
         details.senderPhone = "55886764";
       } else if (method === "Saldo móvil") {
         details.senderPhone = "55886764";
@@ -707,6 +709,36 @@ test("todos los juegos publicados admiten los tres métodos con sus campos corre
       assert.equal(await pending, "ok");
     }
   }
+});
+
+test("los cuatro submétodos CUP conservan sus reglas de referencia y teléfono", async () => {
+  const cases = [
+    { paymentSubmethod: "transfermovil", reference: "ABC12345", senderPhone: "55886764" },
+    { paymentSubmethod: "enzona", reference: "ENZONA12345", senderPhone: "" },
+    { paymentSubmethod: "mitransfer", reference: "", senderPhone: "" },
+    { paymentSubmethod: "hipone", reference: "", senderPhone: "" },
+  ];
+  for (const details of cases) {
+    const fixture = makeReliableCheckoutFixture({
+      game: "Free Fire",
+      method: "Transferencia CUP",
+      ...details,
+    });
+    const pending = fixture.window.placeOrder();
+    assert.equal(fixture.placeOrderCalls, 1, "El checkout debe admitir " + details.paymentSubmethod);
+    fixture.finish();
+    assert.equal(await pending, "ok");
+  }
+
+  const missingReference = makeReliableCheckoutFixture({
+    game: "Free Fire",
+    method: "Transferencia CUP",
+    paymentSubmethod: "enzona",
+    reference: "ABC123",
+    senderPhone: "",
+  });
+  await missingReference.window.placeOrder();
+  assert.equal(missingReference.placeOrderCalls, 0);
 });
 
 test("la captura es obligatoria en los métodos de pago externos", async () => {
