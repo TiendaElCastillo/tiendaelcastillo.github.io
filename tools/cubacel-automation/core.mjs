@@ -170,7 +170,7 @@ export function parseTransfermovilNotification({
 export function findUniqueMobileOrderMatch({
   event,
   orders,
-  windowMs = 6 * 60 * 1000,
+  windowMs = 60 * 60 * 1000,
 } = {}) {
   if (!event || !Array.isArray(orders)) {
     return { status: "invalid_input", order: null, candidates: [] };
@@ -189,17 +189,12 @@ export function findUniqueMobileOrderMatch({
     const orderPhone = normalizePhone(order?.payment_sender_phone);
     const orderAmount = normalizeAmount(order?.price);
     const orderTime = new Date(order?.created_at).getTime();
-    // The current checkout deliberately leaves payment_reported_amount NULL for Saldo móvil.
     // The canonical amount is orders.price, rebuilt by the database from products.price_mobile.
     if (!orderPhone || !orderAmount || order?.payment_reported_amount != null || !Number.isFinite(orderTime)) return false;
     if (orderPhone !== eventPhone || orderAmount !== eventAmount) return false;
     return Math.abs(orderTime - eventTime) <= windowMs;
   });
 
-  // Never let an SMS be reassigned to a second order if an otherwise identical
-  // payment was already confirmed manually or consumed by a prior dispatch.
-  // Any exact transfer collision blocks automatic selection, even if one
-  // order is still pending proof/validation. Do not guess which order was paid.
   const alreadyConfirmed = sameTransfer.filter((order) =>
     Boolean(
       order?.payment_confirmed_at ||
@@ -211,33 +206,42 @@ export function findUniqueMobileOrderMatch({
       order?.payment_confirmation_event_id
     )
   );
-  if (alreadyConfirmed.length > 0) {
-    return { status: "conflict_with_confirmed_order", order: null, candidates: alreadyConfirmed };
-  }
 
-  if (sameTransfer.length === 0) {
+  // A distinct ETECSA receipt may pay a second open order with the same amount
+  // and sender. Consumed orders are excluded, while the same event is protected
+  // by its unique fingerprint and event-to-order lock.
+  const candidates = sameTransfer
+    .filter((order) =>
+      !alreadyConfirmed.includes(order) &&
+      ["pending", "payment_review"].includes(String(order?.status || ""))
+    )
+    .sort((a, b) => {
+      const timeDifference = new Date(a?.created_at).getTime() - new Date(b?.created_at).getTime();
+      if (timeDifference !== 0) return timeDifference;
+      return String(a?.id || "").localeCompare(String(b?.id || ""));
+    });
+
+  if (candidates.length === 0) {
+    if (alreadyConfirmed.length > 0) {
+      return { status: "conflict_with_confirmed_order", order: null, candidates: alreadyConfirmed };
+    }
     return { status: "no_match", order: null, candidates: [] };
   }
-  if (sameTransfer.length > 1) {
-    return { status: "ambiguous", order: null, candidates: sameTransfer };
-  }
 
-  const candidate = sameTransfer[0];
-  if (candidate?.status === "pending") {
-    return { status: "pending_order", order: null, candidates: [candidate] };
-  }
+  // Multiple exact matches are not ambiguous: this event can select only the
+  // oldest eligible, unconsumed order. Later matches remain unpaid.
+  const candidate = candidates[0];
   if (
-    candidate?.status !== "payment_review" ||
+    candidate?.status === "pending" ||
     !candidate?.proof_path ||
     candidate?.player_id_validated !== true ||
     !candidate?.player_id_validated_at
   ) {
-    return { status: "no_match", order: null, candidates: [] };
+    return { status: "pending_order", order: null, candidates };
   }
 
-  return { status: "matched", order: candidate, candidates: [candidate] };
+  return { status: "matched", order: candidate, candidates };
 }
-
 /**
  * Canonical request string signed by CubacelDeviceIdentity.kt.
  * The Edge Function verifies this exact UTF-8 sequence with the registered RSA public key.
@@ -496,7 +500,7 @@ export function findUniqueTransferCupOrderMatch({
   const senderPhone = eventPhoneProvided ? normalizePhone(rawEventPhone) : null;
   const recipientHash = String(event.recipientAccountHash ?? event.recipient_account_hash ?? "").toLowerCase();
   const reference = String(event.transactionReference ?? event.transaction_reference ?? "")
-    .trim().replace(/\s+/g, "").toUpperCase();
+    .trim().replace(/\\s+/g, "").toUpperCase();
 
   if (event.sender !== "PAGOxMOVIL" || event.currency !== "CUP" ||
       !amount || !Number.isFinite(eventTime) ||
@@ -520,7 +524,7 @@ export function findUniqueTransferCupOrderMatch({
   const sameReference = orders.filter((order) =>
     order?.payment_method === "Transferencia CUP" &&
     order?.payment_source === "direct" &&
-    String(order?.payment_reference ?? "").trim().replace(/\s+/g, "").toUpperCase() === reference
+    String(order?.payment_reference ?? "").trim().replace(/\\s+/g, "").toUpperCase() === reference
   );
   const previouslyConsumed = sameReference.filter((order) =>
     !["pending", "payment_review"].includes(String(order?.status || ""))
@@ -529,30 +533,35 @@ export function findUniqueTransferCupOrderMatch({
     return { status: "conflict", order: null, candidates: previouslyConsumed };
   }
 
-  const candidates = sameReference.filter((order) => {
-    const rawOrderPhone = order?.payment_sender_phone;
-    const orderPhoneProvided = rawOrderPhone != null && String(rawOrderPhone).trim() !== "";
-    const orderPhone = orderPhoneProvided ? normalizePhone(rawOrderPhone) : null;
-    const orderAmount = normalizeAmount(order?.price);
-    const orderTime = new Date(order?.created_at ?? "").getTime();
-    const phoneMatches = senderPhone === null ||
-      !orderPhoneProvided ||
-      (orderPhone !== null && orderPhone === senderPhone);
-    return phoneMatches &&
-      orderAmount === amount &&
-      order?.payment_reported_amount == null &&
-      Number.isFinite(orderTime) &&
-      Math.abs(orderTime - eventTime) <= windowMs &&
-      ["pending", "payment_review"].includes(String(order?.status || ""));
-  });
+  const candidates = sameReference
+    .filter((order) => {
+      const rawOrderPhone = order?.payment_sender_phone;
+      const orderPhoneProvided = rawOrderPhone != null && String(rawOrderPhone).trim() !== "";
+      const orderPhone = orderPhoneProvided ? normalizePhone(rawOrderPhone) : null;
+      const orderAmount = normalizeAmount(order?.price);
+      const orderTime = new Date(order?.created_at ?? "").getTime();
+      const phoneMatches = senderPhone === null ||
+        !orderPhoneProvided ||
+        (orderPhone !== null && orderPhone === senderPhone);
+      return phoneMatches &&
+        orderAmount === amount &&
+        order?.payment_reported_amount == null &&
+        Number.isFinite(orderTime) &&
+        Math.abs(orderTime - eventTime) <= windowMs &&
+        ["pending", "payment_review"].includes(String(order?.status || ""));
+    })
+    .sort((a, b) => {
+      const timeDifference = new Date(a?.created_at).getTime() - new Date(b?.created_at).getTime();
+      if (timeDifference !== 0) return timeDifference;
+      return String(a?.id || "").localeCompare(String(b?.id || ""));
+    });
 
   if (candidates.length === 0) {
     return { status: "no_match", order: null, candidates: [] };
   }
-  if (candidates.length > 1) {
-    return { status: "ambiguous", order: null, candidates };
-  }
 
+  // A bank transaction reference is unique and can be linked once, to the
+  // oldest open order containing that exact reference.
   const candidate = candidates[0];
   if (candidate.status === "pending" || !candidate.proof_path ||
       candidate.player_id_validated !== true || !candidate.player_id_validated_at) {
@@ -586,4 +595,3 @@ export function findUniqueTransferCupOrderMatch({
       : "recipient_amount_reference_sender",
   };
 }
-
