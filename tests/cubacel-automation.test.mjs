@@ -60,6 +60,11 @@ const pricingSettingsAlignmentMigration = readFileSync(
   "utf8"
 );
 
+const paymentEventOldestMigration = readFileSync(
+  new URL("../supabase/migrations/20261225000500_payment_event_oldest_order_and_delayed_notices.sql", import.meta.url),
+  "utf8"
+);
+
 const checkoutHtml = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const checkoutReliability = readFileSync(new URL("../assets/checkout-reliability.js", import.meta.url), "utf8");
 
@@ -192,23 +197,23 @@ test("conserva el evento si el pedido ya existe pero todavía está en pending",
   assert.equal(result.candidates.length, 1);
 });
 
-test("respeta el límite de seis minutos y rechaza el milisegundo siguiente", () => {
+test("acepta avisos ETECSA demorados hasta 60 minutos y rechaza el milisegundo siguiente", () => {
   const atBoundary = findUniqueMobileOrderMatch({
     event: event({ postedAt: "2026-12-24T15:03:00.000Z" }),
-    orders: [order({ created_at: "2026-12-24T15:09:00.000Z" })],
+    orders: [order({ created_at: "2026-12-24T16:03:00.000Z" })],
   });
   const outside = findUniqueMobileOrderMatch({
     event: event({ postedAt: "2026-12-24T15:03:00.000Z" }),
-    orders: [order({ created_at: "2026-12-24T15:09:00.001Z" })],
+    orders: [order({ created_at: "2026-12-24T16:03:00.001Z" })],
   });
   assert.equal(atBoundary.status, "matched");
   assert.equal(outside.status, "no_match");
 });
 
-test("no concilia cuando el SMS llega fuera de la ventana temporal", () => {
+test("un aviso ETECSA con más de 60 minutos de diferencia queda sin conciliación automática", () => {
   const result = findUniqueMobileOrderMatch({
-    event: event({ receivedAt: "2026-12-24T15:03:00.000Z" }),
-    orders: [order({ created_at: "2026-12-24T15:12:00.000Z" })],
+    event: event({ postedAt: "2026-12-24T15:03:00.000Z" }),
+    orders: [order({ created_at: "2026-12-24T16:04:00.000Z" })],
   });
   assert.equal(result.status, "no_match");
 });
@@ -247,13 +252,15 @@ test("no concilia con número o importe diferente", () => {
   assert.equal(amountMismatch.status, "no_match");
 });
 
-test("envía los casos con dos pedidos compatibles a revisión, nunca adivina", () => {
+test("un mismo pago ETECSA selecciona solo el pedido compatible creado primero", () => {
+  const newest = order({ id: "order-2", created_at: "2026-12-24T15:04:00.000Z" });
+  const oldest = order({ id: "order-1", created_at: "2026-12-24T15:02:00.000Z" });
   const result = findUniqueMobileOrderMatch({
     event: event(),
-    orders: [order(), order({ id: "order-2", created_at: "2026-12-24T15:04:00.000Z" })],
+    orders: [newest, oldest],
   });
-  assert.equal(result.status, "ambiguous");
-  assert.equal(result.order, null);
+  assert.equal(result.status, "matched");
+  assert.equal(result.order.id, "order-1");
   assert.equal(result.candidates.length, 2);
 });
 
@@ -438,23 +445,23 @@ test("no reutiliza un SMS para otro pedido si ya existe una confirmación manual
 });
 
 
-test("no elige un pedido validado si hay otro pedido potencial duplicado aún pendiente", () => {
-  const ready = order({ id: "ready", created_at: "2026-12-24T15:03:00.000Z" });
-  const pending = order({
-    id: "pending-duplicate",
+test("si el pedido más antiguo aún no tiene captura, el mismo pago queda pendiente y no salta al segundo", () => {
+  const ready = order({ id: "newer-ready", created_at: "2026-12-24T15:04:00.000Z" });
+  const oldestPending = order({
+    id: "oldest-pending",
     status: "pending",
     proof_path: null,
     player_id_validated: false,
     player_id_validated_at: null,
-    created_at: "2026-12-24T15:04:00.000Z",
+    created_at: "2026-12-24T15:02:00.000Z",
   });
   const result = findUniqueMobileOrderMatch({
     event: event(),
-    orders: [ready, pending],
+    orders: [ready, oldestPending],
   });
-  assert.equal(result.status, "ambiguous");
+  assert.equal(result.status, "pending_order");
   assert.equal(result.order, null);
-  assert.equal(result.candidates.length, 2);
+  assert.equal(result.candidates[0].id, "oldest-pending");
 });
 
 const transferMovilSampleWithPhone =
@@ -750,14 +757,23 @@ test("BANDEC acredita sin teléfono cuando tarjeta, importe y referencia identif
   assert.equal(missingSender.matchBasis, "recipient_amount_reference");
   assert.equal(missingSender.order.id, "transfer-order-1");
 
-  const ambiguous = findUniqueTransferCupOrderMatch({
+  const newest = transferCupOrder({
+    id: "transfer-order-2",
+    created_at: "2026-12-24T15:04:00.000Z",
+  });
+  const oldest = transferCupOrder({
+    id: "transfer-order-1",
+    created_at: "2026-12-24T15:02:00.000Z",
+  });
+  const duplicateReference = findUniqueTransferCupOrderMatch({
     event: transferCupEvent({ senderPhone: null }),
-    orders: [transferCupOrder(), transferCupOrder({ id: "transfer-order-2" })],
+    orders: [newest, oldest],
     currentRecipientAccountHash: bandecSyntheticAccountHash,
     allowlistedRecipientAccountHashes: [bandecSyntheticAccountHash],
   });
-  assert.equal(ambiguous.status, "ambiguous");
-  assert.equal(ambiguous.order, null);
+  assert.equal(duplicateReference.status, "matched");
+  assert.equal(duplicateReference.order.id, "transfer-order-1");
+  assert.equal(duplicateReference.candidates.length, 2);
 });
 
 test("BANDEC comprueba el móvil solo cuando lo aportan tanto el SMS como el pedido", () => {
@@ -918,3 +934,14 @@ test("la migración permite conciliar BANDEC sin móvil mediante tarjeta, import
   assert.match(transferCupOptionalSenderMigration, /WHERE status = 'manual_review_missing_sender_phone'/);
 });
 
+test("la migración selecciona el pedido más antiguo y soporta avisos ETECSA demorados con límite", () => {
+  const oldestSelection = (paymentEventOldestMigration.match(
+    /array_agg\\(o\\.id ORDER BY o\\.created_at ASC, o\\.id ASC\\)/g
+  ) || []).length;
+  assert.equal(oldestSelection, 2);
+  assert.match(paymentEventOldestMigration, /oldest_created_order_selected/);
+  assert.match(paymentEventOldestMigration, /interval '60 minutes'/);
+  assert.match(paymentEventOldestMigration, /abs\\(extract\\(epoch FROM \\(v_order\\.created_at - v_event\\.posted_at\\)\\)\\) > 3600/);
+  assert.match(paymentEventOldestMigration, /o\\.status IN \\('pending', 'payment_review'\\)/);
+  assert.doesNotMatch(paymentEventOldestMigration, /status = 'ambiguous', match_reason = 'multiple_exact_orders'/);
+});
