@@ -211,7 +211,7 @@ Informe detallado y fuentes: `tools/cubacel-automation/cuba-cup-payment-notifica
 ### Implementación preparada en rama separada
 
 - Nueva rama: feature/pagoxmovil-trust-with-periodic-audit, creada desde desarrollo HEAD e0772eda296b7f392f68868a246bb7265fd94de7.
-- Nueva migración 20261225020330_trust_pagoxmovil_notice_with_periodic_audit.sql: sustituye la barrera temporal PR #147 y restaura la conciliación automática cuando el PAGOxMOVIL firmado cumple las reglas exactas y el pedido está completo. No cambia precios, catálogo, pagos USDT, Wallet ni flujo ETECSA.
+- Nueva migración 20261225020844_trust_pagoxmovil_notice_with_periodic_audit.sql: sustituye la barrera temporal PR #147 y restaura la conciliación automática cuando el PAGOxMOVIL firmado cumple las reglas exactas y el pedido está completo. No cambia precios, catálogo, pagos USDT, Wallet ni flujo ETECSA.
 - README Android y API actualizados para describir confirmación operativa por coincidencia exacta.
 - Panel administrador actualizado: el estado genérico pending ahora se presenta como «Pendiente de conciliación»; matched como «Transferencia CUP confirmada · En cola de recarga».
 - Informe de investigación corregido para dejar claro que la decisión del negocio es confiar en PAGOxMOVIL con auditoría periódica, no exigir Kiosco ni historial bancario previo a cada recarga.
