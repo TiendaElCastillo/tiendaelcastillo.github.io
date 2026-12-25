@@ -152,3 +152,12 @@ Informe detallado y fuentes: `tools/cubacel-automation/cuba-cup-payment-notifica
 - Workflow previo del PR, HEAD `96ff05b706703d9875a6cbea9ea98cfd1ff5bd8e`, terminó con Android, parser/conciliación y Deno en SUCCESS; después se añadió la detección diagnóstica de EnZona y se lanzó el CI nuevo.
 - La migración `20261225013230_hold_transfer_cup_for_bank_ledger_verification.sql` se encuentra creada y versionada en la rama; aún no aplicada en Supabase staging al momento de esta nota.
 - Producción `main` continúa sin cambios en `80cd3578ab8404840977cbbf57b28cd2ea577c96`. No se han realizado pagos, transferencias ni recargas reales.
+
+
+### Nueva vía de verificación bancaria identificada — Consulta «Últimas Operaciones»
+
+- Transfermóvil/BANDEC documenta una segunda clase de SMS PAGOxMOVIL distinta del aviso adicional que el pagador envía al teléfono del beneficiario: cuando el titular consulta «Últimas Operaciones» desde su propia cuenta, recibe hasta diez transacciones por SMS.
+- Cada registro incluye fecha, servicio (por ejemplo `TRAN`), operación `CR` (crédito) o `DB` (débito), importe, moneda CUP/USD y número único de transacción.
+- Este historial puede funcionar como prueba independiente del abono si se consulta la cuenta BANDEC receptora de la tienda y se empareja la referencia exacta del aviso del pagador con una línea `TRAN/CR/CUP` del historial.
+- Aún falta una muestra íntegra real del SMS que devuelve la cuenta de la tienda. El parser no se implementará por adivinación. La identidad de cuenta/dispositivo receptor debe estar vinculada y protegida.
+- Hasta añadir y probar esa vía o el aviso de abono del Kiosco Bandec, la barrera de PR #147 mantiene PAGOxMOVIL en estado pendiente sin despacho.
