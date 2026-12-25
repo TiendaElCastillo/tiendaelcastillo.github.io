@@ -116,6 +116,11 @@ const centralOneSyncAuthorizationMigrationSource = readFileSync(
   "utf8"
 );
 
+const requireConfiguredCupSubmethodMigrationSource = readFileSync(
+  new URL("../supabase/migrations/20261225192500_require_configured_cup_submethod_on_server.sql", import.meta.url),
+  "utf8"
+);
+
 const androidNotificationListenerSource = readFileSync(
   new URL("../android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/EtecsaNotificationListener.kt", import.meta.url),
   "utf8"
@@ -1180,6 +1185,16 @@ test("detecta Últimas Operaciones de PAGOxMOVIL solo para diagnóstico", () => 
   assert.match(historyBlock, /Número de Transacción/);
   assert.match(historyBlock, /Últimas Operaciones/);
   assert.doesNotMatch(historyBlock, /CubacelLocalStore|enqueue|transfer_cup_ingest_event|payment_confirmed/);
+});
+
+test("el servidor exige un submétodo CUP activo y con instrucciones", () => {
+  assert.match(requireConfiguredCupSubmethodMigrationSource, /p_payment_submethod IS NULL OR p_payment_submethod NOT IN/);
+  assert.match(requireConfiguredCupSubmethodMigrationSource, /pm\.active IS TRUE/);
+  assert.match(requireConfiguredCupSubmethodMigrationSource, /length\(btrim\(coalesce\(pm\.instructions/);
+  for (const label of ["Transferencia CUP", "EnZona", "Bolsa MiTransfer", "Hipone"]) {
+    assert.ok(requireConfiguredCupSubmethodMigrationSource.includes(label));
+  }
+  assert.match(requireConfiguredCupSubmethodMigrationSource, /El método CUP elegido no está configurado/);
 });
 
 test("la sincronización de pedidos exige el token privado del sincronizador", () => {
