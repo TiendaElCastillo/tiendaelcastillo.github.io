@@ -963,6 +963,17 @@ test("la migración selecciona el pedido más antiguo y soporta avisos ETECSA de
   assert.ok(!paymentEventOldestMigration.includes("SET status = 'ambiguous', match_reason = 'multiple_exact_orders'"));
 });
 
+test("detecta Últimas Operaciones de PAGOxMOVIL solo para diagnóstico", () => {
+  assert.match(androidNotificationListenerSource, /historial_págoxmovil_detectado_revision_muestra/);
+  const historyStart = androidNotificationListenerSource.indexOf("val bankHistoryNotice");
+  const historyEnd = androidNotificationListenerSource.indexOf("// EnZona is a separate", historyStart);
+  const historyBlock = androidNotificationListenerSource.slice(historyStart, historyEnd);
+  assert.ok(historyStart >= 0 && historyEnd > historyStart);
+  assert.match(historyBlock, /Número de Transacción/);
+  assert.match(historyBlock, /Últimas Operaciones/);
+  assert.doesNotMatch(historyBlock, /CubacelLocalStore|enqueue|transfer_cup_ingest_event|payment_confirmed/);
+});
+
 test("detecta EnZona solo para diagnóstico y nunca acredita automáticamente", () => {
   assert.match(androidNotificationListenerSource, /equals\("EnZona", ignoreCase = true\)/);
   assert.match(androidNotificationListenerSource, /aviso_enzona_detectado_revision_muestra/);
