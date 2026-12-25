@@ -7,6 +7,7 @@ import {
   verifyEtecsaEventSignature,
   findUniqueMobileOrderMatch,
   findUniqueTransferCupOrderMatch,
+  compareTransferCupDuplicatePayload,
   normalizeAmount,
   normalizePhone,
   parseEtecsaNotification,
@@ -728,6 +729,103 @@ function transferCupOrder(overrides = {}) {
     ...overrides,
   };
 }
+
+test("un aviso PAGOxMOVIL repetido se acepta como duplicado solo si todo el pago coincide", () => {
+  const stored = {
+    source_sender: "PAGOxMOVIL",
+    amount: "1000.00",
+    currency: "CUP",
+    sender_phone: "50000001",
+    recipient_account_hash: bandecSyntheticAccountHash,
+    recipient_account_last4: "4444",
+    transaction_reference: "TESTBAND0001",
+    operation_date: "2026-12-24",
+  };
+  const incoming = {
+    sender: "PAGOxMOVIL",
+    amount: "1000.00",
+    currency: "CUP",
+    senderPhone: "+5350000001",
+    recipientAccountHash: bandecSyntheticAccountHash,
+    recipientAccountLast4: "4444",
+    transactionReference: "TESTBAND0001",
+    operationDate: "2026-12-24",
+  };
+
+  assert.deepEqual(compareTransferCupDuplicatePayload(stored, incoming), {
+    compatible: true,
+    mismatches: [],
+  });
+});
+
+test("misma referencia con importe, tarjeta, fecha o teléfono distinto no se trata como pago duplicado válido", () => {
+  const stored = {
+    source_sender: "PAGOxMOVIL",
+    amount: "1000.00",
+    currency: "CUP",
+    sender_phone: "50000001",
+    recipient_account_hash: bandecSyntheticAccountHash,
+    recipient_account_last4: "4444",
+    transaction_reference: "TESTBAND0001",
+    operation_date: "2026-12-24",
+  };
+  const base = {
+    sender: "PAGOxMOVIL",
+    amount: "1000.00",
+    currency: "CUP",
+    senderPhone: "50000001",
+    recipientAccountHash: bandecSyntheticAccountHash,
+    recipientAccountLast4: "4444",
+    transactionReference: "TESTBAND0001",
+    operationDate: "2026-12-24",
+  };
+
+  const differentAmount = compareTransferCupDuplicatePayload(stored, { ...base, amount: "700.00" });
+  const differentAccount = compareTransferCupDuplicatePayload(stored, {
+    ...base,
+    recipientAccountHash: createHash("sha256").update("9999888877776666").digest("hex"),
+    recipientAccountLast4: "6666",
+  });
+  const differentDate = compareTransferCupDuplicatePayload(stored, { ...base, operationDate: "2026-12-23" });
+  const differentPhone = compareTransferCupDuplicatePayload(stored, { ...base, senderPhone: "50000002" });
+  const differentReference = compareTransferCupDuplicatePayload(stored, { ...base, transactionReference: "TESTBAND9999" });
+
+  assert.ok(differentAmount.mismatches.includes("amount"));
+  assert.ok(differentAccount.mismatches.includes("recipient_account_hash"));
+  assert.ok(differentDate.mismatches.includes("operation_date"));
+  assert.ok(differentPhone.mismatches.includes("sender_phone"));
+  assert.ok(differentReference.mismatches.includes("transaction_reference"));
+  for (const result of [differentAmount, differentAccount, differentDate, differentPhone, differentReference]) {
+    assert.equal(result.compatible, false);
+  }
+});
+
+test("teléfono ausente en cualquiera de los dos avisos no invalida un duplicado con el resto de datos exactos", () => {
+  const stored = {
+    source_sender: "PAGOxMOVIL",
+    amount: "1000.00",
+    currency: "CUP",
+    sender_phone: null,
+    recipient_account_hash: bandecSyntheticAccountHash,
+    recipient_account_last4: "4444",
+    transaction_reference: "TESTBAND0001",
+    operation_date: "2026-12-24",
+  };
+  const incoming = {
+    sender: "PAGOxMOVIL",
+    amount: "1000.00",
+    currency: "CUP",
+    senderPhone: "50000001",
+    recipientAccountHash: bandecSyntheticAccountHash,
+    recipientAccountLast4: "4444",
+    transactionReference: "TESTBAND0001",
+    operationDate: "2026-12-24",
+  };
+  assert.deepEqual(compareTransferCupDuplicatePayload(stored, incoming), {
+    compatible: true,
+    mismatches: [],
+  });
+});
 
 test("BANDEC solo confirma cuando tarjeta actual de checkout, allowlist, importe, referencia y remitente coinciden", () => {
   const result = findUniqueTransferCupOrderMatch({
