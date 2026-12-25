@@ -227,8 +227,8 @@ export function findUniqueMobileOrderMatch({
     });
 
   if (candidates.length === 0) {
-    if (alreadyConfirmed.length > 0) {
-      return { status: "conflict_with_confirmed_order", order: null, candidates: alreadyConfirmed };
+    if (manuallyConfirmed.length > 0) {
+      return { status: "conflict_with_confirmed_order", order: null, candidates: manuallyConfirmed };
     }
     return { status: "no_match", order: null, candidates: [] };
   }
