@@ -209,7 +209,7 @@ export function findUniqueMobileOrderMatch({
       order?.central_one_order_id ||
       order?.central_one_submitted_at ||
       order?.central_one_idempotency_key ||
-      order?.central_one_status !== "not_submitted"
+      order?.central_one_status != null && order.central_one_status !== "not_submitted"
     )
   );
   if (consumed.length > 0) {
