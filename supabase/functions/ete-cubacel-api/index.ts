@@ -308,6 +308,109 @@ async function addTransferRecipientAccount(body: any, adminId: string) {
   };
 }
 
+async function verifyAndStoreEnzonaEvent(envelope: any) {
+  const deviceId = String(envelope?.deviceId ?? "");
+  const nonce = String(envelope?.nonce ?? "");
+  const createdAt = String(envelope?.createdAt ?? "");
+  const event = envelope?.event ?? {};
+  const eventId = String(event?.eventId ?? "").toLowerCase();
+  const sender = String(event?.sender ?? "");
+  const amount = normalizeAmount(event?.amount);
+  const currency = String(event?.currency ?? "");
+  const reference = String(event?.transactionReference ?? "").toUpperCase();
+  const packageName = String(event?.packageName ?? "");
+  const messageTime = String(event?.messageTime ?? "");
+  const postedAt = String(event?.postedAt ?? "");
+  const signature = String(envelope?.signature ?? "");
+
+  if (!isUuid(deviceId) || !isUuid(nonce) || !/^\d{13}$/.test(createdAt) ||
+      !/^[a-f0-9]{64}$/.test(eventId) || event?.eventType !== "enzona_cup" ||
+      sender !== "EnZona" || !amount || currency !== "CUP" ||
+      !/^[A-Z0-9]{8,32}$/.test(reference) ||
+      !/^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+$/.test(packageName) || packageName.length > 255 ||
+      !/^\d{13}$/.test(messageTime) || !/^\d{13}$/.test(postedAt) ||
+      envelope?.signatureAlgorithm !== "SHA256withRSA" ||
+      !/^[A-Za-z0-9+/]+={0,2}$/.test(signature) || signature.length > 2048) {
+    throw Object.assign(new Error("El aviso EnZona firmado contiene datos incompletos o no válidos."), { status: 400 });
+  }
+
+  const requestTime = Number(createdAt);
+  if (!Number.isSafeInteger(requestTime) || Math.abs(Date.now() - requestTime) > 5 * 60 * 1000) {
+    throw Object.assign(new Error("La firma del aviso EnZona caducó. La app debe volver a firmarlo antes de sincronizarlo."), { status: 401 });
+  }
+
+  const recomputedFingerprint = await sha256Hex([packageName, reference].join("|"));
+  if (recomputedFingerprint !== eventId) {
+    throw Object.assign(new Error("La huella del aviso no coincide con la referencia EnZona."), { status: 400 });
+  }
+
+  const date = new Date(Number(postedAt));
+  if (!Number.isFinite(date.getTime())) {
+    throw Object.assign(new Error("La hora del aviso EnZona no es válida."), { status: 400 });
+  }
+
+  const device = await rpc("ete_cubacel_get_device_key", { p_device_id: deviceId });
+  if (device?.found !== true || device?.status !== "active" || typeof device?.public_key_b64 !== "string") {
+    throw Object.assign(new Error("El lector no está emparejado o fue revocado."), { status: 401 });
+  }
+
+  const publicKeyBytes = decodeBase64(device.public_key_b64);
+  const publicKey = await crypto.subtle.importKey(
+    "spki",
+    publicKeyBytes,
+    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+    false,
+    ["verify"],
+  );
+  const canonical = [
+    "ENZONA_CUP_EVENT_V1",
+    deviceId,
+    nonce,
+    createdAt,
+    eventId,
+    sender,
+    amount,
+    currency,
+    reference,
+    packageName,
+    messageTime,
+    postedAt,
+  ].join("\n");
+
+  const signatureBytes = decodeBase64(signature);
+  const valid = await crypto.subtle.verify(
+    { name: "RSASSA-PKCS1-v1_5" },
+    publicKey,
+    signatureBytes,
+    encoder.encode(canonical),
+  );
+  if (!valid) throw Object.assign(new Error("No se pudo verificar la firma del aviso EnZona."), { status: 401 });
+
+  const result = await rpc("enzona_cup_ingest_event", {
+    p_device_id: deviceId,
+    p_nonce: nonce,
+    p_fingerprint: eventId,
+    p_source_sender: sender,
+    p_amount: amount,
+    p_currency: currency,
+    p_transaction_reference: reference,
+    p_package_name: packageName,
+    p_message_time_ms: Number(messageTime),
+    p_posted_at: date.toISOString(),
+  });
+
+  return {
+    ...result,
+    message: result?.status === "matched" && result?.credit_verified === true
+      ? "Pago EnZona confirmado por importe y número de operación. El pedido pasó a la cola protegida de recarga."
+      : result?.status === "ambiguous"
+      ? "El número de operación coincide con varios pedidos. No se autorizó ninguna recarga y el caso requiere revisión."
+      : result?.status === "conflict"
+      ? "El aviso EnZona no coincide de forma segura con el pedido o se reutilizó la referencia. No se autorizó ninguna recarga."
+      : "Aviso EnZona recibido y guardado. Se volverá a conciliar cuando exista un pedido compatible con el mismo importe y número de operación.",
+  };
+}
+
 async function verifyAndStoreEvent(envelope: any) {
   const deviceId = String(envelope?.deviceId ?? "");
   const nonce = String(envelope?.nonce ?? "");
@@ -425,6 +528,8 @@ Deno.serve(async (req: Request) => {
         return reply(200, { ok: true, ...(await verifyAndStoreEvent(body?.envelope)) });
       case "sync_transfer_event":
         return reply(200, { ok: true, ...(await verifyAndStoreTransferEvent(body?.envelope)) });
+      case "sync_enzona_event":
+        return reply(200, { ok: true, ...(await verifyAndStoreEnzonaEvent(body?.envelope)) });
       case "add_transfer_account": {
         const admin = await adminContext(req);
         return reply(200, { ok: true, ...(await addTransferRecipientAccount(body, admin.userId)) });
@@ -467,7 +572,7 @@ Deno.serve(async (req: Request) => {
       default:
         return reply(400, {
           error: "unsupported_action",
-          allowed_actions: ["create_pairing_code", "pair_device", "sync_event", "sync_transfer_event", "list_devices", "revoke_device", "add_transfer_account", "list_transfer_accounts", "revoke_transfer_account", "list_transfer_events"],
+          allowed_actions: ["create_pairing_code", "pair_device", "sync_event", "sync_transfer_event", "sync_enzona_event", "list_devices", "revoke_device", "add_transfer_account", "list_transfer_accounts", "revoke_transfer_account", "list_transfer_events"],
         });
     }
   } catch (error) {
