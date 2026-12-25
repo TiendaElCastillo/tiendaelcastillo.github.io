@@ -65,7 +65,15 @@ class CubacelSyncWorker(
                     val serverStatus = response.body.optString("status", "accepted")
                     val creditVerified = response.body.optBoolean("credit_verified") ||
                         serverStatus == "matched"
-                    store.markAccepted(eventId, serverStatus, creditVerified)
+                    val serverReason = response.body.optString("reason").takeIf { it.isNotBlank() }
+                    val serverMessage = response.body.optString("message").takeIf { it.isNotBlank() }
+                    store.markAccepted(
+                        eventId,
+                        serverStatus,
+                        creditVerified,
+                        serverReason,
+                        serverMessage
+                    )
                     accepted++
                 } else if (response.statusCode in 400..499) {
                     store.markRejected(eventId)
