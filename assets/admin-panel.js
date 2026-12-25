@@ -222,7 +222,7 @@ function refreshCheckoutButton(){
  const needsReference=method==="USDT"||(hasCupSubmethod&&["transfermovil","enzona"].includes(cupSubmethod));
  const optionalReference=hasCupSubmethod&&["mitransfer","hipone"].includes(cupSubmethod);
  const needsSender=method==="Saldo móvil";
- const validReference=method==="USDT"?/^[a-f0-9]{64}$/i.test(reference):needsReference?reference.length>=3&&reference.length<=100:!optionalReference||!reference||(reference.length>=3&&reference.length<=100);
+ const validReference=method==="USDT"?/^[a-f0-9]{64}$/i.test(reference):needsReference?/^[A-Z0-9]{8,32}$/.test(reference):!optionalReference||!reference||(reference.length>=3&&reference.length<=100);
  const validSender=typeof cubaMobileNational==="function"?Boolean(cubaMobileNational(senderPhone)):/^\+?[0-9\s().-]+$/.test(senderPhone)&&senderDigits.length>=8&&senderDigits.length<=15;
  const senderOptionalValid=!hasCupSubmethod||cupSubmethod!=="transfermovil"||!senderPhone||validSender;
  const price=typeof priceForMethod==="function"&&product?Number(priceForMethod(product,method)):0;
