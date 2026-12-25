@@ -1001,7 +1001,7 @@ test("la migración selecciona el pedido más antiguo y soporta avisos ETECSA de
 test("detecta Últimas Operaciones de PAGOxMOVIL solo para diagnóstico", () => {
   assert.match(androidNotificationListenerSource, /historial_págoxmovil_detectado_revision_muestra/);
   const historyStart = androidNotificationListenerSource.indexOf("val bankHistoryNotice");
-  const historyEnd = androidNotificationListenerSource.indexOf("// EnZona is a separate", historyStart);
+  const historyEnd = androidNotificationListenerSource.indexOf("// EnZona is recognized only", historyStart);
   const historyBlock = androidNotificationListenerSource.slice(historyStart, historyEnd);
   assert.ok(historyStart >= 0 && historyEnd > historyStart);
   assert.match(historyBlock, /Número de Transacción/);
@@ -1020,7 +1020,7 @@ test("EnZona reconoce el ejemplo dudoso solo como diagnóstico y no lo sincroniz
   assert.ok(enZonaStart >= 0 && enZonaEnd > enZonaStart);
   assert.doesNotMatch(enZonaBlock, /CubacelLocalStore|enqueue|transfer_cup_ingest_event|payment_confirmed/);
   assert.match(androidEnzonaParserSource, /DiagnosticCandidate/);
-  assert.match(androidEnzonaParserSource, /No\.\\s\*/);
+  assert.ok(androidEnzonaParserSource.includes("No\\\\.\\\\s*"));
   assert.match(androidEnzonaParserSource, /diagnostic/i);
   assert.doesNotMatch(androidEnzonaParserSource, /autoEligible|eventType|recipientAccount|creditVerified/);
   assert.match(androidReaderReadme, /no autoriza pedidos/);
@@ -1031,7 +1031,7 @@ test("EnZona reconoce el ejemplo dudoso solo como diagnóstico y no lo sincroniz
 test("el lector explica la confirmación PAGOxMOVIL por coincidencia exacta y deja la revisión bancaria como control periódico", () => {
   assert.match(eteCubacelApiSource, /result\?\.status === "pending"/);
   assert.match(eteCubacelApiSource, /Aviso PAGOxMOVIL recibido y guardado/);
-  assert.match(androidMainActivitySource, /PAGOxMOVIL confirma el pago automáticamente solo cuando coinciden la cuenta receptora configurada, el importe, la referencia única/);
+  assert.match(androidMainActivitySource, /PAGOxMOVIL confirma automáticamente solo cuando coinciden la cuenta receptora configurada, el importe, la referencia única/);
   assert.doesNotMatch(androidMainActivitySource, /awaiting_independent_bank_ledger_credit_confirmation/);
   assert.match(androidMainActivitySource, /Consulta «Últimas Operaciones» PAGOxMOVIL detectada/);
   assert.match(androidMainActivitySource, /Aviso EnZona detectado/);
