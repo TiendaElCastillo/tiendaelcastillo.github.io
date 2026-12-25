@@ -183,6 +183,67 @@ class CubacelDeviceIdentity(context: Context) {
         }
     }
 
+    /** Signs the normalized EnZona incoming-notification fields with the paired Keystore key. */
+    fun signEnzonaEvent(event: JSONObject): JSONObject {
+        val id = deviceId()
+        val nonce = UUID.randomUUID().toString()
+        val createdAt = System.currentTimeMillis().toString()
+
+        val eventId = event.optString("eventId").lowercase()
+        val sender = event.optString("sender")
+        val amount = normalizeAmount(event.optString("amount"))
+        val currency = event.optString("currency")
+        val reference = event.optString("transactionReference").uppercase()
+        val packageName = event.optString("packageName")
+        val messageTime = event.optLong("messageTime", -1L).toString()
+        val postedAt = event.optLong("postedAt", -1L).toString()
+
+        require(event.optString("eventType") == "enzona_cup") { "El evento no es una transferencia EnZona." }
+        require(eventId.matches(Regex("[a-f0-9]{64}"))) { "Huella EnZona no válida." }
+        require(sender == "EnZona" && currency == "CUP") { "El remitente o moneda EnZona no son válidos." }
+        require(amount != null) { "El importe del aviso EnZona no es válido." }
+        require(reference.matches(Regex("[A-Z0-9]{8,32}"))) { "El número de operación EnZona no es válido." }
+        require(packageName.matches(Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")) && packageName.length <= 255) {
+            "La aplicación SMS de origen no es válida."
+        }
+        require(messageTime.toLongOrNull()?.let { it > 0L } == true) { "La hora original del SMS no es válida." }
+        require(postedAt.toLongOrNull()?.let { it > 0L } == true) { "La hora del aviso no es válida." }
+
+        val expectedFingerprint = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(listOf(packageName, reference).joinToString("|").toByteArray(Charsets.UTF_8))
+            .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+        require(expectedFingerprint == eventId) { "La huella no coincide con la referencia EnZona." }
+
+        val canonical = listOf(
+            ENZONA_CUP_SIGNING_VERSION,
+            id,
+            nonce,
+            createdAt,
+            eventId,
+            sender,
+            amount,
+            currency,
+            reference,
+            packageName,
+            messageTime,
+            postedAt
+        ).joinToString("\n")
+
+        val signature = Signature.getInstance(SIGNATURE_ALGORITHM).apply {
+            initSign(getOrCreateKeyPair().private)
+            update(canonical.toByteArray(Charsets.UTF_8))
+        }.sign()
+
+        return JSONObject().apply {
+            put("deviceId", id)
+            put("nonce", nonce)
+            put("createdAt", createdAt)
+            put("event", event)
+            put("signatureAlgorithm", SIGNATURE_ALGORITHM)
+            put("signature", Base64.encodeToString(signature, Base64.NO_WRAP))
+        }
+    }
+
     private fun getOrCreateKeyPair(): KeyPair {
         val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
         val existingPrivate = keyStore.getKey(KEY_ALIAS, null) as? PrivateKey
@@ -223,6 +284,7 @@ class CubacelDeviceIdentity(context: Context) {
     companion object {
         const val SIGNING_VERSION = "ETE_CUBACEL_EVENT_V1"
         const val TRANSFER_CUP_SIGNING_VERSION = "TRANSFER_CUP_EVENT_V1"
+        const val ENZONA_CUP_SIGNING_VERSION = "ENZONA_CUP_EVENT_V1"
         const val SIGNATURE_ALGORITHM = "SHA256withRSA"
 
         private const val PREFS_NAME = "ete_cubacel_device_identity"
