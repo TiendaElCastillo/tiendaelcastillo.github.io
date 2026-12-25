@@ -960,7 +960,7 @@ test("la migración selecciona el pedido más antiguo y soporta avisos ETECSA de
 
 test("PAGOxMOVIL no confirma por sí solo el abono bancario ni puede despachar", () => {
   const reconcileFunction = transferCupBankLedgerGateMigration.match(
-    /CREATE OR REPLACE FUNCTION private\\.transfer_cup_reconcile_event\\(p_event_id uuid\\)[\\s\\S]*?\\$function\\$;/
+    /CREATE OR REPLACE FUNCTION private\.transfer_cup_reconcile_event\(p_event_id uuid\)[\s\S]*?\$function\$;/
   )?.[0] || "";
   assert.ok(reconcileFunction.length > 0);
   const gateIndex = reconcileFunction.indexOf("awaiting_independent_bank_ledger_credit_confirmation");
@@ -969,9 +969,9 @@ test("PAGOxMOVIL no confirma por sí solo el abono bancario ni puede despachar",
   assert.ok(orderMatchIndex > gateIndex, "la barrera debe ejecutarse antes de elegir o despachar un pedido");
   const beforeMatching = reconcileFunction.slice(0, orderMatchIndex);
   assert.match(beforeMatching, /'credit_verified', false/);
-  assert.doesNotMatch(beforeMatching, /credit_verified_at\\s*=/);
+  assert.doesNotMatch(beforeMatching, /credit_verified_at\s*=/);
   assert.doesNotMatch(beforeMatching, /SET status = 'matched'/);
-  assert.match(beforeMatching, /SET last_attempt_at = now\\(\\),[\\s\\S]*?match_reason = 'awaiting_independent_bank_ledger_credit_confirmation'/);
+  assert.match(beforeMatching, /SET last_attempt_at = now\(\),[\s\S]*?match_reason = 'awaiting_independent_bank_ledger_credit_confirmation'/);
 });
 
 test("solo acredita Coronas cuando Central One confirma el reembolso y el pago está verificado", () => {
