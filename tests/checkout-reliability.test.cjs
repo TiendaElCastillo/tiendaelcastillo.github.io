@@ -692,6 +692,7 @@ test("todos los juegos publicados admiten los tres métodos con sus campos corre
     for (const method of ["Transferencia CUP", "Saldo móvil", "USDT"]) {
       const details = game === "Mobile Legends: Bang Bang" ? { zoneId: "5394" } : {};
       if (method === "Transferencia CUP") {
+        details.paymentSubmethod = "transfermovil";
         details.reference = "ABC123";
         details.senderPhone = "55886764";
       } else if (method === "Saldo móvil") {
