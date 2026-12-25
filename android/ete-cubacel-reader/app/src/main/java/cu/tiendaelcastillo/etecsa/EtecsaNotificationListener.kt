@@ -133,6 +133,26 @@ class EtecsaNotificationListener : NotificationListenerService() {
             return
         }
 
+        // PAGOxMOVIL can also return the account holder's "Últimas Operaciones"
+        // query. This is a different message from the payer-side notice and may
+        // later serve as bank-ledger evidence. Detect it for diagnostics only:
+        // the exact transaction-list parser still requires a real sample.
+        val bankHistoryNotice = titleCandidates.any {
+            it.toString().trim().equals("PAGOxMOVIL", ignoreCase = true)
+        } && notificationBodies(extras).any { body ->
+            body.toString().contains("Número de Transacción", ignoreCase = true) ||
+                body.toString().contains("Ultimas Operaciones", ignoreCase = true) ||
+                body.toString().contains("Últimas Operaciones", ignoreCase = true)
+        }
+        if (bankHistoryNotice) {
+            diagnostics().edit()
+                .putLong(KEY_LAST_EVENT_AT, sbn.postTime)
+                .putString(KEY_LAST_STATUS, "historial_págoxmovil_detectado_revision_muestra")
+                .apply()
+            notifyUi()
+            return
+        }
+
         // EnZona is a separate CUP payment source. We recognize its sender
         // for diagnostics only until a real, complete receiver SMS sample is
         // available and its parser can be validated. Never auto-credit it yet.
