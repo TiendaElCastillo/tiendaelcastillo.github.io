@@ -180,3 +180,17 @@ Informe detallado y fuentes: `tools/cubacel-automation/cuba-cup-payment-notifica
 - Solo se registra el estado diagnóstico `historial_págoxmovil_detectado_revision_muestra`; el cuerpo no se guarda, no se sincroniza y no crea una acreditación.
 - Se añadió prueba Kotlin para garantizar que el parser de aviso entrante de un pagador rechaza el formato de historial «Últimas Operaciones» y no lo trata como una transferencia individual.
 - La prueba todavía no reemplaza una muestra real: falta comprobar el formato del SMS que recibe la cuenta BANDEC del negocio.
+
+
+### Cierre PR #147 — 24/25 de diciembre de 2026
+
+- PR #147 se fusionó con squash en `feature/ete-cubacel-backend-v1`, commit `106bba1d91ead9383babe557032e4b12fdd55f11`.
+- El PR entró solo en la rama de desarrollo. `main` continúa en `80cd3578ab8404840977cbbf57b28cd2ea577c96`, sin modificación.
+- Antes del merge, los cinco checks del commit `7c5d55efcba0df9995c5917b3bf1038a59a6983b` terminaron SUCCESS: parser/conciliación, APIs Deno, Android, PostgreSQL 17 y tienda/SEO.
+- APK de diagnóstico obtenido del run `51704161730`, artifact `17815698770`; archivo `app-debug.apk`, tamaño 2,985,883 bytes, SHA-256 `55f67da435b0c87a2297d1e7f2f3edb9df6f26e693822c9f9f31a99252a6c1b6`. Es APK debug no release firmado; pendiente instalación/prueba física en Redmi Note 13.
+- Migration de retención PAGOxMOVIL ya aplicada a Supabase staging con versión registrada `20261225013825`; verificación SQL confirmó la barrera previa al match/dispatch y los permisos de ingestión service_role.
+- La rama de desarrollo ahora reconoce EnZona y «Últimas Operaciones» PAGOxMOVIL solo de forma diagnóstica, no acredita ni despacha con esos mensajes.
+- El servidor conserva y devuelve el motivo `awaiting_independent_bank_ledger_credit_confirmation`; lector Android lo guarda cifrado y explica al operador que falta confirmar el abono bancario.
+- Nuevo workflow post-merge `51704515454` se encontraba en cola al registrar esta nota.
+- Pendiente crítico: muestra real completa del SMS de «Últimas Operaciones» consultado desde la cuenta BANDEC de la tienda y del aviso EnZona/Kiosco Bandec. No adivinar formatos ni liberar automatización CUP hasta validar crédito real.
+- No se hicieron transferencias, pagos, pedidos o recargas reales. Producción no fue tocada.
