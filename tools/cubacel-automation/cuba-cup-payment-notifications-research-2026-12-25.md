@@ -54,7 +54,7 @@ Más importante: el SMS PAGOxMOVIL dirigido al teléfono que el pagador introduc
 
 ### 2. Barrera preventiva incorporada en esta rama
 
-La nueva migración `20261225013230_hold_transfer_cup_for_bank_ledger_verification.sql` deja el evento PAGOxMOVIL en estado pendiente con motivo `awaiting_independent_bank_ledger_credit_confirmation`. No marca `credit_verified_at`, no marca el evento como `matched` y no pasa el pedido a la cola de Central One. La selección de pedido más antiguo y el despacho CUP quedan suspendidos para este aviso hasta que se implemente la conciliación contra el libro bancario.
+La nueva migración `20261225013825_hold_transfer_cup_for_bank_ledger_verification.sql` deja el evento PAGOxMOVIL en estado pendiente con motivo `awaiting_independent_bank_ledger_credit_confirmation`. No marca `credit_verified_at`, no marca el evento como `matched` y no pasa el pedido a la cola de Central One. La selección de pedido más antiguo y el despacho CUP quedan suspendidos para este aviso hasta que se implemente la conciliación contra el libro bancario.
 
 **Estado de la migración:** creada en la rama `feature/bandec-bank-ledger-verification`; aún no aplicada a Supabase staging al momento de redactar este informe.
 
