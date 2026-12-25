@@ -70,8 +70,8 @@ const providerRefundMigration = readFileSync(
   "utf8"
 );
 
-const transferCupBankLedgerGateMigration = readFileSync(
-  new URL("../supabase/migrations/20261225013825_hold_transfer_cup_for_bank_ledger_verification.sql", import.meta.url),
+const transferCupTrustMigration = readFileSync(
+  new URL("../supabase/migrations/20261225020330_trust_pagoxmovil_notice_with_periodic_audit.sql", import.meta.url),
   "utf8"
 );
 
@@ -1014,20 +1014,23 @@ test("el estado de verificación bancaria se conserva y se muestra claramente en
   assert.match(androidMainActivitySource, /Aviso EnZona detectado/);
 });
 
-test("PAGOxMOVIL no confirma por sí solo el abono bancario ni puede despachar", () => {
-  const reconcileFunction = transferCupBankLedgerGateMigration.match(
+test("PAGOxMOVIL confirma automáticamente al coincidir cuenta, importe y referencia con un pedido elegible", () => {
+  const reconcileFunction = transferCupTrustMigration.match(
     /CREATE OR REPLACE FUNCTION private\.transfer_cup_reconcile_event\(p_event_id uuid\)[\s\S]*?\$function\$;/
   )?.[0] || "";
   assert.ok(reconcileFunction.length > 0);
-  const gateIndex = reconcileFunction.indexOf("awaiting_independent_bank_ledger_credit_confirmation");
-  const orderMatchIndex = reconcileFunction.indexOf("SELECT count(*), (array_agg(o.id ORDER BY o.created_at ASC, o.id ASC))[1]");
-  assert.ok(gateIndex > 0, "el aviso PAGOxMOVIL debe quedar pendiente");
-  assert.ok(orderMatchIndex > gateIndex, "la barrera debe ejecutarse antes de elegir o despachar un pedido");
-  const beforeMatching = reconcileFunction.slice(0, orderMatchIndex);
-  assert.match(beforeMatching, /'credit_verified', false/);
-  assert.doesNotMatch(beforeMatching, /credit_verified_at\s*=/);
-  assert.doesNotMatch(beforeMatching, /SET status = 'matched'/);
-  assert.match(beforeMatching, /SET last_attempt_at = now\(\),[\s\S]*?match_reason = 'awaiting_independent_bank_ledger_credit_confirmation'/);
+  assert.doesNotMatch(reconcileFunction, /awaiting_independent_bank_ledger_credit_confirmation/);
+  assert.match(reconcileFunction, /private\.transfer_cup_current_receiver_account\(\)/);
+  assert.match(reconcileFunction, /v_event\.recipient_account_hash IS DISTINCT FROM v_current->>'account_hash'/);
+  assert.match(reconcileFunction, /round\(coalesce\(o\.price, 0\), 2\) = v_event\.amount/);
+  assert.match(reconcileFunction, /v_order_reference IS DISTINCT FROM v_event\.transaction_reference/);
+  assert.match(reconcileFunction, /v_event\.sender_phone IS NULL/);
+  assert.match(reconcileFunction, /credit_verified_at = coalesce\(credit_verified_at, now\(\)\)/);
+  assert.match(reconcileFunction, /SET status = 'matched'/);
+  assert.match(reconcileFunction, /SET status = 'processing'/);
+  assert.match(reconcileFunction, /'credit_verified', true/);
+  assert.match(reconcileFunction, /order_waiting_for_proof_or_player_validation/);
+  assert.match(reconcileFunction, /order_already_linked_to_other_transfer_event/);
 });
 
 test("solo acredita Coronas cuando Central One confirma el reembolso y el pago está verificado", () => {
