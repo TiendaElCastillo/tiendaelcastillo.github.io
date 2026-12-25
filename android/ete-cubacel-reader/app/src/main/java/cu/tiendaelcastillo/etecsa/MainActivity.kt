@@ -405,6 +405,7 @@ class MainActivity : Activity() {
     private fun transferCupStateLabel(event: JSONObject): String {
         val hasSender = !event.isNull("senderPhone") && event.optString("senderPhone").isNotBlank()
         val serverStatus = event.optString("serverStatus")
+        val serverReason = event.optString("serverReason")
         if (event.optBoolean("creditVerified") || serverStatus == "matched") {
             return "Pago confirmado por el servidor; el pedido pasó a la cola protegida de recarga."
         }
@@ -417,12 +418,19 @@ class MainActivity : Activity() {
                     "La tarjeta destinataria todavía no está autorizada. No se acreditó el pago."
                 "ambiguous", "conflict" ->
                     "Hay una coincidencia ambigua o un conflicto. No se autorizó ninguna recarga."
-                "pending" ->
-                    if (hasSender) {
+                "pending" -> when (serverReason) {
+                    "no_exact_order_yet" ->
+                        "Aviso PAGOxMOVIL recibido y guardado; todavía no existe un pedido con la misma tarjeta destinataria, importe y referencia. Se volverá a conciliar automáticamente."
+                    "order_waiting_for_proof_or_player_validation" ->
+                        "Los datos del pago coinciden, pero el pedido aún necesita que la captura esté almacenada en el servidor y que el ID del jugador esté validado. No se enviará antes de cumplir ambos requisitos."
+                    "candidate_disappeared" ->
+                        "El pedido compatible cambió mientras se conciliaba. El servidor conservará el aviso y volverá a intentarlo."
+                    else -> if (hasSender) {
                         "Aviso recibido; esperando un pedido con tarjeta, importe y referencia exactos. También se comprueba el móvil."
                     } else {
                         "Aviso sin móvil remitente; el servidor lo conciliará por tarjeta destinataria, importe y referencia únicos."
                     }
+                }
                 else ->
                     if (hasSender) {
                         "Aviso recibido por el servidor; se están comprobando tarjeta, importe, referencia y móvil remitente."
