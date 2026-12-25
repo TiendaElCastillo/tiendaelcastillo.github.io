@@ -61,12 +61,12 @@ const pricingSettingsAlignmentMigration = readFileSync(
 );
 
 const paymentEventOldestMigration = readFileSync(
-  new URL("../supabase/migrations/20261225000500_payment_event_oldest_order_and_delayed_notices.sql", import.meta.url),
+  new URL("../supabase/migrations/20261225004254_payment_event_oldest_order_and_delayed_notices.sql", import.meta.url),
   "utf8"
 );
 
 const providerRefundMigration = readFileSync(
-  new URL("../supabase/migrations/20261225001500_allow_verified_auto_payment_refunds.sql", import.meta.url),
+  new URL("../supabase/migrations/20261225004216_allow_verified_auto_payment_refunds.sql", import.meta.url),
   "utf8"
 );
 
