@@ -1,74 +1,64 @@
-# Estado de implementación — Cubacel ETECSA (24-12-2026)
+# Estado de implementación — Automatización de pagos (24-12-2026)
 
-## Entornos y rama
+## Entornos y protección de producción
 
-- Rama actual de trabajo: \`feature/ete-cubacel-backend-v1\`.
-- Rama base anterior: \`feature/ete-cubacel-auto-confirm\`.
-- Supabase de pruebas: \`Tienda-El-Castillo-Pruebas\`, ref \`kmotmgpzmeooznyymcxl\`.
-- Producción \`main\` y Supabase \`kfllglkfncebpknnugnx\`: sin cambios en esta fase.
+- Repositorio: `TiendaElCastillo/tiendaelcastillo.github.io`.
+- Rama de desarrollo integrada hasta ahora: `feature/ete-cubacel-backend-v1`, commit `cf779d2c165e789837c17fca59b26b0a52f73217`.
+- La rama `main` continúa en `80cd3578ab8404840977cbbf57b28cd2ea577c96`; no se ha fusionado ni desplegado esta automatización en producción.
+- Supabase de pruebas: `kmotmgpzmeooznyymcxl`, PostgreSQL 17.12, estado ACTIVE_HEALTHY.
+- No se han realizado transferencias de prueba, depósitos reales, compras del proveedor ni recargas reales. Los eventos ETECSA/PAGOxMOVIL y las cuentas BANDEC autorizadas en staging permanecen en cero.
 
-## Ya implementado en código
+## Reglas de pago acordadas y ya implementadas en desarrollo
 
-- Lector Android 0.3.0: permisos y diagnóstico de lector, extracción limitada a la aplicación SMS predeterminada, reconocimiento del patrón ETECSA entrante, rechazo de transferencias salientes, cola SQLite cifrada AES-GCM, clave RSA 2048 no exportable, emparejamiento por código de un solo uso, sincronización HTTPS mediante WorkManager, reintentos y conservación de eventos rechazados.
-- API Edge \`ete-cubacel-api\` desplegada en Supabase de pruebas. Verifica firma RSA, huella recalculada, nonce, fecha de firma y estado/revocación del dispositivo. La API no llama a Central One.
-- Migraciones aplicadas en pruebas: tablas privadas de dispositivos, códigos, nonces, eventos y auditoría; restricciones de idempotencia; columnas de confirmación de pago automático en \`orders\`; RPCs internas de emparejamiento, conciliación, revocación y reclamación.
-- Conciliación bilateral: al recibir el evento y cuando el pedido cambia/queda en \`payment_review\`, conserva los eventos que todavía no tienen pedido. Usa inicialmente ±6 minutos entre la publicación del aviso Android y \`orders.created_at\`.
-- Panel HTML de administración de pruebas para generar un código de emparejamiento, listar dispositivos y revocarlos.
-- Rama de código Central One extendida con una cola de despacho separada para pedidos confirmados por ETECSA. Reutiliza la misma rutina de catálogo, jugador, precio, saldo, clave de idempotencia y consulta de estado. No se ha desplegado esa extensión a ningún entorno con proveedor real.
+### Saldo móvil — Cubacel / ETECSA
 
-## Corrección basada en el checkout real
+- El lector acepta solo avisos entrantes ETECSA desde la aplicación SMS predeterminada y descarta transferencias salientes.
+- Exige el importe exacto del SMS y el teléfono remitente exacto, normalizado, contra un único pedido.
+- El importe canónico es `orders.price` calculado por el servidor; `payment_reported_amount` permanece NULL por diseño.
+- El SMS puede llegar antes de que exista el pedido o después de que el cliente adjunte la captura. La conciliación se reintenta en ambos sentidos.
+- No se acredita hasta que el pedido esté en revisión, tenga la captura realmente almacenada y el ID de jugador validado. Los duplicados, conflictos y ambigüedades no se asignan automáticamente.
 
-La inspección de \`private.submit_payment_proof\` de producción confirmó que para \`Saldo móvil\` la tienda establece deliberadamente \`payment_reported_amount = NULL\`; para \`Transferencia CUP\` también lo deja nulo. En ambos casos, el importe esperado de pago es el precio canónico \`orders.price\`, calculado en servidor desde el producto.
+### Transferencia CUP — BANDEC / PAGOxMOVIL
 
-Por eso la automatización Cubacel exige:
-- importe SMS = \`round(orders.price, 2)\`;
-- \`payment_reported_amount IS NULL\`;
-- remitente móvil normalizado coincidente;
-- método/origen/estado, prueba y jugador válidos.
+- El lector reconoce los dos formatos entrantes: con móvil del ordenante y sin móvil. Rechaza avisos salientes o incompletos.
+- Comprueba la tarjeta/cuenta destinataria por hash contra la tarjeta activa mostrada en el checkout y la lista interna BANDEC autorizada.
+- La acreditación se basa en la coincidencia exacta del importe y el Nro. de Transacción único con un solo pedido elegible.
+- El móvil del ordenante es opcional. Si aparece tanto en el aviso como en el pedido, se compara; si falta en cualquiera de los dos, no bloquea la conciliación.
+- Siguen siendo obligatorios un único pedido, referencia no reutilizada, captura almacenada y jugador validado. Una tarjeta diferente, importe o referencia incorrectos, varios pedidos compatibles o un evento ya consumido no generan recarga.
+- La tarjeta completa no se guarda en el lector ni en la bandeja privada; se conserva el hash y los últimos cuatro dígitos.
 
-Se corrigió tanto la función de dominio como la migración original y se aplicó una migración correctiva en Supabase de pruebas. No se ha alterado el checkout.
+## Despacho a Central One y demás métodos
 
-## Pendiente antes de considerar lista la automatización
+- La rama de desarrollo amplía `central-one-order` para despachar pedidos ya confirmados por ETECSA y PAGOxMOVIL usando reclamaciones idempotentes, las mismas validaciones de catálogo/jugador/saldo y consulta posterior del estado del proveedor.
+- En producción existe un cron de sincronización cada 20 segundos que llama actualmente a la función Central One desplegada allí. Esa función de producción sigue siendo la versión anterior; el código actualizado de esta rama todavía no se ha desplegado.
+- El proyecto de pruebas no tiene desplegada `central-one-order` ni su programador/credenciales de Central One. Por ello, las pruebas actuales validan el código y el contrato, pero no constituyen una recarga end-to-end real.
+- Las compras pagadas con Coronas conservan su flujo automático y la recuperación existente. Las recargas de la Wallet/Coronas continúan pasando por autorización administrativa.
+- USDT mantiene su flujo independiente con TxID y comprobante; esta fase no añade un observador blockchain ni cambia ese método.
 
-1. Ejecutar CI del nuevo branch y corregir cualquier error de Kotlin/Gradle/Deno.
-2. Realizar prueba técnica del ciclo de emparejamiento y de una notificación ETECSA real que llegue por una operación normal ya existente. No realizar transferencias artificiales.
-3. Validar la conciliación con pedidos sintéticos en un entorno de pruebas controlado o con fixtures que no llamen al proveedor.
-4. Confirmar el flujo de consulta cada 20 segundos en el entorno que tenga Central One real, sin activar recargas durante las pruebas.
-5. Configurar firma Android persistente en secretos de GitHub antes de distribuir una versión actualizable.
-6. Resolver antes de producción los hallazgos de seguridad/RLS y revisar con cuidado cualquier migración adicional.
+## Seguridad de precios en Supabase de pruebas
 
-## Hallazgo de seguridad separado
+- Se detectó RLS desactivado en `public.pricing_settings` y `public.pricing_rate_history` en staging.
+- Se aplicaron las migraciones `20261224235416_secure_pricing_settings_admin_access` y `20261224235515_align_pricing_settings_admin_security`.
+- Ambas tablas tienen RLS activo. Sus políticas y permisos quedaron alineados con el modelo de producción: lectura/escritura de configuración e historial solo para administradores autenticados; no hay acceso directo para `anon`.
+- La auditoría de seguridad de staging dejó cero hallazgos críticos de RLS en esas tablas. No se modificaron tasas, márgenes, productos ni precios.
+- La auditoría de seguridad de producción no reportó hallazgos críticos en esas tablas y producción no fue modificada.
 
-Supabase reporta RLS desactivado en \`public.pricing_settings\` y \`public.pricing_rate_history\` dentro del proyecto de pruebas, con privilegios de lectura y escritura para \`anon\` y \`authenticated\`. No se activó RLS automáticamente porque faltan políticas verificadas y podría bloquear lecturas actuales de precios. Debe corregirse antes de producción de forma coordinada y probada.
+## Pruebas y artefactos comprobados
 
-## Preparación de Transferencia CUP
+- PR #145 se integró solo en la rama de desarrollo y su CI terminó correctamente:
+  - parser/conciliación y pruebas de checkout;
+  - comprobación Deno de `ete-cubacel-api` y `central-one-order`;
+  - pruebas unitarias Android y compilación APK;
+  - regresión de tienda/SEO/promociones;
+  - integración de migraciones PostgreSQL 17.
+- El workflow posterior al merge de desarrollo volvió a terminar con éxito en parser/conciliación, Deno y compilación/pruebas Android.
+- APK de diagnóstico 0.4.0 del artefacto CI `17808890092`: SHA-256 `25e0d7b9e259553c0cb224ebc8374199f441cb1e93c75773747ef0635415009b`. Es un APK debug, no release firmado, y aún no se ha validado físicamente con notificaciones reales en el Redmi Note 13.
+- No se ha marcado una recarga como completada por esta implementación. Solo el estado `completed` confirmado por Central One permite declarar entregado un pedido.
 
-Documento: \`tools/cubacel-automation/transfer-cup-design.md\`.
+## Pendiente antes de producción
 
-El checkout actual usa una referencia bancaria única normalizada, teléfono de origen, captura subida y precio CUP canónico. No requiere ni almacena importe declarado por el cliente. La futura automatización debe cotejar el importe de la notificación con \`orders.price\`, y la referencia exacta con \`orders.payment_reference\`. Antes de codificar un parser falta identificar la aplicación bancaria/notificación real, el formato de entrada, cómo se distingue la transferencia recibida de la saliente y cómo se identifica cada tarjeta/cuenta receptora.
-
-
-## Transferencia CUP — avance técnico PAGOxMOVIL (24-12-2026)
-
-- Rama de implementación: \`feature/transfermovil-cup-auto\`, basada en \`feature/ete-cubacel-backend-v1\`.
-- PR #141 integra el bloque de pagos CUP hacia la rama de desarrollo; PR #142 integró el extractor que acepta \`Cuenta o tarjeta\`, \`Cuenta\` y \`Tarjeta\`.
-- PR #143 añade el inbox de cuentas receptoras no registradas y protecciones idempotentes; está en revisión/CI.
-- Checkout exige que el cliente confirme que activará \`El destinatario recibe mi número…\`, explica \`Móvil a confirmar\` como el teléfono receptor de la tienda y mantiene móvil del ordenante y referencia bancaria como datos de pedido.
-- Android lector 0.4.0 maneja ETECSA y PAGOxMOVIL en parsers separados, firma RSA, encola datos normalizados, cifra la cola y sincroniza por HTTPS.
-- Se sustituyeron los números y referencias reales compartidos en los fixtures por datos sintéticos antes de publicar la rama.
-- Supabase de pruebas contiene tablas privadas con RLS para cuentas receptoras, eventos y auditoría. La FK a cuentas permitidas se retiró para que avisos no registrados también queden guardados para revisión.
-- Una cuenta que se registra/reactiva reintenta los eventos pendientes de esa cuenta. Las referencias repetidas se deduplican y el pedido solo puede tener un evento candidato.
-- PAGOxMOVIL con móvil y candidato único queda \`awaiting_credit_verification\`. Sin móvil queda \`manual_review_missing_sender_phone\`. No se acredita ni despacha desde el aviso PAGOxMOVIL aislado.
-- Edge Function \`ete-cubacel-api\` versión 5 activa solo en staging. No se han cargado cuentas reales ni eventos; contadores siguen en cero.
-
-### Validación
-
-- Checkout/SEO/promociones y las 159 pruebas de fiabilidad pasan en el commit base de la fase CUP.
-- Deno y parser/conciliación pasaron; el build de Android 0.4.0 ya se generó desde GitHub Actions y se verificó como APK. Hash del APK: \`0c6921cd6ae84390339f1943a0c30a78c94c3305529702ec60e4343c9ff37697\`.
-- La prueba final de la corrección de cuentas no registradas, idempotencia y filtro de «Usted ha transferido» está en ejecución.
-- Ningún pago, cuenta real, pedido o recarga de prueba se ha ejecutado. La app aún no se ha instalado físicamente.
-
-### Bloqueo restante
-
-Identificar el banco de la cuenta receptora y la notificación/servicio independiente que demuestra el crédito efectivo. Mientras no exista esta señal, la bandeja puede reconocer y vincular candidatos, pero no acreditar el pago ni iniciar automáticamente la recarga CUP.
-
+1. Instalar el APK de diagnóstico final en el Redmi Note 13, habilitar el acceso a notificaciones y comprobar con la siguiente notificación legítima que el lector captura remitente, importe, cuenta/últimos cuatro, referencia y fecha según el método. No hacer pagos artificiales.
+2. Revisar el resultado real de la sincronización segura del lector y conciliar una notificación legítima con datos de un pedido de prueba, sin llamar al proveedor.
+3. Completar la verificación de la ruta de despacho con credenciales de pruebas aisladas o en un entorno controlado sin compras reales.
+4. Firmar el APK de distribución con una clave persistente y protegida; no distribuir una compilación debug como actualización permanente.
+5. Revisar y aprobar por separado cualquier migración/despliegue/actualización de Edge Functions y cron en producción. No fusionar a `main` ni publicar hasta la autorización final del propietario.

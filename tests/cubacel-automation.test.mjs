@@ -46,7 +46,17 @@ const transferCupCheckoutAndEtecsaRetryMigration = readFileSync(
 );
 
 const transferCupOptionalCheckoutRpcMigration = readFileSync(
-  new URL("../supabase/migrations/20261224231142_optional_sender_phone_for_transfer_cup_checkout_rpc.sql", import.meta.url),
+  new URL("../supabase/migrations/20261224230907_optional_sender_phone_for_transfer_cup_checkout_rpc.sql", import.meta.url),
+  "utf8"
+);
+
+const pricingSettingsSecurityMigration = readFileSync(
+  new URL("../supabase/migrations/20261224235416_secure_pricing_settings_admin_access.sql", import.meta.url),
+  "utf8"
+);
+
+const pricingSettingsAlignmentMigration = readFileSync(
+  new URL("../supabase/migrations/20261224235515_align_pricing_settings_admin_security.sql", import.meta.url),
   "utf8"
 );
 
@@ -774,6 +784,23 @@ test("BANDEC sigue bloqueando si ambos teléfonos existen y no coinciden", () =>
   assert.equal(result.status, "no_match");
 });
 
+test("BANDEC no interpreta un teléfono no vacío inválido como si faltara", () => {
+  const invalidOrderPhone = findUniqueTransferCupOrderMatch({
+    event: transferCupEvent({ senderPhone: "50000001" }),
+    orders: [transferCupOrder({ payment_sender_phone: "12345678" })],
+    currentRecipientAccountHash: bandecSyntheticAccountHash,
+    allowlistedRecipientAccountHashes: [bandecSyntheticAccountHash],
+  });
+  const invalidEventPhone = findUniqueTransferCupOrderMatch({
+    event: transferCupEvent({ senderPhone: "12345678" }),
+    orders: [transferCupOrder()],
+    currentRecipientAccountHash: bandecSyntheticAccountHash,
+    allowlistedRecipientAccountHashes: [bandecSyntheticAccountHash],
+  });
+  assert.equal(invalidOrderPhone.status, "no_match");
+  assert.equal(invalidEventPhone.status, "invalid_event");
+});
+
 test("el checkout no exige teléfono ni casilla de consentimiento para Transferencia CUP", () => {
   assert.doesNotMatch(checkoutHtml, /transferMovilSenderNumberConsent/);
   assert.doesNotMatch(checkoutHtml, /transferMovilConfirmationAcknowledged/);
@@ -809,6 +836,21 @@ test("las funciones de checkout aceptan teléfono opcional en CUP y lo exigen pa
   assert.match(transferCupOptionalCheckoutRpcMigration, /nullif\(btrim\(coalesce\(p_sender_phone, ''\)\), ''\) IS NOT NULL/);
   assert.match(transferCupOptionalCheckoutRpcMigration, /nullif\(btrim\(coalesce\(NEW\.payment_sender_phone, ''\)\), ''\) IS NOT NULL/);
   assert.match(transferCupOptionalCheckoutRpcMigration, /payment_reported_amount IS NOT NULL/);
+});
+
+test("las tablas de configuración de precios usan RLS y acceso exclusivo de administración", () => {
+  for (const migration of [pricingSettingsSecurityMigration, pricingSettingsAlignmentMigration]) {
+    assert.match(migration, /ALTER TABLE public\.pricing_settings ENABLE ROW LEVEL SECURITY/);
+    assert.match(migration, /ALTER TABLE public\.pricing_rate_history ENABLE ROW LEVEL SECURITY/);
+    assert.match(migration, /REVOKE ALL ON TABLE public\.pricing_settings FROM PUBLIC, anon, authenticated/);
+    assert.match(migration, /REVOKE ALL ON TABLE public\.pricing_rate_history FROM PUBLIC, anon, authenticated/);
+    assert.match(migration, /private\.is_admin\(\)/);
+  }
+  assert.match(pricingSettingsAlignmentMigration, /CREATE POLICY "pricing settings admin insert"/);
+  assert.match(pricingSettingsAlignmentMigration, /CREATE POLICY "pricing settings admin read"/);
+  assert.match(pricingSettingsAlignmentMigration, /CREATE POLICY "pricing settings admin update"/);
+  assert.match(pricingSettingsAlignmentMigration, /CREATE POLICY "pricing history admin insert"/);
+  assert.match(pricingSettingsAlignmentMigration, /CREATE POLICY "pricing history admin read"/);
 });
 
 test("BANDEC sin teléfono sigue exigiendo importe y referencia exactos", () => {
