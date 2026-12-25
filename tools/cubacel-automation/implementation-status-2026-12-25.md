@@ -30,8 +30,9 @@
 - El claim se probó en base de datos; no se llamó a Central One ni se creó una recarga real.
 
 ## Bloqueos y próximos pasos
-1. CI de PR #151 se está repitiendo tras ajustar tres expectativas obsoletas de tests al nuevo selector CUP y al diagnóstico PAGOxMOVIL.
-2. Prueba física pendiente en Redmi Note 13 con notificación real EnZona.
+1. CI de PR #151 completada con éxito en el commit `218b08d666c38ee82f441d9e5e336cd8e2d52288`: pruebas de parser/conciliación, APIs Edge, checkout/SEO/promociones, PostgreSQL 17, pruebas unitarias Android y compilación del APK diagnóstico.
+2. Se añadió una regresión que confirma que un aviso PAGOxMOVIL con destino por teléfono (MiTransfer) no se interpreta como transferencia a tarjeta de Transfermóvil.
+3. Prueba física pendiente en Redmi Note 13 con notificación real EnZona.
 3. Staging aún no tiene Edge Function `central-one-order`, ni `pg_cron`/ `pg_net`, ni credenciales aisladas Central One. El código de despacho existe, pero no hay programación activa ni despacho real hasta configurar esos componentes de forma segura.
 4. MiTransfer permanece manual hasta recibir un SMS real y validar el formato.
 5. Configurar los datos receptores de Hipone y MiTransfer en el panel antes de habilitarlos.
