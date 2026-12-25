@@ -8165,7 +8165,7 @@ function applyAdminPaymentSubmethodFilter(filter){
   button.classList.toggle("active",button.dataset.adminPaymentFilter===activeAdminPaymentSubmethodFilter);
  });
  const note=$("adminPaymentSubmethodEmpty");
- if(note){note.classList.toggle("show",cards.length>0&&visible===0);note.textContent=activeAdminPaymentSubmethodFilter==="hipone"?"No hay pedidos de Hipone pendientes de revisión.":"No hay pedidos de MiTransfer pendientes de revisión.";}
+ if(note){const labels={transfermovil:"Transfermóvil",enzona:"EnZona",hipone:"Hipone",mitransfer:"MiTransfer"};note.classList.toggle("show",cards.length>0&&visible===0);note.textContent=activeAdminPaymentSubmethodFilter==="all"?"No hay pedidos que coincidan con este filtro.":"No hay pedidos de "+(labels[activeAdminPaymentSubmethodFilter]||"este método")+" pendientes de revisión.";}
 }
 function installAdminPaymentSubmethodFilters(){
  const nav=$("adminPaymentSubmethodTabs");if(!nav||nav.dataset.ready==="1")return;
