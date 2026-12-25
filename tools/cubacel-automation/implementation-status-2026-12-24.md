@@ -161,3 +161,14 @@ Informe detallado y fuentes: `tools/cubacel-automation/cuba-cup-payment-notifica
 - Este historial puede funcionar como prueba independiente del abono si se consulta la cuenta BANDEC receptora de la tienda y se empareja la referencia exacta del aviso del pagador con una línea `TRAN/CR/CUP` del historial.
 - Aún falta una muestra íntegra real del SMS que devuelve la cuenta de la tienda. El parser no se implementará por adivinación. La identidad de cuenta/dispositivo receptor debe estar vinculada y protegida.
 - Hasta añadir y probar esa vía o el aviso de abono del Kiosco Bandec, la barrera de PR #147 mantiene PAGOxMOVIL en estado pendiente sin despacho.
+
+
+### Verificación final de la barrera aplicada en Supabase staging — 24/12/2026 (hora de Cuba)
+
+- Migración aplicada correctamente en `kmotmgpzmeooznyymcxl`; el historial registró versión `20261225013825`, nombre `hold_transfer_cup_for_bank_ledger_verification`.
+- Archivo renombrado en GitHub a `supabase/migrations/20261225013825_hold_transfer_cup_for_bank_ledger_verification.sql`, y la prueba Node actualizada a esa ruta para que CLI y el historial de staging queden alineados.
+- Verificación SQL: `transfer_cup_reconcile_event(uuid)` mantiene `SECURITY DEFINER`, `search_path` vacío, y el guard aparece antes de la consulta que selecciona el pedido. El guard está en posición 3299; la selección del pedido está en 3568; las escrituras posteriores que marcan `matched` quedan más adelante (9251).
+- Verificación de flujo: los triggers activos `orders_transfer_cup_reconcile` y `transfer_cup_retry_new_account_events` llaman a las funciones internas SECURITY DEFINER, que a su vez invocan el conciliador privado. La función privada no tiene EXECUTE directo concedido a roles cliente ni a service_role, por diseño; la RPC pública `transfer_cup_ingest_event` es SECURITY DEFINER y solo service_role puede ejecutarla. `anon` y `authenticated` no tienen permiso.
+- No se insertaron eventos sintéticos ni reales. La bandeja `private.transfer_cup_events` sigue en cero. No se ha hecho prueba de compra ni recarga real.
+- Esta barrera queda activa solo en staging. Producción no fue modificada.
+- Nota de CI: los jobs Node/Deno y PostgreSQL 17 consultados para el commit con el cambio EnZona estaban en verde; Android seguía compilando. Al renombrarse la migración y actualizar la ruta de importación del test, el CI debe volver a ejecutarse y el resultado del HEAD actual debe consultarse antes de declarar todo en verde.
