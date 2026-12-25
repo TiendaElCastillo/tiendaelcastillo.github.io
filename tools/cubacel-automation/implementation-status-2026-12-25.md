@@ -78,3 +78,35 @@ Las migraciones equivalentes ya se aplicaron al staging. No aplicar nada a produ
 4. Revisar y aprobar PR #151 antes de integrarla a la rama base de desarrollo. No fusionar a main sin autorización expresa.
 
 No se han realizado transferencias, compras ni recargas reales.
+
+
+## Selector CUP con iconos y validación de datos receptores (25-12-2026)
+
+### Presentación de los métodos
+- El checkout muestra un distintivo local al lado de cada uno de los cuatro submétodos y marca la opción seleccionada con estado visual y aria-pressed.
+- Los iconos SVG se mantienen en assets/payment-logos/ para no depender de un host externo. Transfermóvil usa una reproducción vectorial del símbolo publicado por ETECSA. EnZona y Bolsa MiTransfer tienen reproducciones locales basadas en referencias gráficas públicas de sus titulares. No se incorporaron los binarios originales descargados.
+- Fuentes de referencia registradas en assets/payment-logos/README.md: ficha oficial ETECSA de Transfermóvil y su imagen; página oficial ETECSA de Bolsa MiTransfer; canal oficial @EnZonaBX y su publicación de descarga en Apklis.
+- Hipone continúa con hipone-placeholder.svg, un marcador neutro y no un logo oficial. No se halló una fuente fiable para descargar su identidad gráfica; no presentarlo como oficial.
+- Ajuste visual: el contenedor del logo de checkout queda en 42 px (40 px en móviles pequeños); el historial del cliente alinea icono y nombre. brand-identity.css?v=3 está en la precarga offline y la caché subió a shell-v234.
+
+### Checkout y protección de pedidos
+- isTransferCupSubmethodReady no habilita Transfermóvil sin cuenta/tarjeta receptora y móvil cubano de confirmación; MiTransfer requiere teléfono cubano receptor válido. EnZona e Hipone requieren que su configuración esté activa y tenga instrucciones no vacías.
+- El parser de Transfermóvil también reconoce la etiqueta “Tarjeta de prueba” utilizada por el staging, sin confundirla con el móvil del remitente.
+- Nueva migración 20261225203000_require_valid_cup_receiver_details.sql, aplicada exclusivamente a Supabase de pruebas kmotmgpzmeooznyymcxl. Actualiza las RPC de 10 argumentos (submétodo explícito) y de 9 argumentos (compatibilidad antigua de Transfermóvil) para exigir en servidor la tarjeta/cuenta y móvil receptor correctos; MiTransfer debe tener número receptor cubano válido. Esto evita confiar solo en la interfaz.
+- Verificación de configuración de staging: solo la fila Transferencia CUP está activa y usa instrucciones rotuladas como entorno de prueba; no contiene datos productivos. No existen filas activas configuradas para EnZona, Bolsa MiTransfer o Hipone, por lo que esos tres botones permanecen deshabilitados. No se activó ningún método.
+- Prueba nueva en tests/admin-orders-panel.test.cjs: las cuatro opciones pasan la validación con fixtures configurados; Transfermóvil falla si falta tarjeta/cuenta o móvil; MiTransfer falla con móvil no cubano; un método desactivado falla. También se prueba que los iconos/estilos estén alineados y se precarguen offline.
+- CI del commit de código 086abe2bdfe11e44f9bba77d3f8884cba219ea48: workflow tienda 51839812389 terminó exitosamente en pruebas de tienda/SEO/promociones y PostgreSQL 17. En el workflow del lector 51839812404 ya pasaron conciliación y validación de API; la compilación del APK diagnóstico seguía en curso al anotar este cierre.
+- La simulación anterior de RPC en staging probó un pedido EnZona sintético y rechazo de Hipone sin configuración; los cuatro métodos se prueban a nivel de checkout con configuraciones ficticias. No significa que las cuatro vías estén listas para clientes: el staging actual solo tiene Transfermóvil configurado, y EnZona aún necesita validación física de notificación y despacho aislado de Central One.
+
+### Presentación administrativa
+- Cada pedido muestra en el resumen colapsado el importe, cliente, juego/paquete, ID/nombre del jugador y el icono/nombre del submétodo con su tipo de revisión (PAGOxMOVIL, conciliación EnZona o revisión manual).
+- Al desplegar se ven los detalles del pedido, teléfono de origen cuando aplica, referencia, comprobante y acciones de revisar/autorizar/rechazar según las protecciones existentes.
+- Los filtros administrativos separan Transfermóvil, EnZona, Hipone y MiTransfer. El historial del cliente también conserva el icono y el método registrado. Los pedidos históricos sin submétodo siguen como “método no especificado”.
+
+### Límites y pendientes
+1. Los tres recursos locales de marcas son reproducciones vectoriales, no ficheros oficiales descargados; el entorno de trabajo no pudo transferir los originales a GitHub. Hipone requiere que el titular confirme una fuente oficial o facilite su logo.
+2. Instalar y comprobar físicamente en el Redmi Note 13 que una notificación real de EnZona sea recibida desde la aplicación SMS predeterminada.
+3. Configurar instrucciones receptoras reales de EnZona, MiTransfer e Hipone solo cuando el propietario las confirme; mantener MiTransfer e Hipone en revisión manual.
+4. Probar el despacho Central One contra credenciales aisladas no productivas antes de afirmar que el ciclo automático está completo.
+5. PR #151 continúa en Draft, base feature/ete-cubacel-backend-v1. No fusionar ni desplegar a producción sin autorización explícita.
+6. main y Supabase productivo permanecen intactos. No se hicieron pagos, compras ni recargas reales.
