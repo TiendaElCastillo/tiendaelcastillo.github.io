@@ -307,7 +307,7 @@ test("la normalización del teléfono vuelve a actualizar el estado del botón d
 
 test("los cuatro métodos de pago permiten enviar cuando todos sus datos son válidos", () => {
   const cases = [
-    { method: "Transferencia CUP", price: 100, reference: "ABC123", senderPhone: "55886764", amount: "", proof: true, wallet: 0 },
+    { method: "Transferencia CUP", price: 100, reference: "ABC12345", senderPhone: "55886764", amount: "", proof: true, wallet: 0 },
     { method: "Saldo móvil", price: 250, reference: "", senderPhone: "55886764", amount: "250", proof: true, wallet: 0 },
     { method: "USDT", price: 10, reference: "a".repeat(64), senderPhone: "", amount: "10", proof: true, wallet: 0 },
     { method: "Saldo de Tienda El Castillo", price: 10, reference: "", senderPhone: "", amount: "", proof: false, wallet: 20 }
@@ -566,9 +566,9 @@ test("Free Fire bloquea un comprobante incompleto y acepta Transferencia CUP com
   const incomplete = makeReliableCheckoutFixture({ game: "Free Fire", method: "Transferencia CUP", reference: "", senderPhone: "55886764" });
   await incomplete.window.placeOrder();
   assert.equal(incomplete.placeOrderCalls, 0);
-  assert.match(incomplete.elements.ordermsg.textContent, /transacción bancaria/i);
+  assert.match(incomplete.elements.ordermsg.textContent, /número de operación/i);
 
-  const valid = makeReliableCheckoutFixture({ game: "Free Fire", method: "Transferencia CUP", reference: "ABC123", senderPhone: "55886764" });
+  const valid = makeReliableCheckoutFixture({ game: "Free Fire", method: "Transferencia CUP", reference: "ABC12345", senderPhone: "55886764" });
   const promise = valid.window.placeOrder();
   assert.equal(valid.placeOrderCalls, 1);
   valid.finish();
@@ -581,7 +581,7 @@ test("Transferencia CUP permite el pedido sin teléfono remitente ni casilla de 
   const fixture = makeReliableCheckoutFixture({
     game: "Free Fire",
     method: "Transferencia CUP",
-    reference: "ABC123",
+    reference: "ABC12345",
     senderPhone: "",
   });
   const promise = fixture.window.placeOrder();
@@ -593,15 +593,15 @@ test("Transferencia CUP permite el pedido sin teléfono remitente ni casilla de 
 test("Transferencia CUP valida el móvil solo cuando el cliente decide facilitarlo", async () => {
   const invalid = makeReliableCheckoutFixture({
     game: "Free Fire", method: "Transferencia CUP",
-    reference: "ABC123", senderPhone: "1234",
+    reference: "ABC12345", senderPhone: "1234",
   });
   await invalid.window.placeOrder();
   assert.equal(invalid.placeOrderCalls, 0);
-  assert.match(invalid.elements.ordermsg.textContent, /móvil de contacto/i);
+  assert.match(invalid.elements.ordermsg.textContent, /móvil de origen/i);
 
   const valid = makeReliableCheckoutFixture({
     game: "Free Fire", method: "Transferencia CUP",
-    reference: "ABC123", senderPhone: "55886764",
+    reference: "ABC12345", senderPhone: "55886764",
   });
   const promise = valid.window.placeOrder();
   assert.equal(valid.placeOrderCalls, 1);
@@ -663,7 +663,7 @@ test("el checkout directo no solicita un importe declarado y conserva el importe
 });
 
 test("dos toques rápidos no pueden crear dos pedidos desde el mismo checkout", async () => {
-  const fixture = makeReliableCheckoutFixture({ game: "Free Fire", method: "Transferencia CUP", reference: "ABC123", senderPhone: "55886764" });
+  const fixture = makeReliableCheckoutFixture({ game: "Free Fire", method: "Transferencia CUP", reference: "ABC12345", senderPhone: "55886764" });
   const first = fixture.window.placeOrder();
   const second = fixture.window.placeOrder();
   await second;
@@ -711,7 +711,7 @@ test("todos los juegos publicados admiten los tres métodos con sus campos corre
 test("la captura es obligatoria en los métodos de pago externos", async () => {
   const fixture = makeReliableCheckoutFixture({
     game: "Free Fire", method: "Transferencia CUP",
-    reference: "ABC123", senderPhone: "55886764", proofFile: false
+    reference: "ABC12345", senderPhone: "55886764", proofFile: false
   });
   await fixture.window.placeOrder();
   assert.equal(fixture.placeOrderCalls, 0);
@@ -909,13 +909,19 @@ test("la función de proveedor conserva rechazos y solo devuelve Coronas cuando 
   assert.match(centralOneOrderEdgeSource, /refund_wallet_order_after_provider_refund/);
 });
 
-test("la rama de liberación usa producción y enruta las funciones reales; los simuladores quedan aislados a pruebas", () => {
-  assert.match(indexHtml, /const STORE_SUPABASE_URL="https:\/\/kfllglkfncebpknnugnx\.supabase\.co"/);
-  assert.ok(indexHtml.includes('function storeFunctionUrl(name){\n return STORE_SUPABASE_URL+"/functions/v1/"+name;\n}'));
+test("el checkout usa el proyecto Supabase adecuado para la rama de trabajo", () => {
+  const checkoutBranch = process.env.GITHUB_HEAD_REF || process.env.GITHUB_REF_NAME || "";
+  if (checkoutBranch === "feature/cup-submethods-enzona-hipone") {
+    assert.match(indexHtml, /const STORE_SUPABASE_URL="https:\/\/kmotmgpzmeooznyymcxl\.supabase\.co"/);
+    assert.doesNotMatch(indexHtml, /kfllglkfncebpknnugnx/);
+  } else {
+    assert.match(indexHtml, /const STORE_SUPABASE_URL="https:\/\/kfllglkfncebpknnugnx\.supabase\.co"/);
+  }
+  assert.ok(indexHtml.includes('function storeFunctionUrl(name){\\n return STORE_SUPABASE_URL+"/functions/v1/"+name;\\n}'));
   assert.ok(indexHtml.includes('"central-one-order"'));
   assert.ok(!indexHtml.includes("coronas-staging-"));
   assert.match(indexHtml, /Coronas/i);
-  assert.match(indexHtml, /coronas-promotions\.js\?v=2/);
+  assert.match(indexHtml, /coronas-promotions\\.js\\?v=2/);
 });
 
  
@@ -1620,11 +1626,11 @@ test("el aviso del plazo de entrega tiene jerarquía visual y conserva los tiemp
 });
 
 
-test("Transferencia CUP explica que compartir el móvil es opcional y añade seguridad", () => {
+test("Transfermóvil explica el destino de la confirmación y el móvil remitente opcional", () => {
   assert.match(indexHtml, /Móvil a confirmar/);
-  assert.match(indexHtml, /El destinatario recibe mi número/);
-  assert.match(indexHtml, /Tu móvil de contacto \(opcional\)/);
-  assert.match(indexHtml, /Nro\. de Transacción exactos/);
+  assert.match(indexHtml, /Tu móvil de origen \\(opcional\\)/);
+  assert.match(indexHtml, /Si el aviso incluye tu teléfono/);
+  assert.match(indexHtml, /Móvil a confirmar en Transfermóvil/);
   assert.doesNotMatch(indexHtml, /transferMovilSenderNumberConsent|transferMovilConfirmationAcknowledged/);
   assert.doesNotMatch(checkoutReliabilitySource, /transferMovilSenderNumberConsent/);
 });
