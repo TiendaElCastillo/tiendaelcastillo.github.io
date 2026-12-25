@@ -195,24 +195,29 @@ export function findUniqueMobileOrderMatch({
     return Math.abs(orderTime - eventTime) <= windowMs;
   });
 
-  const alreadyConfirmed = sameTransfer.filter((order) =>
+  const manuallyConfirmed = sameTransfer.filter((order) =>
+    Boolean(order?.payment_confirmed_by) ||
     Boolean(
-      order?.payment_confirmed_at ||
-      order?.payment_confirmed_by ||
-      order?.paid_at ||
-      order?.central_one_order_id ||
-      order?.central_one_submitted_at ||
-      order?.central_one_idempotency_key ||
-      order?.payment_confirmation_event_id
+      order?.payment_confirmed_at &&
+      !order?.payment_confirmation_event_id &&
+      !order?.payment_confirmation_transfer_event_id
     )
   );
+  if (manuallyConfirmed.length > 0) {
+    return { status: "conflict_with_confirmed_order", order: null, candidates: manuallyConfirmed };
+  }
 
   // A distinct ETECSA receipt may pay a second open order with the same amount
-  // and sender. Consumed orders are excluded, while the same event is protected
-  // by its unique fingerprint and event-to-order lock.
+  // and sender. Orders already consumed by another event/dispatch are excluded.
   const candidates = sameTransfer
     .filter((order) =>
-      !alreadyConfirmed.includes(order) &&
+      !order?.payment_confirmed_at &&
+      !order?.paid_at &&
+      !order?.central_one_order_id &&
+      !order?.central_one_submitted_at &&
+      !order?.central_one_idempotency_key &&
+      !order?.payment_confirmation_event_id &&
+      !order?.payment_confirmation_transfer_event_id &&
       ["pending", "payment_review"].includes(String(order?.status || ""))
     )
     .sort((a, b) => {
@@ -500,7 +505,7 @@ export function findUniqueTransferCupOrderMatch({
   const senderPhone = eventPhoneProvided ? normalizePhone(rawEventPhone) : null;
   const recipientHash = String(event.recipientAccountHash ?? event.recipient_account_hash ?? "").toLowerCase();
   const reference = String(event.transactionReference ?? event.transaction_reference ?? "")
-    .trim().replace(/\\s+/g, "").toUpperCase();
+    .trim().replace(/\s+/g, "").toUpperCase();
 
   if (event.sender !== "PAGOxMOVIL" || event.currency !== "CUP" ||
       !amount || !Number.isFinite(eventTime) ||
@@ -524,7 +529,7 @@ export function findUniqueTransferCupOrderMatch({
   const sameReference = orders.filter((order) =>
     order?.payment_method === "Transferencia CUP" &&
     order?.payment_source === "direct" &&
-    String(order?.payment_reference ?? "").trim().replace(/\\s+/g, "").toUpperCase() === reference
+    String(order?.payment_reference ?? "").trim().replace(/\s+/g, "").toUpperCase() === reference
   );
   const previouslyConsumed = sameReference.filter((order) =>
     !["pending", "payment_review"].includes(String(order?.status || ""))
