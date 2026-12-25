@@ -216,15 +216,20 @@ function refreshCheckoutButton(){
   const validationTarget=typeof currentPlayerTarget==="function"?currentPlayerTarget(product):player;
   const verified=!product?.provider_product_id||(typeof isPlayerValidationCurrent==="function"?isPlayerValidationCurrent(product.id,validationTarget):(typeof validatedPlayerCheckout!=="undefined"&&validatedPlayerCheckout&&validatedPlayerCheckout.productId===String(product.id)&&validatedPlayerCheckout.playerId===validationTarget));
  const validFile=isWallet||(Boolean(proof)&&typeof validateProofFile==="function"&&!validateProofFile(proof));
- const needsReference=method==="Transferencia CUP"||method==="USDT";
- const needsSender=method==="Transferencia CUP"||method==="Saldo móvil";
- const validReference=method==="USDT"?/^[a-f0-9]{64}$/i.test(reference):reference.length>=3&&reference.length<=100;
+ const cupSubmethod=method==="Transferencia CUP"&&typeof checkoutPaymentSubmethod!=="undefined"?String(checkoutPaymentSubmethod||""):"";
+ const hasCupSubmethod=method==="Transferencia CUP";
+ const submethodReady=!hasCupSubmethod||(typeof isTransferCupSubmethodReady==="function"&&isTransferCupSubmethodReady(cupSubmethod));
+ const needsReference=method==="USDT"||(hasCupSubmethod&&["transfermovil","enzona"].includes(cupSubmethod));
+ const optionalReference=hasCupSubmethod&&["mitransfer","hipone"].includes(cupSubmethod);
+ const needsSender=method==="Saldo móvil";
+ const validReference=method==="USDT"?/^[a-f0-9]{64}$/i.test(reference):needsReference?reference.length>=3&&reference.length<=100:!optionalReference||!reference||(reference.length>=3&&reference.length<=100);
  const validSender=typeof cubaMobileNational==="function"?Boolean(cubaMobileNational(senderPhone)):/^\+?[0-9\s().-]+$/.test(senderPhone)&&senderDigits.length>=8&&senderDigits.length<=15;
+ const senderOptionalValid=!hasCupSubmethod||cupSubmethod!=="transfermovil"||!senderPhone||validSender;
  const price=typeof priceForMethod==="function"&&product?Number(priceForMethod(product,method)):0;
  const methodReady=isWallet?Boolean(typeof currentUser!=="undefined"&&currentUser):typeof isPaymentMethodReady==="function"?isPaymentMethodReady(method):typeof paymentMethods!=="undefined"&&paymentMethods.some(item=>item.name===method&&item.active===true&&String(item.instructions||"").trim().length>0);
  const walletBalance=typeof walletBalanceUSD!=="undefined"?Number(walletBalanceUSD):0;
  const enoughWallet=!isWallet||walletBalance>=price;
- const ready=Boolean(product&&player.length>=3&&player.length<=64&&verified&&methodReady&&validFile&&(!needsReference||validReference)&&(!needsSender||validSender)&&enoughWallet&&consent&&price>0);
+ const ready=Boolean(product&&player.length>=3&&player.length<=64&&verified&&methodReady&&submethodReady&&validFile&&(!needsReference||validReference)&&(!needsSender||validSender)&&senderOptionalValid&&enoughWallet&&consent&&price>0);
  button.disabled=checkoutSubmitting||!ready;
  button.textContent=checkoutSubmitting?"Comprobando pedido…":ready?(isWallet?"Comprar con saldo de tienda":"Ya transferí · Enviar a revisión"):!verified?"Primero verifica tu ID de jugador":!methodReady?"Este método de pago no está disponible":isWallet&&!enoughWallet?"Saldo USD insuficiente":!validFile?"Adjunta la captura del comprobante":needsReference&&!validReference?(method==="USDT"?"Escribe el TxID completo de 64 caracteres":"Escribe el N.º de transacción completo"):needsSender&&!validSender?"Escribe los 8 dígitos de tu móvil cubano (debe empezar por 5)":!consent?"Acepta la política y los términos":"Completa los datos del pedido";
 }
