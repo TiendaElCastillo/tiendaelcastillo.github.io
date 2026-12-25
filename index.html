@@ -4747,7 +4747,7 @@ function updateCheckoutSummary(){
   $("checkoutSummary").innerHTML='<div><strong>'+clean(p.game)+' · '+clean(freeFireDisplayName(p))+'</strong><small>Forma de pago elegida: '+clean(isWallet?"Coronas":method)+'</small></div><div class="checkout-total"><strong>No disponible</strong></div>';
   $("paymentInstructions").innerHTML='<div class="payment-unavailable"><strong>La forma de pago elegida ya no está disponible</strong><span>Vuelve al catálogo para elegir otra. No se ha creado ningún pedido.</span></div>';
   $("walletCheckoutNote").textContent="";
-  renderCheckoutPaymentMethods();updatePaymentFields();window.updateCheckoutSubmitState?.();return;
+  renderCheckoutPaymentMethods();renderTransferCupSubmethods();updatePaymentFields();window.updateCheckoutSubmitState?.();return;
  }
  if(checkoutPaymentMethodPrevious&&checkoutPaymentMethodPrevious!==method){
 
@@ -4755,7 +4755,7 @@ function updateCheckoutSummary(){
   previewPaymentProof();if($("ordermsg"))$("ordermsg").textContent="";
  }
  checkoutPaymentMethodPrevious=method;
- renderCheckoutPaymentMethods();
+ renderCheckoutPaymentMethods();renderTransferCupSubmethods();
  const unit=isWallet?"Coronas":method==="USDT"?"USDT":"CUP";
  const amount=Number(raw)>0?(isWallet?moneyUSD(raw):money(raw)):"—";
  const regionLine=p.provider_region?'<small>Región de recarga '+clean(p.provider_region)+(requiresPlayerValidation(p)?' · Comprobación de ID obligatoria':'')+'</small>':'<small>Precio final según el método de pago</small>';
