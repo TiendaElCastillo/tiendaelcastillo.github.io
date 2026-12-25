@@ -82,3 +82,19 @@ Los APK de diagnóstico de CI son de desarrollo y no tienen una firma estable pa
 - **Banca Remota y otras apps alternativas:** las fuentes consultadas no acreditan un remitente SMS universal para ellas; algunas alternativas no ofrecen aviso SMS al receptor. Una captura enviada por el cliente no sustituye la verificación del abono.
 
 El SMS PAGOxMOVIL se considera suficiente para confirmar cada pago cuando supera todas las comprobaciones exactas descritas arriba. Como control adicional, el propietario revisará periódicamente «Últimas Operaciones» de la cuenta BANDEC receptora y comparará los movimientos con los pedidos acreditados. Esta revisión sirve para detectar diferencias y reclamar al banco si fuera necesario; no es un requisito previo para cada recarga. Kiosco Bandec no forma parte del flujo obligatorio.
+
+## EnZona, iPhone y Bolsa MiTransfer (alcance actual)
+
+El lector reconoce EnZona aparte de PAGOxMOVIL. Se añadió un reconocedor estricto basado en el único ejemplo textual proporcionado por el propietario:
+
+~~~text
+ENZONA transferencia recibida Importe: 700.00 CUP No.: D7M70sRlkv1z
+~~~
+
+Ese texto se considera una referencia provisional, no una muestra bancaria validada. El parser solo identifica importe y referencia, y el estado se conserva como diagnóstico local. No almacena el texto, no crea eventos, no sincroniza información de EnZona y nunca autoriza pedidos. El ejemplo no incluye la cuenta receptora, la fecha ni el teléfono del ordenante.
+
+**iPhone** no es otra pasarela: los iPhone no ejecutan Transfermóvil; la alternativa descrita para sus usuarios es realizar EnZona desde Safari. Por tanto, el soporte EnZona debe cubrir ese uso sin duplicar un método llamado «iPhone».
+
+**Bolsa MiTransfer** es un monedero móvil con saldos CUP/USD separado del saldo principal de la línea. Puede mover fondos hacia tarjetas bancarias, pero aún no tenemos una muestra verificada de la notificación que recibe el negocio cuando un cliente paga desde su Bolsa MiTransfer. El lector no inventa un remitente ni trata ese pago como saldo móvil. Hasta obtener esa muestra, la conciliación automática específica de MiTransfer queda pendiente y el pago requiere el flujo manual de revisión existente.
+
+La auditoría manual de «Últimas Operaciones» para PAGOxMOVIL sigue siendo periódica, no un requisito previo de cada compra.
