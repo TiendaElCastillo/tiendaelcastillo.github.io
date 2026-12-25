@@ -65,6 +65,11 @@ const paymentEventOldestMigration = readFileSync(
   "utf8"
 );
 
+const providerRefundMigration = readFileSync(
+  new URL("../supabase/migrations/20261225001500_allow_verified_auto_payment_refunds.sql", import.meta.url),
+  "utf8"
+);
+
 const checkoutHtml = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const checkoutReliability = readFileSync(new URL("../assets/checkout-reliability.js", import.meta.url), "utf8");
 
@@ -945,4 +950,18 @@ test("la migración selecciona el pedido más antiguo y soporta avisos ETECSA de
   assert.ok(!paymentEventOldestMigration.includes("AND o.status IN ('pending', 'payment_review')"));
   assert.ok(!paymentEventOldestMigration.includes("transaction_reference_already_used_by_another_order"));
   assert.ok(!paymentEventOldestMigration.includes("SET status = 'ambiguous', match_reason = 'multiple_exact_orders'"));
+});
+
+test("solo acredita Coronas cuando Central One confirma el reembolso y el pago está verificado", () => {
+  assert.ok(providerRefundMigration.includes("central_one_response->'refund'->>'refunded'"));
+  assert.ok(providerRefundMigration.includes("payment_confirmation_source = 'ete_cubacel'"));
+  assert.ok(providerRefundMigration.includes("e.status = 'matched'"));
+  assert.ok(providerRefundMigration.includes("e.matched_order_id = v_order.id"));
+  assert.ok(providerRefundMigration.includes("payment_confirmation_source = 'transfermovil'"));
+  assert.ok(providerRefundMigration.includes("e.credit_verified_at IS NOT NULL"));
+  assert.ok(providerRefundMigration.includes("e.candidate_order_id = v_order.id"));
+  assert.ok(providerRefundMigration.includes("v_order.wallet_refund_amount"));
+  assert.ok(providerRefundMigration.includes("ON CONFLICT (order_id)"));
+  assert.ok(providerRefundMigration.includes("GRANT EXECUTE ON FUNCTION public.refund_wallet_order_after_provider_refund(uuid,uuid) TO service_role"));
+  assert.ok(!providerRefundMigration.includes("ELSEIF v_order.payment_source = 'direct'"));
 });
