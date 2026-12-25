@@ -970,7 +970,7 @@ test("detecta EnZona solo para diagnóstico y nunca acredita automáticamente", 
   const enZonaEnd = androidNotificationListenerSource.indexOf("val transfer =", enZonaStart);
   const enZonaBlock = androidNotificationListenerSource.slice(enZonaStart, enZonaEnd);
   assert.ok(enZonaStart >= 0 && enZonaEnd > enZonaStart);
-  assert.doesNotMatch(enZonaBlock, /CubacelLocalStore|enqueue\\(|transfer_cup_ingest_event|payment_confirmed/);
+  assert.doesNotMatch(enZonaBlock, /CubacelLocalStore|enqueue|transfer_cup_ingest_event|payment_confirmed/);
 });
 
 test("PAGOxMOVIL no confirma por sí solo el abono bancario ni puede despachar", () => {
