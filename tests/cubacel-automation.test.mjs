@@ -1039,7 +1039,7 @@ test("el checkout no exige teléfono ni casilla de consentimiento para Transfere
   assert.doesNotMatch(checkoutHtml, /transferMovilSenderNumberConsent/);
   assert.doesNotMatch(checkoutHtml, /transferMovilConfirmationAcknowledged/);
   assert.match(checkoutHtml, /\$\("senderPhone"\)\.required=!isWallet&&isMobile/);
-  assert.match(checkoutHtml, /Tu móvil de contacto \(opcional\)/);
+  assert.match(checkoutHtml, /Tu móvil de origen \(opcional\)/);
   assert.match(checkoutHtml, /Puedes dejar este dato vacío/);
   assert.match(checkoutReliability, /if\(phone&&!national\)/);
   assert.doesNotMatch(checkoutReliability, /transferMovilSenderNumberConsent/);
@@ -1169,7 +1169,7 @@ test("la migración selecciona el pedido más antiguo y soporta avisos ETECSA de
 test("detecta Últimas Operaciones de PAGOxMOVIL solo para diagnóstico", () => {
   assert.match(androidNotificationListenerSource, /historial_págoxmovil_detectado_revision_muestra/);
   const historyStart = androidNotificationListenerSource.indexOf("val bankHistoryNotice");
-  const historyEnd = androidNotificationListenerSource.indexOf("// EnZona is recognized only", historyStart);
+  const historyEnd = androidNotificationListenerSource.indexOf("// EnZona has its own signed queue", historyStart);
   const historyBlock = androidNotificationListenerSource.slice(historyStart, historyEnd);
   assert.ok(historyStart >= 0 && historyEnd > historyStart);
   assert.match(historyBlock, /Número de Transacción/);
