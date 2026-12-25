@@ -5063,7 +5063,7 @@ function validateProofFile(file){
 async function uploadProofForOrder(orderId,method,file,reference,senderPhone,reportedAmount){
  const invalid=validateProofFile(file);if(invalid)throw new Error(invalid);
  const tx=String(reference||"").trim().toUpperCase().replace(/\s+/g,"");
- if(method==="Transferencia CUP"&&(!tx||tx.length<3||tx.length>100))throw new Error("Escribe el número de transacción bancaria.");
+ if(method==="Transferencia CUP"&&!/^[A-Z0-9]{8,32}$/.test(tx))throw new Error("Escribe el número de operación válido de Transfermóvil (8 a 32 letras o números).");
  if(method==="Saldo móvil"&&tx)throw new Error("Saldo móvil no utiliza número de transferencia. Adjunta el SMS, el importe y el teléfono remitente.");
  if(method==="USDT"&&!/^[A-F0-9]{64}$/i.test(tx))throw new Error("Escribe el hash/TxID válido de 64 caracteres hexadecimales.");
  const nationalPhone=cubaMobileNational(senderPhone),phone=nationalPhone?"+53"+nationalPhone:"";
