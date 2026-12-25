@@ -1041,7 +1041,7 @@ test("el checkout no exige teléfono ni casilla de consentimiento para Transfere
   assert.match(checkoutHtml, /\$\("senderPhone"\)\.required=!isWallet&&isMobile/);
   assert.match(checkoutHtml, /Tu móvil de origen \(opcional\)/);
   assert.match(checkoutHtml, /Puedes dejarlo vacío/);
-  assert.match(checkoutReliability, /if\(phone&&!national\)/);
+  assert.match(checkoutReliability, /cupSubmethod==="transfermovil"&&phone&&!national/);
   assert.doesNotMatch(checkoutReliability, /transferMovilSenderNumberConsent/);
   assert.match(checkoutReliability, /if\(!national\)return fail\("Escribe los 8 dígitos válidos del móvil desde el que enviaste el saldo/);
 });
