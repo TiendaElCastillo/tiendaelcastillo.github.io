@@ -1268,7 +1268,7 @@ test("Gestión de Coronas se separa en apartados y solo carga la pestaña abiert
   assert.match(adminPanelSource, /if\(loadData&&activeWalletAdminSection==="referrals"/);
   assert.match(adminPanelSource, /if\(loadData&&activeWalletAdminSection==="purchases"/);
   assert.ok(serviceWorker.includes("shell-v232"));
-  assert.ok(indexHtml.includes("./assets/admin-panel.css?v=35"));
+  assert.ok(indexHtml.includes("./assets/admin-panel.css?v=36"));
   assert.ok(indexHtml.includes("./assets/admin-panel.js?v=26"));
 });
 
