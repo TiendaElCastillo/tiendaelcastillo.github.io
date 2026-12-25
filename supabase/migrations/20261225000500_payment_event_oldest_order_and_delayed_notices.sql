@@ -60,16 +60,7 @@ BEGIN
     ) = v_event.sender_phone
     AND o.created_at BETWEEN v_event.posted_at - interval '60 minutes'
                          AND v_event.posted_at + interval '60 minutes'
-    AND o.status IN ('pending', 'payment_review')
-    AND o.payment_confirmed_at IS NULL
-    AND o.payment_confirmed_by IS NULL
-    AND o.payment_confirmation_event_id IS NULL
-    AND o.payment_confirmation_transfer_event_id IS NULL
-    AND o.paid_at IS NULL
-    AND o.central_one_order_id IS NULL
-    AND o.central_one_submitted_at IS NULL
-    AND o.central_one_idempotency_key IS NULL
-    AND o.central_one_status IS NOT DISTINCT FROM 'not_submitted';
+;
 
   v_phone_digits := v_event.sender_phone;
 
@@ -470,23 +461,6 @@ BEGIN
   END IF;
 
 
-  -- A previously consumed reference cannot be reassigned to another order.
-  IF EXISTS (
-    SELECT 1
-    FROM public.orders o
-    WHERE o.payment_method = 'Transferencia CUP'
-      AND o.payment_source = 'direct'
-      AND upper(regexp_replace(btrim(coalesce(o.payment_reference, '')), '[[:space:]]+', '', 'g')) = v_event.transaction_reference
-      AND o.status NOT IN ('pending', 'payment_review')
-  ) THEN
-    UPDATE private.transfer_cup_events
-    SET status = 'conflict', match_reason = 'transaction_reference_already_used_by_another_order'
-    WHERE id = p_event_id;
-    INSERT INTO private.transfer_cup_audit(event_id, device_id, action, reason)
-    VALUES (p_event_id, v_event.device_id, 'event_conflict', 'transaction_reference_already_used');
-    RETURN jsonb_build_object('status', 'conflict', 'reason', 'transaction_reference_already_used');
-  END IF;
-
   SELECT count(*), (array_agg(o.id ORDER BY o.created_at ASC, o.id ASC))[1]
   INTO v_count, v_candidate_id
   FROM public.orders o
@@ -509,7 +483,7 @@ BEGIN
     AND o.payment_reported_amount IS NULL
     AND o.created_at BETWEEN v_event.posted_at - interval '60 minutes'
                          AND v_event.posted_at + interval '60 minutes'
-    AND o.status IN ('pending', 'payment_review');
+;
 
   UPDATE private.transfer_cup_events
   SET last_attempt_at = now(), match_reason = NULL
