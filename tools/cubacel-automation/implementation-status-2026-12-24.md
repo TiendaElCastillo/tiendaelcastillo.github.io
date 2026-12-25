@@ -238,3 +238,33 @@ Informe detallado y fuentes: `tools/cubacel-automation/cuba-cup-payment-notifica
 - El CI del commit previo antes de renombrar el archivo terminó con los cinco jobs SUCCESS, incluidas pruebas Android y PostgreSQL 17. Tras alinear el nombre al timestamp real de staging, el nuevo CI del HEAD `58ee0e176652d991e80f5c840242fdabdc0b1c08` inició con cinco checks en cola.
 - PR #148 continúa abierto hacia `feature/ete-cubacel-backend-v1`; no se fusionó todavía.
 - Producción main continúa en `80cd3578ab8404840977cbbf57b28cd2ea577c96`, sin cambios ni despliegues.
+
+## 24/25 de diciembre de 2026 — EnZona y comparación de las cuatro opciones CUP
+
+### Cierre de PR #148
+
+- PR #148 «Confiar en PAGOxMOVIL con conciliación exacta y auditoría periódica» pasó los cinco trabajos de CI del HEAD 16cfce58f87a56ee9a3630867906ae80509339fe.
+- Workflow 51707103510: regresión de tienda/SEO y PostgreSQL 17, ambos SUCCESS.
+- Workflow 51707103542: Android (pruebas y compilación APK), parser/conciliación y validación Deno, los tres SUCCESS.
+- Se fusionó con squash únicamente en feature/ete-cubacel-backend-v1, commit e73ceb33173f1a88094cb6ed199141918212e50a.
+- No se fusionó a main, no se desplegó en producción ni se realizaron pagos, compras o recargas reales.
+
+### Comparación de Next Level
+
+- Next Level enumera cuatro etiquetas para transferencia CUP: Transfermóvil, EnZona, iPhone y Bolsa MiTransfer. Se documentaron fuentes públicas y se distinguió la pasarela del dispositivo.
+- Transfermóvil: cubierto en desarrollo con PAGOxMOVIL según la política aprobada en PR #148.
+- EnZona: parser Android nuevo para el único patrón de referencia facilitado por el propietario. Debe mantenerse diagnóstico-only; faltan muestra auténtica completa y validación de la cuenta receptora.
+- iPhone: no es una pasarela propia. El uso señalado públicamente es EnZona desde Safari, porque iPhone no es compatible con Transfermóvil.
+- Bolsa MiTransfer: monedero CUP/USD distinto del saldo principal móvil; permite transferencia desde la Bolsa a tarjetas bancarias. No tenemos todavía muestra de la notificación individual que llega al teléfono de la tienda. No se automatiza ni se asume que sea SMS PAGOxMOVIL.
+- El checkout puede conservar un solo método «Transferencia CUP» a la misma tarjeta; las opciones de app/dispositivo no deben duplicarse como cuatro raíles internos.
+
+### Cambios de código iniciados en rama separada
+
+- Rama feature/enzona-mitransfer-diagnostic-v1, creada desde el desarrollo posterior al PR #148.
+- Se añadió EnzonaSmsParser.kt, estricto con el texto proporcionado: remitente EnZona, aviso entrante, importe CUP con dos decimales y referencia No. alfanumérica.
+- El parser produce únicamente un DiagnosticCandidate (importe y referencia en memoria). El listener solo cambia un estado diagnóstico local; no escribe en CubacelLocalStore, no sincroniza, no crea evento CUP y no llama al servidor ni a Central One.
+- Se añadieron pruebas Kotlin para el texto de referencia, remitente incorrecto, mensajes salientes, moneda incorrecta, importe inválido, campos ausentes y texto extra.
+- Prueba Node protege que el bloque EnZona del listener no use almacenamiento/cola/confirmación y que el parser no tenga campos de evento/autoridad de pago.
+- README Android e investigación comparativa se están completando en esta rama. No necesita una migración Supabase mientras sea solo diagnóstico.
+- Pendiente de CI de esta rama y de prueba física en el Redmi Note 13 con avisos reales.
+- No se efectuaron pagos ni recargas de prueba. Producción sigue fuera del alcance.

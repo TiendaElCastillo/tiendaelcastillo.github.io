@@ -80,6 +80,11 @@ const androidNotificationListenerSource = readFileSync(
   "utf8"
 );
 
+const androidEnzonaParserSource = readFileSync(
+  new URL("../android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/EnzonaSmsParser.kt", import.meta.url),
+  "utf8"
+);
+
 const androidReaderReadme = readFileSync(
   new URL("../android/ete-cubacel-reader/README.md", import.meta.url),
   "utf8"
@@ -996,7 +1001,7 @@ test("la migración selecciona el pedido más antiguo y soporta avisos ETECSA de
 test("detecta Últimas Operaciones de PAGOxMOVIL solo para diagnóstico", () => {
   assert.match(androidNotificationListenerSource, /historial_págoxmovil_detectado_revision_muestra/);
   const historyStart = androidNotificationListenerSource.indexOf("val bankHistoryNotice");
-  const historyEnd = androidNotificationListenerSource.indexOf("// EnZona is a separate", historyStart);
+  const historyEnd = androidNotificationListenerSource.indexOf("// EnZona is recognized only", historyStart);
   const historyBlock = androidNotificationListenerSource.slice(historyStart, historyEnd);
   assert.ok(historyStart >= 0 && historyEnd > historyStart);
   assert.match(historyBlock, /Número de Transacción/);
@@ -1004,20 +1009,29 @@ test("detecta Últimas Operaciones de PAGOxMOVIL solo para diagnóstico", () => 
   assert.doesNotMatch(historyBlock, /CubacelLocalStore|enqueue|transfer_cup_ingest_event|payment_confirmed/);
 });
 
-test("detecta EnZona solo para diagnóstico y nunca acredita automáticamente", () => {
+test("EnZona reconoce el ejemplo dudoso solo como diagnóstico y no lo sincroniza", () => {
   assert.match(androidNotificationListenerSource, /equals\("EnZona", ignoreCase = true\)/);
   assert.match(androidNotificationListenerSource, /aviso_enzona_detectado_revision_muestra/);
-  const enZonaStart = androidNotificationListenerSource.indexOf("val enZonaNotice");
+  assert.match(androidNotificationListenerSource, /aviso_enzona_formato_referencia_detectado_revision_muestra/);
+  assert.match(androidNotificationListenerSource, /EnzonaSmsParser\.parse\(enZonaTitle, body\)/);
+  const enZonaStart = androidNotificationListenerSource.indexOf("val enZonaTitle");
   const enZonaEnd = androidNotificationListenerSource.indexOf("val transfer =", enZonaStart);
   const enZonaBlock = androidNotificationListenerSource.slice(enZonaStart, enZonaEnd);
   assert.ok(enZonaStart >= 0 && enZonaEnd > enZonaStart);
   assert.doesNotMatch(enZonaBlock, /CubacelLocalStore|enqueue|transfer_cup_ingest_event|payment_confirmed/);
+  assert.match(androidEnzonaParserSource, /DiagnosticCandidate/);
+  assert.ok(androidEnzonaParserSource.includes("No\\\\.\\\\s*"));
+  assert.match(androidEnzonaParserSource, /diagnostic/i);
+  assert.doesNotMatch(androidEnzonaParserSource, /autoEligible|eventType|recipientAccount|creditVerified/);
+  assert.match(androidReaderReadme, /no autoriza pedidos/);
+  assert.match(androidReaderReadme, /Bolsa MiTransfer/);
+  assert.match(androidReaderReadme, /Safari/);
 });
 
 test("el lector explica la confirmación PAGOxMOVIL por coincidencia exacta y deja la revisión bancaria como control periódico", () => {
   assert.match(eteCubacelApiSource, /result\?\.status === "pending"/);
   assert.match(eteCubacelApiSource, /Aviso PAGOxMOVIL recibido y guardado/);
-  assert.match(androidMainActivitySource, /PAGOxMOVIL confirma el pago automáticamente solo cuando coinciden la cuenta receptora configurada, el importe, la referencia única/);
+  assert.match(androidMainActivitySource, /PAGOxMOVIL confirma automáticamente solo cuando coinciden la cuenta receptora configurada, el importe, la referencia única/);
   assert.doesNotMatch(androidMainActivitySource, /awaiting_independent_bank_ledger_credit_confirmation/);
   assert.match(androidMainActivitySource, /Consulta «Últimas Operaciones» PAGOxMOVIL detectada/);
   assert.match(androidMainActivitySource, /Aviso EnZona detectado/);

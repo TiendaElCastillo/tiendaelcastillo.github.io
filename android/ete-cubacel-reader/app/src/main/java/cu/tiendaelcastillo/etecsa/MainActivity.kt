@@ -59,7 +59,7 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, dp(8))
         })
         content.addView(TextView(this).apply {
-            text = "Detecta avisos entrantes de Cubacel y Transfermóvil, y reconoce EnZona y las consultas de Últimas Operaciones solo para diagnóstico. Los eventos de pago se guardan cifrados y se sincronizan con Tienda El Castillo cuando hay conexión."
+            text = "Detecta avisos entrantes de Cubacel y Transfermóvil. Reconoce EnZona solo como diagnóstico, incluida una posible referencia de operación; no autoriza pagos. Las consultas de Últimas Operaciones sirven para auditoría manual."
             textSize = 15f
             setTextColor(0xFF35465A.toInt())
             setPadding(0, 0, 0, dp(16))
@@ -149,7 +149,7 @@ class MainActivity : Activity() {
         content.addView(eventsView, marginParams(bottom = 16))
 
         content.addView(TextView(this).apply {
-            text = "Seguridad: solo se guardan y sincronizan avisos entrantes validados de ETECSA y PAGOxMOVIL. EnZona y las consultas de Últimas Operaciones se detectan solo para diagnóstico, sin guardar su contenido ni acreditar pagos. El contenido completo del SMS y el número de cuenta bancaria no se conservan ni se transmiten; la cuenta receptora se resume en un hash y los últimos cuatro dígitos. Cada evento se cifra y firma en el teléfono. PAGOxMOVIL confirma el pago automáticamente solo cuando coinciden la cuenta receptora configurada, el importe, la referencia única y un pedido elegible con su captura almacenada e ID de jugador validado."
+            text = "Seguridad: solo se guardan y sincronizan avisos entrantes validados de ETECSA y PAGOxMOVIL. EnZona —incluido el candidato de importe y No.— y las consultas de Últimas Operaciones se detectan solo localmente para diagnóstico, sin guardar el texto, crear eventos ni acreditar pagos. El ejemplo EnZona aún no demuestra cuenta receptora ni fecha. El contenido completo del SMS y el número de cuenta bancaria no se conservan ni se transmiten; la cuenta receptora PAGOxMOVIL se resume en un hash y los últimos cuatro dígitos. Cada evento de pago compatible se cifra y firma en el teléfono. PAGOxMOVIL confirma automáticamente solo cuando coinciden la cuenta receptora configurada, el importe, la referencia única y pedido elegible con captura almacenada e ID de jugador validado."
             textSize = 13f
             setTextColor(0xFF526274.toInt())
         })
@@ -385,8 +385,10 @@ class MainActivity : Activity() {
     private fun readerStatusLabel(status: String?): String = when (status) {
         "historial_págoxmovil_detectado_revision_muestra" ->
             "Consulta «Últimas Operaciones» PAGOxMOVIL detectada; falta validar una muestra real."
+        "aviso_enzona_formato_referencia_detectado_revision_muestra" ->
+            "EnZona: formato de referencia detectado (importe y No.); falta validar el aviso real y la cuenta receptora. No acredita pedidos."
         "aviso_enzona_detectado_revision_muestra" ->
-            "Aviso EnZona detectado; falta validar su formato real."
+            "Aviso EnZona detectado, pero no coincide con el formato de referencia conocido; falta validar otra muestra real."
         "aviso_transfermovil_recibido" ->
             "Aviso Transfermóvil recibido."
         "aviso_transfermovil_sin_movil_remitente_revision_manual" ->
