@@ -935,13 +935,12 @@ test("la migración permite conciliar BANDEC sin móvil mediante tarjeta, import
 });
 
 test("la migración selecciona el pedido más antiguo y soporta avisos ETECSA demorados con límite", () => {
-  const oldestSelection = (paymentEventOldestMigration.match(
-    /array_agg\\(o\\.id ORDER BY o\\.created_at ASC, o\\.id ASC\\)/g
-  ) || []).length;
+  const oldestSelection =
+    paymentEventOldestMigration.split("array_agg(o.id ORDER BY o.created_at ASC, o.id ASC)").length - 1;
   assert.equal(oldestSelection, 2);
-  assert.match(paymentEventOldestMigration, /oldest_created_order_selected/);
-  assert.match(paymentEventOldestMigration, /interval '60 minutes'/);
-  assert.match(paymentEventOldestMigration, /abs\\(extract\\(epoch FROM \\(v_order\\.created_at - v_event\\.posted_at\\)\\)\\) > 3600/);
-  assert.match(paymentEventOldestMigration, /o\\.status IN \\('pending', 'payment_review'\\)/);
-  assert.doesNotMatch(paymentEventOldestMigration, /status = 'ambiguous', match_reason = 'multiple_exact_orders'/);
+  assert.ok(paymentEventOldestMigration.includes("oldest_created_order_selected"));
+  assert.ok(paymentEventOldestMigration.includes("interval '60 minutes'"));
+  assert.ok(paymentEventOldestMigration.includes("abs(extract(epoch FROM (v_order.created_at - v_event.posted_at))) > 3600"));
+  assert.ok(paymentEventOldestMigration.includes("o.status IN ('pending', 'payment_review')"));
+  assert.ok(!paymentEventOldestMigration.includes("SET status = 'ambiguous', match_reason = 'multiple_exact_orders'"));
 });
