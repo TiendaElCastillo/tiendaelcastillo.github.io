@@ -126,6 +126,11 @@ const requireConfiguredCupSubmethodMigrationSource = readFileSync(
   "utf8"
 );
 
+const directOrderSnapshotMigrationSource = readFileSync(
+  new URL("../supabase/migrations/20261225194000_snapshot_direct_order_product_and_price.sql", import.meta.url),
+  "utf8"
+);
+
 const androidNotificationListenerSource = readFileSync(
   new URL("../android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/EtecsaNotificationListener.kt", import.meta.url),
   "utf8"
@@ -1198,6 +1203,18 @@ test("EnZona deduplica reenvíos aunque Android cambie la hora de publicación",
   assert.doesNotMatch(enzonaDuplicateTimestampMigrationSource, /v_existing\.message_time_ms=p_message_time_ms/);
   assert.match(enzonaEventLedgerMigrationSource, /same_reference_different_signed_payload/);
   assert.match(enzonaEventLedgerMigrationSource, /v_existing\.amount=round\(p_amount,2\)/);
+});
+
+test("la RPC de comprobante crea un pedido con snapshot completo del catálogo", () => {
+  assert.match(directOrderSnapshotMigrationSource, /id, user_id, game, package_name, price, payment_source/);
+  assert.match(directOrderSnapshotMigrationSource, /p\.game, p\.name/);
+  assert.match(directOrderSnapshotMigrationSource, /p\.price_transfer/);
+  assert.match(directOrderSnapshotMigrationSource, /p\.price_mobile/);
+  assert.match(directOrderSnapshotMigrationSource, /p\.price_usdt/);
+  assert.match(directOrderSnapshotMigrationSource, /p\.provider_product_id, p\.provider_region/);
+  assert.match(directOrderSnapshotMigrationSource, /payment_submethod/);
+  assert.match(directOrderSnapshotMigrationSource, /p\.storefront_visible IS TRUE/);
+  assert.match(directOrderSnapshotMigrationSource, /IF NOT FOUND THEN/);
 });
 
 test("el servidor exige un submétodo CUP activo y con instrucciones", () => {
