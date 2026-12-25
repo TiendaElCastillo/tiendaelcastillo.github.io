@@ -99,7 +99,13 @@ class CubacelLocalStore(context: Context) {
      * "accepted" means the server safely received the notice; creditVerified separately
      * indicates whether a unique payment/order match actually confirmed the payment.
      */
-    fun markAccepted(eventId: String, serverStatus: String, creditVerified: Boolean) = synchronized(PROCESS_LOCK) {
+    fun markAccepted(
+        eventId: String,
+        serverStatus: String,
+        creditVerified: Boolean,
+        serverReason: String? = null,
+        serverMessage: String? = null
+    ) = synchronized(PROCESS_LOCK) {
         val db = database.writableDatabase
         val encryptedPayload = db.query(
             TABLE_EVENTS,
@@ -117,6 +123,8 @@ class CubacelLocalStore(context: Context) {
         val event = JSONObject(String(decrypt(encryptedPayload), StandardCharsets.UTF_8))
         event.put("serverStatus", serverStatus.take(80))
         event.put("creditVerified", creditVerified)
+        if (!serverReason.isNullOrBlank()) event.put("serverReason", serverReason.take(120))
+        if (!serverMessage.isNullOrBlank()) event.put("serverMessage", serverMessage.take(300))
         val values = ContentValues().apply {
             put(COLUMN_PAYLOAD, encrypt(event.toString().toByteArray(StandardCharsets.UTF_8)))
             put(COLUMN_SYNC_STATE, STATE_ACCEPTED)

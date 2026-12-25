@@ -69,6 +69,20 @@ class TransfermovilSmsParserTest {
     }
 
     @Test
+    fun doesNotTreatLastOperationsHistoryAsSingleIncomingTransfer() {
+        val history =
+            "Últimas Operaciones\n" +
+                "Fecha: 24/12/2026\n" +
+                "Servicio: TRAN\n" +
+                "Operación: CR\n" +
+                "Monto: 1700.00\n" +
+                "Moneda: CUP\n" +
+                "Número de Transacción: TESTCUP00000002"
+
+        assertNull(TransfermovilSmsParser.parse("PAGOxMOVIL", history))
+    }
+
+    @Test
     fun stableFingerprintDoesNotDependOnNotificationTimestamp() {
         val parsed = TransfermovilSmsParser.parse("PAGOxMOVIL", withPhone)!!
         val first = TransfermovilSmsParser.fingerprint(
