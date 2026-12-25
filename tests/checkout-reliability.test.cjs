@@ -1678,8 +1678,8 @@ test("las instrucciones administrativas aceptan cuenta o tarjeta bancaria recept
     assert.equal(parsed.match(accountPattern)?.[1], "9234069997302710", label);
   }
   const sharedPattern = String.raw`cuenta(?:\s+o\s+tarjeta)?`;
-  assert.equal(indexHtml.split(sharedPattern).length - 1, 2,
-    "el checkout y el validador administrativo deben usar el mismo formato");
+  assert.equal(indexHtml.split(sharedPattern).length - 1, 3,
+    "el selector de disponibilidad y la presentación del destinatario deben compartir el formato");
 });
 
 
