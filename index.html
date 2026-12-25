@@ -2696,7 +2696,7 @@ body{min-width:0}
  </section>
 </div>
 
-<div class="panel"><div class="order-toolbar"><h2>Pedidos de clientes</h2><div class="field-row"><button class="secondary-btn" type="button" onclick="loadAllOrders()">Actualizar</button><button class="secondary-btn" type="button" onclick="enablePaymentNotifications()">Activar avisos</button></div></div><p id="paymentNotifyStatus" class="track-note">Activa los avisos de este teléfono y mantén la tienda abierta para recibir alertas automáticas.</p><p class="track-note">Flujo de recarga: primero revisa y confirma el pago del cliente. Después aparecerá el botón <strong>«Autorizar recarga y reservar saldo»</strong>; ese segundo botón envía el pedido a Central One y es el único que usa saldo del proveedor. La solicitud queda protegida contra duplicados y podrás consultar aquí el estado real de la entrega. No marques la recarga como completada hasta que Central One informe «completed».</p><p id="orderadminmsg" class="msg" role="status"></p><nav id="adminPaymentSubmethodTabs" class="wallet-admin-tabs" aria-label="Filtros de métodos CUP"><button type="button" class="wallet-admin-tab active" data-admin-payment-filter="all">Todos los pedidos</button><button type="button" class="wallet-admin-tab" data-admin-payment-filter="hipone">Hipone · revisión manual</button><button type="button" class="wallet-admin-tab" data-admin-payment-filter="mitransfer">MiTransfer · revisión manual</button></nav><div id="allorders">Cargando...</div></div>
+<div class="panel"><div class="order-toolbar"><h2>Pedidos de clientes</h2><div class="field-row"><button class="secondary-btn" type="button" onclick="loadAllOrders()">Actualizar</button><button class="secondary-btn" type="button" onclick="enablePaymentNotifications()">Activar avisos</button></div></div><p id="paymentNotifyStatus" class="track-note">Activa los avisos de este teléfono y mantén la tienda abierta para recibir alertas automáticas.</p><p class="track-note">Flujo de recarga: primero revisa y confirma el pago del cliente. Después aparecerá el botón <strong>«Autorizar recarga y reservar saldo»</strong>; ese segundo botón envía el pedido a Central One y es el único que usa saldo del proveedor. La solicitud queda protegida contra duplicados y podrás consultar aquí el estado real de la entrega. No marques la recarga como completada hasta que Central One informe «completed».</p><p id="orderadminmsg" class="msg" role="status"></p><nav id="adminPaymentSubmethodTabs" class="wallet-admin-tabs" aria-label="Filtros de métodos CUP"><button type="button" class="wallet-admin-tab active" data-admin-payment-filter="all">Todos los pedidos</button><button type="button" class="wallet-admin-tab" data-admin-payment-filter="transfermovil">Transfermóvil</button><button type="button" class="wallet-admin-tab" data-admin-payment-filter="enzona">EnZona</button><button type="button" class="wallet-admin-tab" data-admin-payment-filter="hipone">Hipone · revisión manual</button><button type="button" class="wallet-admin-tab" data-admin-payment-filter="mitransfer">MiTransfer · revisión manual</button></nav><div id="allorders">Cargando...</div></div>
 
  <div class="panel admin-support-panel">
   <div class="order-toolbar"><div><h2>Solicitudes de soporte</h2><p class="subtle">Mensajes recibidos desde el Centro de soporte de la tienda.</p></div><button class="secondary-btn" type="button" onclick="loadAdminSupportTickets()">Actualizar</button></div>
@@ -4727,6 +4727,11 @@ function renderTransferCupSubmethods(){
 function chooseTransferCupSubmethod(value){
  const id=String(value||"");
  if(!transferCupSubmethodChoices.some(item=>item.id===id)||!isTransferCupSubmethodReady(id))return false;
+ if(checkoutPaymentSubmethod!==id){
+  ["reference","senderPhone","paymentProof"].forEach(fieldId=>{const field=$(fieldId);if(field)field.value="";});
+  previewPaymentProof();
+  if($("ordermsg"))$("ordermsg").textContent="";
+ }
  checkoutPaymentSubmethod=id;
  updateCheckoutSummary();
  window.updateCheckoutSubmitState?.();
@@ -8143,7 +8148,7 @@ function showOrderProofPreview(url,details={}){
  close.focus();
 }
 function applyAdminPaymentSubmethodFilter(filter){
- activeAdminPaymentSubmethodFilter=["all","hipone","mitransfer"].includes(filter)?filter:"all";
+ activeAdminPaymentSubmethodFilter=["all","transfermovil","enzona","hipone","mitransfer"].includes(filter)?filter:"all";
  const container=$("allorders");if(!container)return;
  const cards=Array.from(container.querySelectorAll(":scope > .admin-order-card"));
  let visible=0;
