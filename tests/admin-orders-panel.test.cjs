@@ -146,8 +146,8 @@ test("el servidor exige los datos receptores mínimos de Transfermóvil y MiTran
   );
   assert.match(migration, /WHEN ''transfermovil'' THEN/);
   assert.match(migration, /WHEN ''mitransfer'' THEN/);
-  assert.match(migration, /m[oó]vil a confirmar/);
-  assert.match(migration, /n[uú]mero\|telefono\|teléfono/);
+  assert.ok(migration.includes("m[oó]vil a confirmar"));
+  assert.ok(migration.includes("n[uú]mero|telefono|teléfono"));
   assert.match(migration, /\^\(53\)\?\[56\]\[0-9\]\{7\}\$/);
   assert.match(migration, /Transfermóvil-only/);
 });
