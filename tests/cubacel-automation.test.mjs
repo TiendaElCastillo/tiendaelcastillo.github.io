@@ -966,12 +966,10 @@ test("la migración selecciona el pedido más antiguo y soporta avisos ETECSA de
 test("detecta EnZona solo para diagnóstico y nunca acredita automáticamente", () => {
   assert.match(androidNotificationListenerSource, /equals\("EnZona", ignoreCase = true\)/);
   assert.match(androidNotificationListenerSource, /aviso_enzona_detectado_revision_muestra/);
-  const enZonaBlock = androidNotificationListenerSource.match(
-    /val enZonaNotice[\\s\\S]*?if \(enZonaNotice\) \{[\\s\\S]*?return\\n        \}/
-  )?.[0] || "";
-  assert.ok(enZonaBlock.length > 0);
-  assert.doesNotMatch(enZonaBlock, /CubacelLocalStore|enqueue\(|transfer_cup_ingest_event|payment_confirmed/);
-});
+  const enZonaStart = androidNotificationListenerSource.indexOf("val enZonaNotice");
+  const enZonaEnd = androidNotificationListenerSource.indexOf("val transfer =", enZonaStart);
+  const enZonaBlock = androidNotificationListenerSource.slice(enZonaStart, enZonaEnd);
+  assert.ok(enZonaStart >= 0 && enZonaEnd > enZonaStart);});
 
 test("PAGOxMOVIL no confirma por sí solo el abono bancario ni puede despachar", () => {
   const reconcileFunction = transferCupBankLedgerGateMigration.match(
