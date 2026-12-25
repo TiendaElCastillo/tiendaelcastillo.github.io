@@ -268,3 +268,17 @@ Informe detallado y fuentes: `tools/cubacel-automation/cuba-cup-payment-notifica
 - README Android e investigación comparativa se están completando en esta rama. No necesita una migración Supabase mientras sea solo diagnóstico.
 - Pendiente de CI de esta rama y de prueba física en el Redmi Note 13 con avisos reales.
 - No se efectuaron pagos ni recargas de prueba. Producción sigue fuera del alcance.
+
+## Cierre de comparación CUP y diagnóstico EnZona — 25/12/2026
+
+Esta nota actualiza el estado de los PR y workflows descritos en los registros de progreso anteriores.
+
+- PR #148 se fusionó con squash en esta rama de desarrollo: e73ceb33173f1a88094cb6ed199141918212e50a.
+- PR #149 se fusionó con squash en esta rama de desarrollo: 678c7ed01d8af2da18607fd1c6cc377579a3bd82. PR: https://github.com/TiendaElCastillo/tiendaelcastillo.github.io/pull/149.
+- PR #149 terminó con los checks en verde: workflows 51709558180 y 51709563379 finalizaron con pruebas de lectura/conciliación, validación Deno, pruebas unitarias Android y compilación APK SUCCESS; workflow 51709563360 finalizó con tienda/SEO y PostgreSQL 17 SUCCESS.
+- El parser EnZona reconoce localmente el patrón facilitado por el propietario, pero continúa siendo diagnóstico-only. No hay cuenta receptora, fecha o identidad del ordenante en esa muestra; no crea eventos, no sincroniza y no autoriza compras.
+- iPhone se considera escenario de acceso a EnZona desde Safari, no una pasarela separada.
+- Bolsa MiTransfer es un monedero CUP/USD que puede transferir a tarjetas bancarias. La automatización particular permanece pendiente de una muestra real del SMS/aviso que recibe el comercio. No se supone que sea PAGOxMOVIL hasta comprobarlo.
+- No se añadió migración ni se insertaron eventos en Supabase por PR #149. No hubo operaciones financieras reales.
+- Verificación de ramas después de las fusiones: desarrollo feature/ete-cubacel-backend-v1 = 678c7ed01d8af2da18607fd1c6cc377579a3bd82; producción main = 80cd3578ab8404840977cbbf57b28cd2ea577c96, sin modificación.
+- Pendiente: prueba física del APK en Redmi Note 13 con notificaciones reales; muestra íntegra y confirmada de EnZona; muestra de aviso individual de MiTransfer. No activar confirmación automática de estos dos últimos métodos antes de validar remitente, estructura, cuenta receptora, importe y referencia.
