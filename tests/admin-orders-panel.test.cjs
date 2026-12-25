@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const vm = require("node:vm");
 
 const root = path.join(__dirname, "..");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
@@ -101,4 +102,52 @@ test("los pedidos CUP antiguos no reciben un submétodo inventado", () => {
   assert.doesNotMatch(html, /payment_source==="direct"\?"transfermovil"/);
   assert.match(html, /Pedido anterior · método específico no registrado/);
   assert.match(loader, /data-payment-submethod=.*o\.payment_submethod\|\|""/);
+});
+
+
+test("solo habilita submétodos CUP con datos receptores válidos", () => {
+  const start = html.indexOf("function isTransferCupSubmethodReady(value){");
+  const end = html.indexOf("\nfunction renderTransferCupSubmethods(){", start);
+  assert.ok(start >= 0 && end > start, "Debe existir la validación de preparación del submétodo");
+  const readySource = html.slice(start, end);
+  const configs = {
+    transfermovil: { active: true, instructions: "Tarjeta de prueba: 1234567890123456 Móvil a confirmar: +53 51234567" },
+    enzona: { active: true, instructions: "Cuenta receptora EnZona: instrucciones de ejemplo" },
+    mitransfer: { active: true, instructions: "Número de destino: +53 51234567" },
+    hipone: { active: true, instructions: "Instrucciones de pago Hipone y comprobante" }
+  };
+  const sandbox = {
+    transferCupSubmethodPaymentConfig(value) { return configs[value] || null; },
+    cubaMobileNational(value) {
+      let digits = String(value || "").replace(/\D/g, "");
+      if (digits.length === 10 && digits.startsWith("53")) digits = digits.slice(2);
+      return /^[56][0-9]{7}$/.test(digits) ? digits : "";
+    }
+  };
+  vm.runInNewContext(readySource + "\nthis.ready = isTransferCupSubmethodReady;", sandbox);
+  for (const method of ["transfermovil", "enzona", "mitransfer", "hipone"]) {
+    assert.equal(sandbox.ready(method), true, method + " debe habilitarse con instrucciones válidas");
+  }
+
+  configs.transfermovil.instructions = "Tarjeta de prueba: 1234567890123456";
+  assert.equal(sandbox.ready("transfermovil"), false, "Transfermóvil necesita móvil de confirmación");
+  configs.transfermovil.instructions = "Móvil a confirmar: +53 51234567";
+  assert.equal(sandbox.ready("transfermovil"), false, "Transfermóvil necesita tarjeta o cuenta receptora");
+  configs.mitransfer.instructions = "Número de destino: 12345678";
+  assert.equal(sandbox.ready("mitransfer"), false, "MiTransfer necesita un móvil cubano válido");
+  configs.enzona.active = false;
+  assert.equal(sandbox.ready("enzona"), false, "Un método desactivado no debe habilitarse");
+});
+
+test("el servidor exige los datos receptores mínimos de Transfermóvil y MiTransfer", () => {
+  const migration = fs.readFileSync(
+    path.join(root, "supabase/migrations/20261225203000_require_valid_cup_receiver_details.sql"),
+    "utf8"
+  );
+  assert.match(migration, /WHEN ''transfermovil'' THEN/);
+  assert.match(migration, /WHEN ''mitransfer'' THEN/);
+  assert.match(migration, /m[oó]vil a confirmar/);
+  assert.match(migration, /n[uú]mero\|telefono\|teléfono/);
+  assert.match(migration, /\^\(53\)\?\[56\]\[0-9\]\{7\}\$/);
+  assert.match(migration, /Transfermóvil-only/);
 });
