@@ -99,3 +99,11 @@ La segunda clase sí puede ser una fuente independiente para comprobar que una t
 Fuente oficial de estructura de «Últimas Operaciones»: https://t.me/s/bancocentral_1997/3925 y https://t.me/s/Bandec97/33322.
 
 Por seguridad, la barrera de PR #147 se mantiene hasta implementar y probar este segundo tipo de mensaje (o un aviso Kiosco Bandec del libro bancario) con muestras reales. No se permitirá reactivar la conciliación con solo el aviso del pagador.
+
+
+## Validación de la barrera de seguridad (staging)
+
+- La migración de bloqueo se aplicó en Supabase staging con versión registrada `20261225013825`, y el archivo de GitHub se alineó con ese timestamp para evitar divergencia de historial.
+- Se comprobó con SQL que el guard está antes de la selección del pedido y de las escrituras que marcan `matched`/despachan.
+- Los triggers de órdenes y cuentas receptoras permanecen habilitados y llaman a funciones privadas `SECURITY DEFINER`; el ingest público es `service_role` solamente. `anon` y `authenticated` no pueden ingerir eventos ni llamar directamente al conciliador privado.
+- La bandeja de eventos CUP de staging permanecía vacía durante la prueba. No se ejecutó ningún pago real.
