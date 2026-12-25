@@ -80,6 +80,11 @@ const androidNotificationListenerSource = readFileSync(
   "utf8"
 );
 
+const androidReaderReadme = readFileSync(
+  new URL("../android/ete-cubacel-reader/README.md", import.meta.url),
+  "utf8"
+);
+
 const androidSyncWorkerSource = readFileSync(
   new URL("../android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/CubacelSyncWorker.kt", import.meta.url),
   "utf8"
@@ -1004,14 +1009,15 @@ test("detecta EnZona solo para diagnóstico y nunca acredita automáticamente", 
   assert.doesNotMatch(enZonaBlock, /CubacelLocalStore|enqueue|transfer_cup_ingest_event|payment_confirmed/);
 });
 
-test("el estado de verificación bancaria se conserva y se muestra claramente en el lector", () => {
-  assert.match(eteCubacelApiSource, /result\?\.reason === "awaiting_independent_bank_ledger_credit_confirmation"/);
-  assert.match(androidSyncWorkerSource, /response\.body\.optString\("reason"\)/);
-  assert.match(androidSyncWorkerSource, /serverReason,/);
-  assert.match(androidLocalStoreSource, /event\.put\("serverReason", serverReason\.take\(120\)\)/);
-  assert.match(androidMainActivitySource, /Aviso PAGOxMOVIL recibido; falta comprobar el abono real en la cuenta BANDEC/);
+test("el lector explica la confirmación PAGOxMOVIL por coincidencia exacta y deja la revisión bancaria como control periódico", () => {
+  assert.match(eteCubacelApiSource, /result\?\.status === "pending"/);
+  assert.match(eteCubacelApiSource, /Aviso PAGOxMOVIL recibido y guardado/);
+  assert.match(androidMainActivitySource, /PAGOxMOVIL confirma el pago automáticamente solo cuando coinciden la cuenta receptora configurada, el importe, la referencia única/);
+  assert.doesNotMatch(androidMainActivitySource, /awaiting_independent_bank_ledger_credit_confirmation/);
   assert.match(androidMainActivitySource, /Consulta «Últimas Operaciones» PAGOxMOVIL detectada/);
   assert.match(androidMainActivitySource, /Aviso EnZona detectado/);
+  assert.match(androidReaderReadme, /revisará periódicamente «Últimas Operaciones»/);
+  assert.doesNotMatch(eteCubacelApiSource, /awaiting_independent_bank_ledger_credit_confirmation/);
 });
 
 test("PAGOxMOVIL confirma automáticamente al coincidir cuenta, importe y referencia con un pedido elegible", () => {
