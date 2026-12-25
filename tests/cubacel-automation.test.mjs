@@ -70,6 +70,11 @@ const providerRefundMigration = readFileSync(
   "utf8"
 );
 
+const transferCupBankLedgerGateMigration = readFileSync(
+  new URL("../supabase/migrations/20261225013230_hold_transfer_cup_for_bank_ledger_verification.sql", import.meta.url),
+  "utf8"
+);
+
 const checkoutHtml = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const checkoutReliability = readFileSync(new URL("../assets/checkout-reliability.js", import.meta.url), "utf8");
 
@@ -951,6 +956,22 @@ test("la migración selecciona el pedido más antiguo y soporta avisos ETECSA de
   assert.ok(!paymentEventOldestMigration.includes("AND o.status IN ('pending', 'payment_review')"));
   assert.ok(!paymentEventOldestMigration.includes("transaction_reference_already_used_by_another_order"));
   assert.ok(!paymentEventOldestMigration.includes("SET status = 'ambiguous', match_reason = 'multiple_exact_orders'"));
+});
+
+test("PAGOxMOVIL no confirma por sí solo el abono bancario ni puede despachar", () => {
+  const reconcileFunction = transferCupBankLedgerGateMigration.match(
+    /CREATE OR REPLACE FUNCTION private\\.transfer_cup_reconcile_event\\(p_event_id uuid\\)[\\s\\S]*?\\$function\\$;/
+  )?.[0] || "";
+  assert.ok(reconcileFunction.length > 0);
+  const gateIndex = reconcileFunction.indexOf("awaiting_independent_bank_ledger_credit_confirmation");
+  const orderMatchIndex = reconcileFunction.indexOf("SELECT count(*), (array_agg(o.id ORDER BY o.created_at ASC, o.id ASC))[1]");
+  assert.ok(gateIndex > 0, "el aviso PAGOxMOVIL debe quedar pendiente");
+  assert.ok(orderMatchIndex > gateIndex, "la barrera debe ejecutarse antes de elegir o despachar un pedido");
+  const beforeMatching = reconcileFunction.slice(0, orderMatchIndex);
+  assert.match(beforeMatching, /'credit_verified', false/);
+  assert.doesNotMatch(beforeMatching, /credit_verified_at\\s*=/);
+  assert.doesNotMatch(beforeMatching, /SET status = 'matched'/);
+  assert.match(beforeMatching, /SET last_attempt_at = now\\(\\),[\\s\\S]*?match_reason = 'awaiting_independent_bank_ledger_credit_confirmation'/);
 });
 
 test("solo acredita Coronas cuando Central One confirma el reembolso y el pago está verificado", () => {
