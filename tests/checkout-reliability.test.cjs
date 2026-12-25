@@ -1681,3 +1681,11 @@ test("las instrucciones administrativas aceptan cuenta o tarjeta bancaria recept
   assert.equal(indexHtml.split(sharedPattern).length - 1, 2,
     "el checkout y el validador administrativo deben usar el mismo formato");
 });
+
+
+test("el historial del cliente muestra el submétodo CUP concreto con su icono", () => {
+  assert.match(indexHtml, /function customerOrderPaymentMethodHtml\(order\)/);
+  assert.match(indexHtml, /customerOrderPaymentMethodHtml\(o\)/);
+  assert.match(indexHtml, /customer-order-payment-brand/);
+  assert.match(indexHtml, /Transferencia CUP · método no especificado/);
+});

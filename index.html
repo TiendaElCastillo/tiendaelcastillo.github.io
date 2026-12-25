@@ -359,6 +359,9 @@ window.addEventListener("DOMContentLoaded",function(){
 .order-progress-exception .track-note{margin:7px 0;color:#70563c}
 .order-progress-exception .text-link{margin-top:3px}
 @media(max-width:390px){.order-progress{gap:3px}.order-progress-step{font-size:9px}.order-progress-dot{width:24px;height:24px}.order-progress-wrap>.track-note{font-size:11px}}
+#store .customer-order-payment-brand{display:inline-flex;align-items:center;gap:6px;vertical-align:middle;color:#24466f;font-weight:850}
+#store .customer-order-payment-brand .payment-brand-logo{display:inline-block;width:25px;height:25px;object-fit:contain;vertical-align:middle}
+#store .customer-order-payment-legacy{color:#68788f;font-size:11px}
 </style>
 <style id="auth-showcase-redesign">
 .auth-showcase-layout{max-width:1080px;margin:28px auto;grid-template-columns:minmax(0,1.08fr) minmax(340px,.92fr);gap:20px;align-items:stretch}
@@ -4718,17 +4721,17 @@ function transferCupSubmethodIcon(item,variant="checkout"){
 }
 function adminOrderCupSubmethod(order){
  if(order?.payment_method!=="Transferencia CUP")return null;
- const id=String(order.payment_submethod||(order.payment_source==="direct"?"transfermovil":""));
+ const id=String(order.payment_submethod||"");
  return transferCupSubmethodChoices.find(item=>item.id===id)||null;
 }
 function adminOrderPaymentBrandHtml(order,variant="admin-detail"){
  const item=adminOrderCupSubmethod(order);
- if(!item)return '<strong class="admin-order-payment-label">'+clean(orderPaymentDisplayName(order))+'</strong>';
+ if(!item)return '<strong class="admin-order-payment-label">'+clean(order?.payment_method==="Transferencia CUP"?"No especificado":orderPaymentDisplayName(order))+'</strong>';
  return '<strong class="admin-order-payment-brand">'+transferCupSubmethodIcon(item,variant)+'<span>'+clean(item.label)+'</span></strong>';
 }
 function adminOrderPaymentReviewLabel(order){
  const item=adminOrderCupSubmethod(order);
- if(!item)return clean(orderPaymentDisplayName(order));
+ if(!item)return order?.payment_method==="Transferencia CUP"?"Pedido anterior · método específico no registrado":clean(orderPaymentDisplayName(order));
  if(item.id==="enzona")return "Conciliación EnZona · referencia e importe";
  if(item.id==="transfermovil")return "Transfermóvil · conciliación PAGOxMOVIL";
  return "Revisión manual";
@@ -5752,6 +5755,12 @@ let customerOrderDeliveryActiveStorageKey = "";
 function orderPaymentDisplayName(order){
  return order?.payment_source==="wallet"||order?.payment_method==="Saldo de Tienda El Castillo"?"Coronas":String(order?.payment_method||"");
 }
+function customerOrderPaymentMethodHtml(order){
+ if(order?.payment_method!=="Transferencia CUP")return clean(orderPaymentDisplayName(order));
+ const item=transferCupSubmethodChoices.find(entry=>entry.id===String(order.payment_submethod||""));
+ if(!item)return '<span class="customer-order-payment-legacy">Transferencia CUP · método no especificado</span>';
+ return '<span class="customer-order-payment-brand">'+transferCupSubmethodIcon(item,"customer-order")+'<span>'+clean(item.label)+'</span></span>';
+}
 function customerOrderDeliveryPresentation(order){
  const packageName=customerPackageDisplayName(order?.game,order?.package_name||"Tu recarga");
  const diamondMatch=packageName.match(/(\d[\d.,]*)\s*diamantes?/i);
@@ -5914,7 +5923,7 @@ function renderCustomerOrderDetailHtml(o, statusEvents) {
   '<strong>'+clean(o.game)+' · '+clean(customerPackageDisplayName(o.game,o.package_name))+'</strong>'+
   (o.provider_region?'<span class="order-region-pill">🌐 Región de recarga · '+clean(o.provider_region)+'</span>':"")+
   '<div class="order-player-box"><span>Cuenta destinataria</span><strong>'+clean(o.player_name||"Nombre no disponible")+'</strong><small>ID de jugador: '+clean(o.player_id||"No disponible")+'</small></div>'+
-  '<div class="order-detail">'+money(o.price)+' '+clean(orderPaymentDisplayName(o))+'<br>'+(o.payment_source==="wallet"?"Pagado con Coronas<br>":"")+'Creado: '+new Date(o.created_at).toLocaleString("es-CU")+'</div>'+
+  '<div class="order-detail">'+money(o.price)+' '+(o.payment_method==="Transferencia CUP"?"CUP · ":"")+customerOrderPaymentMethodHtml(o)+'<br>'+(o.payment_source==="wallet"?"Pagado con Coronas<br>":"")+'Creado: '+new Date(o.created_at).toLocaleString("es-CU")+'</div>'+
   '<span class="status">'+statusText(o.status)+'</span>'+progress+proofNote+providerInfo+rejectionInfo+retryProofBlock+cancelBlock+'</article>';
 }
 
@@ -8370,7 +8379,7 @@ async function loadAllOrders(options={}){
    ?'<details class="admin-notice-compose"><summary>Enviar advertencia privada al cliente</summary><label for="'+noticeId+'">Mensaje de advertencia (3 a 1000 caracteres)</label><textarea id="'+noticeId+'" maxlength="1000" rows="3" placeholder="Te pedimos que detengas el envío de pedidos o comprobantes falsos. Si continúa, podremos restringir tu cuenta."></textarea><button type="button" class="secondary-btn" data-send-user-notice data-order-id="'+clean(o.id)+'" data-user-id="'+clean(o.user_id)+'" data-message-input="'+noticeId+'" data-feedback-id="'+noticeId+'-feedback">Enviar y registrar advertencia</button><p id="'+noticeId+'-feedback" class="msg" role="status"></p></details>'
    :"";
 
-  return '<article class="order-card admin-order-card" data-order-status="'+clean(o.status)+'" data-provider-status="'+clean(providerStatus)+'" data-provider-id="'+clean(o.central_one_order_id||"")+'" data-payment-source="'+clean(o.payment_source||"")+'" data-payment-submethod="'+clean(o.payment_submethod||(o.payment_method==="Transferencia CUP"?"transfermovil":""))+'" data-proof-present="'+(o.proof_path?"true":"false")+'">'+
+  return '<article class="order-card admin-order-card" data-order-status="'+clean(o.status)+'" data-provider-status="'+clean(providerStatus)+'" data-provider-id="'+clean(o.central_one_order_id||"")+'" data-payment-source="'+clean(o.payment_source||"")+'" data-payment-submethod="'+clean(o.payment_submethod||"")+'" data-proof-present="'+(o.proof_path?"true":"false")+'">'+
    '<details class="admin-order-collapsible">'+
     '<summary class="admin-order-summary">'+
      '<span class="admin-order-header"><strong class="admin-order-code">'+clean(o.order_code)+'</strong><span class="status">'+statusText(o.status)+'</span></span>'+
