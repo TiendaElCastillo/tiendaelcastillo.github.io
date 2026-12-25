@@ -139,3 +139,16 @@ Informe detallado y fuentes: `tools/cubacel-automation/cuba-cup-payment-notifica
 3. Ejecutar los tests de integración PostgreSQL y Deno para la migración nueva, aplicarla después únicamente a staging y comprobar que PAGOxMOVIL permanece pendiente.
 4. Probar físicamente el lector en el Redmi Note 13 con notificaciones legítimas, sin crear transferencias artificiales.
 5. Mantener `main` en `80cd3578ab8404840977cbbf57b28cd2ea577c96`; no hay despliegue en producción ni operaciones reales.
+
+
+### Actualización de lector EnZona y CI del PR #147
+
+- Se añadió detección estricta del título/remitente `EnZona` en el listener Android. Solo actualiza un estado diagnóstico `aviso_enzona_detectado_revision_muestra`; no guarda el cuerpo, no crea evento CUP, no confirma pago ni llama a Central One.
+- Prueba Node de regresión añadida para confirmar que el bloque diagnóstico no invoca almacenamiento/cola ni confirmación.
+- README e informe de investigación aclaran que el parser completo de EnZona y el de la notificación bancaria Kiosco/toDus siguen pendientes de muestras legítimas.
+- PR #147 sigue abierto contra `feature/ete-cubacel-backend-v1`, nunca `main`: https://github.com/TiendaElCastillo/tiendaelcastillo.github.io/pull/147
+- HEAD más reciente al registrar esta nota: `004b1ea570999a5b1624518c98fd1bd76beb0c34`.
+- CI del HEAD más reciente: pruebas de lectura/conciliación y validación Deno SUCCESS; compilación/test Android y PostgreSQL 17 aún estaban en curso al momento de la consulta. No marcar CI global como verde hasta terminar.
+- Workflow previo del PR, HEAD `96ff05b706703d9875a6cbea9ea98cfd1ff5bd8e`, terminó con Android, parser/conciliación y Deno en SUCCESS; después se añadió la detección diagnóstica de EnZona y se lanzó el CI nuevo.
+- La migración `20261225013230_hold_transfer_cup_for_bank_ledger_verification.sql` se encuentra creada y versionada en la rama; aún no aplicada en Supabase staging al momento de esta nota.
+- Producción `main` continúa sin cambios en `80cd3578ab8404840977cbbf57b28cd2ea577c96`. No se han realizado pagos, transferencias ni recargas reales.
