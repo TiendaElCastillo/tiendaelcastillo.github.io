@@ -6,15 +6,15 @@
 
 ## Conclusión ejecutiva
 
-PAGOxMOVIL no es el remitente universal de todas las vías de transferencia en CUP. Se documentan al menos dos remitentes de plataformas de pago: **PAGOxMOVIL** para Transfermóvil y **EnZona** para avisos SMS de EnZona. BANDEC ofrece además notificaciones propias de movimientos de la cuenta mediante Kiosco Bandec y toDus. Por tanto, el diseño del lector no puede reducirse a aceptar PAGOxMOVIL.
+PAGOxMOVIL no es el remitente universal de todas las vías de transferencia en CUP: es el remitente documentado de Transfermóvil, mientras que EnZona utiliza su propio nombre como remitente. Para Tienda El Castillo, el propietario decidió confiar operativamente en el aviso entrante PAGOxMOVIL de Transfermóvil, siempre que supere las comprobaciones exactas del servidor. EnZona se añadirá cuando llegue una muestra real. Kiosco Bandec existe como canal opcional, pero no será requisito del flujo.
 
-Más importante: el SMS PAGOxMOVIL dirigido al teléfono que el pagador introduce como contacto del beneficiario **no prueba por sí solo que BANDEC haya acreditado el dinero a la cuenta del comercio**. La regla de conciliación debe separar el aviso de la operación iniciada por el pagador de un aviso bancario de abono efectivo. Un evento PAGOxMOVIL aislado no debe confirmar pago ni despachar recarga.
+BANDEC recomienda consultar el saldo y las últimas operaciones como control adicional; el propietario conoce por experiencia que los avisos PAGOxMOVIL recibidos hasta ahora han coincidido con abonos reales. Por decisión del negocio, el aviso se usará como confirmación operativa por transacción cuando coincidan remitente/formato, cuenta destinataria, importe, referencia única y un solo pedido elegible. La revisión de «Últimas Operaciones» será periódica, no un requisito previo para cada recarga. Esta es una decisión operativa basada en la experiencia de la tienda, no una garantía bancaria absoluta.
 
 ## Vías y avisos localizados
 
 | Vía / plataforma | Operación CUP relevante | Remitente / canal del aviso al receptor | Alcance y límites conocidos |
 |---|---|---|---|
-| Transfermóvil | Transferencia a tarjeta/cuenta y pagos de comercio/QR | SMS con remitente `PAGOxMOVIL` | Transfermóvil indica que sus notificaciones salen por ese remitente. En la práctica, el aviso al teléfono del beneficiario depende de que el pagador informe ese número. BANDEC advierte que ese SMS confirma la operación realizada desde el teléfono del pagador, no que el crédito ya se haya asentado en la cuenta receptora. |
+| Transfermóvil | Transferencia a tarjeta/cuenta y pagos de comercio/QR | SMS con remitente `PAGOxMOVIL` | Transfermóvil indica que sus notificaciones salen por ese remitente. En la práctica, el aviso al teléfono del beneficiario depende de que el pagador informe ese número. BANDEC recomienda revisar los movimientos de la cuenta como control adicional; el propietario ha decidido confiar en el aviso por operación cuando todas las coincidencias estrictas se cumplen. |
 | EnZona | Transferencia a tarjeta y pago por QR | SMS desde el nombre `EnZona`, no desde un número móvil | EnZona documentó SMS para transferencias a tarjeta y pagos QR. Una investigación de elTOQUE describe los SMS al receptor como originados por EnZona y que expresan el monto entrante. Se necesita una muestra real para conocer el formato completo y los campos exactos. |
 | Kiosco Bandec | Transferencias bancarias recibidas/enviadas, pagos desde EnZona, Transfermóvil y Kiosco Bandec, depósitos y otros movimientos | Alerta bancaria configurable por SMS o correo | BANDEC documenta que el Kiosco permite seleccionar los tipos de operaciones y el canal de notificación. El banco también permite toDus como canal de notificación de movimientos. No se verificó públicamente el identificador exacto del remitente SMS ni el texto de los avisos; hacen falta muestras reales. |
 | Virtual Bandec / canales web bancarios | Operaciones y pagos de cuenta realizados desde el canal web | Pueden quedar cubiertos por las notificaciones de movimientos configuradas en Kiosco Bandec | El aviso debe proceder de la alerta bancaria configurada, no de una captura del pagador. El formato exacto sigue pendiente de muestra. |
@@ -48,15 +48,15 @@ Más importante: el SMS PAGOxMOVIL dirigido al teléfono que el pagador introduc
 
 ### 1. Mantener separados tres tipos de señal
 
-- **Aviso del pagador:** PAGOxMOVIL en Transfermóvil. Puede servir como dato de conciliación preliminar (importe, referencia, cuenta y orden), pero no como prueba final del abono.
+- **Aviso del pagador:** PAGOxMOVIL en Transfermóvil. Por decisión del propietario, se acepta como señal operativa suficiente cuando remitente/formato, tarjeta receptora, importe, referencia única y pedido elegible coinciden exactamente.
 - **Aviso de la plataforma de pago:** EnZona. Se debe reconocer como remitente separado y usar un parser independiente cuando se disponga de una muestra legítima y completa.
-- **Aviso del libro bancario:** notificación configurada por BANDEC/Kiosco Bandec (o un estado de cuenta/consulta bancaria equivalente). Este es el tipo de señal que puede probar que el dinero entró en la cuenta. El remitente y los campos exactos todavía deben validarse con una muestra real.
+- **Control periódico del libro bancario:** el propietario revisará «Últimas Operaciones» de su cuenta BANDEC a intervalos regulares y comparará los créditos con los pedidos confirmados. Kiosco Bandec es opcional y no se requiere para autorizar cada pedido.
 
-### 2. Barrera preventiva incorporada en esta rama
+### 2. Política de confirmación aprobada por el propietario
 
-La nueva migración `20261225013825_hold_transfer_cup_for_bank_ledger_verification.sql` deja el evento PAGOxMOVIL en estado pendiente con motivo `awaiting_independent_bank_ledger_credit_confirmation`. No marca `credit_verified_at`, no marca el evento como `matched` y no pasa el pedido a la cola de Central One. La selección de pedido más antiguo y el despacho CUP quedan suspendidos para este aviso hasta que se implemente la conciliación contra el libro bancario.
+La migración `20261225013825_hold_transfer_cup_for_bank_ledger_verification.sql` representó una barrera temporal de seguridad. El propietario decidió después confiar en el SMS PAGOxMOVIL por operación y usar las comprobaciones exactas ya implementadas como condición de confirmación. La migración nueva `20261225020330_trust_pagoxmovil_notice_with_periodic_audit.sql` restaura la conciliación automática al cumplir las reglas de remitente/formato, cuenta receptora, importe, referencia y pedido elegible. El historial conserva ambas decisiones y la migración nueva reemplaza el comportamiento de la barrera.
 
-**Estado de la migración:** creada en la rama `feature/bandec-bank-ledger-verification`; aún no aplicada a Supabase staging al momento de redactar este informe.
+La revisión manual de «Últimas Operaciones» queda como control periódico de diferencias, no como requisito para cada recarga. Kiosco Bandec no se configurará ni se necesitará para este flujo.
 
 ### 3. EnZona y Kiosco Bandec: no adivinar formatos
 
@@ -76,11 +76,11 @@ La versión Android 0.4.0 solo reconoce títulos ETECSA y PAGOxMOVIL. No reconoc
 
 ## Pendientes específicos
 
-1. Obtener una muestra real de un aviso EnZona recibido por la tienda y definir el parser estricto.
-2. Activar/configurar en Kiosco Bandec el aviso de crédito de la cuenta de recepción por SMS o toDus; obtener una muestra de la alerta bancaria y verificar si expone referencia única, importe, cuenta y fecha.
-3. Implementar una fuente independiente `bank_ledger_credit` y asociarla de forma idempotente al evento PAGOxMOVIL y al pedido más antiguo compatible.
-4. Probar evento antes/después del pedido, retrasos, duplicados, aviso sin teléfono, aviso sin referencia, operaciones revertidas y reintentos.
-5. No habilitar despacho CUP automático hasta comprobar el abono bancario real.
+1. Recibir una muestra real del SMS EnZona del teléfono receptor y definir su parser estricto.
+2. Aplicar la migración de confianza PAGOxMOVIL en staging y verificar el despacho con datos sintéticos, sin compras reales.
+3. Establecer una revisión periódica de «Últimas Operaciones» frente al registro de pedidos, documentando diferencias y reclamaciones si las hubiera.
+4. Probar avisos anteriores/posteriores al pedido, retrasos, duplicados, teléfono opcional, referencias incorrectas, importes distintos y reintentos.
+5. Probar físicamente el lector en el Redmi Note 13. Kiosco Bandec no es un requisito.
 
 ---
 
@@ -92,13 +92,13 @@ La documentación oficial de Transfermóvil y BANDEC muestra que PAGOxMOVIL pued
 1. **Aviso de operación iniciado por el pagador:** cuando el ordenante activa la notificación adicional al móvil del beneficiario. No acredita por sí solo la recepción en la cuenta.
 2. **Respuesta de consulta bancaria «Últimas Operaciones»:** cuando el titular consulta desde Transfermóvil las últimas diez operaciones de su propia cuenta (o su monedero), recibe un SMS de PAGOxMOVIL con la lista de movimientos. Para cada movimiento se documentan fecha, servicio (por ejemplo `TRAN`), operación (`CR` crédito / `DB` débito), importe, moneda CUP/USD y número único de transacción.
 
-La segunda clase sí puede ser una fuente independiente para comprobar que una transferencia aparece como crédito en la cuenta consultada, porque el mensaje contiene el historial devuelto por el banco y no solo el aviso solicitado por el pagador. No obstante, el parser todavía necesita una muestra real íntegra recibida al consultar la cuenta BANDEC de la tienda. También debe quedar vinculado el lector/dispositivo a la cuenta receptora específica para no aceptar el historial de otra tarjeta.
+El SMS de «Últimas Operaciones» se conserva como herramienta de auditoría manual para el propietario. No se desarrollará un parser que bloquee cada pago esperando ese historial; el dueño comparará periódicamente las transacciones reflejadas por Transfermóvil con los pedidos confirmados.
 
-**Plan técnico posible:** comparar el número de transacción del aviso PAGOxMOVIL del pagador con una entrada del historial de la cuenta de tienda que tenga servicio `TRAN`, operación `CR`, moneda `CUP` e importe exacto. Una sola coincidencia consumible puede verificar el abono. Deben tratarse como no confirmados los movimientos `DB`, `USD`, referencias repetidas, importe distinto o cuentas distintas.
+**Uso acordado:** consulta manual periódica del historial para cotejar fecha, servicio `TRAN`, operación `CR`, moneda `CUP`, importe y número de transacción con el libro de pedidos. Cualquier diferencia se investigará con el banco; no se consultará el historial como condición previa de cada pedido.
 
 Fuente oficial de estructura de «Últimas Operaciones»: https://t.me/s/bancocentral_1997/3925 y https://t.me/s/Bandec97/33322.
 
-Por seguridad, la barrera de PR #147 se mantiene hasta implementar y probar este segundo tipo de mensaje (o un aviso Kiosco Bandec del libro bancario) con muestras reales. No se permitirá reactivar la conciliación con solo el aviso del pagador.
+La migración de confianza PAGOxMOVIL posterior sustituye la barrera temporal. Los avisos PAGOxMOVIL válidos volverán a poder confirmar pedidos por coincidencia exacta; la auditoría manual periódica permanece como control del propietario.
 
 
 ## Validación de la barrera de seguridad (staging)
