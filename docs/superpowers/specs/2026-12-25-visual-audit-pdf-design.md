@@ -68,6 +68,9 @@ Todas las páginas se capturan tanto en móvil como escritorio.
 - No pulsar acciones que creen usuarios, pedidos, depósitos, compras o pagos.
 - No acceder al panel administrativo.
 - No escribir datos en Supabase ni cambiar el sitio.
+- Permitir solo HTTP GET, HEAD y OPTIONS; bloquear POST, PUT, PATCH y DELETE para todas las solicitudes.
+- Bloquear endpoints de eventos de PostHog y Google Analytics, sin impedir la descarga de los scripts estáticos necesarios para dibujar la interfaz.
+- Registrar las solicitudes bloqueadas de forma segura y sin query strings.
 - Sanitizar errores/red de manera que el JSON no guarde parámetros de consulta, cookies, headers, tokens ni bodies.
 - Los PDFs son artefactos de Actions con acceso autenticado; no publicar capturas en la web ni en GitHub Pages.
 - No asegurar que un flujo privado se revisó mientras no exista cuenta de staging de pruebas segura y autorizada.
@@ -76,7 +79,7 @@ Todas las páginas se capturan tanto en móvil como escritorio.
 ## Aceptación
 
 - Se generan exactamente seis PDF no vacíos, cada uno con varias capturas cuando la página lo permite.
-- Se incluyen todos los 12 destinos públicos documentados, con vista móvil y de escritorio.
+- Se incluyen todos los 13 destinos públicos documentados, con vista móvil y de escritorio.
 - Las imágenes de cada página PDF son legibles y cada página está identificada.
 - Se crea `resumen-visual.json` sin credenciales ni query strings.
 - Los errores de una URL no impiden generar los demás informes, pero quedan claramente señalados.
