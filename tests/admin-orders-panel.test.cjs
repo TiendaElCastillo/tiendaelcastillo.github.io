@@ -295,7 +295,7 @@ test("la confirmación manual tiene un RPC administrativo protegido y no puede a
   assert.ok(adminPaymentReviewMigration.includes("pg_get_functiondef('public.guard_order_status_update()'::regprocedure)"));
   assert.match(adminPaymentReviewMigration, /Saldo móvil solo se confirma con un evento ETECSA válido y único/);
   assert.match(adminPaymentReviewMigration, /Transfermóvil solo se confirma con un evento PAGOxMOVIL validado para este pedido/);
-  assert.match(adminPaymentReviewMigration, /payment_confirmation_source = ''admin_manual''/);
+  assert.ok(adminPaymentReviewMigration.includes("payment_confirmation_source = 'admin_manual'"));
   assert.match(adminPaymentReviewMigration, /payment_confirmed_by = v_admin_id/);
   assert.match(adminPaymentReviewMigration, /REVOKE ALL ON FUNCTION public\.admin_update_order_status/);
   assert.match(adminPaymentReviewMigration, /GRANT EXECUTE ON FUNCTION public\.admin_update_order_status/);
@@ -307,5 +307,5 @@ test("la migración permite acreditar manualmente EnZona pero bloquea un salto d
   assert.ok(adminPaymentReviewMigration.includes("AND v_order.payment_submethod = 'transfermovil'"));
   assert.ok(adminPaymentReviewMigration.includes("AND v_order.payment_submethod NOT IN ('enzona', 'mitransfer', 'hipone')"));
   assert.match(adminPaymentReviewMigration, /Una compra directa solo puede completarse después de su autorización y respuesta de Central One/);
-  assert.match(adminPaymentReviewMigration, /payment_confirmation_source = ''admin_manual''/);
+  assert.ok(adminPaymentReviewMigration.includes("payment_confirmation_source = 'admin_manual'"));
 });
