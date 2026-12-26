@@ -71,10 +71,10 @@ def sanitize_url(url: str) -> str:
 
 def sanitize_message(message: str, limit: int = 240) -> str:
     value = str(message).splitlines()[0] if message else ""
-    value = re.sub(r"https?://[^\\s)]+", lambda m: sanitize_url(m.group(0)), value)
-    value = re.sub(r"(?i)(bearer\\s+)[A-Za-z0-9._~+/=-]+", r"\\1[redacted]", value)
-    value = re.sub(r"(?i)(token|apikey|api_key|authorization|password|secret)(\\s*[:=]\\s*)[^\\s,;]+", r"\\1\\2[redacted]", value)
-    value = re.sub(r"[\\r\\n\\t]+", " ", value)
+    value = re.sub(r"https?://[^\s)]+", lambda m: sanitize_url(m.group(0)), value)
+    value = re.sub(r"(?i)(bearer\s+)[A-Za-z0-9._~+/=-]+", r"\1[redacted]", value)
+    value = re.sub(r"(?i)(token|apikey|api_key|authorization|password|secret)(\s*[:=]\s*)[^\s,;]+", r"\1\2[redacted]", value)
+    value = re.sub(r"[\r\n\t]+", " ", value)
     return value[:limit]
 
 
