@@ -62,7 +62,7 @@
 - `is_read_only_request(method: str) -> bool` permits only GET/HEAD/OPTIONS.
 - `is_tracking_request(url: str) -> bool` blocks PostHog and Google Analytics event endpoints while allowing static scripts.
 - Desktop viewport: 1365 × 900. Mobile viewport: 390 × 844.
-- Maximum screenshots per target and viewport: 12; record `truncated=true` when more content remains.
+- Maximum screenshots per target and viewport: 16; record `truncated=true` when more content remains. Ignore failures caused by intentionally blocked requests.
 
 - [x] Write tests for external host rejection, query sanitization, non-HTTPS base rejection, bounded scroll, secret redaction, HTTP method allowlist, and analytics endpoint blocking.
 - [x] Verify RED: the two new security helper imports fail before implementation.
