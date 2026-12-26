@@ -56,5 +56,5 @@ jobs:
           name: visual-audit-pdf-${{ github.run_number }}
           path: visual-audit-output/
           if-no-files-found: warn
-          retention-days: 3
+          retention-days: 14
           compression-level: 1
