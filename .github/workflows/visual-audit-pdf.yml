@@ -1,4 +1,4 @@
-name: Auditoría visual - informes PDF
+name: Auditoría visual - informe comparativo
 
 on:
   push:
@@ -28,12 +28,18 @@ concurrency:
 
 jobs:
   capture-public-site:
-    name: Capturar web pública y generar un PDF
+    name: Comparar web pública y checkout aislado
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
-      - name: Obtener el código
+      - name: Obtener el candidato
         uses: actions/checkout@v4
+
+      - name: Descargar snapshot de main para el antes
+        run: |
+          git fetch --no-tags --depth=1 origin main
+          mkdir -p "$RUNNER_TEMP/visual-audit-baseline"
+          git archive FETCH_HEAD | tar -x -C "$RUNNER_TEMP/visual-audit-baseline"
 
       - name: Preparar Python
         uses: actions/setup-python@v5
@@ -47,16 +53,19 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r visual_audit/requirements.txt
 
-      - name: Ejecutar pruebas de configuración y privacidad
+      - name: Ejecutar pruebas de seguridad y del informe
         run: python -m pytest -q tests/visual_audit
 
       - name: Instalar Chromium para Playwright
         run: python -m playwright install --with-deps chromium
 
-      - name: Capturar páginas públicas y crear informes
-        run: python -m visual_audit.run_audit --output visual-audit-output
+      - name: Capturar páginas públicas y comparar checkout antes/después
+        run: |
+          python -m visual_audit.run_audit \
+            --baseline "$RUNNER_TEMP/visual-audit-baseline" \
+            --output visual-audit-output
 
-      - name: Subir el PDF consolidado y resumen
+      - name: Subir el PDF consolidado y el resumen técnico
         if: always()
         uses: actions/upload-artifact@v4
         with:
