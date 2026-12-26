@@ -3,6 +3,7 @@ from visual_audit.interactive_checkout import (
     FORBIDDEN_DISPATCH_PATHS,
     PRODUCT,
     SyntheticBackend,
+    PAYMENT_METHODS,
     _wait_for_admin_section,
     _capture_filename,
     classify_supabase_write,
@@ -122,3 +123,28 @@ def test_capture_filename_is_safe_deterministic_and_unique_by_viewport_and_index
     assert first != other_index
     assert first.endswith(".jpg")
     assert all(char.islower() or char.isdigit() or char in "-." for char in first)
+
+
+def test_cup_payment_visual_fixtures_cover_the_four_submethods_without_enabling_unverified_methods():
+    by_name = {item["name"]: item for item in PAYMENT_METHODS}
+
+    assert by_name["Transferencia CUP"]["active"] is True
+    assert by_name["EnZona"]["active"] is True
+    assert "Cuenta o tarjeta receptora" in by_name["EnZona"]["instructions"]
+    assert "Móvil a confirmar" in by_name["EnZona"]["instructions"]
+    assert by_name["Hipone"]["active"] is False
+    assert by_name["Bolsa MiTransfer"]["active"] is False
+
+
+def test_visual_journey_captures_manual_enzona_and_keeps_iphone_and_mitransfer_disabled():
+    from pathlib import Path
+    source = Path(__file__).resolve().parents[2] / "visual_audit" / "interactive_checkout.py"
+    text = source.read_text(encoding="utf-8")
+
+    assert '("transfermovil", "Transfermóvil")' in text
+    assert '("enzona", "EnZona")' in text
+    assert '("hipone", "iPhone")' in text
+    assert '("mitransfer", "MiTransfer")' in text
+    assert 'result["cup_submethods_disabled"]' in text
+    assert 'result["cup_submethods_previewed"] != ["transfermovil", "enzona"]' in text
+    assert "No se contactó al proveedor" in text or "central_one_dispatch_attempts" in text
