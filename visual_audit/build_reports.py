@@ -212,6 +212,8 @@ def write_summary(
             "authenticated": False,
             "financial_actions_performed": False,
             "supabase_writes_performed": False,
+            "mutating_http_requests_blocked": True,
+            "analytics_requests_blocked": True,
             "admin_pages_accessed": False,
         },
     }
