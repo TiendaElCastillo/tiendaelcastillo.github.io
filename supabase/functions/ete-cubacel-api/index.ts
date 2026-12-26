@@ -407,7 +407,9 @@ async function verifyAndStoreEnzonaEvent(envelope: any) {
       ? "El número de operación coincide con varios pedidos. No se autorizó ninguna recarga y el caso requiere revisión."
       : result?.status === "conflict"
       ? "El aviso EnZona no coincide de forma segura con el pedido o se reutilizó la referencia. No se autorizó ninguna recarga."
-      : "Aviso EnZona recibido y guardado. Se volverá a conciliar cuando exista un pedido compatible con el mismo importe y número de operación.",
+      : result?.reason === "awaiting_independent_bank_credit_confirmation"
+      ? "Aviso EnZona recibido y guardado para revisión. El SMS no identifica la cuenta bancaria destinataria; hace falta comprobar el abono por una vía independiente. No se confirmó el pago ni se enviará ninguna recarga."
+      : "Aviso EnZona recibido y guardado. No se confirmó el pago ni se enviará ninguna recarga hasta comprobar el abono a la cuenta de la tienda.",
   };
 }
 
