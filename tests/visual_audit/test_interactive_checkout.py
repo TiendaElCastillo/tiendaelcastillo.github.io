@@ -4,6 +4,7 @@ from visual_audit.interactive_checkout import (
     PRODUCT,
     SyntheticBackend,
     _wait_for_admin_section,
+    _capture_filename,
     classify_supabase_write,
 )
 
@@ -99,3 +100,25 @@ def test_admin_section_waits_for_every_matching_panel():
 
     assert _wait_for_admin_section(FakePage(), "central", timeout=1234) == 2
     assert events == [(0, "visible", 1234), (1, "visible", 1234)]
+
+
+
+def test_customer_and_admin_capture_filenames_cannot_collide():
+    customer = _capture_filename("ANTES · main", "desktop", "07-cuenta-cliente", 1)
+    admin = _capture_filename("ANTES · main", "desktop", "08-admin-solo-lectura", 1)
+
+    assert customer != admin
+    assert "07-cuenta-cliente" in customer
+    assert "08-admin-solo-lectura" in admin
+
+
+def test_capture_filename_is_safe_deterministic_and_unique_by_viewport_and_index():
+    first = _capture_filename("DESPUÉS · candidato", "mobile", "07-cuenta-cliente", 2)
+    other_viewport = _capture_filename("DESPUÉS · candidato", "desktop", "07-cuenta-cliente", 2)
+    other_index = _capture_filename("DESPUÉS · candidato", "mobile", "07-cuenta-cliente", 3)
+
+    assert first == _capture_filename("DESPUÉS · candidato", "mobile", "07-cuenta-cliente", 2)
+    assert first != other_viewport
+    assert first != other_index
+    assert first.endswith(".jpg")
+    assert all(char.islower() or char.isdigit() or char in "-." for char in first)
