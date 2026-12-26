@@ -60,4 +60,3 @@ def test_capture_viewports_and_limits_are_explicit():
     assert viewports == {"desktop": (1365, 900), "mobile": (390, 844)}
     assert config["max_screenshots_per_target_viewport"] == 12
     assert config["max_artifact_bytes"] == 40 * 1024 * 1024
-}
