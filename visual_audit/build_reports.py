@@ -110,7 +110,7 @@ def _draw_cover(pdf: canvas.Canvas, group: dict, captures: list[dict], results: 
     pdf.setFont("Helvetica", 9)
     pdf.drawString(42, height - 222, f"Generado: {generated_at}")
     pdf.drawString(42, height - 237, "Estado: pantallas públicas y flujo de cliente con cuenta ficticia")
-    pdf.drawString(42, height - 252, "Antes/main y después/candidato · escritorio 1365 × 900 y móvil 390 × 844")
+    pdf.drawString(42, height - 252, "Comparación main/candidato · escritorio 1365 × 900 y móvil 390 × 844")
     y = height - 292
     pdf.setFillColor(colors.HexColor("#102D5A"))
     pdf.setFont("Helvetica-Bold", 10)
@@ -220,6 +220,8 @@ def write_summary(
         clean_captures.append({
             "group_id": item.get("group_id"),
             "page_name": item.get("page_name"),
+            "snapshot": item.get("snapshot"),
+            "synthetic": bool(item.get("synthetic")),
             "requested_path": item.get("requested_path"),
             "url": _clean_url(item.get("url", "")),
             "viewport": item.get("viewport_name"),
