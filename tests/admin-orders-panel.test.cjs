@@ -82,6 +82,8 @@ test("cada submétodo CUP tiene un recurso de marca local y conserva el estado s
     assert.match(fs.readFileSync(svgPath, "utf8"), /<svg[\s>]/);
   }
   assert.match(choices, /id:"hipone".*?label:"iPhone".*?brandVerified:false/);
+  assert.match(html, /<option value="Hipone">iPhone<\/option>/);
+  assert.match(html, /clean\(m\.name==="Hipone"\?"iPhone":m\.name\)/);
   assert.match(choices, /id:"transfermovil".*?brandVerified:true/);
   assert.match(choices, /id:"enzona".*?brandVerified:true/);
   assert.match(choices, /id:"mitransfer".*?brandVerified:true/);
@@ -180,6 +182,8 @@ test("las cuatro vías CUP tienen guías visuales y todos los pagos externos exi
   assert.match(html, /function paymentGuideHtml\(submethod\)/);
   assert.match(html, /paymentGuideHtml\(submethod\)/);
   assert.match(html, /\$\("paymentProof"\)\.required=!isWallet/);
+  assert.match(html, /Captura completa de Transfermóvil \(obligatoria\)/);
+  assert.match(html, /Captura de confirmación de EnZona \(obligatoria\)/);
   assert.match(html, /Captura de confirmación desde iPhone \(obligatoria\)/);
   assert.match(html, /Captura de confirmación de MiTransfer \(obligatoria\)/);
   assert.match(html, /El SMS o la captura no prueban por sí solos que el dinero llegó a la cuenta de la tienda/);
