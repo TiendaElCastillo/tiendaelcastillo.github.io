@@ -1159,9 +1159,9 @@ async function fetchTransferCupDispatchCandidates(
   lookup.searchParams.set("status", "eq.processing");
   lookup.searchParams.set("payment_source", "eq.direct");
   lookup.searchParams.set("payment_method", "eq.Transferencia CUP");
-  // Only Transfermóvil orders (plus legacy rows whose submethod is NULL) may
-  // enter the PAGOxMOVIL dispatch queue. The claim RPC repeats this guard.
-  lookup.searchParams.set("or", "(payment_submethod.eq.transfermovil,payment_submethod.is.null)");
+  // Only explicitly selected Transfermóvil orders may enter the PAGOxMOVIL
+  // dispatch queue. Legacy CUP rows with unknown submethod stay in manual review.
+  lookup.searchParams.set("payment_submethod", "eq.transfermovil");
   lookup.searchParams.set("payment_confirmation_source", "eq.transfermovil");
   lookup.searchParams.set("payment_confirmation_transfer_event_id", "not.is.null");
   lookup.searchParams.set("payment_confirmed_at", "not.is.null");
