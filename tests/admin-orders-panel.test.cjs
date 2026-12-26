@@ -142,7 +142,7 @@ test("solo habilita submétodos CUP con datos receptores válidos", () => {
 
 test("el servidor exige los datos receptores mínimos de Transfermóvil y MiTransfer", () => {
   const migration = fs.readFileSync(
-    path.join(root, "supabase/migrations/20261225203000_require_valid_cup_receiver_details.sql"),
+    path.join(root, "supabase/migrations/20261225194953_require_valid_cup_receiver_details.sql"),
     "utf8"
   );
   assert.match(migration, /WHEN ''transfermovil'' THEN/);
