@@ -13,7 +13,8 @@
 ## Global Constraints
 
 - Work only on `feature/visual-audit-pdf`; do not merge, deploy, or modify `main`.
-- Keep all testing read-only: no login, registration, orders, payment, wallet, admin, or Supabase writes.
+- Keep all testing read-only: permit GET/HEAD/OPTIONS only; block POST/PUT/PATCH/DELETE, login, registration, orders, payment, wallet, admin and Supabase writes.
+- Block PostHog and Google Analytics event endpoints so synthetic visits do not pollute production analytics.
 - Capture only public logged-out pages.
 - Use standard GitHub-hosted runners in the public repo; do not use larger runners or third-party paid browser services.
 - Keep artifact retention at 3 days and fail if total output exceeds 40 MB.
