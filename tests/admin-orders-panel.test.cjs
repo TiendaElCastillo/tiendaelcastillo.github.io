@@ -63,7 +63,7 @@ test("las clases visuales del resumen tienen ajustes móviles", () => {
 
 test("la versión de estilos y caché se renueva junto con la página", () => {
   assert.match(html, /admin-panel\.css\?v=37/);
-  assert.match(sw, /shell-v236/);
+  assert.match(sw, /shell-v237/);
   assert.match(sw, /admin-panel\.css\?v=37/);
 });
 
@@ -171,7 +171,7 @@ test("el servidor exige los datos receptores mínimos de Transfermóvil y MiTran
 test("los iconos del método CUP quedan alineados en checkout e historial y se precargan offline", () => {
   assert.match(html, /brand-identity\.css\?v=5/);
   assert.match(sw, /brand-identity\.css\?v=5/);
-  assert.match(sw, /shell-v236/);
+  assert.match(sw, /shell-v237/);
   assert.match(brandCss, /\.checkout-method-icon\{[\s\S]*?width:42px;[\s\S]*?height:42px/);
   assert.match(brandCss, /\.checkout-method-icon \.payment-brand-logo/);
   assert.match(brandCss, /\.customer-order-payment-brand\{[\s\S]*?display:inline-flex/);
@@ -318,7 +318,7 @@ test("el selector inicial informa automatización y plazo manual antes de que el
   assert.match(html, /checkout-method-locked[\s\S]*?paymentMethodGuidance\(method\)/);
   assert.match(brandCss, /\.game-method-copy[\s\S]*?text-align:left/);
   assert.match(brandCss, /\.payment-method-guidance[\s\S]*?overflow-wrap:anywhere/);
-  assert.match(sw, /shell-v236/);
+  assert.match(sw, /shell-v237/);
   assert.match(sw, /brand-identity\.css\?v=5/);
 });
 
