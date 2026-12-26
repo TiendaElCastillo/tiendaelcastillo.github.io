@@ -72,6 +72,11 @@ const ambiguousPaymentMatchMigration = readFileSync(
 );
 
 const pagoxmovilSubmethodIsolationMigrationSource = readFileSync(
+  new URL("../supabase/migrations/20261226022040_isolate_pagoxmovil_to_transfermovil_submethod.sql", import.meta.url),
+  "utf8"
+);
+
+const pagoxmovilSubmethodIsolationMigrationSource = readFileSync(
   new URL("../supabase/migrations/20261226022000_isolate_pagoxmovil_to_transfermovil_submethod.sql", import.meta.url),
   "utf8"
 );
