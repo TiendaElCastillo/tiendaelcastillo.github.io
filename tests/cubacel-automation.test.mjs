@@ -1268,13 +1268,13 @@ test("elimina solo el índice redundante de eventos Transfermóvil y conserva el
 });
 
 test("las conciliaciones Cubacel y PAGOxMOVIL fallan de forma segura si hay varios pedidos", () => {
-  assert.match(ambiguousPaymentMatchMigration, /private\\.ete_cubacel_reconcile_event/);
-  assert.match(ambiguousPaymentMatchMigration, /private\\.transfer_cup_reconcile_event/);
+  assert.match(ambiguousPaymentMatchMigration, /private\.ete_cubacel_reconcile_event/);
+  assert.match(ambiguousPaymentMatchMigration, /private\.transfer_cup_reconcile_event/);
   assert.equal((ambiguousPaymentMatchMigration.match(/status = 'ambiguous'/g) || []).length, 2);
   assert.equal((ambiguousPaymentMatchMigration.match(/multiple_exact_orders/g) || []).length >= 4, true);
   assert.doesNotMatch(ambiguousPaymentMatchMigration, /oldest_created_order_selected/);
   assert.match(paymentEventOldestMigration, /interval '60 minutes'/);
-  assert.match(paymentEventOldestMigration, /abs\\(extract\\(epoch FROM \\(v_order\\.created_at - v_event\\.posted_at\\)\\)\\) > 3600/);
+  assert.match(paymentEventOldestMigration, /abs\(extract\(epoch FROM \(v_order\.created_at - v_event\.posted_at\)\)\) > 3600/);
 });
 
 test("detecta Últimas Operaciones de PAGOxMOVIL solo para diagnóstico", () => {
@@ -1346,7 +1346,7 @@ test("EnZona se guarda firmado, pero no confirma ni despacha sin evidencia indep
   assert.doesNotMatch(enzonaBankCreditHoldMigrationSource, /SET status\s*=\s*'matched'/i);
   assert.match(centralOneOrderSource, /enzonaAutoDispatch\s*=\s*\{[^}]*paused:\s*true/s);
   assert.match(androidMainActivitySource, /EnZona no confirma pagos ni autoriza recargas/i);
-  assert.match(androidReaderReadme, /no confirman que el dinero llegó a la cuenta de Tienda El Castillo/i);
+  assert.match(androidReaderReadme, /no identifica la cuenta beneficiaria; por eso no confirma pagos ni despacha pedidos/i);
 });
 
 test("el lector explica la confirmación PAGOxMOVIL por coincidencia exacta y deja la revisión bancaria como control periódico", () => {
