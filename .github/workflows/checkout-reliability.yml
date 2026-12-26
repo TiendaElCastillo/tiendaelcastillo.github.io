@@ -110,4 +110,6 @@ jobs:
           PGUSER: postgres
           PGPASSWORD: postgres
           PGDATABASE: postgres
-        run: bash tests/silent-signup-guard.integration.sh
+        run: |
+          bash tests/silent-signup-guard.integration.sh
+          bash tests/payment-automation-policy.integration.sh
