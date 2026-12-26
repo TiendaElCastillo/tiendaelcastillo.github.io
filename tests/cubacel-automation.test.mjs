@@ -959,6 +959,17 @@ test("BANDEC solo confirma cuando tarjeta actual de checkout, allowlist, importe
   assert.equal(result.order.id, "transfer-order-1");
 });
 
+test("un pedido CUP marcado explícitamente como Transfermóvil es elegible para PAGOxMOVIL", () => {
+  const result = findUniqueTransferCupOrderMatch({
+    event: transferCupEvent(),
+    orders: [transferCupOrder({ payment_submethod: "transfermovil" })],
+    currentRecipientAccountHash: bandecSyntheticAccountHash,
+    allowlistedRecipientAccountHashes: [bandecSyntheticAccountHash],
+  });
+  assert.equal(result.status, "matched");
+  assert.equal(result.order.id, "transfer-order-1");
+});
+
 test("PAGOxMOVIL solo considera Transfermóvil y conserva NULL histórico como Transfermóvil", () => {
   const orders = [
     transferCupOrder({ id: "enzona-order", payment_submethod: "enzona" }),
