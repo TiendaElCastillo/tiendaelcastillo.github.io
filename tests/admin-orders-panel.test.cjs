@@ -277,6 +277,13 @@ test("iPhone solo se habilita con aplicación, destino y pantalla final de confi
   assert.match(iphonePaymentMigration, /pm\.instructions ~\* ''captura''/);
 });
 
+test("MiTransfer activo explica su captura final y el plazo manual al cliente", () => {
+  assert.match(html, /Revisión manual · acreditación habitual en menos de 10 min/);
+  assert.match(html, /Guía visual para MiTransfer/);
+  assert.match(html, /teléfono receptor y la fecha\. La tienda comprobará el saldo real en la Bolsa receptora/);
+  assert.doesNotMatch(html, /Esta vía está en preparación\. Cuando se valide MiTransfer/);
+});
+
 test("el cliente distingue pago automático, revisión manual y objetivo menor a diez minutos", () => {
   assert.match(html, /Saldo móvil[\s\S]{0,120}automático/);
   assert.match(html, /Automático · confirmación con aviso PAGOxMOVIL/);
