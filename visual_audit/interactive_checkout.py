@@ -569,6 +569,35 @@ def _wait_visible(page: Page, selector: str, timeout: int = 15000) -> None:
     page.locator(selector).wait_for(state="visible", timeout=timeout)
 
 
+def _navigate_store_view(page: Page, name: str, timeout: int = 10000) -> None:
+    """Use a visible navigation control, falling back to the app's own router on compact layouts."""
+    view_ids = {
+        "home": "homeView",
+        "games": "gamesView",
+        "wallet": "walletView",
+        "orders": "ordersView",
+        "profile": "profileView",
+        "notifications": "notificationsView",
+        "help": "helpView",
+        "guides": "guidesView",
+        "support": "supportView",
+        "faq": "faqView",
+        "legal": "legalView",
+        "privacy": "privacyView",
+        "terms": "termsView",
+        "search": "searchView",
+        "checkout": "checkoutView",
+    }
+    if name not in view_ids:
+        raise ValueError(f"Vista no contemplada en auditoría: {name}")
+    button = page.locator(f"#bottomNav [data-view='{name}']")
+    if button.count() and button.is_visible():
+        button.click()
+    else:
+        page.evaluate("(viewName) => window.showView(viewName)", name)
+    _wait_visible(page, f"#{view_ids[name]}", timeout=timeout)
+
+
 def _click_and_wait_payment(page: Page, method: str, short_label: str) -> None:
     target = page.locator("#gamePaymentChoices .game-method").filter(has_text=short_label).first
     target.wait_for(state="visible", timeout=15000)
@@ -669,7 +698,7 @@ def _run_one_viewport(
         _capture_state(page, screenshot_dir, snapshot, viewport, *group_home,
                        "Tienda abierta · cuenta sintética", capture_index, captures, diagnostics)
 
-        page.locator("#bottomNav [data-view='games']").click()
+        _navigate_store_view(page, "games")
         page.locator("#gamesTiles .game-tile:not([disabled])").filter(has_text="Free Fire").first.click()
         page.locator("#gamePaymentChoices .game-method").first.wait_for(state="visible", timeout=15000)
         page.locator("#gameDetailHero").wait_for(state="visible", timeout=15000)
@@ -736,16 +765,13 @@ def _run_one_viewport(
                 page.locator("#gamesView").wait_for(state="visible", timeout=10000)
 
         # Recorrer las pantallas de cuenta mediante controles reales sin ejecutar acciones mutadoras.
-        page.locator("#bottomNav [data-view='orders']").click()
-        page.locator("#ordersView").wait_for(state="visible", timeout=10000)
+        _navigate_store_view(page, "orders")
         capture_customer_view("Cuenta cliente · Mis pedidos y seguimiento")
 
-        page.locator("#bottomNav [data-view='wallet']").click()
-        page.locator("#walletView").wait_for(state="visible", timeout=10000)
+        _navigate_store_view(page, "wallet")
         capture_customer_view("Cuenta cliente · Cartera Coronas · solo lectura")
 
-        page.locator("#bottomNav [data-view='profile']").click()
-        page.locator("#profileView").wait_for(state="visible", timeout=10000)
+        _navigate_store_view(page, "profile")
         capture_customer_view("Cuenta cliente · Perfil y accesos")
 
         notification_button = page.locator("#notificationsButton")
@@ -756,8 +782,7 @@ def _run_one_viewport(
         page.locator("#notificationsView").wait_for(state="visible", timeout=10000)
         capture_customer_view("Cuenta cliente · Notificaciones y avisos")
 
-        page.locator("#bottomNav [data-view='profile']").click()
-        page.locator("#profileView").wait_for(state="visible", timeout=10000)
+        _navigate_store_view(page, "profile")
         page.locator('#profileView [onclick="showView(\'help\')"]').click()
         page.locator("#helpView").wait_for(state="visible", timeout=10000)
         capture_customer_view("Cuenta cliente · Centro de ayuda")
@@ -766,13 +791,13 @@ def _run_one_viewport(
         page.locator("#guidesView").wait_for(state="visible", timeout=10000)
         capture_customer_view("Cuenta cliente · Guías de los juegos")
 
-        page.locator("#bottomNav [data-view='profile']").click()
+        _navigate_store_view(page, "profile")
         page.locator('#profileView [onclick="showView(\'help\')"]').click()
         page.locator('#helpView [onclick="showView(\'faq\')"]').first.click()
         page.locator("#faqView").wait_for(state="visible", timeout=10000)
         capture_customer_view("Cuenta cliente · Preguntas frecuentes")
 
-        page.locator("#bottomNav [data-view='profile']").click()
+        _navigate_store_view(page, "profile")
         page.locator('#profileView [onclick="showView(\'help\')"]').click()
         page.locator('#helpView [onclick="showView(\'support\')"]').first.click()
         page.locator("#supportView").wait_for(state="visible", timeout=10000)
@@ -781,7 +806,7 @@ def _run_one_viewport(
             page.wait_for_timeout(150)
         capture_customer_view("Cuenta cliente · Soporte · formulario sin enviar")
 
-        page.locator("#bottomNav [data-view='profile']").click()
+        _navigate_store_view(page, "profile")
         page.locator('#profileView [onclick="showView(\'help\')"]').click()
         page.locator('#helpView [onclick="showView(\'legal\')"]').first.click()
         page.locator("#legalView").wait_for(state="visible", timeout=10000)
@@ -791,7 +816,7 @@ def _run_one_viewport(
         page.locator("#termsView").wait_for(state="visible", timeout=10000)
         capture_customer_view("Cuenta cliente · Términos y condiciones")
 
-        page.locator("#bottomNav [data-view='profile']").click()
+        _navigate_store_view(page, "profile")
         page.locator('#profileView [onclick="showView(\'help\')"]').click()
         page.locator('#helpView [onclick="showView(\'legal\')"]').first.click()
         page.locator('#legalView [onclick="showView(\'privacy\')"]').first.click()
