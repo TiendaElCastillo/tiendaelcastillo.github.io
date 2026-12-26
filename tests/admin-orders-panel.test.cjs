@@ -116,7 +116,7 @@ test("solo habilita submétodos CUP con datos receptores válidos", () => {
     transfermovil: { active: true, instructions: "Tarjeta de prueba: 1234567890123456 Móvil a confirmar: +53 51234567" },
     enzona: { active: true, instructions: "Cuenta receptora EnZona: instrucciones de ejemplo" },
     mitransfer: { active: true, instructions: "Número de destino: +53 51234567" },
-    hipone: { active: true, instructions: "Instrucciones de pago Hipone y comprobante" }
+    hipone: { active: true, instructions: "Instrucciones de pago iPhone y comprobante" }
   };
   const sandbox = {
     transferCupSubmethodPaymentConfig(value) { return configs[value] || null; },
@@ -185,12 +185,17 @@ test("las cuatro vías CUP tienen guías visuales y todos los pagos externos exi
   assert.match(html, /El SMS o la captura no prueban por sí solos que el dinero llegó a la cuenta de la tienda/);
 });
 
-test("el panel de administración contiene bandejas independientes por submétodo CUP", () => {
-  for (const key of ["transfermovil", "enzona", "hipone", "mitransfer", "legacy"]) {
-    assert.ok(adminJs.includes('["' + key + '"'), "Falta la bandeja " + key);
-  }
-  assert.match(adminJs, /data-order-payment-filter/);
-  assert.match(adminJs, /paymentCounts/);
+test("el panel de administración mantiene cuatro bandejas CUP separadas, con contadores y filtros de estado coordinados", () => {
+  assert.match(html, /data-admin-payment-filter="transfermovil"/);
+  assert.match(html, /data-admin-payment-filter="enzona"/);
+  assert.match(html, /data-admin-payment-filter="hipone">iPhone/);
+  assert.match(html, /data-admin-payment-filter="mitransfer">MiTransfer/);
+  assert.match(html, /data-admin-payment-filter="legacy">CUP antiguos/);
+  assert.equal((html.match(/admin-payment-filter-count/g) || []).length >= 6, true);
   assert.match(html, /data-payment-method=/);
-  assert.match(adminJs, /paymentMethod==="Transferencia CUP"/);
+  assert.match(adminJs, /activeOrderPaymentFilter=\["all","transfermovil","enzona","hipone","mitransfer","legacy"\]/);
+  assert.match(adminJs, /paymentCounts/);
+  assert.match(adminJs, /filteredCounts/);
+  assert.match(adminJs, /data-admin-payment-filter/);
+  assert.match(adminJs, /window\.castleApplyOrderPaymentFilter=applyOrderPaymentFilter/);
 });
