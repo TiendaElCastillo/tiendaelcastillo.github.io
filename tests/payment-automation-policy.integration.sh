@@ -19,7 +19,8 @@ CREATE TABLE IF NOT EXISTS public.orders (
   id uuid,
   payment_method text,
   payment_submethod text,
-  payment_source text
+  payment_source text,
+  status text
 );
 
 -- Stub the exact private RPC signature as it exists after the CUP checkout
