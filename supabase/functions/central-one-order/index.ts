@@ -1462,7 +1462,7 @@ async function syncOpenOrders(req: Request, body: any) {
     reason:"enzona_bank_credit_not_verified",
   };
 
-  // Cron runs every 20 seconds; this guard avoids checking the same order twice per tick.
+  // The deployed pg_cron job runs every minute; the 12-second cutoff prevents repeated checks within a tick.
   const cutoff = new Date(Date.now() - 12000).toISOString();
   const lookup = new URL(SUPABASE_URL + "/rest/v1/orders");
   lookup.searchParams.set("select","id");
