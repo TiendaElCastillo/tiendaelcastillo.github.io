@@ -76,6 +76,11 @@ const pagoxmovilSubmethodIsolationMigrationSource = readFileSync(
   "utf8"
 );
 
+const explicitTransfermovilOnlyMigrationSource = readFileSync(
+  new URL("../supabase/migrations/20261226142000_require_explicit_transfermovil_for_auto.sql", import.meta.url),
+  "utf8"
+);
+
 const eteOpenUnconsumedCandidatesMigrationSource = readFileSync(
   new URL("../supabase/migrations/20261226023340_scope_ete_candidates_to_open_unconsumed_orders.sql", import.meta.url),
   "utf8"
@@ -1045,11 +1050,11 @@ test("un pedido CUP marcado explícitamente como Transfermóvil es elegible para
   assert.equal(result.order.id, "transfer-order-1");
 });
 
-test("PAGOxMOVIL solo considera Transfermóvil y conserva NULL histórico como Transfermóvil", () => {
+test("PAGOxMOVIL solo considera pedidos marcados explícitamente como Transfermóvil", () => {
   const orders = [
     transferCupOrder({ id: "enzona-order", payment_submethod: "enzona" }),
     transferCupOrder({ id: "mitransfer-order", payment_submethod: "mitransfer" }),
-    transferCupOrder({ id: "hipone-order", payment_submethod: "hipone" }),
+    transferCupOrder({ id: "iphone-order", payment_submethod: "hipone" }),
     transferCupOrder({ id: "legacy-null-order", payment_submethod: null }),
     transferCupOrder({ id: "transfermovil-order", payment_submethod: "transfermovil" }),
   ];
@@ -1059,12 +1064,9 @@ test("PAGOxMOVIL solo considera Transfermóvil y conserva NULL histórico como T
     currentRecipientAccountHash: bandecSyntheticAccountHash,
     allowlistedRecipientAccountHashes: [bandecSyntheticAccountHash],
   });
-  assert.equal(result.status, "ambiguous");
-  assert.equal(result.candidates.length, 2);
-  assert.deepEqual(
-    result.candidates.map(order => order.id).sort(),
-    ["legacy-null-order", "transfermovil-order"]
-  );
+  assert.equal(result.status, "matched");
+  assert.equal(result.candidates.length, 1);
+  assert.equal(result.order.id, "transfermovil-order");
 });
 
 test("un aviso PAGOxMOVIL nunca concilia pedidos EnZona, MiTransfer o Hipone", () => {
@@ -1080,16 +1082,13 @@ test("un aviso PAGOxMOVIL nunca concilia pedidos EnZona, MiTransfer o Hipone", (
   }
 });
 
-test("la cola Central One solo consulta Transfermóvil y pedidos CUP legacy sin submétodo", () => {
+test("la cola Central One solo despacha pedidos marcados explícitamente como Transfermóvil", () => {
   const start = centralOneOrderSource.indexOf("async function fetchTransferCupDispatchCandidates");
   const end = centralOneOrderSource.indexOf("async function dispatchPendingTransferCupOrders", start);
   assert.ok(start >= 0 && end > start);
   const transferLookup = centralOneOrderSource.slice(start, end);
-  assert.ok(
-    transferLookup.includes(
-      'lookup.searchParams.set("or", "(payment_submethod.eq.transfermovil,payment_submethod.is.null)");'
-    )
-  );
+  assert.ok(transferLookup.includes('lookup.searchParams.set("payment_submethod", "eq.transfermovil");'));
+  assert.ok(!transferLookup.includes("payment_submethod.is.null"));
   assert.ok(transferLookup.includes('lookup.searchParams.set("payment_confirmation_source", "eq.transfermovil");'));
 });
 
@@ -1116,15 +1115,10 @@ test("PAGOxMOVIL mantiene los guards del trigger y claim además del filtro de c
   );
 });
 
-test("la migración SQL limita candidatos y elegibilidad PAGOxMOVIL a Transfermóvil", () => {
-  assert.match(
-    pagoxmovilSubmethodIsolationMigrationSource,
-    /coalesce\(o\.payment_submethod, 'transfermovil'\) = 'transfermovil'/
-  );
-  assert.match(
-    pagoxmovilSubmethodIsolationMigrationSource,
-    /coalesce\(v_order\.payment_submethod, 'transfermovil'\) IS DISTINCT FROM 'transfermovil'/
-  );
+test("la migración final deja los pedidos CUP sin submétodo fuera de la cola automática", () => {
+  assert.match(explicitTransfermovilOnlyMigrationSource, /o\.payment_submethod = ''transfermovil''/);
+  assert.match(explicitTransfermovilOnlyMigrationSource, /v_order\.payment_submethod IS DISTINCT FROM ''transfermovil''/);
+  assert.match(explicitTransfermovilOnlyMigrationSource, /NEW\.payment_submethod IS DISTINCT FROM ''transfermovil''/);
 });
 
 test("BANDEC no acredita una transferencia enviada a otra tarjeta aunque llegue el aviso al móvil de la tienda", () => {
