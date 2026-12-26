@@ -60,13 +60,26 @@ def is_read_only_request(method: str) -> bool:
 
 
 def is_tracking_request(url: str) -> bool:
-    """Identify analytics event APIs without blocking static loader scripts."""
-    host = (urlparse(str(url)).hostname or "").lower()
+    """Identify analytics event APIs without blocking their static loader scripts."""
+    parsed = urlparse(str(url))
+    host = (parsed.hostname or "").lower()
+    request_path = parsed.path or "/"
     if host == "google-analytics.com" or host.endswith(".google-analytics.com"):
+        return True
+    if host in {"google.com", "www.google.com"} and request_path.startswith("/g/collect"):
         return True
     if host.endswith(".i.posthog.com") and "-assets." not in host:
         return True
     return False
+
+
+def should_record_request_failure(
+    method: str,
+    url: str,
+    intentionally_blocked: set[tuple[str, str]],
+) -> bool:
+    """Ignore browser failures caused by requests this audit deliberately blocked."""
+    return (str(method).upper(), str(url)) not in intentionally_blocked
 
 
 def sanitize_url(url: str) -> str:
@@ -122,7 +135,7 @@ def _slug(value: str) -> str:
     return value[:64] or "pagina"
 
 
-def _attach_diagnostics(page) -> list[dict]:
+def _attach_diagnostics(page, intentionally_blocked: set[tuple[str, str]]) -> list[dict]:
     diagnostics: list[dict] = []
 
     def add(kind: str, message: str, url: str | None = None, status: int | None = None):
@@ -135,16 +148,21 @@ def _attach_diagnostics(page) -> list[dict]:
             item["status"] = int(status)
         diagnostics.append(item)
 
-    page.on("console", lambda msg: add("console_error", msg.text) if msg.type == "error" else None)
+    def on_console(message):
+        if message.type == "error" and "ERR_BLOCKED_BY_CLIENT" not in message.text:
+            add("console_error", message.text)
+
+    def on_request_failed(request):
+        if should_record_request_failure(request.method, request.url, intentionally_blocked):
+            add(
+                "request_failed",
+                getattr(request, "failure", None) or "request failed",
+                request.url,
+            )
+
+    page.on("console", on_console)
     page.on("pageerror", lambda error: add("page_error", str(error)))
-    page.on(
-        "requestfailed",
-        lambda request: add(
-            "request_failed",
-            getattr(request, "failure", None) or "request failed",
-            request.url,
-        ),
-    )
+    page.on("requestfailed", on_request_failed)
     page.on(
         "response",
         lambda response: add("http_error", f"HTTP {response.status}", response.url, response.status)
@@ -156,7 +174,8 @@ def _attach_diagnostics(page) -> list[dict]:
 def capture_page(page, target: dict, viewport: dict, output_dir: Path, config: dict) -> dict:
     """Capture one public URL in scroll-sized viewport segments."""
     requested_url = validate_target(config["base_url"], target["path"])
-    diagnostics = _attach_diagnostics(page)
+    intentionally_blocked: set[tuple[str, str]] = set()
+    diagnostics = _attach_diagnostics(page, intentionally_blocked)
     status = None
     navigation_error = None
     title = target["name"]
@@ -164,15 +183,8 @@ def capture_page(page, target: dict, viewport: dict, output_dir: Path, config: d
 
     def navigation_guard(route):
         request = route.request
-        if not is_read_only_request(request.method):
-            diagnostics.append({
-                "type": "blocked_mutating_request",
-                "message": f"Blocked {request.method.upper()} request in read-only audit mode",
-                "url": sanitize_url(request.url),
-            })
-            route.abort("blockedbyclient")
-            return
         if is_tracking_request(request.url):
+            intentionally_blocked.add((request.method.upper(), request.url))
             diagnostics.append({
                 "type": "blocked_analytics_request",
                 "message": "Blocked analytics endpoint to avoid recording synthetic visits",
@@ -180,7 +192,17 @@ def capture_page(page, target: dict, viewport: dict, output_dir: Path, config: d
             })
             route.abort("blockedbyclient")
             return
+        if not is_read_only_request(request.method):
+            intentionally_blocked.add((request.method.upper(), request.url))
+            diagnostics.append({
+                "type": "blocked_mutating_request",
+                "message": f"Blocked {request.method.upper()} request in read-only audit mode",
+                "url": sanitize_url(request.url),
+            })
+            route.abort("blockedbyclient")
+            return
         if request.is_navigation_request() and not is_allowed_navigation(request.url):
+            intentionally_blocked.add((request.method.upper(), request.url))
             diagnostics.append({
                 "type": "blocked_external_navigation",
                 "message": "Blocked navigation outside the official store host",
