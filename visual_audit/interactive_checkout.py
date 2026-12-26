@@ -482,9 +482,9 @@ def _capture_state(
     captures.append({
         "group_id": group_id,
         "group_title": group_title,
-        "page_name": page_name,
+        "page_name": f"{snapshot} · {page_name}",
         "requested_path": "/",
-        "url": _safe_url(page.url),
+        "url": "https://tiendaelcastillo.github.io/",
         "page_title": f"{snapshot} · {page_name}",
         "viewport_name": viewport["name"],
         "viewport_width": int(viewport["width"]),
