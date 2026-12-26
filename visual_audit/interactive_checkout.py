@@ -777,8 +777,32 @@ def _run_one_viewport(
             _capture_state(page, screenshot_dir, snapshot, viewport, *group_pay,
                            f"Checkout · cuenta validada · {method}", capture_index, captures, diagnostics)
 
-            page.locator("#continueToPaymentBtn").click()
-            page.locator("#checkoutStagePayment").wait_for(state="visible", timeout=15000)
+            continue_button = page.locator("#continueToPaymentBtn")
+            page.wait_for_function(
+                "() => { const button=document.querySelector('#continueToPaymentBtn'); return button && !button.disabled; }",
+                timeout=15000,
+            )
+            continue_button.click()
+            try:
+                page.wait_for_function(
+                    "() => document.querySelector('#checkoutStagePayment') && !document.querySelector('#checkoutStagePayment').classList.contains('hidden')",
+                    timeout=15000,
+                )
+            except Exception as error:
+                checkout_debug = page.evaluate("""() => ({
+                  player: document.querySelector('#player')?.value || null,
+                  playerName: document.querySelector('#playerName')?.value || null,
+                  playerValidation: document.querySelector('#playerNameWrap')?.className || null,
+                  continueDisabled: document.querySelector('#continueToPaymentBtn')?.disabled ?? null,
+                  continueText: document.querySelector('#continueToPaymentBtn')?.textContent || null,
+                  message: document.querySelector('#checkoutPlayerMsg')?.textContent || null,
+                  playerValidationState: typeof validatedPlayerCheckout === 'undefined' ? null : validatedPlayerCheckout,
+                  productId: document.querySelector('#product')?.value || null
+                })""")
+                capture_index += 1
+                _capture_state(page, screenshot_dir, snapshot, viewport, *group_pay,
+                               f"Checkout · diagnóstico antes del pago · {method}", capture_index, captures, diagnostics)
+                raise RuntimeError(f"No se pudo abrir el paso de pago para {method}: {checkout_debug}") from error
             result["payment_methods_previewed"].append(method)
 
             if method == "Transferencia CUP":
