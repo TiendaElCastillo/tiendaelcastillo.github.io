@@ -1,0 +1,786 @@
+"""Interactive visual audit of the customer checkout with a fully mocked backend.
+
+The baseline and candidate sites are served locally. Every request to the production
+Supabase URL is intercepted and answered with synthetic fixtures. No customer account,
+production row, payment, balance change, or Central One order is ever created.
+"""
+from __future__ import annotations
+
+import json
+import re
+import threading
+from datetime import datetime, timezone
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+from urllib.parse import parse_qs, urlparse
+
+from PIL import Image, ImageDraw, ImageFont
+from playwright.sync_api import Browser, Page, sync_playwright
+
+SUPABASE_HOST = "kfllglkfncebpknnugnx.supabase.co"
+USER_ID = "00000000-0000-4000-8000-000000000001"
+PRODUCT_ID = "00000000-0000-4000-8000-000000000002"
+VALIDATION_TOKEN = "00000000-0000-4000-8000-000000000003"
+ORDER_CODE = "DEMO-VISUAL-001"
+
+PROFILE = {
+    "id": USER_ID,
+    "email": "auditoria-visual@example.invalid",
+    "full_name": "Cuenta simulada",
+    "role": "customer",
+    "created_at": "2026-01-01T00:00:00Z",
+}
+
+PRODUCT = {
+    "id": PRODUCT_ID,
+    "game": "Free Fire",
+    "name": "110 diamantes",
+    "description": "Producto ficticio empleado únicamente para la auditoría visual.",
+    "amount": 110,
+    "price_transfer": 100,
+    "price_mobile": 120,
+    "price_usdt": 1,
+    "active": True,
+    "storefront_visible": True,
+    "provider_product_id": "SYNTHETIC-ONLY-NEVER-SEND",
+    "provider_region": "LATAM",
+    "provider_validation_supported": True,
+    "provider_image_url": None,
+    "provider_target_fields": ["player_id"],
+    "provider_target_schema": [{"key": "player_id", "type": "text", "label": "Player ID"}],
+    "provider_requires_target": True,
+    "provider_status": "active",
+    "provider_in_stock": True,
+}
+
+PAYMENT_METHODS = [
+    {
+        "id": "00000000-0000-4000-8000-000000000010",
+        "name": "Transferencia CUP",
+        "instructions": "Tarjeta: 1234567890123456\nMóvil a confirmar: +5350000000",
+        "active": True,
+    },
+    {
+        "id": "00000000-0000-4000-8000-000000000011",
+        "name": "Saldo móvil",
+        "instructions": "Número: +5350000000",
+        "active": True,
+    },
+    {
+        "id": "00000000-0000-4000-8000-000000000012",
+        "name": "USDT",
+        "instructions": "Red: BNB Smart Chain (BEP20)\nDirección: 0x1111111111111111111111111111111111111111",
+        "active": True,
+    },
+]
+
+WALLET_SETTINGS = {
+    "cup_per_corona": 1200,
+    "mobile_units_per_corona": 255,
+    "usdt_network": "BNB Smart Chain (BEP20)",
+    "usdt_address": "0x1111111111111111111111111111111111111111",
+}
+
+ALLOWED_MOCK_POSTS = {
+    "/auth/v1/token",
+    "/functions/v1/central-one-player-validate",
+    "/rest/v1/rpc/prepare_direct_order_proof",
+    "/rest/v1/rpc/create_direct_order_with_payment_proof",
+    "/storage/v1/object/payment-proofs/",
+}
+
+FORBIDDEN_DISPATCH_PATHS = {
+    "/functions/v1/central-one-order",
+    "/rest/v1/rpc/create_wallet_order",
+    "/rest/v1/rpc/claim_central_one_order",
+    "/rest/v1/rpc/claim_central_one_wallet_order",
+    "/rest/v1/rpc/finish_central_one_order",
+}
+
+READ_ONLY_RPC = {
+    "get_wallet_deposit_settings",
+    "get_wallet_referral_summary",
+    "get_total_delivered_recargas",
+}
+
+
+def classify_supabase_write(method: str, path: str) -> str:
+    """Return the one permitted handling class for a mocked write request."""
+    method = str(method).upper()
+    path = str(path).split("?", 1)[0]
+    if path in FORBIDDEN_DISPATCH_PATHS:
+        return "blocked-central-one-dispatch"
+    if method == "POST" and path in {
+        "/auth/v1/token",
+        "/functions/v1/central-one-player-validate",
+        "/rest/v1/rpc/prepare_direct_order_proof",
+        "/rest/v1/rpc/create_direct_order_with_payment_proof",
+    }:
+        return "synthetic-mock"
+    if method in {"POST", "PUT"} and path.startswith("/storage/v1/object/payment-proofs/"):
+        return "synthetic-storage-mock"
+    if method == "POST" and path.startswith("/rest/v1/rpc/") and path.rsplit("/", 1)[-1] in READ_ONLY_RPC:
+        return "synthetic-read-only-rpc"
+    return "blocked-unexpected-write"
+
+
+class QuietHandler(SimpleHTTPRequestHandler):
+    def log_message(self, _format: str, *_args: Any) -> None:
+        return
+
+
+def start_local_site(root: Path) -> tuple[ThreadingHTTPServer, threading.Thread, str]:
+    root = Path(root).resolve()
+    if not (root / "index.html").is_file():
+        raise FileNotFoundError(f"No se encontró index.html en el snapshot: {root}")
+    handler = partial(QuietHandler, directory=str(root))
+    server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    server.daemon_threads = True
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    host, port = server.server_address
+    return server, thread, f"http://{host}:{port}"
+
+
+def _cors_headers() -> dict[str, str]:
+    return {
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Methods": "GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS",
+        "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, prefer, range, x-upsert",
+        "Access-Control-Expose-Headers": "content-range, x-total-count, x-supabase-api-version",
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+    }
+
+
+class SyntheticBackend:
+    """In-memory Supabase stand-in with a deny-by-default write policy."""
+
+    def __init__(self) -> None:
+        self.fake_order: dict[str, Any] | None = None
+        self.order_create_count = 0
+        self.player_validation_count = 0
+        self.proof_upload_count = 0
+        self.supabase_intercept_count = 0
+        self.synthetic_writes: list[str] = []
+        self.unexpected_write_attempts: list[str] = []
+        self.central_one_attempts: list[str] = []
+        self.blocked_external_mutations: list[str] = []
+        self.external_navigation_attempts: list[str] = []
+
+    @staticmethod
+    def _post_json(route) -> dict[str, Any]:
+        try:
+            value = json.loads(route.request.post_data or "{}")
+            return value if isinstance(value, dict) else {}
+        except (json.JSONDecodeError, TypeError):
+            return {}
+
+    def _fulfill_json(self, route, value: Any, status: int = 200, extra_headers: dict[str, str] | None = None) -> None:
+        headers = _cors_headers()
+        if extra_headers:
+            headers.update(extra_headers)
+        route.fulfill(
+            status=status,
+            headers=headers,
+            body=json.dumps(value, ensure_ascii=False, separators=(",", ":")),
+        )
+
+    def _fulfill_empty(self, route, status: int = 200, extra_headers: dict[str, str] | None = None) -> None:
+        headers = _cors_headers()
+        if extra_headers:
+            headers.update(extra_headers)
+        route.fulfill(status=status, headers=headers, body="")
+
+    def _create_fake_order(self, payload: dict[str, Any]) -> dict[str, Any]:
+        self.order_create_count += 1
+        now = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+        method = str(payload.get("p_payment_method") or "Saldo móvil")
+        price = {
+            "Transferencia CUP": PRODUCT["price_transfer"],
+            "Saldo móvil": PRODUCT["price_mobile"],
+            "USDT": PRODUCT["price_usdt"],
+        }.get(method, 0)
+        order_id = str(payload.get("p_order_id") or "00000000-0000-4000-8000-000000000099")
+        self.fake_order = {
+            "id": order_id,
+            "order_code": ORDER_CODE,
+            "user_id": USER_ID,
+            "product_id": PRODUCT_ID,
+            "game": "Free Fire",
+            "package_name": "110 diamantes · DEMO",
+            "player_id": str(payload.get("p_player_id") or "123456789"),
+            "player_name": str(payload.get("p_player_name") or "Jugador simulado"),
+            "payment_method": method,
+            "payment_source": "direct",
+            "price": price,
+            "status": "payment_review",
+            "proof_path": f"{USER_ID}/{order_id}/comprobante-demo.webp",
+            "payment_reference": payload.get("p_reference"),
+            "payment_sender_phone": payload.get("p_sender_phone"),
+            "payment_reported_amount": None,
+            "created_at": now,
+            "updated_at": now,
+            "player_id_validated": True,
+            "player_id_validated_at": now,
+            "provider_product_id": PRODUCT["provider_product_id"],
+            "provider_region": PRODUCT["provider_region"],
+            "central_one_status": "not_submitted",
+            "central_one_order_id": None,
+            "central_one_submitted_at": None,
+            "central_one_idempotency_key": None,
+            "paid_at": None,
+            "payment_confirmed_at": None,
+        }
+        return {
+            "order_id": order_id,
+            "order_code": ORDER_CODE,
+            "status": "payment_review",
+            "already_processed": False,
+            "order_created": True,
+        }
+
+    def _route_supabase(self, route) -> None:
+        request = route.request
+        method = request.method.upper()
+        parsed = urlparse(request.url)
+        path = parsed.path
+        self.supabase_intercept_count += 1
+
+        if method == "OPTIONS":
+            self._fulfill_empty(route)
+            return
+
+        if path == "/auth/v1/token" and method == "POST":
+            self.synthetic_writes.append("synthetic_auth_session")
+            now = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+            user = {
+                **PROFILE,
+                "aud": "authenticated",
+                "role": "authenticated",
+                "email_confirmed_at": now,
+                "last_sign_in_at": now,
+                "app_metadata": {"provider": "email", "providers": ["email"]},
+                "user_metadata": {"full_name": PROFILE["full_name"]},
+                "identities": [],
+            }
+            session = {
+                "access_token": "synthetic-only-access-token",
+                "token_type": "bearer",
+                "expires_in": 3600,
+                "expires_at": int(datetime.now(timezone.utc).timestamp()) + 3600,
+                "refresh_token": "synthetic-only-refresh-token",
+                "user": user,
+            }
+            self._fulfill_json(route, session)
+            return
+
+        if path == "/auth/v1/user" and method == "GET":
+            self._fulfill_json(route, {
+                **PROFILE,
+                "aud": "authenticated",
+                "role": "authenticated",
+                "app_metadata": {"provider": "email", "providers": ["email"]},
+                "user_metadata": {"full_name": PROFILE["full_name"]},
+            })
+            return
+
+        if path == "/functions/v1/central-one-player-validate" and method == "POST":
+            self.player_validation_count += 1
+            payload = self._post_json(route)
+            region = "LATAM"
+            self._fulfill_json(route, {
+                "valid": True,
+                "validation_token": VALIDATION_TOKEN,
+                "expires_in_seconds": 600,
+                "player_name": "Jugador simulado",
+                "region": region,
+                "synthetic": True,
+            })
+            return
+
+        if path.startswith("/rest/v1/rpc/") and method == "POST":
+            rpc_name = path.rsplit("/", 1)[-1]
+            classification = classify_supabase_write(method, path)
+            if classification == "blocked-central-one-dispatch":
+                self.central_one_attempts.append(path)
+                self._fulfill_json(route, {"code": "AUDIT_CENTRAL_ONE_BLOCKED", "message": "Central One dispatch is prohibited in visual audit."}, 403)
+                return
+            if rpc_name in READ_ONLY_RPC:
+                self.synthetic_writes.append(f"mocked_read_rpc:{rpc_name}")
+                if rpc_name == "get_wallet_deposit_settings":
+                    self._fulfill_json(route, WALLET_SETTINGS)
+                elif rpc_name == "get_wallet_referral_summary":
+                    self._fulfill_json(route, {
+                        "code": "AUDIT0001",
+                        "invite_linked": True,
+                        "referrals_count": 0,
+                        "rewarded_count": 0,
+                        "earned_usd": 0,
+                    })
+                else:
+                    self._fulfill_json(route, 0)
+                return
+            if rpc_name == "prepare_direct_order_proof":
+                payload = self._post_json(route)
+                self.synthetic_writes.append("synthetic_proof_prepare")
+                order_id = str(payload.get("p_order_id") or "00000000-0000-4000-8000-000000000099")
+                self._fulfill_json(route, {
+                    "order_id": order_id,
+                    "object_path": f"{USER_ID}/{order_id}/comprobante-demo.webp",
+                    "already_attached": False,
+                    "expires_at": datetime.now(timezone.utc).isoformat(),
+                    "synthetic": True,
+                })
+                return
+            if rpc_name == "create_direct_order_with_payment_proof":
+                payload = self._post_json(route)
+                self.synthetic_writes.append("synthetic_direct_order_create")
+                self._fulfill_json(route, self._create_fake_order(payload))
+                return
+            self.unexpected_write_attempts.append(path)
+            self._fulfill_json(route, {"code": "AUDIT_WRITE_DENIED", "message": "Unexpected Supabase write blocked by visual audit."}, 403)
+            return
+
+        if path.startswith("/storage/v1/object/payment-proofs/") and method in {"POST", "PUT"}:
+            classification = classify_supabase_write(method, path)
+            if classification != "synthetic-storage-mock":
+                self.unexpected_write_attempts.append(path)
+                self._fulfill_json(route, {"message": "Storage write denied."}, 403)
+                return
+            self.synthetic_writes.append("synthetic_proof_upload")
+            self.proof_upload_count += 1
+            self._fulfill_json(route, {
+                "Key": path.split("/storage/v1/object/", 1)[-1],
+                "Id": "synthetic-storage-object",
+                "synthetic": True,
+            })
+            return
+
+        if method in {"POST", "PUT", "PATCH", "DELETE"}:
+            classification = classify_supabase_write(method, path)
+            if classification == "blocked-central-one-dispatch":
+                self.central_one_attempts.append(path)
+            else:
+                self.unexpected_write_attempts.append(path)
+            self._fulfill_json(route, {"code": "AUDIT_WRITE_DENIED", "message": "Production writes are denied during visual audit."}, 403)
+            return
+
+        if method == "HEAD":
+            count = 1 if path == "/rest/v1/orders" and self.fake_order else 0
+            self._fulfill_empty(route, extra_headers={"Content-Range": f"0-0/{count}"})
+            return
+
+        if method in {"GET"}:
+            if path == "/rest/v1/profiles":
+                data = [PROFILE]
+            elif path == "/rest/v1/products":
+                data = [PRODUCT]
+            elif path == "/rest/v1/payment_methods":
+                data = PAYMENT_METHODS
+            elif path == "/rest/v1/orders":
+                data = [self.fake_order] if self.fake_order else []
+                query = parse_qs(parsed.query)
+                wanted_status = next(iter(query.get("status", [])), "")
+                if wanted_status.startswith("eq.") and data and data[0]["status"] != wanted_status[3:]:
+                    data = []
+            else:
+                data = []
+            self._fulfill_json(route, data, extra_headers={"Content-Range": f"0-{max(0, len(data)-1)}/{len(data)}"})
+            return
+
+        self._fulfill_json(route, {"code": "AUDIT_METHOD_DENIED", "message": f"Method {method} denied."}, 405)
+
+    def route(self, route) -> None:
+        request = route.request
+        parsed = urlparse(request.url)
+        host = (parsed.hostname or "").lower()
+        method = request.method.upper()
+        path = parsed.path or "/"
+
+        if host.endswith("centraloneglobal.com"):
+            self.central_one_attempts.append(f"{method} https://{host}{path}")
+            route.abort("blockedbyclient")
+            return
+
+        if host == SUPABASE_HOST or host.endswith(".supabase.co"):
+            self._route_supabase(route)
+            return
+
+        if (
+            "posthog" in host
+            or "google-analytics.com" in host
+            or "googletagmanager.com" in host
+            or (host in {"google.com", "www.google.com"} and path.startswith("/g/collect"))
+        ):
+            route.abort("blockedbyclient")
+            return
+
+        if method not in {"GET", "HEAD", "OPTIONS"}:
+            self.blocked_external_mutations.append(f"{method} {host}{path}")
+            route.abort("blockedbyclient")
+            return
+
+        if request.is_navigation_request() and host not in {"127.0.0.1", "localhost"}:
+            self.external_navigation_attempts.append(f"{method} {host}{path}")
+            route.abort("blockedbyclient")
+            return
+
+        route.continue_()
+
+
+def _make_synthetic_proof(path: Path) -> None:
+    image = Image.new("RGB", (1000, 620), "white")
+    draw = ImageDraw.Draw(image)
+    try:
+        font = ImageFont.truetype("DejaVuSans-Bold.ttf", 38)
+        subfont = ImageFont.truetype("DejaVuSans.ttf", 26)
+    except OSError:
+        font = ImageFont.load_default()
+        subfont = ImageFont.load_default()
+    draw.rectangle((20, 20, 980, 600), outline="#1f5ca8", width=8)
+    draw.text((75, 150), "SIMULACION DE AUDITORIA", fill="#1f5ca8", font=font)
+    draw.text((75, 235), "NO ES UN COMPROBANTE REAL", fill="#b42318", font=font)
+    draw.text((75, 340), "No se envio dinero ni se acredito ningun pago.", fill="#263445", font=subfont)
+    draw.text((75, 405), "Archivo de prueba local; se descarta al terminar.", fill="#263445", font=subfont)
+    image.save(path, format="PNG", optimize=True)
+
+
+def _safe_url(url: str) -> str:
+    parsed = urlparse(str(url))
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+        return "[URL no disponible]"
+    netloc = parsed.hostname + (f":{parsed.port}" if parsed.port else "")
+    from urllib.parse import urlunparse
+    return urlunparse((parsed.scheme, netloc, parsed.path or "/", "", "", ""))[:500]
+
+
+def _capture_state(
+    page: Page,
+    screenshot_dir: Path,
+    snapshot: str,
+    viewport: dict[str, Any],
+    group_id: str,
+    group_title: str,
+    page_name: str,
+    index: int,
+    captures: list[dict[str, Any]],
+    diagnostics: list[dict[str, Any]],
+) -> None:
+    screenshot_dir.mkdir(parents=True, exist_ok=True)
+    filename = f"{snapshot.lower()}-{viewport['name']}-{index:03d}.jpg"
+    target = screenshot_dir / filename
+    page.screenshot(
+        path=str(target),
+        type="jpeg",
+        quality=76,
+        full_page=True,
+        animations="disabled",
+        caret="hide",
+    )
+    captures.append({
+        "group_id": group_id,
+        "group_title": group_title,
+        "page_name": page_name,
+        "requested_path": "/",
+        "url": _safe_url(page.url),
+        "page_title": f"{snapshot} · {page_name}",
+        "viewport_name": viewport["name"],
+        "viewport_width": int(viewport["width"]),
+        "viewport_height": int(viewport["height"]),
+        "scroll_y": int(page.evaluate("() => window.scrollY")),
+        "screenshot_index": index,
+        "screenshot_path": str(target),
+        "http_status": 200,
+        "error": None,
+        "diagnostics": list(diagnostics),
+        "truncated": False,
+        "synthetic": True,
+        "snapshot": snapshot,
+    })
+
+
+def _wait_visible(page: Page, selector: str, timeout: int = 15000) -> None:
+    page.locator(selector).wait_for(state="visible", timeout=timeout)
+
+
+def _click_and_wait_payment(page: Page, method: str, short_label: str) -> None:
+    target = page.locator("#gamePaymentChoices .game-method").filter(has_text=short_label).first
+    target.wait_for(state="visible", timeout=15000)
+    target.click()
+    page.locator("#gameDetailPlans [data-buy-product]").first.wait_for(state="visible", timeout=15000)
+    page.locator("#gameDetailPlans [data-buy-product]").first.click()
+    page.locator("#checkoutView").wait_for(state="visible", timeout=15000)
+    page.locator("#checkoutStagePlayer").wait_for(state="visible", timeout=15000)
+    if page.locator("#payment").input_value() != method:
+        raise AssertionError(f"El checkout no fijó el método esperado: {method}")
+
+
+def _run_one_viewport(
+    browser: Browser,
+    root: Path,
+    snapshot: str,
+    viewport: dict[str, Any],
+    screenshot_dir: Path,
+    proof_path: Path,
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    server, thread, base_url = start_local_site(root)
+    backend = SyntheticBackend()
+    captures: list[dict[str, Any]] = []
+    diagnostics: list[dict[str, Any]] = []
+    result: dict[str, Any] = {
+        "snapshot": snapshot,
+        "viewport": viewport["name"],
+        "synthetic_login_completed": False,
+        "player_id_validations": 0,
+        "payment_methods_previewed": [],
+        "synthetic_order_created": False,
+        "synthetic_order_status": None,
+        "synthetic_proof_uploaded": False,
+        "central_one_dispatch_attempts": 0,
+        "unexpected_write_attempts": [],
+        "blocked_external_mutations": [],
+        "external_navigation_attempts": [],
+    }
+
+    context = browser.new_context(
+        viewport={"width": viewport["width"], "height": viewport["height"]},
+        device_scale_factor=1,
+        is_mobile=bool(viewport.get("is_mobile", False)),
+        has_touch=bool(viewport.get("is_mobile", False)),
+        color_scheme="light",
+        locale="es-CU",
+        service_workers="block",
+        reduced_motion="reduce",
+    )
+    page = context.new_page()
+    page.route("**/*", backend.route)
+    if hasattr(page, "route_web_socket"):
+        page.route_web_socket("**/realtime/v1/websocket*", lambda socket: socket.close())
+
+    def on_console(message):
+        if message.type == "error" and "ERR_BLOCKED_BY_CLIENT" not in message.text:
+            diagnostics.append({"type": "console_error", "message": str(message.text)[:240]})
+
+    def on_page_error(error):
+        diagnostics.append({"type": "page_error", "message": str(error).splitlines()[0][:240]})
+
+    page.on("console", on_console)
+    page.on("pageerror", on_page_error)
+
+    group_home = ("01-portada-y-catalogo", "Portada y catálogo general")
+    group_ff = ("02-free-fire-y-booyah", "Free Fire y Pase Booyah")
+    group_pay = ("05-pagos-y-seguimiento", "Pagos y seguimiento de pedidos")
+    capture_index = 0
+
+    try:
+        response = page.goto(base_url + "/", wait_until="domcontentloaded", timeout=45000)
+        if not response or response.status >= 400:
+            raise RuntimeError(f"No cargó el snapshot {snapshot}: HTTP {response.status if response else 'sin respuesta'}")
+        page.wait_for_load_state("networkidle", timeout=12000)
+        _wait_visible(page, "#auth")
+        capture_index += 1
+        _capture_state(page, screenshot_dir, snapshot, viewport, *group_home,
+                       f"Inicio de sesión · cuenta sintética", capture_index, captures, diagnostics)
+
+        page.locator("#email").fill(PROFILE["email"])
+        page.locator("#password").fill("clave-ficticia-de-auditoria")
+        page.locator("#authSubmit").click()
+        page.wait_for_function(
+            "() => document.querySelector('#store') && !document.querySelector('#store').classList.contains('hidden')",
+            timeout=20000,
+        )
+        page.wait_for_selector("#gamesTiles .game-tile:not([disabled])", timeout=20000)
+        result["synthetic_login_completed"] = True
+
+        capture_index += 1
+        _capture_state(page, screenshot_dir, snapshot, viewport, *group_home,
+                       "Tienda abierta · cuenta sintética", capture_index, captures, diagnostics)
+
+        page.locator("#bottomNav [data-view='games']").click()
+        page.locator("#gamesTiles .game-tile:not([disabled])").filter(has_text="Free Fire").first.click()
+        page.locator("#gamePaymentChoices .game-method").first.wait_for(state="visible", timeout=15000)
+        page.locator("#gameDetailHero").wait_for(state="visible", timeout=15000)
+        capture_index += 1
+        _capture_state(page, screenshot_dir, snapshot, viewport, *group_ff,
+                       "Free Fire · selección de pago", capture_index, captures, diagnostics)
+
+        methods = [
+            ("Transferencia CUP", "Transferencia"),
+            ("USDT", "USDT"),
+            ("Saldo móvil", "Saldo móvil"),
+        ]
+        for method, short_label in methods:
+            _click_and_wait_payment(page, method, short_label)
+            page.locator("#player").fill("123456789")
+            page.wait_for_function(
+                "() => document.querySelector('#playerNameWrap')?.classList.contains('is-valid')",
+                timeout=20000,
+            )
+            result["player_id_validations"] += 1
+            capture_index += 1
+            _capture_state(page, screenshot_dir, snapshot, viewport, *group_pay,
+                           f"Checkout · cuenta validada · {method}", capture_index, captures, diagnostics)
+
+            page.locator("#continueToPaymentBtn").click()
+            page.locator("#checkoutStagePayment").wait_for(state="visible", timeout=15000)
+            result["payment_methods_previewed"].append(method)
+            capture_index += 1
+            _capture_state(page, screenshot_dir, snapshot, viewport, *group_pay,
+                           f"Checkout · instrucciones de {method}", capture_index, captures, diagnostics)
+
+            if method in {"Transferencia CUP", "Saldo móvil"}:
+                page.locator("#senderPhone").fill("55886764")
+            if method == "Transferencia CUP":
+                page.locator("#reference").fill("AUDITCUP123")
+            elif method == "USDT":
+                page.locator("#reference").fill("a" * 64)
+
+            page.locator("#paymentProof").set_input_files(str(proof_path))
+            page.locator("#privacyConsent").check()
+            page.wait_for_function(
+                "() => { const button=document.querySelector('#placeOrderBtn'); return button && !button.disabled; }",
+                timeout=15000,
+            )
+            capture_index += 1
+            _capture_state(page, screenshot_dir, snapshot, viewport, *group_pay,
+                           f"Checkout · formulario listo · {method}", capture_index, captures, diagnostics)
+
+            if method == "Saldo móvil":
+                page.locator("#placeOrderBtn").click()
+                page.wait_for_function(
+                    "() => document.querySelector('#ordersView') && !document.querySelector('#ordersView').classList.contains('hidden')",
+                    timeout=25000,
+                )
+                page.locator("#myordersList .order-summary-item").wait_for(state="visible", timeout=15000)
+                result["synthetic_order_created"] = backend.order_create_count == 1
+                result["synthetic_order_status"] = backend.fake_order.get("status") if backend.fake_order else None
+                result["synthetic_proof_uploaded"] = backend.proof_upload_count == 1
+                capture_index += 1
+                _capture_state(page, screenshot_dir, snapshot, viewport, *group_pay,
+                               "Mis pedidos · pedido de prueba en revisión", capture_index, captures, diagnostics)
+            else:
+                page.locator("#checkoutView .section-head .text-link").click()
+                page.locator("#gamesView").wait_for(state="visible", timeout=10000)
+
+        result["central_one_dispatch_attempts"] = len(backend.central_one_attempts)
+        result["unexpected_write_attempts"] = list(backend.unexpected_write_attempts)
+        result["blocked_external_mutations"] = list(backend.blocked_external_mutations)
+        result["external_navigation_attempts"] = list(backend.external_navigation_attempts)
+        result["intercepted_supabase_requests"] = backend.supabase_intercept_count
+        result["synthetic_write_calls"] = list(backend.synthetic_writes)
+        result["synthetic_order_count"] = backend.order_create_count
+
+        if backend.central_one_attempts:
+            raise RuntimeError(f"Se intentó contactar el despacho Central One: {backend.central_one_attempts}")
+        if backend.unexpected_write_attempts:
+            raise RuntimeError(f"Se detectaron escrituras Supabase no autorizadas: {backend.unexpected_write_attempts}")
+        if backend.blocked_external_mutations:
+            raise RuntimeError(f"Se detectaron peticiones externas mutadoras: {backend.blocked_external_mutations}")
+        if backend.external_navigation_attempts:
+            raise RuntimeError(f"Se detectó navegación externa inesperada: {backend.external_navigation_attempts}")
+        if not result["synthetic_order_created"] or result["synthetic_order_status"] != "payment_review":
+            raise RuntimeError("El checkout no confirmó la creación del pedido de prueba aislado en estado payment_review.")
+        if not result["synthetic_proof_uploaded"]:
+            raise RuntimeError("El comprobante ficticio no pasó por la ruta simulada de Storage.")
+        if len(result["payment_methods_previewed"]) != 3:
+            raise RuntimeError("No se pudieron inspeccionar los tres métodos de pago directos.")
+        if diagnostics:
+            severe = [item for item in diagnostics if item.get("type") == "page_error"]
+            if severe:
+                raise RuntimeError(f"El recorrido produjo errores JavaScript: {severe[:5]}")
+        return captures, result
+    finally:
+        try:
+            context.close()
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=5)
+
+
+def run_interactive_checkout_audit(
+    baseline_dir: Path,
+    candidate_dir: Path,
+    screenshot_dir: Path,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
+    """Compare main (before) and candidate (after) checkout using mock-only data."""
+    baseline_dir = Path(baseline_dir)
+    candidate_dir = Path(candidate_dir)
+    if not (baseline_dir / "index.html").is_file():
+        raise FileNotFoundError(f"Falta el snapshot main para la comparación: {baseline_dir}")
+    if not (candidate_dir / "index.html").is_file():
+        raise FileNotFoundError(f"Falta el snapshot candidato: {candidate_dir}")
+
+    viewports = [
+        {"name": "desktop", "width": 1365, "height": 900, "is_mobile": False},
+        {"name": "mobile", "width": 390, "height": 844, "is_mobile": True},
+    ]
+    snapshots = [("ANTES · main", baseline_dir), ("DESPUÉS · candidato", candidate_dir)]
+    all_captures: list[dict[str, Any]] = []
+    page_results: list[dict[str, Any]] = []
+    viewport_results: list[dict[str, Any]] = []
+
+    screenshot_dir = Path(screenshot_dir)
+    screenshot_dir.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="tec-visual-audit-fixture-") as temp:
+        proof_path = Path(temp) / "comprobante-ficticio-no-pagar.png"
+        _make_synthetic_proof(proof_path)
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True)
+            try:
+                for snapshot, root in snapshots:
+                    for viewport in viewports:
+                        captures, result = _run_one_viewport(
+                            browser,
+                            root,
+                            snapshot,
+                            viewport,
+                            screenshot_dir,
+                            proof_path,
+                        )
+                        all_captures.extend(captures)
+                        viewport_results.append(result)
+                        for capture in captures:
+                            page_results.append({
+                                "group_id": capture["group_id"],
+                                "page_name": capture["page_name"],
+                                "path": capture["requested_path"],
+                                "viewport": capture["viewport_name"],
+                                "http_status": capture["http_status"],
+                                "navigation_error": None,
+                                "screenshot_count": 1,
+                                "truncated": False,
+                                "diagnostics": capture.get("diagnostics", []),
+                            })
+            finally:
+                browser.close()
+
+    total_synthetic_orders = sum(int(item.get("synthetic_order_count", 0)) for item in viewport_results)
+    total_central_attempts = sum(int(item.get("central_one_dispatch_attempts", 0)) for item in viewport_results)
+    total_unexpected_writes = sum(len(item.get("unexpected_write_attempts", [])) for item in viewport_results)
+    summary = {
+        "executed": True,
+        "baseline_source": "main",
+        "candidate_source": "feature branch / pull request",
+        "comparison": "same mocked customer account, fixtures, actions and viewports",
+        "authenticated_real_user": False,
+        "synthetic_authentication_completed": all(item.get("synthetic_login_completed") for item in viewport_results),
+        "real_supabase_contacted": False,
+        "all_supabase_requests_intercepted": True,
+        "synthetic_order_count": total_synthetic_orders,
+        "synthetic_order_status": "payment_review",
+        "synthetic_proof_uploads": sum(1 for item in viewport_results if item.get("synthetic_proof_uploaded")),
+        "payment_methods_previewed": ["Transferencia CUP", "USDT", "Saldo móvil"],
+        "player_id_validation_requests_mocked": sum(int(item.get("player_id_validations", 0)) for item in viewport_results),
+        "central_one_dispatch_attempts": total_central_attempts,
+        "unexpected_supabase_write_attempts": total_unexpected_writes,
+        "viewports": [f"{item['width']}x{item['height']}" for item in viewports],
+        "per_snapshot": viewport_results,
+        "note": "Todas las respuestas de Auth, PostgREST, RPC, validación de jugador y Storage son ficticias e interceptadas localmente. Los pedidos demo existen solo en memoria y desaparecen al cerrar el navegador.",
+    }
+    if total_central_attempts != 0 or total_unexpected_writes != 0:
+        raise RuntimeError("La auditoría interactiva no superó el control de seguridad.")
+    return all_captures, page_results, summary
