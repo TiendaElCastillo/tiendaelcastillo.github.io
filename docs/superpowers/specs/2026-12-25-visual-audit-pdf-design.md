@@ -28,7 +28,7 @@ Cada PDF tendrá una portada/resumen y páginas de capturas con nombre de págin
 
 El repositorio de la tienda es público. GitHub confirma que los runners estándar son gratuitos en repositorios públicos. El conector GitHub disponible en ChatGPT permite listar y descargar artefactos de Actions, y después se pueden materializar/leer los PDF desde las herramientas de archivos. No exige otro proveedor ni una computadora del propietario.
 
-Limitación de coste: el almacenamiento de artefactos del plan Free está limitado a 500 MB compartidos con GitHub Packages. Para proteger el coste, usar capturas JPEG comprimidas, no incluir imágenes sueltas en el artefacto, retención de 3 días y un límite de tamaño total del informe. No usar runners grandes.
+Limitación de coste: el almacenamiento de artefactos del plan Free está limitado a 500 MB compartidos con GitHub Packages. Para proteger el coste, usar capturas JPEG comprimidas, no incluir imágenes sueltas en el artefacto, retención de 14 días y un límite de tamaño total del informe. No usar runners grandes.
 
 ### B. Browserless Free
 
@@ -46,7 +46,7 @@ Requeriría que el propietario abra el sitio, use otra aplicación o comparta ca
 - Primer disparo de prueba: push a esta rama feature. Después, workflow_dispatch y programación semanal cuando el workflow esté en la rama por defecto, tras aprobar la integración.
 - Captura de cada página pública en escritorio (1365 × 900) y móvil (390 × 844), en fragmentos superpuestos, con un máximo de 16 capturas por ruta y viewport mientras se recorre el scroll.
 - Un generador construye seis PDF legibles, con una imagen por página de informe, metadatos y resumen. Las capturas JPEG temporales se eliminan tras incrustarse en los PDF.
-- `actions/upload-artifact@v4` guarda PDFs y resumen con retención de 3 días. ChatGPT usa el conector GitHub para encontrar y descargar el ZIP del artefacto y la herramienta Files para materializar y leer los PDF.
+- `actions/upload-artifact@v4` guarda PDFs y resumen con retención de 14 días. ChatGPT usa el conector GitHub para encontrar y descargar el ZIP del artefacto y la herramienta Files para materializar y leer los PDF.
 - Tamaño máximo esperado/configurado del conjunto: 40 MB. Si supera el máximo, el proceso falla explícitamente y no intenta elevar cuota.
 - Sin servicio externo, token propio, suscripción, runner de pago ni uso de GitHub Pages para publicar informes.
 
@@ -83,6 +83,6 @@ Todas las páginas se capturan tanto en móvil como escritorio.
 - Las imágenes de cada página PDF son legibles y cada página está identificada.
 - Se crea `resumen-visual.json` sin credenciales ni query strings.
 - Los errores de una URL no impiden generar los demás informes, pero quedan claramente señalados.
-- El ZIP del artefacto queda por debajo de 40 MB y con retención de 3 días.
+- El ZIP del artefacto queda por debajo de 40 MB y con retención de 14 días.
 - ChatGPT puede descargar el artefacto, extraerlo y leer visualmente los PDF.
 - Ninguna modificación llega a `main`, GitHub Pages, Supabase o producción durante esta fase.
