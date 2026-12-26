@@ -193,7 +193,7 @@ No se han realizado transferencias, compras ni recargas reales.
 ## 26-12-2026 — Cubacel: limitar candidatos a pedidos abiertos no consumidos
 
 - Auditoría adicional detectó que la búsqueda ETECSA contaba también pedidos ya confirmados/entregados cuando compartían importe y teléfono dentro de la ventana de 60 minutos. Eso podía dejar un nuevo SMS legítimo en conflicto con una compra previa ya terminada.
-- Nueva migración aplicada solo a staging: `20261226023000_scope_ete_candidates_to_open_unconsumed_orders`.
+- Nueva migración aplicada solo a staging: `20261226023309_scope_ete_candidates_to_open_unconsumed_orders y 20261226023340_scope_ete_candidates_to_open_unconsumed_orders`.
 - El chequeo de coincidencias previas evita reutilizar un SMS que ya se usó para confirmar un pedido después de que llegó la notificación (o cuando la fecha de consumo no es verificable).
 - La consulta de candidatos solo cuenta pedidos `pending` o `payment_review`, con todos los marcadores de pago/claim/orden Central One vacíos y `central_one_status='not_submitted'`.
 - Un pedido antiguo completado antes de la hora del SMS queda fuera y no bloquea otra compra legítima posterior del mismo teléfono/importe.
@@ -212,3 +212,15 @@ No se han realizado transferencias, compras ni recargas reales.
 - Artefacto: `lector-etecsa-diagnostico`, Artifact ID `17887476987`, tamaño 2,908,223 bytes. Hash SHA-256 del ZIP de artefacto: `c9b5c492daddfeed617d445756b465f0ce40645b5c55ed7cadff048e5787f753`. Este hash corresponde al archivo ZIP subido a Actions, no al APK individual.
 - El APK sigue siendo debug/diagnóstico no firmado con una clave release persistente. No distribuir ni confundir con release final.
 - Resultado: las pruebas automáticas para este HEAD pasaron; siguen pendientes validación física Redmi Note 13, staging Central One aislado, scheduler real y evidencias auténticas de métodos que aún no se automatizan.
+
+
+## 26-12-2026 — corrección de sello temporal y alineación del historial remoto
+
+- La revisión fina detectó que la detección de un evento ya consumido usaba `coalesce(payment_confirmed_at, paid_at, central_one_submitted_at)`, es decir, el primer timestamp disponible. Si `paid_at` era anterior al SMS pero `central_one_submitted_at` era posterior, el código podía no detectar la reutilización.
+- La guarda ahora compara el mayor de los tres timestamps con `greatest(payment_confirmed_at, paid_at, central_one_submitted_at)`. Si no hay ningún timestamp verificable pero existen marcadores de consumo, se falla de forma cerrada.
+- El helper Node hace la misma comparación con el máximo de todos los timestamps presentes.
+- Prueba añadida: `paid_at` anterior al SMS y `central_one_submitted_at` posterior => `conflict_with_confirmed_order`, sin reasignar el evento.
+- Historial real de staging: la función ETECSA se aplicó inicialmente en 2 versiones del mismo nombre de migración (`20261226023309` y `20261226023340`); la segunda contiene el filtro de candidatos y la condición temporal refinada. Luego se aplicó `20261226024041_fix_ete_latest_consumption_timestamp` como corrección explícita adicional.
+- Se alinearon los nombres de archivo del branch con el historial registrado. Archivos finales: `20261226023309_scope_ete_candidates_to_open_unconsumed_orders.sql`, `20261226023340_scope_ete_candidates_to_open_unconsumed_orders.sql` y `20261226024041_fix_ete_latest_consumption_timestamp.sql`. Los nombres temporales con prefijos `20261226023000` y `20261226023140` se eliminaron del branch.
+- Las pruebas ahora importan la versión exacta de staging y verifican el predicado `greatest`.
+- El CI verde previo de HEAD `5011175a16a99b5e3ff7f466e675d09f0285b78f` no cubre esta última alineación de nombres/imports y la prueba de timestamps mixtos. Se debe ejecutar de nuevo con el último HEAD antes de cerrar PR #151.
