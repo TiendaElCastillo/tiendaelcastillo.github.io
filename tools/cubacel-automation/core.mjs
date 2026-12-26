@@ -576,6 +576,7 @@ export function findUniqueTransferCupOrderMatch({
   const sameReference = orders.filter((order) =>
     order?.payment_method === "Transferencia CUP" &&
     order?.payment_source === "direct" &&
+    (order?.payment_submethod == null || order.payment_submethod === "transfermovil") &&
     String(order?.payment_reference ?? "").trim().replace(/\s+/g, "").toUpperCase() === reference
   );
   const previouslyConsumed = sameReference.filter((order) =>
