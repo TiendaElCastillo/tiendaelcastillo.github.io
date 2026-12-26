@@ -20,7 +20,7 @@ Un único artefacto de GitHub Actions contendrá:
 6. `06-marca-y-canales.pdf`
 7. `resumen-visual.json`
 
-Cada PDF tendrá una portada/resumen y páginas de capturas con nombre de página, URL, fecha/hora, viewport y posición de scroll. Se capturan vistas de escritorio y móvil, recorriendo las páginas en fragmentos para que el documento no contenga una única imagen excesivamente larga. El resumen agrega errores de consola, solicitudes fallidas y respuestas HTTP anómalas, sin registrar query strings ni datos sensibles.
+Cada PDF tendrá una portada/resumen y páginas de capturas con nombre de página, URL, fecha/hora, viewport y posición de scroll. Se capturan vistas de escritorio y móvil, recorriendo las páginas en fragmentos para que el documento no contenga una única imagen excesivamente larga. El resumen agrega errores de consola, solicitudes fallidas y respuestas HTTP anómalas, sin registrar query strings ni datos sensibles. Los abortos intencionales de los bloqueos no se contabilizan como fallos de red ni consola.
 
 ## Enfoques considerados
 
@@ -44,7 +44,7 @@ Requeriría que el propietario abra el sitio, use otra aplicación o comparta ca
 - Python y dependencias fijadas por versión: Playwright 1.66.1, ReportLab 5.2.0 y Pillow 13.0.0 (versiones consultadas en PyPI el 25-12-2026).
 - GitHub Actions en runner estándar `ubuntu-latest`.
 - Primer disparo de prueba: push a esta rama feature. Después, workflow_dispatch y programación semanal cuando el workflow esté en la rama por defecto, tras aprobar la integración.
-- Captura de cada página pública en escritorio (1365 × 900) y móvil (390 × 844), en fragmentos superpuestos mientras se recorre el scroll.
+- Captura de cada página pública en escritorio (1365 × 900) y móvil (390 × 844), en fragmentos superpuestos, con un máximo de 16 capturas por ruta y viewport mientras se recorre el scroll.
 - Un generador construye seis PDF legibles, con una imagen por página de informe, metadatos y resumen. Las capturas JPEG temporales se eliminan tras incrustarse en los PDF.
 - `actions/upload-artifact@v4` guarda PDFs y resumen con retención de 3 días. ChatGPT usa el conector GitHub para encontrar y descargar el ZIP del artefacto y la herramienta Files para materializar y leer los PDF.
 - Tamaño máximo esperado/configurado del conjunto: 40 MB. Si supera el máximo, el proceso falla explícitamente y no intenta elevar cuota.
