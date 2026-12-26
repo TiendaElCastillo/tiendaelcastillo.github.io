@@ -4758,8 +4758,13 @@ function isTransferCupSubmethodReady(value){
   const confirm=instructions.match(/m[oó]vil\s+a\s+confirmar[^+0-9]*([+]?[0-9][0-9\s-]{7,})/i)?.[1]?.trim().replace(/[.\s]+$/,"")||"";
   return Boolean(account&&cubaMobileNational(confirm));
  }
+ if(value==="enzona"){
+  const account=instructions.match(/(?:cuenta(?:\\s+o\\s+tarjeta)?|tarjeta)(?:\\s+(?:bancaria|receptora|de\\s+destino|de\\s+prueba))?\\s*:?\\s*([0-9][0-9\\s-]{8,})/i)?.[1]||"";
+  const confirm=instructions.match(/m[oó]vil\\s+a\\s+confirmar[^+0-9]*([+]?[0-9][0-9\\s-]{7,})/i)?.[1]?.trim().replace(/[.\\s]+$/,"")||"";
+  return Boolean(account&&cubaMobileNational(confirm));
+ }
  if(value==="mitransfer"||value==="hipone")return false;
- return value==="enzona";
+ return false;
 }
 function renderTransferCupSubmethods(){
  const wrap=$("transferCupSubmethodWrap"),box=$("transferCupSubmethods"),parent=$("payment")?.value||"";
@@ -4900,8 +4905,16 @@ function updatePaymentInstructions(){
   rows+=paymentCopyCubaPhoneCard("Móvil a confirmar en Transfermóvil",confirm,"payment-card-confirm","En Transfermóvil escribe estos 8 dígitos en «Móvil a confirmar». Es el teléfono que recibirá el aviso, no tu teléfono de origen.");
   if(!account||!cubaMobileNational(confirm))warning='<div class="payment-unavailable"><strong>Datos de Transfermóvil incompletos</strong><span>No hagas la transferencia todavía. La tienda debe completar la cuenta o tarjeta receptora y el móvil de confirmación.</span></div>';
  }else if(isCup&&submethod==="enzona"){
+  const account=digits.match(/(?:cuenta(?:\\s+o\\s+tarjeta)?|tarjeta)(?:\\s+(?:bancaria|receptora|de\\s+destino|de\\s+prueba))?\\s*:?\\s*([0-9][0-9\\s-]{8,})/i)?.[1]||"";
+  const confirm=digits.match(/m[oó]vil\\s+a\\s+confirmar[^+0-9]*([+]?[0-9][0-9\\s-]{7,})/i)?.[1]?.trim().replace(/[.\\s]+$/,"")||"";
+  rows+=paymentCopyCard("Cuenta o tarjeta receptora EnZona",account,"payment-card-number");
   rows+=paymentCopyCard("Importe exacto a pagar",moneyText,"payment-card-amount");
-  warning='<div class="payment-transfer-note"><strong>EnZona · revisión manual:</strong> adjunta la captura donde se vea la operación realizada, su número y el importe. El SMS o la captura no prueban por sí solos que el dinero llegó a la cuenta de la tienda. Comprobaremos el abono real; la acreditación suele completarse en menos de 10 minutos desde que recibimos el pedido y el comprobante.</div>';
+  rows+=paymentCopyCubaPhoneCard("Móvil a confirmar en EnZona",confirm,"payment-card-confirm","Escribe este número en el campo de confirmación que muestra EnZona. No es tu teléfono remitente.");
+  if(!account||!cubaMobileNational(confirm)){
+   warning='<div class="payment-unavailable"><strong>Datos de EnZona incompletos</strong><span>No realices la transferencia todavía. La tienda debe configurar la cuenta o tarjeta receptora y el móvil de confirmación.</span></div>';
+  }else{
+   warning='<div class="payment-transfer-note"><strong>EnZona · revisión manual:</strong> adjunta la captura donde se vea la operación realizada, su número y el importe. El SMS o la captura no prueban por sí solos que el dinero llegó a la cuenta de la tienda. Comprobaremos el abono real; la acreditación suele completarse en menos de 10 minutos desde que recibimos el pedido y el comprobante.</div>';
+  }
  }else if(isCup&&submethod==="mitransfer"){
   const phone=digits.match(/(?:número|telefono|teléfono)(?:\s+de\s+destino)?\s*:?\s*([+]?[0-9][0-9\s-]{7,})/i)?.[1]?.trim().replace(/[.\s]+$/,"")||"";
   rows+=paymentCopyCubaPhoneCard("Número de teléfono de la Bolsa MiTransfer",phone,"payment-card-number","Envía el importe exacto a esta Bolsa MiTransfer. Por ahora se revisará manualmente.");
@@ -4925,9 +4938,10 @@ function updatePaymentInstructions(){
   rows+=paymentCopyCard("Red obligatoria",walletSettings.usdt_network);
   rows+=paymentCopyCard("Dirección USDT de la tienda",walletSettings.usdt_address,"payment-card-number","Comprueba que la red y la dirección coincidan antes de confirmar. Después pega el TxID real.");
  }else rows+=paymentCopyCard("Importe exacto a pagar",moneyText,"payment-card-amount");
- const fallback=rows.includes("payment-copy-card")&&!(isCup&&submethod==="enzona")?"":'<p class="payment-instructions-fallback">'+clean(raw)+'</p>';
+ const fallback=rows.includes("payment-copy-card")?"":'<p class="payment-instructions-fallback">'+clean(raw)+'</p>';
  const transferNotice=isCup&&submethod==="transfermovil"
-  ?'<p class="payment-transfer-note"><strong>Importante:</strong> escribe el número de la tienda en «Móvil a confirmar». Si el aviso incluye tu teléfono, se cotejará como comprobación adicional.</p>'
+  ?'<p class="payment-transfer-note"><strong>Confirmación automática:</strong> escribe el móvil de la tienda en «Móvil a confirmar». Cuando PAGOxMOVIL envíe el aviso, el sistema comparará destinatario, importe y N.º de transacción. Si no hay coincidencia única, el pedido pasa a revisión y no se despacha automáticamente.</p>'
+  :name==="Saldo móvil"?'<p class="payment-transfer-note"><strong>Confirmación automática:</strong> después de enviar el saldo y adjuntar la captura, el sistema comprobará el SMS que recibe la tienda, comparando el importe y tu número remitente. La recarga se enviará automáticamente cuando la coincidencia sea única y válida.</p>'
   :"";
  box.classList.remove("hidden");
  const instructionTitle=isCup?({transfermovil:"Datos para Transfermóvil",enzona:"Datos para EnZona",mitransfer:"Datos para Bolsa MiTransfer",hipone:"Datos para iPhone"}[submethod]||"Datos de pago CUP"):name==="USDT"?"Datos para pago USDT":"Datos para enviar saldo";
@@ -5015,7 +5029,11 @@ async function savePaymentMethod(){
   const phone=instructions.match(/n[uú]mero\s*:?\s*([+]?[0-9][0-9\s-]{7,})/i)?.[1]||"";
   if(!cubaMobileNational(phone)){$("paymentAdminMsg").textContent="Indica un número móvil cubano válido al que el cliente enviará el saldo.";return}
  }
- if(name==="EnZona"&&!/enzona/i.test(instructions)){$("paymentAdminMsg").textContent="Identifica claramente las instrucciones de recepción como EnZona.";return;}
+ if(name==="EnZona"){
+  const account=instructions.match(/(?:cuenta(?:\\s+o\\s+tarjeta)?|tarjeta)(?:\\s+(?:bancaria|receptora|de\\s+destino|de\\s+prueba))?\\s*:?\\s*([0-9][0-9\\s-]{8,})/i)?.[1]||"";
+  const confirm=instructions.match(/m[oó]vil\\s+a\\s+confirmar[^+0-9]*([+]?[0-9][0-9\\s-]{7,})/i)?.[1]?.trim().replace(/[.\\s]+$/,"")||"";
+  if(!/enzona/i.test(instructions)||!account||!cubaMobileNational(confirm)){$("paymentAdminMsg").textContent="Para activar EnZona, identifica el método e incluye la cuenta o tarjeta receptora y el móvil cubano que el cliente debe confirmar antes de pagar.";return;}
+ }
  if(name==="Bolsa MiTransfer"){
   const phone=instructions.match(/(?:número|telefono|teléfono)(?:\s+de\s+destino)?\s*:?\s*([+]?[0-9][0-9\s-]{7,})/i)?.[1]||"";
   if(!cubaMobileNational(phone)){$("paymentAdminMsg").textContent="Las instrucciones de Bolsa MiTransfer deben incluir el número de teléfono cubano de destino.";return;}
