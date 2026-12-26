@@ -85,3 +85,34 @@ def test_analytics_event_endpoints_are_blocked_but_static_sdk_can_load():
     assert is_tracking_request("https://region1.google-analytics.com/g/collect")
     assert not is_tracking_request("https://us-assets.i.posthog.com/static/array.js")
     assert not is_tracking_request("https://www.googletagmanager.com/gtag/js?id=G-EXAMPLE")
+
+
+
+def test_allows_ephemeral_loopback_origin_for_local_snapshot_capture():
+    assert validate_target("http://127.0.0.1:38123", "/recargar-free-fire-cuba.html") == (
+        "http://127.0.0.1:38123/recargar-free-fire-cuba.html"
+    )
+
+
+def test_local_navigation_is_restricted_to_the_exact_snapshot_server_origin():
+    from visual_audit.run_audit import is_allowed_navigation
+
+    assert is_allowed_navigation(
+        "http://127.0.0.1:38123/recargar-free-fire-cuba.html",
+        allowed_local_origin="http://127.0.0.1:38123",
+    )
+    assert not is_allowed_navigation(
+        "http://127.0.0.1:38124/other-service",
+        allowed_local_origin="http://127.0.0.1:38123",
+    )
+    assert not is_allowed_navigation(
+        "http://example.com/redirect",
+        allowed_local_origin="http://127.0.0.1:38123",
+    )
+
+
+def test_production_navigation_still_requires_official_https_origin():
+    from visual_audit.run_audit import is_allowed_navigation
+
+    assert is_allowed_navigation("https://tiendaelcastillo.github.io/recargar-free-fire-cuba.html")
+    assert not is_allowed_navigation("http://tiendaelcastillo.github.io/recargar-free-fire-cuba.html")
