@@ -116,3 +116,17 @@ No se han realizado transferencias, compras ni recargas reales.
 - Workflow de tienda 51839812389: ambos jobs SUCCESS.
 - Workflow del lector 51839812404: los tres jobs SUCCESS, incluida la compilación del APK de diagnóstico.
 - La última cabecera de código revisada fue 086abe2bdfe11e44f9bba77d3f8884cba219ea48; después solo se añadieron documentación y bitácora. El PR #151 continúa Draft.
+
+
+## 26-12-2026 — EnZona retenido hasta verificar el abono bancario
+
+- Investigación de elTOQUE (artículo publicado y actualizado el 24-02-2025): el teléfono que recibe la notificación EnZona puede ser el de un trabajador y no necesariamente el titular de la cuenta; el SMS expresa el importe entrante y luego se recomienda contrastarlo con las últimas operaciones de la cuenta. Fuente: https://eltoque.com/como-evitar-estafas-mediante-pagos-electronicos-a-negocios-privados-en-cuba
+- El ejemplo SMS conocido de EnZona contiene remitente, importe y referencia, pero no tarjeta/cuenta destino. Por tanto, a diferencia de PAGOxMOVIL, no podemos comparar desde el aviso el beneficiario con la tarjeta receptora de la tienda.
+- Se añadió la migración `20261225210000_hold_enzona_until_bank_credit_verification.sql` en la rama de desarrollo. Staging recibió la misma migración como `hold_enzona_until_bank_credit_verification`.
+- `private.enzona_cup_reconcile_event` ahora conserva el evento pendiente con `awaiting_independent_bank_credit_confirmation`; no asigna el pedido ni lo mueve a `processing`.
+- `public.claim_central_one_enzona_order` devuelve un bloqueo explícito `enzona_bank_credit_not_verified`, como defensa adicional.
+- La función `central-one-order` deja pausado el despacho automático de EnZona. Cubacel, Transfermóvil y compras con Coronas mantienen sus rutas independientes.
+- El lector continúa detectando, firmando y sincronizando el aviso EnZona; la interfaz y README aclaran que el evento no autoriza una recarga.
+- Resultado de seguridad esperado: un SMS EnZona puede quedar registrado para revisión, pero no dispara ni reserva una compra de Central One.
+- Pendiente para reactivar la automatización EnZona: conseguir una señal independiente y verificable del abono a la cuenta beneficiaria (por ejemplo, un aviso bancario que identifique el crédito o consulta bancaria autenticada). No activar EnZona automático basándose solo en importe + referencia.
+- PR #151 sigue en Draft; esta corrección permanece en la rama feature, no en `main`. No se desplegó nada en producción ni se hicieron pagos reales.
