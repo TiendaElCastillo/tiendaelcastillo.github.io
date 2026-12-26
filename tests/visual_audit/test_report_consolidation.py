@@ -61,3 +61,22 @@ def test_summary_reports_one_pdf_not_six(tmp_path):
     summary = json.loads(output.read_text(encoding="utf-8"))
     assert summary["report_count"] == 1
     assert summary["report_files"] == ["auditoria-visual-tienda-el-castillo.pdf"]
+
+
+def test_summary_records_synthetic_checkout_without_real_side_effects(tmp_path):
+    output = tmp_path / "summary.json"
+    interaction = {
+        "executed": True,
+        "synthetic_order_count": 4,
+        "central_one_dispatch_attempts": 0,
+        "real_supabase_contacted": False,
+    }
+
+    write_summary([], output, "2026-12-26T12:00:00Z", interaction_summary=interaction)
+
+    summary = json.loads(output.read_text(encoding="utf-8"))
+    assert summary["safety"]["real_supabase_contacted"] is False
+    assert summary["safety"]["real_central_one_contacted"] is False
+    assert summary["safety"]["central_one_dispatch_attempts"] == 0
+    assert summary["safety"]["synthetic_orders_created"] == 4
+    assert summary["interactive_checkout"] == interaction
