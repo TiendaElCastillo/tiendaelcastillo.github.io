@@ -30,28 +30,68 @@ def load_config(path: Path = CONFIG_PATH) -> dict:
 
 def validate_target(base_url: str, path: str) -> str:
     base = urlparse(base_url)
-    if base.scheme != "https" or base.hostname != ALLOWED_HOST or base.username or base.password:
-        raise ValueError("base URL must be HTTPS on the official store host")
+    official_origin = (
+        base.scheme == "https"
+        and base.hostname == ALLOWED_HOST
+        and not base.username
+        and not base.password
+    )
+    local_origin = (
+        base.scheme == "http"
+        and base.hostname in {"127.0.0.1", "localhost"}
+        and base.port is not None
+        and not base.username
+        and not base.password
+    )
+    if not official_origin and not local_origin:
+        raise ValueError("base URL must be the official HTTPS host or an ephemeral loopback server")
     if base.path not in {"", "/"} or base.query or base.fragment:
-        raise ValueError("base URL must point to the official host root")
+        raise ValueError("base URL must point to the approved origin root")
     if not isinstance(path, str) or not path.startswith("/") or path.startswith("//"):
-        raise ValueError("target must be an absolute path on the approved host")
-    if "?" in path or "#" in path or "\\" in path or "\x00" in path:
+        raise ValueError("target must be an absolute path on the approved origin")
+    if "?" in path or "#" in path or "\\\\" in path or "\\x00" in path:
         raise ValueError("target paths cannot contain query, fragment or backslash")
     decoded_path = unquote(path)
     if any(segment == ".." for segment in decoded_path.split("/")):
         raise ValueError("target path traversal is not allowed")
     resolved = urljoin(base_url.rstrip("/") + "/", path.lstrip("/"))
     parsed = urlparse(resolved)
-    if parsed.scheme != "https" or parsed.hostname != ALLOWED_HOST:
-        raise ValueError("resolved target is outside the public store host")
+    if official_origin:
+        valid_resolved = parsed.scheme == "https" and parsed.hostname == ALLOWED_HOST
+    else:
+        valid_resolved = (
+            parsed.scheme == "http"
+            and parsed.hostname == base.hostname
+            and parsed.port == base.port
+        )
+    if not valid_resolved:
+        raise ValueError("resolved target is outside the approved origin")
     return resolved
 
 
-def is_allowed_navigation(url: str) -> bool:
-    """Allow top-level navigation only to the public store origin."""
+def _origin(url: str) -> str:
     parsed = urlparse(str(url))
-    return parsed.scheme == "https" and parsed.hostname == ALLOWED_HOST and not parsed.username and not parsed.password
+    if not parsed.scheme or not parsed.hostname:
+        return ""
+    host = parsed.hostname
+    port = f":{parsed.port}" if parsed.port else ""
+    return f"{parsed.scheme}://{host}{port}"
+
+
+def is_allowed_navigation(url: str, allowed_local_origin: str | None = None) -> bool:
+    """Allow the official HTTPS site or one exact, explicitly supplied local snapshot origin."""
+    parsed = urlparse(str(url))
+    if parsed.scheme == "https" and parsed.hostname == ALLOWED_HOST and not parsed.username and not parsed.password:
+        return True
+    if not allowed_local_origin:
+        return False
+    return (
+        parsed.scheme == "http"
+        and parsed.hostname in {"127.0.0.1", "localhost"}
+        and not parsed.username
+        and not parsed.password
+        and _origin(url) == allowed_local_origin
+    )
 
 
 def is_read_only_request(method: str) -> bool:
@@ -171,9 +211,21 @@ def _attach_diagnostics(page, intentionally_blocked: set[tuple[str, str]]) -> li
     return diagnostics
 
 
-def capture_page(page, target: dict, viewport: dict, output_dir: Path, config: dict) -> dict:
-    """Capture one public URL in scroll-sized viewport segments."""
-    requested_url = validate_target(config["base_url"], target["path"])
+def capture_page(
+    page,
+    target: dict,
+    viewport: dict,
+    output_dir: Path,
+    config: dict,
+    *,
+    base_url: str | None = None,
+    snapshot: str = "PRODUCCIÓN",
+) -> dict:
+    """Capture one public or isolated local snapshot URL in scroll-sized segments."""
+    target_base_url = base_url or config["base_url"]
+    requested_url = validate_target(target_base_url, target["path"])
+    local_origin = _origin(target_base_url) if urlparse(target_base_url).scheme == "http" else None
+    display_url = urljoin(config["base_url"].rstrip("/") + "/", target["path"].lstrip("/"))
     intentionally_blocked: set[tuple[str, str]] = set()
     diagnostics = _attach_diagnostics(page, intentionally_blocked)
     status = None
@@ -201,7 +253,9 @@ def capture_page(page, target: dict, viewport: dict, output_dir: Path, config: d
             })
             route.abort("blockedbyclient")
             return
-        if request.is_navigation_request() and not is_allowed_navigation(request.url):
+        if request.is_navigation_request() and not is_allowed_navigation(
+            request.url, allowed_local_origin=local_origin
+        ):
             intentionally_blocked.add((request.method.upper(), request.url))
             diagnostics.append({
                 "type": "blocked_external_navigation",
@@ -229,9 +283,9 @@ def capture_page(page, target: dict, viewport: dict, output_dir: Path, config: d
         except Exception:
             pass
         page.wait_for_timeout(450)
-        if not is_allowed_navigation(page.url):
-            raise ValueError("navigation did not finish on the official store host")
-        final_url = sanitize_url(page.url)
+        if not is_allowed_navigation(page.url, allowed_local_origin=local_origin):
+            raise ValueError("navigation did not finish on the approved origin")
+        final_url = sanitize_url(display_url)
         title = page.title() or target["name"]
     except Exception as exc:
         navigation_error = sanitize_message(exc)
@@ -240,13 +294,13 @@ def capture_page(page, target: dict, viewport: dict, output_dir: Path, config: d
     viewport_height = int(viewport["height"])
     output_dir.mkdir(parents=True, exist_ok=True)
     screenshots = []
-    prefix = "-".join((_slug(target["path"]), viewport["name"]))
+    prefix = "-".join((_slug(snapshot), _slug(target["path"]), viewport["name"]))
     max_captures = int(config["max_screenshots_per_target_viewport"])
     step = max(1, int(viewport_height * (1 - float(config.get("scroll_overlap_ratio", 0.22)))))
     current_y = 0
     previous_y = -1
     truncated = False
-    safe_page = is_allowed_navigation(page.url)
+    safe_page = is_allowed_navigation(page.url, allowed_local_origin=local_origin)
     index = 0
     while safe_page and index < max_captures:
         try:
@@ -270,7 +324,9 @@ def capture_page(page, target: dict, viewport: dict, output_dir: Path, config: d
             screenshots.append({
                 "group_id": target["group_id"],
                 "group_title": target["group_title"],
-                "page_name": target["name"],
+                "page_name": f"{snapshot} · {target['name']}",
+                "snapshot": snapshot,
+                "synthetic": False,
                 "requested_path": target["path"],
                 "url": final_url,
                 "page_title": sanitize_message(title, 160),
@@ -303,7 +359,8 @@ def capture_page(page, target: dict, viewport: dict, output_dir: Path, config: d
 
     return {
         "captures": screenshots,
-        "requested_url": sanitize_url(requested_url),
+        "snapshot": snapshot,
+        "requested_url": sanitize_url(display_url),
         "final_url": sanitize_url(final_url),
         "http_status": status,
         "navigation_error": navigation_error,
@@ -327,45 +384,92 @@ def run_audit(
     results: list[dict] = []
     interaction_summary: dict | None = None
 
+    public_snapshots: list[tuple[str, Path | None]] = (
+        [
+            ("ANTES · main", Path(baseline_dir)),
+            ("DESPUÉS · candidato", ROOT),
+        ]
+        if baseline_dir is not None
+        else [("PRODUCCIÓN", None)]
+    )
+    public_comparison = {
+        "before_after_enabled": baseline_dir is not None,
+        "snapshots": [label for label, _root in public_snapshots],
+        "routes_per_snapshot": sum(len(group["pages"]) for group in config["groups"]),
+        "viewports": [f"{item['width']}x{item['height']}" for item in config["viewports"]],
+        "public_page_view_count": 0,
+    }
+
     with tempfile.TemporaryDirectory(prefix="tienda-visual-audit-") as temporary:
         temp_dir = Path(temporary)
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(headless=True)
             try:
-                for viewport in config["viewports"]:
-                    context = browser.new_context(
-                        viewport={"width": viewport["width"], "height": viewport["height"]},
-                        device_scale_factor=viewport.get("device_scale_factor", 1),
-                        is_mobile=viewport.get("is_mobile", False),
-                        has_touch=viewport.get("is_mobile", False),
-                        color_scheme="light",
-                        locale="es-ES",
-                        service_workers="block",
-                        reduced_motion="reduce",
-                    )
+                from visual_audit.interactive_checkout import start_local_site
+
+                for snapshot, snapshot_root in public_snapshots:
+                    local_server = None
+                    local_thread = None
+                    if snapshot_root is not None:
+                        local_server, local_thread, capture_base_url = start_local_site(snapshot_root)
+                    else:
+                        capture_base_url = config["base_url"]
                     try:
-                        for group in config["groups"]:
-                            for target in group["pages"]:
-                                scoped_target = {**target, "group_id": group["id"], "group_title": group["title"]}
-                                page = context.new_page()
-                                try:
-                                    result = capture_page(page, scoped_target, viewport, temp_dir, config)
-                                finally:
-                                    page.close()
-                                all_captures.extend(result["captures"])
-                                results.append({
-                                    "group_id": group["id"],
-                                    "page_name": target["name"],
-                                    "path": target["path"],
-                                    "viewport": viewport["name"],
-                                    "http_status": result["http_status"],
-                                    "navigation_error": result["navigation_error"],
-                                    "screenshot_count": result["screenshot_count"],
-                                    "truncated": result["truncated"],
-                                    "diagnostics": result["diagnostics"],
-                                })
+                        for viewport in config["viewports"]:
+                            context = browser.new_context(
+                                viewport={"width": viewport["width"], "height": viewport["height"]},
+                                device_scale_factor=viewport.get("device_scale_factor", 1),
+                                is_mobile=viewport.get("is_mobile", False),
+                                has_touch=viewport.get("is_mobile", False),
+                                color_scheme="light",
+                                locale="es-ES",
+                                service_workers="block",
+                                reduced_motion="reduce",
+                            )
+                            try:
+                                for group in config["groups"]:
+                                    for target in group["pages"]:
+                                        scoped_target = {
+                                            **target,
+                                            "name": f"{snapshot} · {target['name']}",
+                                            "group_id": group["id"],
+                                            "group_title": group["title"],
+                                        }
+                                        page = context.new_page()
+                                        try:
+                                            result = capture_page(
+                                                page,
+                                                scoped_target,
+                                                viewport,
+                                                temp_dir,
+                                                config,
+                                                base_url=capture_base_url,
+                                                snapshot=snapshot,
+                                            )
+                                        finally:
+                                            page.close()
+                                        all_captures.extend(result["captures"])
+                                        results.append({
+                                            "group_id": group["id"],
+                                            "page_name": scoped_target["name"],
+                                            "snapshot": snapshot,
+                                            "path": target["path"],
+                                            "viewport": viewport["name"],
+                                            "http_status": result["http_status"],
+                                            "navigation_error": result["navigation_error"],
+                                            "screenshot_count": result["screenshot_count"],
+                                            "truncated": result["truncated"],
+                                            "diagnostics": result["diagnostics"],
+                                        })
+                                        public_comparison["public_page_view_count"] += 1
+                            finally:
+                                context.close()
                     finally:
-                        context.close()
+                        if local_server is not None:
+                            local_server.shutdown()
+                            local_server.server_close()
+                        if local_thread is not None:
+                            local_thread.join(timeout=5)
             finally:
                 browser.close()
 
@@ -380,7 +484,20 @@ def run_audit(
             all_captures.extend(interactive_captures)
             results.extend(interactive_results)
 
-        report_groups = list(config["groups"])
+        report_groups = []
+        for group in config["groups"]:
+            report_group = dict(group)
+            if baseline_dir is not None:
+                before_pages = [
+                    {**page, "name": f"ANTES · main · {page['name']}"}
+                    for page in group["pages"]
+                ]
+                after_pages = [
+                    {**page, "name": f"DESPUÉS · candidato · {page['name']}"}
+                    for page in group["pages"]
+                ]
+                report_group["pages"] = before_pages + after_pages
+            report_groups.append(report_group)
         if interaction_summary:
             report_groups.extend([
                 {
@@ -401,6 +518,7 @@ def run_audit(
             generated_at,
             results,
             interaction_summary=interaction_summary,
+            public_comparison=public_comparison,
         )
 
     if len(reports) != 1:
