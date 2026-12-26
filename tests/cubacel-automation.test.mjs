@@ -1259,8 +1259,8 @@ test("EnZona se guarda firmado, pero no confirma ni despacha sin evidencia indep
   assert.match(enzonaBankCreditHoldMigrationSource, /enzona_bank_credit_not_verified/);
   assert.doesNotMatch(enzonaBankCreditHoldMigrationSource, /SET status\s*=\s*'matched'/i);
   assert.match(centralOneOrderSource, /enzonaAutoDispatch\s*=\s*\{[^}]*paused:\s*true/s);
-  assert.match(androidMainActivitySource, /EnZona.*no autoriza pagos/i);
-  assert.match(androidReaderReadme, /no confirma.*abono/i);
+  assert.match(androidMainActivitySource, /EnZona no confirma pagos ni autoriza recargas/i);
+  assert.match(androidReaderReadme, /no confirman que el dinero llegó a la cuenta de Tienda El Castillo/i);
 });
 
 test("el lector explica la confirmación PAGOxMOVIL por coincidencia exacta y deja la revisión bancaria como control periódico", () => {
