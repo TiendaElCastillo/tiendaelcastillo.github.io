@@ -251,3 +251,22 @@ test("el cliente distingue pago automático, revisión manual y objetivo menor a
   assert.match(html, /isAutomaticPayment/);
   assert.match(html, /La tienda comprueba manualmente el abono real/);
 });
+
+
+test("la administración muestra las comprobaciones reales y separa confirmar el pago de autorizar Central One", () => {
+  assert.match(html, /function adminOrderPaymentVerificationGuideHtml\(order\)/);
+  assert.match(html, /Verificación automática · Saldo móvil/);
+  assert.match(html, /Verificación automática · Transfermóvil/);
+  assert.match(html, /Revisión manual · EnZona/);
+  assert.match(html, /El SMS o la imagen del cliente no bastan/);
+  assert.match(html, /async function updateOrderStatus\([\s\S]*?db\.rpc\("admin_update_order_status"/);
+  assert.match(html, /async function authorizeCentralOneOrder\([\s\S]*?requestCentralOneOrder\("submit",orderId\)/);
+  assert.match(html, /Todavía NO se ha enviado la recarga ni se ha usado saldo de Central One/);
+});
+
+test("el contador del método manual empieza al recibir comprobante y su objetivo es menor a diez minutos", () => {
+  assert.match(html, /statusEventDate\("payment_review"\)\|\|orderData\.updated_at\|\|orderData\.created_at/);
+  assert.match(html, /const reviewTargetMinutes=isManualCupPayment\?10:30/);
+  assert.match(html, /Acreditación habitual: menos de 10 min/);
+  assert.match(html, /Más de "\+targetMinutes\+" min/);
+});
