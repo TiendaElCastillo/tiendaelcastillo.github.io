@@ -313,7 +313,11 @@ def capture_page(page, target: dict, viewport: dict, output_dir: Path, config: d
     }
 
 
-def run_audit(config_path: Path = CONFIG_PATH, output_dir: Path = DEFAULT_OUTPUT) -> list[Path]:
+def run_audit(
+    config_path: Path = CONFIG_PATH,
+    output_dir: Path = DEFAULT_OUTPUT,
+    baseline_dir: Path | None = None,
+) -> list[Path]:
     config = load_config(config_path)
     if output_dir.exists():
         shutil.rmtree(output_dir)
@@ -321,6 +325,7 @@ def run_audit(config_path: Path = CONFIG_PATH, output_dir: Path = DEFAULT_OUTPUT
     generated_at = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
     all_captures: list[dict] = []
     results: list[dict] = []
+    interaction_summary: dict | None = None
 
     with tempfile.TemporaryDirectory(prefix="tienda-visual-audit-") as temporary:
         temp_dir = Path(temporary)
@@ -335,6 +340,8 @@ def run_audit(config_path: Path = CONFIG_PATH, output_dir: Path = DEFAULT_OUTPUT
                         has_touch=viewport.get("is_mobile", False),
                         color_scheme="light",
                         locale="es-ES",
+                        service_workers="block",
+                        reduced_motion="reduce",
                     )
                     try:
                         for group in config["groups"]:
@@ -359,10 +366,28 @@ def run_audit(config_path: Path = CONFIG_PATH, output_dir: Path = DEFAULT_OUTPUT
                                 })
                     finally:
                         context.close()
-                reports = build_reports(all_captures, config["groups"], output_dir, generated_at, results)
-                write_summary(all_captures, output_dir / "resumen-visual.json", generated_at, results)
             finally:
                 browser.close()
+
+        if baseline_dir is not None:
+            from visual_audit.interactive_checkout import run_interactive_checkout_audit
+
+            interactive_captures, interactive_results, interaction_summary = run_interactive_checkout_audit(
+                baseline_dir=Path(baseline_dir),
+                candidate_dir=ROOT,
+                screenshot_dir=temp_dir,
+            )
+            all_captures.extend(interactive_captures)
+            results.extend(interactive_results)
+
+        reports = build_reports(all_captures, config["groups"], output_dir, generated_at, results)
+        write_summary(
+            all_captures,
+            output_dir / "resumen-visual.json",
+            generated_at,
+            results,
+            interaction_summary=interaction_summary,
+        )
 
     if len(reports) != 1:
         raise RuntimeError(f"expected one consolidated PDF report, generated {len(reports)}")
@@ -374,8 +399,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Capture public store pages into one consolidated visual PDF report")
     parser.add_argument("--config", type=Path, default=CONFIG_PATH)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
+    parser.add_argument("--baseline", type=Path, default=None, help="Snapshot local del branch main para comparar el checkout antes/después")
     args = parser.parse_args()
-    reports = run_audit(args.config, args.output)
+    reports = run_audit(args.config, args.output, args.baseline)
     print(f"Generated {len(reports)} consolidated PDF report in {args.output}")
     for report in reports:
         print(f"- {report.name} ({report.stat().st_size} bytes)")
