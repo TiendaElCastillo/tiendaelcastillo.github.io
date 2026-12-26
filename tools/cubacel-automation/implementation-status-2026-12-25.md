@@ -175,3 +175,16 @@ No se han realizado transferencias, compras ni recargas reales.
 - Staging aún no tiene desplegadas las funciones Central One del branch (`central-one-order` y `central-one-sync`), programación `pg_cron/pg_net` ni credenciales aisladas del proveedor. Por tanto no se probó despacho real ni se invocó Central One.
 - No hay dispositivos emparejados, cuentas receptoras ni eventos reales/sintéticos persistentes en las bandejas después de las transacciones de prueba.
 - No se hicieron pagos, compras ni recargas reales. Producción (`main` y proyecto Supabase `kfllglkfncebpknnugnx`) permanece sin cambios.
+
+
+## 26-12-2026 — aislar PAGOxMOVIL a Transfermóvil
+
+- Auditoría de la función instalada en staging `private.transfer_cup_reconcile_event(uuid)` reveló que la consulta de candidatos filtraba por `payment_method='Transferencia CUP'` y `payment_source='direct'`, pero no comprobaba `payment_submethod`.
+- Riesgo: si coincidían importe, referencia, teléfono y ventana temporal, un aviso PAGOxMOVIL podía considerar como candidato un pedido EnZona, MiTransfer o Hipone.
+- Nueva migración de staging: `20261226022040_isolate_pagoxmovil_to_transfermovil_submethod`.
+- La consulta de candidatos y la verificación final ahora requieren `coalesce(payment_submethod,'transfermovil')='transfermovil'`. El NULL histórico conserva la compatibilidad legacy como Transfermóvil, que es también el comentario actual de la columna `public.orders.payment_submethod`.
+- El helper `findUniqueTransferCupOrderMatch` usa la misma regla.
+- Pruebas Node añadidas: un pedido explícito Transfermóvil puede ser único candidato; EnZona/MiTransfer/Hipone se excluyen; un grupo mixto de métodos solo conserva como candidatos Transfermóvil y NULL legacy; si quedan dos candidatos Transfermóvil, se devuelve `ambiguous`.
+- Verificación SQL directa staging: el filtro de submétodo aparece en la consulta de candidatos y el guard de elegibilidad aparece antes de confirmar. No se modificaron pedidos en la verificación.
+- El listado de staging muestra cinco filas históricas de test del 23-11-2026 con nombres ficticios ("Diamantes ficticios", "Pedido pendiente de prueba", "Pedido fallido de prueba", etc.). No tienen payment_method, payment_source, price ni proof_path. No corresponden a pagos de la automatización actual. Se conservaron; no se borraron. ETECSA, PAGOxMOVIL y EnZona event ledgers continúan en cero.
+- PR #151 se mantiene Draft y el cambio permanece en desarrollo/staging. No se modificó main ni Supabase de producción.
