@@ -1541,3 +1541,32 @@ test("la restricción CUP admite los estados que escribe el conciliador y conser
     );
   }
 });
+
+
+test("las únicas colas de acreditación automática son ETECSA para Saldo móvil y PAGOxMOVIL para Transfermóvil", () => {
+  const eteStart = centralOneOrderSource.indexOf("async function fetchEtecsaDispatchCandidates");
+  const eteEnd = centralOneOrderSource.indexOf("async function dispatchPendingEtecsaOrders", eteStart);
+  assert.ok(eteStart >= 0 && eteEnd > eteStart);
+  const eteLookup = centralOneOrderSource.slice(eteStart, eteEnd);
+  assert.ok(eteLookup.includes('lookup.searchParams.set("payment_method", "eq.Saldo móvil");'));
+  assert.ok(eteLookup.includes('lookup.searchParams.set("payment_confirmation_source", "eq.ete_cubacel");'));
+  assert.ok(eteLookup.includes('lookup.searchParams.set("payment_confirmation_event_id", "not.is.null");'));
+
+  const cupStart = centralOneOrderSource.indexOf("async function fetchTransferCupDispatchCandidates");
+  const cupEnd = centralOneOrderSource.indexOf("async function dispatchPendingTransferCupOrders", cupStart);
+  assert.ok(cupStart >= 0 && cupEnd > cupStart);
+  const cupLookup = centralOneOrderSource.slice(cupStart, cupEnd);
+  assert.ok(cupLookup.includes('lookup.searchParams.set("payment_method", "eq.Transferencia CUP");'));
+  assert.ok(cupLookup.includes('lookup.searchParams.set("payment_submethod", "eq.transfermovil");'));
+  assert.ok(cupLookup.includes('lookup.searchParams.set("payment_confirmation_source", "eq.transfermovil");'));
+  assert.ok(!cupLookup.includes("payment_submethod.is.null"));
+
+  const syncStart = centralOneOrderSource.indexOf("async function syncOpenOrders");
+  const syncEnd = centralOneOrderSource.indexOf("\nDeno.serve", syncStart);
+  const sync = centralOneOrderSource.slice(syncStart, syncEnd);
+  assert.match(sync, /enzonaAutoDispatch[\s\S]*?paused:true/);
+  assert.match(sync, /reason:"enzona_bank_credit_not_verified"/);
+  assert.doesNotMatch(sync, /dispatchPendingEnzonaOrders\(/);
+  assert.match(enzonaBankCreditHoldMigrationSource, /awaiting_independent_bank_credit_confirmation/);
+  assert.match(enzonaBankCreditHoldMigrationSource, /credit_verified:\s*false/);
+});
