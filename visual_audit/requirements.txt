@@ -1,0 +1,4 @@
+playwright==1.66.1
+reportlab==5.2.0
+Pillow==13.0.0
+pytest==9.0.2
