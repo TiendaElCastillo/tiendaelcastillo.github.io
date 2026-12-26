@@ -1,0 +1,60 @@
+name: Auditoría visual - informes PDF
+
+on:
+  push:
+    branches:
+      - feature/visual-audit-pdf
+    paths:
+      - ".github/workflows/visual-audit-pdf.yml"
+      - "visual_audit/**"
+      - "tests/visual_audit/**"
+  workflow_dispatch:
+  schedule:
+    - cron: "0 10 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: visual-audit-pdf-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  capture-public-site:
+    name: Capturar web pública y crear seis PDF
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Obtener el código
+        uses: actions/checkout@v4
+
+      - name: Preparar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: visual_audit/requirements.txt
+
+      - name: Instalar dependencias fijadas
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r visual_audit/requirements.txt
+
+      - name: Ejecutar pruebas de configuración y privacidad
+        run: python -m pytest -q tests/visual_audit
+
+      - name: Instalar Chromium para Playwright
+        run: python -m playwright install --with-deps chromium
+
+      - name: Capturar páginas públicas y crear informes
+        run: python -m visual_audit.run_audit --output visual-audit-output
+
+      - name: Subir los seis PDF y resumen
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-audit-pdf-${{ github.run_number }}
+          path: visual-audit-output/
+          if-no-files-found: warn
+          retention-days: 3
+          compression-level: 1
