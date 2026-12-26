@@ -29,8 +29,7 @@ BEGIN
     E'      RAISE EXCEPTION ''El pago solo puede confirmarse desde la etapa de revisión.'';\n' ||
     E'    END IF;\n' ||
     E'    IF OLD.payment_method = ''Saldo móvil'' THEN\n' ||
-    E'      IF auth.uid() IS NOT NULL\n' ||
-    E'         OR NEW.payment_confirmation_source IS DISTINCT FROM ''ete_cubacel''\n' ||
+    E'      IF NEW.payment_confirmation_source IS DISTINCT FROM ''ete_cubacel''\n' ||
     E'         OR NEW.payment_confirmation_event_id IS NULL\n' ||
     E'         OR NEW.payment_confirmed_by IS NOT NULL\n' ||
     E'         OR NOT EXISTS (\n' ||
@@ -49,8 +48,7 @@ BEGIN
     E'        RAISE EXCEPTION ''Saldo móvil solo se confirma con un evento ETECSA válido y único.'';\n' ||
     E'      END IF;\n' ||
     E'    ELSIF OLD.payment_method = ''Transferencia CUP'' AND OLD.payment_submethod = ''transfermovil'' THEN\n' ||
-    E'      IF auth.uid() IS NOT NULL\n' ||
-    E'         OR NEW.payment_confirmation_source IS DISTINCT FROM ''transfermovil''\n' ||
+    E'      IF NEW.payment_confirmation_source IS DISTINCT FROM ''transfermovil''\n' ||
     E'         OR NEW.payment_confirmation_transfer_event_id IS NULL\n' ||
     E'         OR NEW.payment_confirmed_by IS NOT NULL\n' ||
     E'         OR NOT EXISTS (\n' ||
