@@ -946,12 +946,6 @@ def _run_admin_viewport(
                     ("#centralOneBalanceBtn", "Admin · Central One · balance simulado", "balance"),
                 ]:
                     page.locator(selector).click()
-                    page.wait_for_function(
-                        "(expected) => document.querySelector('#centralOneTestMsg, #centralOneCatalogMsg, #centralOneBalanceMsg')"
-                        " && document.body.innerText.includes(expected)",
-                        arg=label.split(" · ")[-1].split(" ")[0],
-                        timeout=1000,
-                    ) if False else None
                     page.wait_for_timeout(500)
                     capture_admin_view(label)
                     if action not in backend.central_one_read_calls:
