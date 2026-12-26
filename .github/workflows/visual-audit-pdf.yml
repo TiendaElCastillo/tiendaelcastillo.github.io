@@ -8,6 +8,13 @@ on:
       - ".github/workflows/visual-audit-pdf.yml"
       - "visual_audit/**"
       - "tests/visual_audit/**"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/visual-audit-pdf.yml"
+      - "visual_audit/**"
+      - "tests/visual_audit/**"
   workflow_dispatch:
   schedule:
     - cron: "0 10 * * 1"
@@ -21,7 +28,7 @@ concurrency:
 
 jobs:
   capture-public-site:
-    name: Capturar web pública y crear seis PDF
+    name: Capturar web pública y generar un PDF
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -49,7 +56,7 @@ jobs:
       - name: Capturar páginas públicas y crear informes
         run: python -m visual_audit.run_audit --output visual-audit-output
 
-      - name: Subir los seis PDF y resumen
+      - name: Subir el PDF consolidado y resumen
         if: always()
         uses: actions/upload-artifact@v4
         with:
