@@ -106,7 +106,20 @@ AS $function$
 DECLARE
   pm public.payment_methods%rowtype;
 BEGIN
-  SELECT * INTO pm FROM public.payment_methods WHERE name = p_payment_method LIMIT 1;
+  IF p_payment_method = 'Transferencia CUP'
+     AND (p_payment_submethod IS NULL OR p_payment_submethod NOT IN ('transfermovil','enzona','mitransfer','hipone')) THEN
+    RAISE EXCEPTION 'Los datos del pedido no son válidos.';
+  END IF;
+  SELECT * INTO pm
+  FROM public.payment_methods
+  WHERE name = CASE p_payment_submethod
+    WHEN 'transfermovil' THEN 'Transferencia CUP'
+    WHEN 'enzona' THEN 'EnZona'
+    WHEN 'mitransfer' THEN 'Bolsa MiTransfer'
+    WHEN 'hipone' THEN 'Hipone'
+    ELSE p_payment_method
+  END
+  LIMIT 1;
   IF pm.active IS TRUE
       AND length(btrim(coalesce(pm.instructions,''))) > 0
       AND (CASE p_payment_submethod
@@ -119,6 +132,23 @@ BEGIN
     RETURN true;
   END IF;
   RETURN false;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION private.prepare_direct_order_proof(
+  p_order_id uuid,
+  p_content_type text,
+  p_file_size bigint,
+  p_payment_submethod text
+) RETURNS jsonb
+LANGUAGE plpgsql
+AS $function$
+BEGIN
+  IF p_payment_submethod IS NOT NULL
+     AND p_payment_submethod NOT IN ('transfermovil','enzona','mitransfer','hipone') THEN
+    RAISE EXCEPTION 'El submétodo CUP no es válido.';
+  END IF;
+  RETURN '{}'::jsonb;
 END;
 $function$;
 
@@ -192,13 +222,15 @@ psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261226140000_require_valid_enzo
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261226142000_require_explicit_transfermovil_for_auto.sql
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261226150000_secure_manual_payment_review_and_block_auto_override.sql
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261226160000_require_valid_iphone_payment_details.sql
+psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261226170000_hold_mitransfer_until_flow_validated.sql
 
 psql -v ON_ERROR_STOP=1 <<'SQL'
 INSERT INTO public.profiles(id,role) VALUES
  ('11111111-1111-4111-8111-111111111111','admin'),
  ('22222222-2222-4222-8222-222222222222','customer');
 INSERT INTO public.payment_methods(name,active,instructions) VALUES
- ('Hipone',true,'Aplicación: App bancaria ficticia; Cuenta o tarjeta receptora: 1234567890123456; Pantalla de confirmación: operación exitosa con importe, destino y fecha; adjunta captura.');
+ ('Hipone',true,'Aplicación: App bancaria ficticia; Cuenta o tarjeta receptora: 1234567890123456; Pantalla de confirmación: operación exitosa con importe, destino y fecha; adjunta captura.'),
+ ('Bolsa MiTransfer',true,'Número de destino: +53 50000000');
 INSERT INTO storage.objects(bucket_id,name) VALUES
  ('payment-proofs','proof/enzona.webp'),
  ('payment-proofs','proof/saldo.webp'),
@@ -351,6 +383,39 @@ BEGIN
   IF NOT v_blocked THEN RAISE EXCEPTION 'Non-admin user was able to call the manual review RPC'; END IF;
 END;
 $test$;
+
+-- MiTransfer must remain blocked at both proof preparation and order
+-- creation even if an administrator accidentally leaves its configuration
+-- active with only a destination phone.
+SELECT set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',false);
+DO $test$
+DECLARE v_blocked boolean;
+BEGIN
+  v_blocked := false;
+  BEGIN
+    PERFORM private.prepare_direct_order_proof(
+      'cccccccc-cccc-4ccc-8ccc-ccccccccccc2','image/webp',1024,'mitransfer'
+    );
+  EXCEPTION WHEN OTHERS THEN
+    v_blocked := position('submétodo CUP no es válido' in SQLERRM) > 0;
+  END;
+  IF NOT v_blocked THEN RAISE EXCEPTION 'MiTransfer proof preparation was not blocked'; END IF;
+
+  v_blocked := false;
+  BEGIN
+    PERFORM private.create_direct_order_with_payment_proof(
+      'cccccccc-cccc-4ccc-8ccc-ccccccccccc3',
+      'dddddddd-dddd-4ddd-8ddd-ddddddddddd1',
+      '123456789','Jugador','Transferencia CUP',NULL,'2026-11-06-v1',NULL,NULL,'mitransfer'
+    );
+  EXCEPTION WHEN OTHERS THEN
+    v_blocked := position('Los datos del pedido no son válidos' in SQLERRM) > 0;
+  END;
+  IF NOT v_blocked THEN RAISE EXCEPTION 'MiTransfer direct order creation was not blocked'; END IF;
+END;
+$test$;
+
+SELECT set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
 
 -- Server-side iPhone config validation: incomplete details cannot create a
 -- direct order even if the client bypasses the disabled selector.
