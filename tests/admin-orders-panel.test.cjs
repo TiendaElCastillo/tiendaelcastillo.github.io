@@ -8,6 +8,7 @@ const root = path.join(__dirname, "..");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 const css = fs.readFileSync(path.join(root, "assets/admin-panel.css"), "utf8");
 const sw = fs.readFileSync(path.join(root, "sw.js"), "utf8");
+const adminJs = fs.readFileSync(path.join(root, "assets/admin-panel.js"), "utf8");
 const brandCss = fs.readFileSync(path.join(root, "assets/brand-identity.css"), "utf8");
 
 const loadStart = html.indexOf("async function loadAllOrders(options={})");
@@ -58,9 +59,9 @@ test("las clases visuales del resumen tienen ajustes móviles", () => {
 });
 
 test("la versión de estilos y caché se renueva junto con la página", () => {
-  assert.match(html, /admin-panel\.css\?v=36/);
-  assert.match(sw, /shell-v234/);
-  assert.match(sw, /admin-panel\.css\?v=36/);
+  assert.match(html, /admin-panel\.css\?v=37/);
+  assert.match(sw, /shell-v235/);
+  assert.match(sw, /admin-panel\.css\?v=37/);
 });
 
 
@@ -73,14 +74,14 @@ test("cada submétodo CUP tiene un recurso de marca local y conserva el estado s
     ["transfermovil", "transfermovil.svg"],
     ["enzona", "enzona.svg"],
     ["mitransfer", "mitransfer.svg"],
-    ["hipone", "hipone-placeholder.svg"]
+    ["hipone", "iphone-device.svg"]
   ]) {
     assert.match(choices, new RegExp('id:"' + id + '".*?iconFile:"' + file + '"'));
     const svgPath = path.join(root, "assets", "payment-logos", file);
     assert.ok(fs.existsSync(svgPath), "Falta el icono local " + file);
     assert.match(fs.readFileSync(svgPath, "utf8"), /<svg[\s>]/);
   }
-  assert.match(choices, /id:"hipone".*?brandVerified:false/);
+  assert.match(choices, /id:"hipone".*?label:"iPhone".*?brandVerified:false/);
   assert.match(choices, /id:"transfermovil".*?brandVerified:true/);
   assert.match(choices, /id:"enzona".*?brandVerified:true/);
   assert.match(choices, /id:"mitransfer".*?brandVerified:true/);
@@ -126,9 +127,11 @@ test("solo habilita submétodos CUP con datos receptores válidos", () => {
     }
   };
   vm.runInNewContext(readySource + "\nthis.ready = isTransferCupSubmethodReady;", sandbox);
-  for (const method of ["transfermovil", "enzona", "mitransfer", "hipone"]) {
+  for (const method of ["transfermovil", "enzona"]) {
     assert.equal(sandbox.ready(method), true, method + " debe habilitarse con instrucciones válidas");
   }
+  assert.equal(sandbox.ready("mitransfer"), false, "MiTransfer debe permanecer bloqueado hasta validar su flujo real");
+  assert.equal(sandbox.ready("hipone"), false, "iPhone debe permanecer bloqueado hasta validar la app y su comprobante");
 
   configs.transfermovil.instructions = "Tarjeta de prueba: 1234567890123456";
   assert.equal(sandbox.ready("transfermovil"), false, "Transfermóvil necesita móvil de confirmación");
@@ -155,11 +158,39 @@ test("el servidor exige los datos receptores mínimos de Transfermóvil y MiTran
 
 
 test("los iconos del método CUP quedan alineados en checkout e historial y se precargan offline", () => {
-  assert.match(html, /brand-identity\.css\?v=3/);
-  assert.match(sw, /brand-identity\.css\?v=3/);
-  assert.match(sw, /shell-v234/);
+  assert.match(html, /brand-identity\.css\?v=4/);
+  assert.match(sw, /brand-identity\.css\?v=4/);
+  assert.match(sw, /shell-v235/);
   assert.match(brandCss, /\.checkout-method-icon\{[\s\S]*?width:42px;[\s\S]*?height:42px/);
   assert.match(brandCss, /\.checkout-method-icon \.payment-brand-logo/);
   assert.match(brandCss, /\.customer-order-payment-brand\{[\s\S]*?display:inline-flex/);
   assert.match(brandCss, /\.customer-order-payment-brand \.payment-brand-logo/);
+});
+
+
+test("las cuatro vías CUP tienen guías visuales y todos los pagos externos exigen captura", () => {
+  for (const asset of [
+    "assets/payment-guides/transfermovil-guide.svg",
+    "assets/payment-guides/enzona-guide.svg",
+    "assets/payment-guides/mitransfer-guide.svg",
+    "assets/payment-guides/iphone-guide.svg"
+  ]) {
+    assert.ok(fs.existsSync(path.join(root, asset)), "Falta la guía visual " + asset);
+  }
+  assert.match(html, /function paymentGuideHtml\(submethod\)/);
+  assert.match(html, /paymentGuideHtml\(submethod\)/);
+  assert.match(html, /\$\("paymentProof"\)\.required=!isWallet/);
+  assert.match(html, /Captura de confirmación desde iPhone \(obligatoria\)/);
+  assert.match(html, /Captura de confirmación de MiTransfer \(obligatoria\)/);
+  assert.match(html, /El SMS o la captura no prueban por sí solos que el dinero llegó a la cuenta de la tienda/);
+});
+
+test("el panel de administración contiene bandejas independientes por submétodo CUP", () => {
+  for (const key of ["transfermovil", "enzona", "hipone", "mitransfer", "legacy"]) {
+    assert.ok(adminJs.includes('["' + key + '"'), "Falta la bandeja " + key);
+  }
+  assert.match(adminJs, /data-order-payment-filter/);
+  assert.match(adminJs, /paymentCounts/);
+  assert.match(html, /data-payment-method=/);
+  assert.match(adminJs, /paymentMethod==="Transferencia CUP"/);
 });
