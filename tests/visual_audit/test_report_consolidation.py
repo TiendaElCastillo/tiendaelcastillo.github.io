@@ -41,7 +41,7 @@ def test_build_reports_creates_one_pdf_with_six_chapters(tmp_path):
     assert reports[0].name == "auditoria-visual-tienda-el-castillo.pdf"
     payload = reports[0].read_bytes()
     assert payload.startswith(b"%PDF-")
-    assert len(re.findall(rb"/Type\\s*/Page\\b", payload)) >= 13
+    assert len(re.findall(rb"/Type\s*/Page\b", payload)) >= 13
     assert list(output.glob("*.pdf")) == reports
 
 
