@@ -61,7 +61,7 @@ test("las clases visuales del resumen tienen ajustes móviles", () => {
 
 test("la versión de estilos y caché se renueva junto con la página", () => {
   assert.match(html, /admin-panel\.css\?v=37/);
-  assert.match(sw, /shell-v235/);
+  assert.match(sw, /shell-v236/);
   assert.match(sw, /admin-panel\.css\?v=37/);
 });
 
@@ -167,9 +167,9 @@ test("el servidor exige los datos receptores mínimos de Transfermóvil y MiTran
 
 
 test("los iconos del método CUP quedan alineados en checkout e historial y se precargan offline", () => {
-  assert.match(html, /brand-identity\.css\?v=4/);
-  assert.match(sw, /brand-identity\.css\?v=4/);
-  assert.match(sw, /shell-v235/);
+  assert.match(html, /brand-identity\.css\?v=5/);
+  assert.match(sw, /brand-identity\.css\?v=5/);
+  assert.match(sw, /shell-v236/);
   assert.match(brandCss, /\.checkout-method-icon\{[\s\S]*?width:42px;[\s\S]*?height:42px/);
   assert.match(brandCss, /\.checkout-method-icon \.payment-brand-logo/);
   assert.match(brandCss, /\.customer-order-payment-brand\{[\s\S]*?display:inline-flex/);
@@ -276,7 +276,7 @@ test("el selector inicial informa automatización y plazo manual antes de que el
   assert.match(html, /function paymentMethodGuidance\(name\)/);
   assert.match(html, /Automático · confirmación por SMS de ETECSA/);
   assert.match(html, /4 formas: solo Transfermóvil automático; las otras 3, revisión manual/);
-  assert.match(html, /Revisión manual \(habitual <10 min\)/);
+  assert.match(html, /EnZona manual \(<10 min\) · iPhone y MiTransfer en preparación/);
   assert.match(html, /gamePaymentButton\(method,rows\)[\s\S]*?paymentMethodGuidance\(method\.name\)/);
   assert.match(html, /productCard\(p\)[\s\S]*?class="payment-method-guidance"/);
   assert.match(html, /checkout-method-locked[\s\S]*?paymentMethodGuidance\(method\)/);
