@@ -782,74 +782,83 @@ def _run_one_viewport(
             result["payment_methods_previewed"].append(method)
 
             if method == "Transferencia CUP":
-                submethods = page.locator("#transferCupSubmethods [data-transfer-cup-submethod]")
-                page.wait_for_timeout(700)
-                cup_debug = page.evaluate("""() => {
-                  const wrap = document.querySelector('#transferCupSubmethodWrap');
-                  const box = document.querySelector('#transferCupSubmethods');
-                  const payment = document.querySelector('#payment');
-                  let selected = null;
-                  let choices = null;
-                  let readiness = null;
-                  try { selected = typeof checkoutPaymentSubmethod === 'undefined' ? 'undefined' : checkoutPaymentSubmethod; } catch (_) {}
-                  try { choices = typeof transferCupSubmethodChoices === 'undefined' ? 'undefined' : transferCupSubmethodChoices.map(x => x.id); } catch (_) {}
-                  try { readiness = ['transfermovil','enzona','hipone','mitransfer'].map(id => [id, isTransferCupSubmethodReady(id)]); } catch (error) { readiness = String(error); }
-                  return {
-                    paymentValue: payment?.value || null,
-                    selectedSubmethod: selected,
-                    choices,
-                    readiness,
-                    wrapClass: wrap?.className || null,
-                    wrapHidden: wrap ? getComputedStyle(wrap).display === 'none' : null,
-                    boxClass: box?.className || null,
-                    boxHtml: box?.innerHTML || null,
-                    paymentInstructions: document.querySelector('#paymentInstructions')?.innerText || null,
-                    paymentMethodsLoaded: typeof paymentMethods === 'undefined' ? null : paymentMethods.map(x => ({name:x.name,active:x.active,hasInstructions:!!x.instructions}))
-                  };
-                }""")
-                if submethods.count() == 0 or not submethods.first.is_visible():
-                    capture_index += 1
-                    _capture_state(page, screenshot_dir, snapshot, viewport, *group_pay,
-                                   "Checkout · diagnóstico del selector CUP", capture_index, captures, diagnostics)
-                    raise RuntimeError(f"El selector CUP no se dibujó; diagnóstico: {cup_debug}")
-                capture_index += 1
-                _capture_state(page, screenshot_dir, snapshot, viewport, *group_pay,
-                               "Checkout · cuatro métodos CUP y etiquetas automático/manual", capture_index, captures, diagnostics)
-
-                for submethod, label in [
-                    ("transfermovil", "Transfermóvil"),
-                    ("enzona", "EnZona"),
-                    ("hipone", "iPhone"),
-                    ("mitransfer", "MiTransfer"),
-                ]:
-                    button = page.locator(f'#transferCupSubmethods [data-transfer-cup-submethod="{submethod}"]')
-                    is_enabled = button.is_enabled()
-                    if is_enabled:
-                        button.click()
-                        page.wait_for_function(
-                            "() => document.querySelector('#paymentInstructions') && !document.querySelector('#paymentInstructions').classList.contains('hidden')",
-                            timeout=10000,
-                        )
-                        result["cup_submethods_previewed"].append(submethod)
+                if snapshot.startswith("DESPUÉS"):
+                    submethods = page.locator("#transferCupSubmethods [data-transfer-cup-submethod]")
+                    page.wait_for_timeout(700)
+                    cup_debug = page.evaluate("""() => {
+                      const wrap = document.querySelector('#transferCupSubmethodWrap');
+                      const box = document.querySelector('#transferCupSubmethods');
+                      const payment = document.querySelector('#payment');
+                      let selected = null;
+                      let choices = null;
+                      let readiness = null;
+                      try { selected = typeof checkoutPaymentSubmethod === 'undefined' ? 'undefined' : checkoutPaymentSubmethod; } catch (_) {}
+                      try { choices = typeof transferCupSubmethodChoices === 'undefined' ? 'undefined' : transferCupSubmethodChoices.map(x => x.id); } catch (_) {}
+                      try { readiness = ['transfermovil','enzona','hipone','mitransfer'].map(id => [id, isTransferCupSubmethodReady(id)]); } catch (error) { readiness = String(error); }
+                      return {
+                        paymentValue: payment?.value || null,
+                        selectedSubmethod: selected,
+                        choices,
+                        readiness,
+                        wrapClass: wrap?.className || null,
+                        wrapHidden: wrap ? getComputedStyle(wrap).display === 'none' : null,
+                        boxClass: box?.className || null,
+                        boxHtml: box?.innerHTML || null,
+                        paymentInstructions: document.querySelector('#paymentInstructions')?.innerText || null,
+                        paymentMethodsLoaded: typeof paymentMethods === 'undefined' ? null : paymentMethods.map(x => ({name:x.name,active:x.active,hasInstructions:!!x.instructions}))
+                      };
+                    }""")
+                    if submethods.count() == 0 or not submethods.first.is_visible():
                         capture_index += 1
                         _capture_state(page, screenshot_dir, snapshot, viewport, *group_pay,
-                                       f"Checkout · instrucciones y guía · {label}", capture_index, captures, diagnostics)
-                    else:
-                        result["cup_submethods_disabled"].append(submethod)
+                                       "Checkout · diagnóstico del selector CUP", capture_index, captures, diagnostics)
+                        raise RuntimeError(f"El selector CUP no se dibujó en el candidato; diagnóstico: {cup_debug}")
 
-                if result["cup_submethods_previewed"] != ["transfermovil", "enzona"]:
-                    raise RuntimeError(
-                        "La auditoría esperaba Transfermóvil automático y EnZona manual activos, "
-                        f"y los otros dos submétodos bloqueados: {result['cup_submethods_previewed']}, "
-                        f"{result['cup_submethods_disabled']}"
+                    capture_index += 1
+                    _capture_state(page, screenshot_dir, snapshot, viewport, *group_pay,
+                                   "Checkout · cuatro métodos CUP y etiquetas automático/manual", capture_index, captures, diagnostics)
+
+                    for submethod, label in [
+                        ("transfermovil", "Transfermóvil"),
+                        ("enzona", "EnZona"),
+                        ("hipone", "iPhone"),
+                        ("mitransfer", "MiTransfer"),
+                    ]:
+                        button = page.locator(f'#transferCupSubmethods [data-transfer-cup-submethod="{submethod}"]')
+                        is_enabled = button.is_enabled()
+                        if is_enabled:
+                            button.click()
+                            page.wait_for_function(
+                                "() => document.querySelector('#paymentInstructions') && !document.querySelector('#paymentInstructions').classList.contains('hidden')",
+                                timeout=10000,
+                            )
+                            result["cup_submethods_previewed"].append(submethod)
+                            capture_index += 1
+                            _capture_state(page, screenshot_dir, snapshot, viewport, *group_pay,
+                                           f"Checkout · instrucciones y guía · {label}", capture_index, captures, diagnostics)
+                        else:
+                            result["cup_submethods_disabled"].append(submethod)
+
+                    if result["cup_submethods_previewed"] != ["transfermovil", "enzona"]:
+                        raise RuntimeError(
+                            "La auditoría esperaba Transfermóvil automático y EnZona manual activos, "
+                            f"y los otros dos submétodos bloqueados: {result['cup_submethods_previewed']}, "
+                            f"{result['cup_submethods_disabled']}"
+                        )
+                    if set(result["cup_submethods_disabled"]) != {"hipone", "mitransfer"}:
+                        raise RuntimeError("iPhone y MiTransfer deben permanecer desactivados en este snapshot.")
+                    page.locator('#transferCupSubmethods [data-transfer-cup-submethod="transfermovil"]').click()
+                    page.wait_for_function(
+                        "() => document.querySelector('#paymentInstructions') && !document.querySelector('#paymentInstructions').classList.contains('hidden')",
+                        timeout=10000,
                     )
-                if set(result["cup_submethods_disabled"]) != {"hipone", "mitransfer"}:
-                    raise RuntimeError("iPhone y MiTransfer deben permanecer desactivados en este snapshot.")
-                page.locator('#transferCupSubmethods [data-transfer-cup-submethod="transfermovil"]').click()
-                page.wait_for_function(
-                    "() => document.querySelector('#paymentInstructions') && !document.querySelector('#paymentInstructions').classList.contains('hidden')",
-                    timeout=10000,
-                )
+                else:
+                    # The before snapshot intentionally has the previous single
+                    # Transferencia CUP flow and must not be expected to expose
+                    # the four new submethods.
+                    capture_index += 1
+                    _capture_state(page, screenshot_dir, snapshot, viewport, *group_pay,
+                                   "Checkout · instrucciones CUP anteriores (main)", capture_index, captures, diagnostics)
             else:
                 capture_index += 1
                 _capture_state(page, screenshot_dir, snapshot, viewport, *group_pay,
@@ -970,10 +979,11 @@ def _run_one_viewport(
             raise RuntimeError("El comprobante ficticio no pasó por la ruta simulada de Storage.")
         if len(result["payment_methods_previewed"]) != 3:
             raise RuntimeError("No se pudieron inspeccionar los tres métodos de pago directos.")
-        if result["cup_submethods_previewed"] != ["transfermovil", "enzona"]:
-            raise RuntimeError("No se completó la inspección de los métodos CUP disponibles.")
-        if set(result["cup_submethods_disabled"]) != {"hipone", "mitransfer"}:
-            raise RuntimeError("No se verificó el bloqueo preventivo de iPhone y MiTransfer.")
+        if snapshot.startswith("DESPUÉS"):
+            if result["cup_submethods_previewed"] != ["transfermovil", "enzona"]:
+                raise RuntimeError("No se completó la inspección de los métodos CUP disponibles.")
+            if set(result["cup_submethods_disabled"]) != {"hipone", "mitransfer"}:
+                raise RuntimeError("No se verificó el bloqueo preventivo de iPhone y MiTransfer.")
         if diagnostics:
             severe = [item for item in diagnostics if item.get("type") == "page_error"]
             if severe:
