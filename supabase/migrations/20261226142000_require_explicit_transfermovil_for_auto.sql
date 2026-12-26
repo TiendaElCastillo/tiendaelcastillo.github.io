@@ -10,8 +10,8 @@ BEGIN
   SELECT pg_get_functiondef('private.transfer_cup_reconcile_event(uuid)'::regprocedure)
   INTO v_def;
 
-  -- pg_get_functiondef normalizes formatting/indentation, so match SQL
-  -- expressions rather than a fixed amount of whitespace.
+  -- pg_get_functiondef may normalize whitespace; match SQL expressions, not
+  -- exact indentation. This patches candidate selection and the final claim guard.
   v_def := regexp_replace(
     v_def,
     'coalesce\(o\.payment_submethod,\s*''transfermovil''\)\s*=\s*''transfermovil''',
