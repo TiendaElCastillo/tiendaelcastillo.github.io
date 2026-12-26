@@ -65,7 +65,7 @@ def _draw_master_cover(pdf: canvas.Canvas, groups: list[dict], captures: list[di
     pdf.setFont("Helvetica", 16)
     pdf.drawString(42, height - 98, "Auditoría visual de producción")
     pdf.setFont("Helvetica", 10)
-    pdf.drawString(42, height - 125, "Un único documento con capítulos y capturas de escritorio y móvil")
+    pdf.drawString(42, height - 125, "Páginas públicas + checkout interactivo simulado · escritorio y móvil")
     pdf.setFillColor(colors.HexColor("#102D5A"))
     pdf.setFont("Helvetica-Bold", 18)
     pdf.drawString(42, height - 282, "Contenido del informe")
@@ -89,7 +89,7 @@ def _draw_master_cover(pdf: canvas.Canvas, groups: list[dict], captures: list[di
         y -= 25
     pdf.setFillColor(colors.HexColor("#6B7280"))
     pdf.setFont("Helvetica-Oblique", 8)
-    pdf.drawString(42, 48, "La auditoría visual observa la interfaz; no certifica operaciones, seguridad ni funcionamiento del backend.")
+    pdf.drawString(42, 48, "El checkout se simula localmente; no se contacta Supabase real ni se despacha a Central One.")
     pdf.showPage()
 
 
@@ -102,15 +102,15 @@ def _draw_cover(pdf: canvas.Canvas, group: dict, captures: list[dict], results: 
     pdf.setFont("Helvetica-Bold", 21)
     pdf.drawString(42, height - 62, "Tienda El Castillo")
     pdf.setFont("Helvetica", 15)
-    pdf.drawString(42, height - 91, "Auditoría visual pública")
+    pdf.drawString(42, height - 91, "Auditoría visual y funcional")
     pdf.setFont("Helvetica-Bold", 18)
     pdf.setFillColor(colors.HexColor("#102D5A"))
     pdf.drawString(42, height - 202, group["title"])
     pdf.setFillColor(colors.HexColor("#425466"))
     pdf.setFont("Helvetica", 9)
     pdf.drawString(42, height - 222, f"Generado: {generated_at}")
-    pdf.drawString(42, height - 237, "Estado inspeccionado: visitante público, sin iniciar sesión")
-    pdf.drawString(42, height - 252, "Viewports: escritorio 1365 × 900 y móvil 390 × 844")
+    pdf.drawString(42, height - 237, "Estado: pantallas públicas y flujo de cliente con cuenta ficticia")
+    pdf.drawString(42, height - 252, "Antes/main y después/candidato · escritorio 1365 × 900 y móvil 390 × 844")
     y = height - 292
     pdf.setFillColor(colors.HexColor("#102D5A"))
     pdf.setFont("Helvetica-Bold", 10)
@@ -125,7 +125,7 @@ def _draw_cover(pdf: canvas.Canvas, group: dict, captures: list[dict], results: 
         y -= 15
     pdf.setFillColor(colors.HexColor("#6B7280"))
     pdf.setFont("Helvetica-Oblique", 8)
-    pdf.drawString(42, 34, "No se realizaron registros, compras, pagos, recargas ni acciones administrativas.")
+    pdf.drawString(42, 34, "Cuenta, pago, comprobante y pedido ficticios; sin escritura real ni envío a Central One.")
     pdf.showPage()
 
 
@@ -212,6 +212,7 @@ def write_summary(
     output_path: Path,
     generated_at: str,
     results: list[dict] | None = None,
+    interaction_summary: dict | None = None,
 ) -> None:
     results = results or []
     clean_captures = []
@@ -253,12 +254,18 @@ def write_summary(
         "page_results": clean_results,
         "safety": {
             "authenticated": False,
+            "synthetic_authentication_only": bool(interaction_summary),
             "financial_actions_performed": False,
             "supabase_writes_performed": False,
+            "real_supabase_contacted": False if interaction_summary else None,
+            "synthetic_orders_created": int((interaction_summary or {}).get("synthetic_order_count", 0)),
+            "real_central_one_contacted": False,
+            "central_one_dispatch_attempts": int((interaction_summary or {}).get("central_one_dispatch_attempts", 0)),
             "mutating_http_requests_blocked": True,
             "analytics_requests_blocked": True,
             "admin_pages_accessed": False,
         },
+        "interactive_checkout": interaction_summary,
     }
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
