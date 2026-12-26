@@ -54,6 +54,21 @@ def is_allowed_navigation(url: str) -> bool:
     return parsed.scheme == "https" and parsed.hostname == ALLOWED_HOST and not parsed.username and not parsed.password
 
 
+def is_read_only_request(method: str) -> bool:
+    """Only permit HTTP methods that cannot mutate server-side state."""
+    return str(method).upper() in {"GET", "HEAD", "OPTIONS"}
+
+
+def is_tracking_request(url: str) -> bool:
+    """Identify analytics event APIs without blocking static loader scripts."""
+    host = (urlparse(str(url)).hostname or "").lower()
+    if host == "google-analytics.com" or host.endswith(".google-analytics.com"):
+        return True
+    if host.endswith(".i.posthog.com") and "-assets." not in host:
+        return True
+    return False
+
+
 def sanitize_url(url: str) -> str:
     """Remove query, fragment, credentials and any non-store host details."""
     try:
@@ -148,10 +163,32 @@ def capture_page(page, target: dict, viewport: dict, output_dir: Path, config: d
     final_url = requested_url
 
     def navigation_guard(route):
-        if route.request.is_navigation_request() and not is_allowed_navigation(route.request.url):
+        request = route.request
+        if not is_read_only_request(request.method):
+            diagnostics.append({
+                "type": "blocked_mutating_request",
+                "message": f"Blocked {request.method.upper()} request in read-only audit mode",
+                "url": sanitize_url(request.url),
+            })
             route.abort("blockedbyclient")
-        else:
-            route.continue_()
+            return
+        if is_tracking_request(request.url):
+            diagnostics.append({
+                "type": "blocked_analytics_request",
+                "message": "Blocked analytics endpoint to avoid recording synthetic visits",
+                "url": sanitize_url(request.url),
+            })
+            route.abort("blockedbyclient")
+            return
+        if request.is_navigation_request() and not is_allowed_navigation(request.url):
+            diagnostics.append({
+                "type": "blocked_external_navigation",
+                "message": "Blocked navigation outside the official store host",
+                "url": sanitize_url(request.url),
+            })
+            route.abort("blockedbyclient")
+            return
+        route.continue_()
 
     page.route("**/*", navigation_guard)
     try:
