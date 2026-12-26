@@ -109,8 +109,10 @@ BEGIN
   IF pm.active IS TRUE
       AND length(btrim(coalesce(pm.instructions,''))) > 0
       AND (CASE p_payment_submethod
-        WHEN 'transfermovil' THEN pm.instructions ~* 'transfermovil'
-        WHEN 'mitransfer' THEN pm.instructions ~* 'mitransfer'
+        WHEN 'transfermovil' THEN
+          pm.instructions ~* 'transfermovil'
+        WHEN 'mitransfer' THEN
+          pm.instructions ~* 'mitransfer'
         ELSE TRUE
       END) THEN
     RETURN true;
