@@ -72,6 +72,24 @@ PAYMENT_METHODS = [
         "active": True,
     },
     {
+        "id": "00000000-0000-4000-8000-000000000013",
+        "name": "EnZona",
+        "instructions": "EnZona\nCuenta o tarjeta receptora: 1234567890123456\nMóvil a confirmar: +5350000000",
+        "active": True,
+    },
+    {
+        "id": "00000000-0000-4000-8000-000000000014",
+        "name": "Bolsa MiTransfer",
+        "instructions": "Número de teléfono de destino: +5350000000",
+        "active": False,
+    },
+    {
+        "id": "00000000-0000-4000-8000-000000000015",
+        "name": "Hipone",
+        "instructions": "iPhone · flujo pendiente de validación",
+        "active": False,
+    },
+    {
         "id": "00000000-0000-4000-8000-000000000011",
         "name": "Saldo móvil",
         "instructions": "Número: +5350000000",
@@ -237,6 +255,7 @@ class SyntheticBackend:
             "player_id": str(payload.get("p_player_id") or "123456789"),
             "player_name": str(payload.get("p_player_name") or "Jugador simulado"),
             "payment_method": method,
+            "payment_submethod": payload.get("p_payment_submethod"),
             "payment_source": "direct",
             "price": price,
             "status": "payment_review",
@@ -661,6 +680,8 @@ def _run_one_viewport(
         "synthetic_login_completed": False,
         "player_id_validations": 0,
         "payment_methods_previewed": [],
+        "cup_submethods_previewed": [],
+        "cup_submethods_disabled": [],
         "synthetic_order_created": False,
         "synthetic_order_status": None,
         "synthetic_proof_uploaded": False,
@@ -759,9 +780,52 @@ def _run_one_viewport(
             page.locator("#continueToPaymentBtn").click()
             page.locator("#checkoutStagePayment").wait_for(state="visible", timeout=15000)
             result["payment_methods_previewed"].append(method)
-            capture_index += 1
-            _capture_state(page, screenshot_dir, snapshot, viewport, *group_pay,
-                           f"Checkout · instrucciones de {method}", capture_index, captures, diagnostics)
+
+            if method == "Transferencia CUP":
+                submethods = page.locator("#transferCupSubmethods [data-transfer-cup-submethod]")
+                submethods.first.wait_for(state="visible", timeout=15000)
+                capture_index += 1
+                _capture_state(page, screenshot_dir, snapshot, viewport, *group_pay,
+                               "Checkout · cuatro métodos CUP y etiquetas automático/manual", capture_index, captures, diagnostics)
+
+                for submethod, label in [
+                    ("transfermovil", "Transfermóvil"),
+                    ("enzona", "EnZona"),
+                    ("hipone", "iPhone"),
+                    ("mitransfer", "MiTransfer"),
+                ]:
+                    button = page.locator(f'#transferCupSubmethods [data-transfer-cup-submethod="{submethod}"]')
+                    is_enabled = button.is_enabled()
+                    if is_enabled:
+                        button.click()
+                        page.wait_for_function(
+                            "() => document.querySelector('#paymentInstructions') && !document.querySelector('#paymentInstructions').classList.contains('hidden')",
+                            timeout=10000,
+                        )
+                        result["cup_submethods_previewed"].append(submethod)
+                        capture_index += 1
+                        _capture_state(page, screenshot_dir, snapshot, viewport, *group_pay,
+                                       f"Checkout · instrucciones y guía · {label}", capture_index, captures, diagnostics)
+                    else:
+                        result["cup_submethods_disabled"].append(submethod)
+
+                if result["cup_submethods_previewed"] != ["transfermovil", "enzona"]:
+                    raise RuntimeError(
+                        "La auditoría esperaba Transfermóvil automático y EnZona manual activos, "
+                        f"y los otros dos submétodos bloqueados: {result['cup_submethods_previewed']}, "
+                        f"{result['cup_submethods_disabled']}"
+                    )
+                if set(result["cup_submethods_disabled"]) != {"hipone", "mitransfer"}:
+                    raise RuntimeError("iPhone y MiTransfer deben permanecer desactivados en este snapshot.")
+                page.locator('#transferCupSubmethods [data-transfer-cup-submethod="transfermovil"]').click()
+                page.wait_for_function(
+                    "() => document.querySelector('#paymentInstructions') && !document.querySelector('#paymentInstructions').classList.contains('hidden')",
+                    timeout=10000,
+                )
+            else:
+                capture_index += 1
+                _capture_state(page, screenshot_dir, snapshot, viewport, *group_pay,
+                               f"Checkout · instrucciones de {method}", capture_index, captures, diagnostics)
 
             if method in {"Transferencia CUP", "Saldo móvil"}:
                 page.locator("#senderPhone").fill("55886764")
@@ -878,6 +942,10 @@ def _run_one_viewport(
             raise RuntimeError("El comprobante ficticio no pasó por la ruta simulada de Storage.")
         if len(result["payment_methods_previewed"]) != 3:
             raise RuntimeError("No se pudieron inspeccionar los tres métodos de pago directos.")
+        if result["cup_submethods_previewed"] != ["transfermovil", "enzona"]:
+            raise RuntimeError("No se completó la inspección de los métodos CUP disponibles.")
+        if set(result["cup_submethods_disabled"]) != {"hipone", "mitransfer"}:
+            raise RuntimeError("No se verificó el bloqueo preventivo de iPhone y MiTransfer.")
         if diagnostics:
             severe = [item for item in diagnostics if item.get("type") == "page_error"]
             if severe:
