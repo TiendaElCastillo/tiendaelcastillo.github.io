@@ -12,7 +12,7 @@ Sistema de capturas automáticas de las 13 páginas públicas, en escritorio y m
 - No toca GitHub Pages ni archivos productivos; el workflow solo lee las páginas publicadas.
 - Informes: seis PDF agrupados y `resumen-visual.json`.
 - Runner: `ubuntu-latest` estándar en repositorio público.
-- Artefacto Actions: retención de 3 días.
+- Artefacto Actions: retención de 14 días.
 - Límite máximo de la salida: 40 MiB.
 
 ## Ejecución
@@ -49,7 +49,7 @@ Cada grupo tiene página de portada con el número de capturas, problemas de car
 ## Costes y almacenamiento
 
 El repositorio es público, por lo que los runners estándar de GitHub Actions no consumen minutos facturables. El almacenamiento de artefactos en GitHub Free es limitado y compartido; por eso:
-- Retención del artefacto: 3 días.
+- Retención del artefacto: 14 días.
 - Imágenes JPEG comprimidas incrustadas en PDF.
 - No subir imágenes sueltas.
 - Límite estricto de 40 MiB para todos los informes y resumen.
