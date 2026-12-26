@@ -1,9 +1,9 @@
 import pytest
 
 from visual_audit.run_audit import (
-    is_allowed_navigation,
+    is_read_only_request,
+    is_tracking_request,
     iter_scroll_positions,
-    sanitize_message,
     sanitize_url,
     validate_target,
 )
@@ -53,13 +53,35 @@ def test_short_page_is_captured_once_without_truncation():
 
 
 def test_main_frame_navigation_is_limited_to_official_host():
+    from visual_audit.run_audit import is_allowed_navigation
+
     assert is_allowed_navigation("https://tiendaelcastillo.github.io/recargar-free-fire-cuba.html")
     assert not is_allowed_navigation("https://example.com/redirect")
     assert not is_allowed_navigation("javascript:alert(1)")
 
 
 def test_diagnostic_message_redacts_query_and_secrets():
+    from visual_audit.run_audit import sanitize_message
+
     message = "Request failed https://tiendaelcastillo.github.io/api?token=secret Bearer abc123"
     cleaned = sanitize_message(message)
     assert "token=secret" not in cleaned
     assert "abc123" not in cleaned
+
+
+def test_mutating_http_methods_are_blocked():
+    assert is_read_only_request("GET")
+    assert is_read_only_request("HEAD")
+    assert is_read_only_request("OPTIONS")
+    assert not is_read_only_request("POST")
+    assert not is_read_only_request("PUT")
+    assert not is_read_only_request("PATCH")
+    assert not is_read_only_request("DELETE")
+
+
+def test_analytics_event_endpoints_are_blocked_but_static_sdk_can_load():
+    assert is_tracking_request("https://us.i.posthog.com/capture/")
+    assert is_tracking_request("https://www.google-analytics.com/g/collect")
+    assert is_tracking_request("https://region1.google-analytics.com/g/collect")
+    assert not is_tracking_request("https://us-assets.i.posthog.com/static/array.js")
+    assert not is_tracking_request("https://www.googletagmanager.com/gtag/js?id=G-EXAMPLE")
