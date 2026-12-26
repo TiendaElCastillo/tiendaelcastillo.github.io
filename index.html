@@ -4708,10 +4708,10 @@ function openGamePlanCheckout(button){
 }
 
 const transferCupSubmethodChoices=[
- {id:"transfermovil",label:"Transfermóvil",description:"Transferencia a tarjeta o cuenta",iconFile:"transfermovil.svg",brandVerified:true},
- {id:"enzona",label:"EnZona",description:"Transferencia con número de operación",iconFile:"enzona.svg",brandVerified:true},
- {id:"mitransfer",label:"Bolsa MiTransfer",description:"Envío al teléfono de la Bolsa",iconFile:"mitransfer.svg",brandVerified:true},
- {id:"hipone",label:"iPhone",description:"Pago desde iPhone · guía en preparación",iconFile:"iphone-device.svg",brandVerified:false}
+ {id:"transfermovil",label:"Transfermóvil",description:"Automático · confirmación con aviso PAGOxMOVIL",iconFile:"transfermovil.svg",brandVerified:true},
+ {id:"enzona",label:"EnZona",description:"Revisión manual · acreditación habitual en menos de 10 min",iconFile:"enzona.svg",brandVerified:true},
+ {id:"mitransfer",label:"Bolsa MiTransfer",description:"Revisión manual · acreditación habitual en menos de 10 min",iconFile:"mitransfer.svg",brandVerified:true},
+ {id:"hipone",label:"iPhone",description:"Revisión manual · acreditación habitual en menos de 10 min",iconFile:"iphone-device.svg",brandVerified:false}
 ];
 function transferCupSubmethodLabel(value){return transferCupSubmethodChoices.find(item=>item.id===String(value||""))?.label||"";}
 function transferCupSubmethodIcon(item,variant="checkout"){
@@ -4731,10 +4731,14 @@ function adminOrderPaymentBrandHtml(order,variant="admin-detail"){
 }
 function adminOrderPaymentReviewLabel(order){
  const item=adminOrderCupSubmethod(order);
- if(!item)return order?.payment_method==="Transferencia CUP"?"Pedido anterior · método específico no registrado":clean(orderPaymentDisplayName(order));
- if(item.id==="enzona")return "EnZona · verificar abono real en cuenta";
- if(item.id==="transfermovil")return "Transfermóvil · validar aviso PAGOxMOVIL";
- if(item.id==="hipone")return "iPhone · pasos pendientes de validar";
+ if(!item){
+  if(order?.payment_method==="Saldo móvil")return "Saldo móvil · automático (aviso ETECSA)";
+  return order?.payment_method==="Transferencia CUP"?"Pedido anterior · método específico no registrado":clean(orderPaymentDisplayName(order));
+ }
+ if(item.id==="enzona")return "EnZona · revisión manual · objetivo <10 min";
+ if(item.id==="transfermovil")return "Transfermóvil · automático (PAGOxMOVIL)";
+ if(item.id==="hipone")return "iPhone · revisión manual · objetivo <10 min · flujo por validar";
+ if(item.id==="mitransfer")return "MiTransfer · revisión manual · objetivo <10 min · flujo por validar";
  return "Revisión manual";
 }
 function transferCupSubmethodPaymentConfig(value){
@@ -4769,7 +4773,7 @@ function renderTransferCupSubmethods(){
  }).join("");
  box.querySelectorAll("[data-transfer-cup-submethod]").forEach(button=>button.addEventListener("click",()=>chooseTransferCupSubmethod(button.dataset.transferCupSubmethod)));
  const note=$("transferCupSubmethodNote");
- if(note)note.textContent=checkoutPaymentSubmethod==="hipone"?"iPhone permanecerá desactivado hasta validar la aplicación y la pantalla de confirmación.":checkoutPaymentSubmethod==="mitransfer"?"MiTransfer permanecerá desactivado hasta validar el flujo y el comprobante.":checkoutPaymentSubmethod==="enzona"?"Adjunta la captura del resultado. La tienda comprobará el abono real en la cuenta receptora antes de autorizar.":"Elige el medio exacto que usarás para pagar.";
+ if(note)note.textContent=checkoutPaymentSubmethod==="hipone"?"iPhone permanecerá desactivado hasta validar la aplicación y la pantalla de confirmación.":checkoutPaymentSubmethod==="mitransfer"?"MiTransfer permanecerá desactivado hasta validar el flujo y el comprobante.":checkoutPaymentSubmethod==="enzona"?"Revisión manual: adjunta la captura y espera a que comprobemos el abono real en la cuenta receptora. La acreditación suele completarse en menos de 10 minutos desde que recibimos el pedido y el comprobante.":checkoutPaymentSubmethod==="transfermovil"?"Automático: el sistema comprobará el aviso PAGOxMOVIL y los datos exactos de la transferencia.":"Elige el medio exacto que usarás para pagar.";
 }
 function chooseTransferCupSubmethod(value){
  const id=String(value||"");
@@ -4897,7 +4901,7 @@ function updatePaymentInstructions(){
   if(!account||!cubaMobileNational(confirm))warning='<div class="payment-unavailable"><strong>Datos de Transfermóvil incompletos</strong><span>No hagas la transferencia todavía. La tienda debe completar la cuenta o tarjeta receptora y el móvil de confirmación.</span></div>';
  }else if(isCup&&submethod==="enzona"){
   rows+=paymentCopyCard("Importe exacto a pagar",moneyText,"payment-card-amount");
-  warning='<div class="payment-transfer-note"><strong>EnZona:</strong> adjunta la captura donde se vea la operación realizada y el número/importe. El SMS o la captura no prueban por sí solos que el dinero llegó a la cuenta de la tienda; el pedido permanecerá pendiente hasta verificar el abono real.</div>';
+  warning='<div class="payment-transfer-note"><strong>EnZona · revisión manual:</strong> adjunta la captura donde se vea la operación realizada, su número y el importe. El SMS o la captura no prueban por sí solos que el dinero llegó a la cuenta de la tienda. Comprobaremos el abono real; la acreditación suele completarse en menos de 10 minutos desde que recibimos el pedido y el comprobante.</div>';
  }else if(isCup&&submethod==="mitransfer"){
   const phone=digits.match(/(?:número|telefono|teléfono)(?:\s+de\s+destino)?\s*:?\s*([+]?[0-9][0-9\s-]{7,})/i)?.[1]?.trim().replace(/[.\s]+$/,"")||"";
   rows+=paymentCopyCubaPhoneCard("Número de teléfono de la Bolsa MiTransfer",phone,"payment-card-number","Envía el importe exacto a esta Bolsa MiTransfer. Por ahora se revisará manualmente.");
@@ -4933,7 +4937,7 @@ function updatePaymentInstructions(){
 function paymentGuideHtml(submethod){
  const guides={
   transfermovil:{src:"./assets/payment-guides/transfermovil-guide.svg",alt:"Guía ilustrativa de Transfermóvil: revisa destinatario, importe, móvil a confirmar y mensaje final.",title:"Guía visual para Transfermóvil",caption:"Ejemplo orientativo; la pantalla real puede variar según la versión de la aplicación."},
-  enzona:{src:"./assets/payment-guides/enzona-guide.svg",alt:"Guía ilustrativa de EnZona: comprueba el importe, localiza la operación realizada y adjunta la captura.",title:"Guía visual para EnZona",caption:"La captura ayuda a localizar el pago; la tienda debe verificar el abono real en la cuenta receptora."},
+  enzona:{src:"./assets/payment-guides/enzona-guide.svg",alt:"Guía ilustrativa de EnZona: comprueba el importe, localiza la operación realizada y adjunta la captura.",title:"Guía visual para EnZona",caption:"Revisión manual; la acreditación suele completarse en menos de 10 minutos después de recibir el pedido y comprobar el abono real."},
   mitransfer:{src:"./assets/payment-guides/mitransfer-guide.svg",alt:"Plantilla visual de MiTransfer pendiente de validar con el flujo real.",title:"Guía provisional de MiTransfer",caption:"Los pasos definitivos se completarán cuando validemos la aplicación y su comprobante real."},
   hipone:{src:"./assets/payment-guides/iphone-guide.svg",alt:"Plantilla visual de iPhone pendiente de identificar la aplicación y la pantalla real de confirmación.",title:"Guía provisional para iPhone",caption:"No es una captura de la aplicación. La guía exacta se completará cuando validemos el método."}
  };
@@ -4984,7 +4988,7 @@ function updatePaymentFields(){
  $("senderPhone").placeholder="xxxxxxxx";
  if($("reportedAmount").previousElementSibling)$("reportedAmount").previousElementSibling.textContent="El precio del paquete ya muestra el importe que debes enviar.";
  $("proofLabel").textContent=isUsdt?"Captura del envío USDT (obligatoria)":isMobile?"Captura de la confirmación del envío (obligatoria)":submethod==="hipone"?"Captura de confirmación desde iPhone (obligatoria)":submethod==="mitransfer"?"Captura de confirmación de MiTransfer (obligatoria)":submethod==="enzona"?"Captura de confirmación de EnZona (obligatoria)":"Captura completa de Transfermóvil (obligatoria)";
- $("proofHelp").textContent=isUsdt?"La captura debe mostrar la red, la dirección receptora, el importe y el hash de la transacción. La tienda comprobará el pago manualmente. JPG, PNG o WEBP; máximo 5 MB.":isMobile?"Adjunta una captura de la confirmación de la transferencia desde tu teléfono. Debe verse el envío realizado y el importe. La tienda comprobará el ingreso con el SMS recibido en su línea, comparando la cantidad esperada y tu número remitente. No se pide número de transacción. JPG, PNG o WEBP; máximo 5 MB.":submethod==="hipone"?"Esta vía está en preparación. Cuando se valide el proceso de iPhone, indicaremos la pantalla exacta que debes capturar. No realices el pago mientras el método aparezca desactivado.":submethod==="mitransfer"?"Esta vía está en preparación. Cuando se valide MiTransfer, indicaremos la pantalla exacta que debes capturar. No realices el pago mientras el método aparezca desactivado.":submethod==="enzona"?"La captura debe mostrar que la operación se realizó, el importe y el número de operación. La tienda verificará por separado que el dinero llegó a la cuenta receptora antes de autorizar el pedido. JPG, PNG o WEBP; máximo 5 MB.":"La captura debe mostrar la confirmación de la transferencia, el importe, la fecha, la tarjeta destinataria y el N.º de transacción. JPG, PNG o WEBP; máximo 5 MB.";
+ $("proofHelp").textContent=isUsdt?"La captura debe mostrar la red, la dirección receptora, el importe y el hash de la transacción. La tienda comprobará el pago manualmente. JPG, PNG o WEBP; máximo 5 MB.":isMobile?"Adjunta una captura de la confirmación de la transferencia desde tu teléfono. Debe verse el envío realizado y el importe. La tienda comprobará el ingreso con el SMS recibido en su línea, comparando la cantidad esperada y tu número remitente. No se pide número de transacción. JPG, PNG o WEBP; máximo 5 MB.":submethod==="hipone"?"Esta vía está en preparación. Cuando se valide el proceso de iPhone, indicaremos la pantalla exacta que debes capturar. No realices el pago mientras el método aparezca desactivado.":submethod==="mitransfer"?"Esta vía está en preparación. Cuando se valide MiTransfer, indicaremos la pantalla exacta que debes capturar. No realices el pago mientras el método aparezca desactivado." :submethod==="enzona"?"La captura debe mostrar que la operación se realizó, el importe y el número de operación. La tienda revisará manualmente que el dinero llegó a la cuenta receptora; la acreditación suele completarse en menos de 10 minutos desde que recibimos el pedido y la captura. JPG, PNG o WEBP; máximo 5 MB.":"La captura debe mostrar la confirmación de la transferencia, el importe, la fecha, la tarjeta destinataria y el N.º de transacción. JPG, PNG o WEBP; máximo 5 MB.";
  window.updateCheckoutSubmitState?.();
 }
 function renderPaymentMethodAdmin(){
