@@ -3508,7 +3508,7 @@ const gamePaymentCatalog=[
 ];
 function paymentMethodGuidance(name){
  if(name==="Saldo móvil")return "Automático · confirmación por SMS de ETECSA";
- if(name==="Transferencia CUP")return "Transfermóvil automático · EnZona manual (<10 min) · iPhone y MiTransfer en preparación";
+ if(name==="Transferencia CUP")return "Transfermóvil automático · EnZona y MiTransfer manuales (habitual <10 min) · iPhone en preparación";
  if(name==="USDT")return "Captura y verificación manual del envío";
  if(name==="Saldo de Tienda El Castillo")return "Compra automática con tu saldo en Coronas";
  return "Consulta las instrucciones antes de pagar";
@@ -4749,7 +4749,7 @@ function adminOrderPaymentReviewLabel(order){
  if(item.id==="enzona")return "EnZona · revisión manual · objetivo <10 min";
  if(item.id==="transfermovil")return "Transfermóvil · automático (PAGOxMOVIL)";
  if(item.id==="hipone")return "iPhone · revisión manual · objetivo <10 min · flujo por validar";
- if(item.id==="mitransfer")return "MiTransfer · revisión manual · objetivo <10 min · flujo por validar";
+ if(item.id==="mitransfer")return "MiTransfer · revisión manual · objetivo <10 min";
  return "Revisión manual";
 }
 function adminOrderPaymentVerificationGuideHtml(order){
@@ -4768,7 +4768,7 @@ function adminOrderPaymentVerificationGuideHtml(order){
   return '<div class="payment-transfer-note admin-payment-verification-note"><strong>Revisión manual · iPhone:</strong> comprueba el abono real en el destino de la tienda y compáralo con el importe, hora, referencia disponible y captura. El flujo exacto sigue pendiente de validación; el método permanece desactivado.</div>';
  }
  if(method==="Transferencia CUP"&&submethod==="mitransfer"){
-  return '<div class="payment-transfer-note admin-payment-verification-note"><strong>Revisión manual · MiTransfer:</strong> comprueba el abono real en la Bolsa receptora de la tienda y compáralo con importe, hora, referencia disponible y captura. El flujo exacto sigue pendiente de validación; el método permanece desactivado.</div>';
+  return '<div class="payment-transfer-note admin-payment-verification-note"><strong>Revisión manual · MiTransfer:</strong> comprueba el abono real en la Bolsa receptora de la tienda y compáralo con importe, hora y referencia disponible. Contrasta también la captura con el mensaje final de éxito. La captura no sustituye la comprobación del saldo recibido.</div>';
  }
  if(method==="Transferencia CUP"&&!submethod){
   return '<div class="payment-transfer-note admin-payment-verification-note"><strong>Pedido CUP antiguo sin submétodo:</strong> no lo trates como Transfermóvil automático. Identifica el canal de pago y verifica el abono manualmente en la cuenta receptora antes de confirmar.</div>';
@@ -4797,7 +4797,11 @@ function isTransferCupSubmethodReady(value){
   const confirm=instructions.match(/m[oó]vil\s+a\s+confirmar[^+0-9]*([+]?[0-9][0-9\s-]{7,})/i)?.[1]?.trim().replace(/[.\s]+$/,"")||"";
   return Boolean(account&&cubaMobileNational(confirm));
  }
- if(value==="mitransfer"||value==="hipone")return false;
+ if(value==="mitransfer"){
+  const phone=instructions.match(/(?:número|telefono|teléfono)(?:\s+de\s+destino)?\s*:?\s*([+]?[0-9][0-9\s-]{7,})/i)?.[1]?.trim().replace(/[.\s]+$/,"")||"";
+  return Boolean(cubaMobileNational(phone));
+ }
+ if(value==="hipone")return false;
  return false;
 }
 function renderTransferCupSubmethods(){
