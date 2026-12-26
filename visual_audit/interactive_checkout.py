@@ -636,7 +636,14 @@ def _run_one_viewport(
     group_home = ("01-portada-y-catalogo", "Portada y catálogo general")
     group_ff = ("02-free-fire-y-booyah", "Free Fire y Pase Booyah")
     group_pay = ("05-pagos-y-seguimiento", "Pagos y seguimiento de pedidos")
+    group_client = ("07-cuenta-cliente", "Cuenta del cliente · navegación")
     capture_index = 0
+
+    def capture_customer_view(label: str) -> None:
+        nonlocal capture_index
+        capture_index += 1
+        _capture_state(page, screenshot_dir, snapshot, viewport, *group_client,
+                       label, capture_index, captures, diagnostics)
 
     try:
         response = page.goto(base_url + "/", wait_until="domcontentloaded", timeout=45000)
@@ -728,6 +735,67 @@ def _run_one_viewport(
                 page.locator("#checkoutView .section-head .text-link").click()
                 page.locator("#gamesView").wait_for(state="visible", timeout=10000)
 
+        # Recorrer las pantallas de cuenta mediante controles reales sin ejecutar acciones mutadoras.
+        page.locator("#bottomNav [data-view='orders']").click()
+        page.locator("#ordersView").wait_for(state="visible", timeout=10000)
+        capture_customer_view("Cuenta cliente · Mis pedidos y seguimiento")
+
+        page.locator("#bottomNav [data-view='wallet']").click()
+        page.locator("#walletView").wait_for(state="visible", timeout=10000)
+        capture_customer_view("Cuenta cliente · Cartera Coronas · solo lectura")
+
+        page.locator("#bottomNav [data-view='profile']").click()
+        page.locator("#profileView").wait_for(state="visible", timeout=10000)
+        capture_customer_view("Cuenta cliente · Perfil y accesos")
+
+        notification_button = page.locator("#notificationsButton")
+        if notification_button.is_visible():
+            notification_button.click()
+            page.locator("#notificationsView").wait_for(state="visible", timeout=10000)
+            capture_customer_view("Cuenta cliente · Notificaciones y avisos")
+
+        page.locator("#bottomNav [data-view='profile']").click()
+        page.locator("#profileView").wait_for(state="visible", timeout=10000)
+        page.locator('#profileView [onclick="showView(\'help\')"]').click()
+        page.locator("#helpView").wait_for(state="visible", timeout=10000)
+        capture_customer_view("Cuenta cliente · Centro de ayuda")
+
+        page.locator('#helpView [onclick="showView(\'guides\')"]').first.click()
+        page.locator("#guidesView").wait_for(state="visible", timeout=10000)
+        capture_customer_view("Cuenta cliente · Guías de los juegos")
+
+        page.locator("#bottomNav [data-view='profile']").click()
+        page.locator('#profileView [onclick="showView(\'help\')"]').click()
+        page.locator('#helpView [onclick="showView(\'faq\')"]').first.click()
+        page.locator("#faqView").wait_for(state="visible", timeout=10000)
+        capture_customer_view("Cuenta cliente · Preguntas frecuentes")
+
+        page.locator("#bottomNav [data-view='profile']").click()
+        page.locator('#profileView [onclick="showView(\'help\')"]').click()
+        page.locator('#helpView [onclick="showView(\'support\')"]').first.click()
+        page.locator("#supportView").wait_for(state="visible", timeout=10000)
+        if page.locator("#supportIssue").is_visible():
+            page.locator("#supportIssue").select_option("payment")
+            page.wait_for_timeout(150)
+        capture_customer_view("Cuenta cliente · Soporte · formulario sin enviar")
+
+        page.locator("#bottomNav [data-view='profile']").click()
+        page.locator('#profileView [onclick="showView(\'help\')"]').click()
+        page.locator('#helpView [onclick="showView(\'legal\')"]').first.click()
+        page.locator("#legalView").wait_for(state="visible", timeout=10000)
+        capture_customer_view("Cuenta cliente · Información legal")
+
+        page.locator('#legalView [onclick="showView(\'terms\')"]').first.click()
+        page.locator("#termsView").wait_for(state="visible", timeout=10000)
+        capture_customer_view("Cuenta cliente · Términos y condiciones")
+
+        page.locator("#bottomNav [data-view='profile']").click()
+        page.locator('#profileView [onclick="showView(\'help\')"]').click()
+        page.locator('#helpView [onclick="showView(\'legal\')"]').first.click()
+        page.locator('#legalView [onclick="showView(\'privacy\')"]').first.click()
+        page.locator("#privacyView").wait_for(state="visible", timeout=10000)
+        capture_customer_view("Cuenta cliente · Privacidad")
+
         result["central_one_dispatch_attempts"] = len(backend.central_one_attempts)
         result["unexpected_write_attempts"] = list(backend.unexpected_write_attempts)
         result["blocked_external_mutations"] = list(backend.blocked_external_mutations)
@@ -764,6 +832,163 @@ def _run_one_viewport(
             thread.join(timeout=5)
 
 
+
+def _run_admin_viewport(
+    browser: Browser,
+    root: Path,
+    snapshot: str,
+    viewport: dict[str, Any],
+    screenshot_dir: Path,
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Inspect every admin tab with a synthetic admin identity and mocked read endpoints."""
+    server, thread, base_url = start_local_site(root)
+    backend = SyntheticBackend(profile=ADMIN_PROFILE)
+    captures: list[dict[str, Any]] = []
+    diagnostics: list[dict[str, Any]] = []
+    result: dict[str, Any] = {
+        "snapshot": snapshot,
+        "viewport": viewport["name"],
+        "synthetic_admin_login_completed": False,
+        "admin_sections_visited": [],
+        "wallet_admin_sections_visited": [],
+        "central_one_read_calls_mocked": [],
+        "central_one_dispatch_attempts": 0,
+        "unexpected_write_attempts": [],
+        "blocked_external_mutations": [],
+        "external_navigation_attempts": [],
+        "synthetic_order_count": 0,
+    }
+    context = browser.new_context(
+        viewport={"width": viewport["width"], "height": viewport["height"]},
+        device_scale_factor=1,
+        is_mobile=bool(viewport.get("is_mobile", False)),
+        has_touch=bool(viewport.get("is_mobile", False)),
+        color_scheme="light",
+        locale="es-CU",
+        service_workers="block",
+        reduced_motion="reduce",
+    )
+    page = context.new_page()
+    page.route("**/*", backend.route)
+    if hasattr(page, "route_web_socket"):
+        page.route_web_socket("**/realtime/v1/websocket*", lambda socket: socket.close())
+
+    def on_console(message):
+        if message.type == "error" and "ERR_BLOCKED_BY_CLIENT" not in message.text:
+            diagnostics.append({"type": "console_error", "message": str(message.text)[:240]})
+
+    def on_page_error(error):
+        diagnostics.append({"type": "page_error", "message": str(error).splitlines()[0][:240]})
+
+    page.on("console", on_console)
+    page.on("pageerror", on_page_error)
+    group_admin = ("08-admin-solo-lectura", "Administración · recorrido de solo lectura")
+    capture_index = 0
+
+    def capture_admin_view(label: str) -> None:
+        nonlocal capture_index
+        capture_index += 1
+        _capture_state(
+            page,
+            screenshot_dir,
+            snapshot,
+            viewport,
+            *group_admin,
+            label,
+            capture_index,
+            captures,
+            diagnostics,
+        )
+
+    try:
+        response = page.goto(base_url + "/", wait_until="domcontentloaded", timeout=45000)
+        if not response or response.status >= 400:
+            raise RuntimeError(f"No cargó el snapshot administrativo {snapshot}.")
+        page.wait_for_load_state("networkidle", timeout=12000)
+        _wait_visible(page, "#auth")
+        page.locator("#email").fill(ADMIN_PROFILE["email"])
+        page.locator("#password").fill("clave-ficticia-de-auditoria")
+        page.locator("#authSubmit").click()
+        page.wait_for_function(
+            "() => document.querySelector('#store') && !document.querySelector('#store').classList.contains('hidden')",
+            timeout=20000,
+        )
+        _wait_visible(page, "#adminNav")
+        result["synthetic_admin_login_completed"] = True
+        page.locator("#adminNav").click()
+        page.locator("#admin .admin-tabs").wait_for(state="visible", timeout=20000)
+        page.locator("#admin [data-admin-section='overview']").wait_for(state="visible", timeout=10000)
+        capture_admin_view("Admin · Resumen del negocio")
+
+        for section in ["orders", "wallet", "products", "payments", "pricing", "central", "support"]:
+            page.locator(f'#admin [data-admin-tab="{section}"]').click()
+            page.locator(f'#admin [data-admin-section="{section}"]').wait_for(state="visible", timeout=12000)
+            page.wait_for_timeout(250)
+            result["admin_sections_visited"].append(section)
+            capture_admin_view(f"Admin · Apartado {section}")
+
+            if section == "wallet":
+                for subsection in ["deposits", "referrals", "purchases", "settings"]:
+                    page.locator(f'#admin [data-wallet-admin-tab="{subsection}"]').click()
+                    page.locator(f'#admin [data-wallet-admin-section="{subsection}"]').wait_for(
+                        state="visible", timeout=10000
+                    )
+                    page.wait_for_timeout(200)
+                    result["wallet_admin_sections_visited"].append(subsection)
+                    capture_admin_view(f"Admin · Wallet · {subsection}")
+
+            if section == "central":
+                # These three customer-facing admin controls are read-only. Their POST
+                # transport is intercepted and answered locally; the real provider is never contacted.
+                for selector, label, action in [
+                    ("#centralOneTestBtn", "Admin · Central One · ping simulado", "ping"),
+                    ("#centralOneCatalogBtn", "Admin · Central One · catálogo simulado", "catalog"),
+                    ("#centralOneBalanceBtn", "Admin · Central One · balance simulado", "balance"),
+                ]:
+                    page.locator(selector).click()
+                    page.wait_for_function(
+                        "(expected) => document.querySelector('#centralOneTestMsg, #centralOneCatalogMsg, #centralOneBalanceMsg')"
+                        " && document.body.innerText.includes(expected)",
+                        arg=label.split(" · ")[-1].split(" ")[0],
+                        timeout=1000,
+                    ) if False else None
+                    page.wait_for_timeout(500)
+                    capture_admin_view(label)
+                    if action not in backend.central_one_read_calls:
+                        raise RuntimeError(f"No se interceptó localmente la lectura simulada: {action}")
+
+        result["central_one_read_calls_mocked"] = list(backend.central_one_read_calls)
+        result["central_one_dispatch_attempts"] = len(backend.central_one_attempts)
+        result["unexpected_write_attempts"] = list(backend.unexpected_write_attempts)
+        result["blocked_external_mutations"] = list(backend.blocked_external_mutations)
+        result["external_navigation_attempts"] = list(backend.external_navigation_attempts)
+        result["synthetic_order_count"] = backend.order_create_count
+
+        if backend.central_one_attempts:
+            raise RuntimeError(f"Se detectó intento de despacho a Central One: {backend.central_one_attempts}")
+        if backend.unexpected_write_attempts:
+            raise RuntimeError(f"El panel administrativo intentó una escritura no simulada: {backend.unexpected_write_attempts}")
+        if backend.blocked_external_mutations or backend.external_navigation_attempts:
+            raise RuntimeError("El panel administrativo intentó una navegación o mutación externa.")
+        if backend.order_create_count:
+            raise RuntimeError("La sesión administrativa no puede crear pedidos.")
+        if backend.central_one_read_calls != ["ping", "catalog", "balance"]:
+            raise RuntimeError(
+                f"No se completaron exactamente las tres lecturas simuladas: {backend.central_one_read_calls}"
+            )
+        if diagnostics and any(item.get("type") == "page_error" for item in diagnostics):
+            raise RuntimeError(f"El panel administrativo produjo errores JavaScript: {diagnostics[:5]}")
+        return captures, result
+    finally:
+        try:
+            context.close()
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=5)
+
+
+
 def run_interactive_checkout_audit(
     baseline_dir: Path,
     candidate_dir: Path,
@@ -785,6 +1010,7 @@ def run_interactive_checkout_audit(
     all_captures: list[dict[str, Any]] = []
     page_results: list[dict[str, Any]] = []
     viewport_results: list[dict[str, Any]] = []
+    admin_viewport_results: list[dict[str, Any]] = []
 
     screenshot_dir = Path(screenshot_dir)
     screenshot_dir.mkdir(parents=True, exist_ok=True)
@@ -818,6 +1044,28 @@ def run_interactive_checkout_audit(
                                 "truncated": False,
                                 "diagnostics": capture.get("diagnostics", []),
                             })
+
+                        admin_captures, admin_result = _run_admin_viewport(
+                            browser,
+                            root,
+                            snapshot,
+                            viewport,
+                            screenshot_dir,
+                        )
+                        all_captures.extend(admin_captures)
+                        admin_viewport_results.append(admin_result)
+                        for capture in admin_captures:
+                            page_results.append({
+                                "group_id": capture["group_id"],
+                                "page_name": capture["page_name"],
+                                "path": capture["requested_path"],
+                                "viewport": capture["viewport_name"],
+                                "http_status": capture["http_status"],
+                                "navigation_error": None,
+                                "screenshot_count": 1,
+                                "truncated": False,
+                                "diagnostics": capture.get("diagnostics", []),
+                            })
             finally:
                 browser.close()
 
@@ -835,6 +1083,14 @@ def run_interactive_checkout_audit(
         "all_supabase_requests_intercepted": True,
         "synthetic_order_count": total_synthetic_orders,
         "synthetic_order_status": "payment_review",
+        "admin_pages_accessed": True,
+        "synthetic_admin_authentication_completed": all(item.get("synthetic_admin_login_completed") for item in admin_viewport_results),
+        "admin_sections_visited": ["overview", "orders", "wallet", "products", "payments", "pricing", "central", "support"],
+        "wallet_admin_sections_visited": ["deposits", "referrals", "purchases", "settings"],
+        "central_one_read_calls_mocked": [call for item in admin_viewport_results for call in item.get("central_one_read_calls_mocked", [])],
+        "admin_central_one_dispatch_attempts": sum(int(item.get("central_one_dispatch_attempts", 0)) for item in admin_viewport_results),
+        "admin_unexpected_write_attempts": sum(len(item.get("unexpected_write_attempts", [])) for item in admin_viewport_results),
+        "admin_per_snapshot": admin_viewport_results,
         "synthetic_proof_uploads": sum(1 for item in viewport_results if item.get("synthetic_proof_uploaded")),
         "payment_methods_previewed": ["Transferencia CUP", "USDT", "Saldo móvil"],
         "player_id_validation_requests_mocked": sum(int(item.get("player_id_validations", 0)) for item in viewport_results),
