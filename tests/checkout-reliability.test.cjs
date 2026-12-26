@@ -1678,8 +1678,8 @@ test("las instrucciones administrativas aceptan cuenta o tarjeta bancaria recept
     assert.equal(parsed.match(accountPattern)?.[1], "9234069997302710", label);
   }
   const sharedPattern = String.raw`cuenta(?:\s+o\s+tarjeta)?`;
-  assert.equal(indexHtml.split(sharedPattern).length - 1, 6,
-    "el selector y la presentación aplican el mismo formato a Transfermóvil y EnZona");
+  assert.equal(indexHtml.split(sharedPattern).length - 1, 9,
+    "el selector y la presentación aplican el formato común a Transfermóvil, EnZona, MiTransfer e iPhone");
 });
 
 
