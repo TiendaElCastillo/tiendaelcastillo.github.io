@@ -191,11 +191,14 @@ SQL
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261226140000_require_valid_enzona_receiver_details.sql
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261226142000_require_explicit_transfermovil_for_auto.sql
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261226150000_secure_manual_payment_review_and_block_auto_override.sql
+psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261226160000_require_valid_iphone_payment_details.sql
 
 psql -v ON_ERROR_STOP=1 <<'SQL'
 INSERT INTO public.profiles(id,role) VALUES
  ('11111111-1111-4111-8111-111111111111','admin'),
  ('22222222-2222-4222-8222-222222222222','customer');
+INSERT INTO public.payment_methods(name,active,instructions) VALUES
+ ('Hipone',true,'Aplicación: Banca Remota; Cuenta o tarjeta receptora: 1234567890123456; Pantalla de confirmación: operación exitosa con importe, destino y fecha; adjunta captura.');
 INSERT INTO storage.objects(bucket_id,name) VALUES
  ('payment-proofs','proof/enzona.webp'),
  ('payment-proofs','proof/saldo.webp'),
@@ -349,5 +352,45 @@ BEGIN
 END;
 $test$;
 
-SELECT 'PASS: Admin manual review, ETECSA/BANDEC automatic-only rules, proof checks, and separate provider authorization guards' AS integration_test;
+-- Server-side iPhone config validation: incomplete details cannot create a
+-- direct order even if the client bypasses the disabled selector.
+DO $test$
+DECLARE
+  v_ok boolean;
+  v_order_id uuid := 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1';
+  v_product_id uuid := 'dddddddd-dddd-4ddd-8ddd-ddddddddddd1';
+BEGIN
+  UPDATE public.payment_methods
+  SET instructions='Cuenta o tarjeta receptora: 1234567890123456; Pantalla de confirmación: operación realizada; adjunta captura.'
+  WHERE name='Hipone';
+  SELECT private.create_direct_order_with_payment_proof(
+    v_order_id,v_product_id,'123456789','Jugador','Hipone',NULL,'2026-11-06-v1',NULL,NULL,'hipone'
+  ) INTO v_ok;
+  IF v_ok IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'iPhone accepted an order without the application name';
+  END IF;
+
+  UPDATE public.payment_methods
+  SET instructions='Aplicación: Banca Remota; Cuenta o tarjeta receptora: 1234567890123456; adjunta captura.'
+  WHERE name='Hipone';
+  SELECT private.create_direct_order_with_payment_proof(
+    v_order_id,v_product_id,'123456789','Jugador','Hipone',NULL,'2026-11-06-v1',NULL,NULL,'hipone'
+  ) INTO v_ok;
+  IF v_ok IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'iPhone accepted an order without the confirmation-screen instructions';
+  END IF;
+
+  UPDATE public.payment_methods
+  SET instructions='Aplicación: Banca Remota; Cuenta o tarjeta receptora: 1234567890123456; Pantalla de confirmación: operación exitosa con importe, destino y fecha; adjunta captura.'
+  WHERE name='Hipone';
+  SELECT private.create_direct_order_with_payment_proof(
+    v_order_id,v_product_id,'123456789','Jugador','Hipone',NULL,'2026-11-06-v1',NULL,NULL,'hipone'
+  ) INTO v_ok;
+  IF v_ok IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'iPhone rejected a complete application/receiver/confirmation-screen configuration';
+  END IF;
+END;
+$test$;
+
+SELECT 'PASS: Admin manual review, ETECSA/BANDEC automatic-only rules, proof checks, iPhone setup validation, and separate provider authorization guards' AS integration_test;
 SQL
