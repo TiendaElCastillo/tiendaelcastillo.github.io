@@ -545,7 +545,7 @@ function makeReliableCheckoutFixture({ game, method, amount, reference, senderPh
     checkoutLockedPaymentMethod: method,
     checkoutPaymentSubmethod: paymentSubmethod,
     paymentMethods: [{ name: method, active: true, instructions: "Instrucciones" }],
-    isTransferCupSubmethodReady(value) { return ["transfermovil","enzona","mitransfer","hipone"].includes(value); },
+    isTransferCupSubmethodReady(value) { return ["transfermovil","enzona"].includes(value); },
     walletBalanceUSD: 10,
     currentPlayerTarget(p) { return p.game === "Mobile Legends: Bang Bang" ? elements.player.value + "::" + elements.playerZone.value : elements.player.value; },
     providerPlayerTargetConfig(p) { return p.game === "Mobile Legends: Bang Bang" ? { ok: true, zoneKey: "zone_id" } : { ok: true, zoneKey: null }; },
@@ -711,14 +711,11 @@ test("todos los juegos publicados admiten los tres métodos con sus campos corre
   }
 });
 
-test("los cuatro submétodos CUP conservan sus reglas de referencia y teléfono", async () => {
-  const cases = [
+test("solo Transfermóvil y EnZona pueden continuar; MiTransfer e iPhone siguen bloqueados", async () => {
+  for (const details of [
     { paymentSubmethod: "transfermovil", reference: "ABC12345", senderPhone: "55886764" },
     { paymentSubmethod: "enzona", reference: "ENZONA12345", senderPhone: "" },
-    { paymentSubmethod: "mitransfer", reference: "", senderPhone: "" },
-    { paymentSubmethod: "hipone", reference: "", senderPhone: "" },
-  ];
-  for (const details of cases) {
+  ]) {
     const fixture = makeReliableCheckoutFixture({
       game: "Free Fire",
       method: "Transferencia CUP",
@@ -728,6 +725,19 @@ test("los cuatro submétodos CUP conservan sus reglas de referencia y teléfono"
     assert.equal(fixture.placeOrderCalls, 1, "El checkout debe admitir " + details.paymentSubmethod);
     fixture.finish();
     assert.equal(await pending, "ok");
+  }
+
+  for (const paymentSubmethod of ["mitransfer", "hipone"]) {
+    const fixture = makeReliableCheckoutFixture({
+      game: "Free Fire",
+      method: "Transferencia CUP",
+      paymentSubmethod,
+      reference: "",
+      senderPhone: "",
+    });
+    await fixture.window.placeOrder();
+    assert.equal(fixture.placeOrderCalls, 0, paymentSubmethod + " no debe crear pedido antes de validar el flujo");
+    assert.ok(fixture.elements.ordermsg.textContent, "Debe explicar por qué " + paymentSubmethod + " no está disponible");
   }
 
   const missingReference = makeReliableCheckoutFixture({
