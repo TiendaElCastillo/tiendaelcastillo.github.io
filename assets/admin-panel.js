@@ -1,6 +1,7 @@
 (function(){
 "use strict";
 let activeOrderFilter="pending";
+let activeOrderPaymentFilter="all";
 let orderSearchQuery="";
 const groupLabels={pending:"Pagos por revisar",incomplete:"Pedidos incompletos",ready:"Listos para autorizar",provider:"En Central One",history:"Finalizados",all:"Todos"};
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}
@@ -166,26 +167,54 @@ function classifyOrder(card){
  if(card.querySelector("[data-provider-submit]"))return "ready";
  return "pending";
 }
+function applyOrderPaymentFilter(method){
+ activeOrderPaymentFilter=["all","transfermovil","enzona","hipone","mitransfer","legacy"].includes(method)?method:"all";
+ applyOrderFilter(activeOrderFilter);
+}
 function applyOrderFilter(group){
  activeOrderFilter=groupLabels[group]?group:"pending";
  const container=document.getElementById("allorders");if(!container)return;
  const cards=Array.from(container.querySelectorAll(":scope > .order-card"));
- let visible=0;const counts={pending:0,incomplete:0,ready:0,provider:0,history:0,all:cards.length};
- cards.forEach(card=>{const category=classifyOrder(card);counts[category]++;const searchMatch=!orderSearchQuery||card.textContent.toLocaleLowerCase("es").includes(orderSearchQuery);const show=(activeOrderFilter==="all"||category===activeOrderFilter)&&searchMatch;card.classList.toggle("hidden",!show);if(show)visible++;});
+ let visible=0;
+ const counts={pending:0,incomplete:0,ready:0,provider:0,history:0,all:cards.length};
+ const paymentCounts={all:cards.length,transfermovil:0,enzona:0,hipone:0,mitransfer:0,legacy:0};
+ cards.forEach(card=>{
+  const category=classifyOrder(card);counts[category]++;
+  const paymentMethod=String(card.dataset.paymentMethod||"");
+  const submethod=String(card.dataset.paymentSubmethod||"");
+  if(paymentMethod==="Transferencia CUP"&&!submethod)paymentCounts.legacy++;
+  else if(Object.prototype.hasOwnProperty.call(paymentCounts,submethod))paymentCounts[submethod]++;
+  const paymentMatch=activeOrderPaymentFilter==="all"||
+   (activeOrderPaymentFilter==="legacy"?paymentMethod==="Transferencia CUP"&&!submethod:submethod===activeOrderPaymentFilter);
+  const searchMatch=!orderSearchQuery||card.textContent.toLocaleLowerCase("es").includes(orderSearchQuery);
+  const show=(activeOrderFilter==="all"||category===activeOrderFilter)&&paymentMatch&&searchMatch;
+  card.classList.toggle("hidden",!show);if(show)visible++;
+ });
  document.querySelectorAll("[data-order-filter]").forEach(b=>{b.classList.toggle("active",b.dataset.orderFilter===activeOrderFilter);const badge=b.querySelector(".admin-filter-count");if(badge)badge.textContent=String(counts[b.dataset.orderFilter]||0);});
+ document.querySelectorAll("[data-order-payment-filter]").forEach(b=>{b.classList.toggle("active",b.dataset.orderPaymentFilter===activeOrderPaymentFilter);const badge=b.querySelector(".admin-payment-filter-count");if(badge)badge.textContent=String(paymentCounts[b.dataset.orderPaymentFilter]||0);});
  document.querySelectorAll("[data-admin-kpi]").forEach(node=>{node.textContent=String(counts[node.dataset.adminKpi]||0);});
  const empty=document.getElementById("adminOrderFilterEmpty");if(empty){empty.classList.toggle("show",cards.length>0&&visible===0);empty.textContent=orderSearchQuery?"No se encontraron pedidos con esa búsqueda.":"No hay pedidos en este apartado.";}
 }
 function setupOrderFilters(panel){
  const container=panel.querySelector("#allorders");if(!container)return;
- const intro=el("p","track-note","Los pedidos están separados por etapa. «Revisar pagos» solo muestra comprobantes recibidos; los pedidos sin captura quedan en «Incompletos».");
- const filters=el("div","admin-order-filters");filters.setAttribute("aria-label","Filtrar pedidos");
- [["incomplete","Incompletos"],["pending","Revisar pagos"],["ready","Pago confirmado · autorizar"],["provider","En Central One"],["history","Finalizados"],["all","Todos"]].forEach(([key,label])=>{
+ const intro=el("p","track-note","Cada pedido conserva su método. Selecciona primero una bandeja de pago y, debajo, filtra por la etapa de revisión. Los comprobantes son evidencia de apoyo: el abono debe verificarse antes de autorizar.");
+ const paymentHeading=el("p","admin-order-method-heading","Bandejas por método de pago");
+ const paymentFilters=el("div","admin-order-filters admin-order-method-filters");paymentFilters.setAttribute("aria-label","Bandejas independientes por método de pago");
+ [["all","Todos"],["transfermovil","Transfermóvil"],["enzona","EnZona"],["hipone","iPhone"],["mitransfer","MiTransfer"],["legacy","CUP antiguos"]].forEach(([key,label])=>{
+  const b=el("button","admin-order-filter"+(key==="all"?" active":""));b.type="button";b.dataset.orderPaymentFilter=key;b.append(document.createTextNode(label+" "));b.append(el("span","admin-payment-filter-count","0"));b.addEventListener("click",()=>applyOrderPaymentFilter(key));paymentFilters.append(b);
+ });
+ const filters=el("div","admin-order-filters");filters.setAttribute("aria-label","Filtrar pedidos por etapa");
+ [["incomplete","Incompletos"],["pending","Revisar pagos"],["ready","Pago confirmado · autorizar"],["provider","En Central One"],["history","Finalizados"],["all","Todos los estados"]].forEach(([key,label])=>{
   const b=el("button","admin-order-filter"+(key==="pending"?" active":""));b.type="button";b.dataset.orderFilter=key;b.append(document.createTextNode(label+" "));b.append(el("span","admin-filter-count","0"));b.addEventListener("click",()=>applyOrderFilter(key));filters.append(b);
  });
  const search=el("input","admin-order-search");search.type="search";search.placeholder="Buscar folio, jugador, paquete o pago…";search.setAttribute("aria-label","Buscar pedidos por folio, jugador, paquete o pago");search.autocomplete="off";search.addEventListener("input",()=>{orderSearchQuery=search.value.trim().toLocaleLowerCase("es");applyOrderFilter(activeOrderFilter);});
  const empty=el("div","admin-filter-empty","No hay pedidos en este apartado.");empty.id="adminOrderFilterEmpty";
- container.parentNode.insertBefore(intro,container);container.parentNode.insertBefore(search,container);container.parentNode.insertBefore(filters,container);container.parentNode.insertBefore(empty,container.nextSibling);
+ container.parentNode.insertBefore(intro,container);
+ container.parentNode.insertBefore(paymentHeading,container);
+ container.parentNode.insertBefore(paymentFilters,container);
+ container.parentNode.insertBefore(search,container);
+ container.parentNode.insertBefore(filters,container);
+ container.parentNode.insertBefore(empty,container.nextSibling);
 }
 function installOrderRefreshFilter(){
  if(typeof window.loadAllOrders!=="function"||window.loadAllOrders.__castleWrapped)return;
