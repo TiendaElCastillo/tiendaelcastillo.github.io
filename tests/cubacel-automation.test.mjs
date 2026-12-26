@@ -81,6 +81,11 @@ const eteOpenUnconsumedCandidatesMigrationSource = readFileSync(
   "utf8"
 );
 
+const eteLatestConsumptionTimestampMigrationSource = readFileSync(
+  new URL("../supabase/migrations/20261226023140_fix_ete_latest_consumption_timestamp.sql", import.meta.url),
+  "utf8"
+);
+
 const originalPagoxmovilSubmethodGuardsMigrationSource = readFileSync(
   new URL("../supabase/migrations/20261225125500_restrict_pagoxmovil_to_transfermovil.sql", import.meta.url),
   "utf8"
@@ -489,7 +494,7 @@ test("la migración ETECSA solo cuenta pedidos abiertos no consumidos", () => {
   assert.match(eteOpenUnconsumedCandidatesMigrationSource, /o\.payment_confirmation_event_id IS NULL/);
   assert.match(eteOpenUnconsumedCandidatesMigrationSource, /o\.central_one_order_id IS NULL/);
   assert.match(eteOpenUnconsumedCandidatesMigrationSource, /event_matches_previously_consumed_order/);
-  assert.match(eteOpenUnconsumedCandidatesMigrationSource, /greatest\(o\.payment_confirmed_at, o\.paid_at, o\.central_one_submitted_at\) >= v_event\.posted_at/);
+  assert.match(eteLatestConsumptionTimestampMigrationSource, /greatest\(o\.payment_confirmed_at, o\.paid_at, o\.central_one_submitted_at\) >= v_event\.posted_at/);
 });
 
 test("usa el precio CUP calculado por el servidor porque el checkout móvil deja payment_reported_amount nulo", () => {
