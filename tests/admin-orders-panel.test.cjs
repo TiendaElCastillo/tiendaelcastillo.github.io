@@ -10,6 +10,7 @@ const css = fs.readFileSync(path.join(root, "assets/admin-panel.css"), "utf8");
 const sw = fs.readFileSync(path.join(root, "sw.js"), "utf8");
 const adminJs = fs.readFileSync(path.join(root, "assets/admin-panel.js"), "utf8");
 const brandCss = fs.readFileSync(path.join(root, "assets/brand-identity.css"), "utf8");
+const enzonaReceiverMigration = fs.readFileSync(path.join(root, "supabase/migrations/20261226140000_require_valid_enzona_receiver_details.sql"), "utf8");
 
 const loadStart = html.indexOf("async function loadAllOrders(options={})");
 const loadEnd = html.indexOf("async function logout()", loadStart);
@@ -208,4 +209,45 @@ test("el panel de administración mantiene cuatro bandejas CUP separadas, con co
   assert.match(adminJs, /filteredCounts/);
   assert.match(adminJs, /data-admin-payment-filter/);
   assert.match(adminJs, /window\.castleApplyOrderPaymentFilter=applyOrderPaymentFilter/);
+});
+
+
+test("EnZona solo se habilita con cuenta receptora, móvil de confirmación, operación y captura", () => {
+  const start = html.indexOf("function isTransferCupSubmethodReady(value){");
+  const end = html.indexOf("\nfunction renderTransferCupSubmethods(){", start);
+  const readySource = html.slice(start, end);
+  const configs = {
+    enzona: { active: true, instructions: "EnZona · Cuenta o tarjeta receptora: 1234567890123456 · Móvil a confirmar: +53 51234567" }
+  };
+  const sandbox = {
+    transferCupSubmethodPaymentConfig(value) { return configs[value] || null; },
+    cubaMobileNational(value) {
+      let digits = String(value || "").replace(/\D/g, "");
+      if (digits.length === 10 && digits.startsWith("53")) digits = digits.slice(2);
+      return /^[56][0-9]{7}$/.test(digits) ? digits : "";
+    }
+  };
+  vm.runInNewContext(readySource + "\nthis.ready = isTransferCupSubmethodReady;", sandbox);
+  assert.equal(sandbox.ready("enzona"), true);
+  configs.enzona.instructions = "EnZona · Cuenta o tarjeta receptora: 1234567890123456";
+  assert.equal(sandbox.ready("enzona"), false);
+  configs.enzona.instructions = "EnZona · Móvil a confirmar: +53 51234567";
+  assert.equal(sandbox.ready("enzona"), false);
+  assert.match(html, /N.º de operación EnZona \(obligatorio\)/);
+  assert.match(html, /Captura de confirmación de EnZona \(obligatoria\)/);
+  assert.match(enzonaReceiverMigration, /WHEN ''enzona'' THEN/);
+  assert.match(enzonaReceiverMigration, /pm\.instructions ~\* ''enzona''/);
+  assert.match(enzonaReceiverMigration, /m\[oó\]vil a confirmar/);
+  assert.match(enzonaReceiverMigration, /\^\(53\)\?\[56\]\[0-9\]\{7\}\$/);
+});
+
+test("el cliente distingue pago automático, revisión manual y objetivo menor a diez minutos", () => {
+  assert.match(html, /Saldo móvil[\s\S]{0,120}automático/);
+  assert.match(html, /Automático · confirmación con aviso PAGOxMOVIL/);
+  assert.match(html, /Revisión manual · acreditación habitual en menos de 10 min/);
+  assert.match(html, /data-review-target-minutes=/);
+  assert.match(html, /isManualCupPayment\?10:30/);
+  assert.match(html, /paymentMethod==="Saldo móvil"\|\|/);
+  assert.match(html, /isAutomaticPayment/);
+  assert.match(html, /La tienda comprueba manualmente el abono real/);
 });
