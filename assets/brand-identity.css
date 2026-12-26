@@ -411,3 +411,23 @@
   .customer-order-payment-brand{gap:6px;font-size:11px}
   .customer-order-payment-brand .payment-brand-logo{flex-basis:32px;width:32px;height:32px}
 }
+
+
+.payment-guide{
+ display:grid;grid-template-columns:minmax(0,1fr);gap:8px;
+ margin:14px 0 2px;padding:12px;
+ border:1px solid #dfe8f6;border-radius:16px;
+ background:linear-gradient(180deg,#fbfdff,#f4f8ff);
+}
+.payment-guide img{
+ display:block;width:100%;height:auto;max-height:300px;
+ object-fit:contain;border-radius:10px;
+}
+.payment-guide figcaption{display:grid;gap:3px;color:#536783;font-size:12px;line-height:1.45}
+.payment-guide figcaption strong{color:#24436f;font-size:13px}
+.payment-guide figcaption span{color:#71809a}
+@media(max-width:560px){
+ .payment-guide{padding:8px;margin-top:11px}
+ .payment-guide img{max-height:240px}
+ .payment-guide figcaption{font-size:11px}
+}
