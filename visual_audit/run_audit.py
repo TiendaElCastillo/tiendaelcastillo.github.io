@@ -380,7 +380,21 @@ def run_audit(
             all_captures.extend(interactive_captures)
             results.extend(interactive_results)
 
-        reports = build_reports(all_captures, config["groups"], output_dir, generated_at, results)
+        report_groups = list(config["groups"])
+        if interaction_summary:
+            report_groups.extend([
+                {
+                    "id": "07-cuenta-cliente",
+                    "title": "Cuenta del cliente · navegación interactiva",
+                    "pages": [],
+                },
+                {
+                    "id": "08-admin-solo-lectura",
+                    "title": "Administración · navegación de solo lectura",
+                    "pages": [],
+                },
+            ])
+        reports = build_reports(all_captures, report_groups, output_dir, generated_at, results)
         write_summary(
             all_captures,
             output_dir / "resumen-visual.json",
