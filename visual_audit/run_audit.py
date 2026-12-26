@@ -1,4 +1,4 @@
-"""Capture public Tienda El Castillo pages and generate six visual PDF reports."""
+"""Capture public Tienda El Castillo pages and generate one consolidated visual PDF report."""
 from __future__ import annotations
 
 import argparse
@@ -364,19 +364,19 @@ def run_audit(config_path: Path = CONFIG_PATH, output_dir: Path = DEFAULT_OUTPUT
             finally:
                 browser.close()
 
-    if len(reports) != 6:
-        raise RuntimeError(f"expected six PDF reports, generated {len(reports)}")
+    if len(reports) != 1:
+        raise RuntimeError(f"expected one consolidated PDF report, generated {len(reports)}")
     check_artifact_size(output_dir, int(config.get("max_artifact_bytes", 40 * 1024 * 1024)))
     return reports
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Capture public store pages into six PDF visual reports")
+    parser = argparse.ArgumentParser(description="Capture public store pages into one consolidated visual PDF report")
     parser.add_argument("--config", type=Path, default=CONFIG_PATH)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     args = parser.parse_args()
     reports = run_audit(args.config, args.output)
-    print(f"Generated {len(reports)} PDF reports in {args.output}")
+    print(f"Generated {len(reports)} consolidated PDF report in {args.output}")
     for report in reports:
         print(f"- {report.name} ({report.stat().st_size} bytes)")
 
