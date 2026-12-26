@@ -73,7 +73,8 @@ BEGIN
   ) THEN
     NULL;
   END IF;
-  IF coalesce(v_order.payment_submethod, 'transfermovil') IS DISTINCT FROM 'transfermovil' THEN
+  IF v_order.payment_method IS NULL
+     OR coalesce(v_order.payment_submethod, 'transfermovil') IS DISTINCT FROM 'transfermovil' THEN
     NULL;
   END IF;
   RETURN '{}'::jsonb;
@@ -85,7 +86,8 @@ RETURNS trigger
 LANGUAGE plpgsql
 AS $function$
 BEGIN
-  IF coalesce(NEW.payment_submethod, 'transfermovil') <> 'transfermovil' THEN
+  IF NEW.payment_method IS DISTINCT FROM 'Transferencia CUP'
+     OR coalesce(NEW.payment_submethod, 'transfermovil') <> 'transfermovil' THEN
     RETURN NEW;
   END IF;
   RETURN NEW;
