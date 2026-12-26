@@ -21,7 +21,6 @@ BEGIN
   END IF;
 
   v_insert :=
-    E'BEGIN\n' ||
     E'  IF OLD.payment_source = ''direct'' AND NEW.status = ''completed'' AND OLD.status IS DISTINCT FROM ''processing'' THEN\n' ||
     E'    RAISE EXCEPTION ''Una compra directa solo puede completarse después de su autorización y respuesta de Central One.'';\n' ||
     E'  END IF;\n' ||
