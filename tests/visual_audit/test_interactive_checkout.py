@@ -1,4 +1,5 @@
 from visual_audit.interactive_checkout import (
+    ADMIN_PROFILE,
     FORBIDDEN_DISPATCH_PATHS,
     PRODUCT,
     SyntheticBackend,
@@ -50,3 +51,23 @@ def test_synthetic_order_exists_only_in_memory_and_never_has_provider_order_id()
 def test_only_mock_fixture_routes_are_treated_as_synthetic_storage_writes():
     assert classify_supabase_write("POST", "/storage/v1/object/payment-proofs/fake.webp") == "synthetic-storage-mock"
     assert classify_supabase_write("POST", "/storage/v1/object/avatars/fake.png") == "blocked-unexpected-write"
+
+
+
+def test_synthetic_backend_supports_an_isolated_admin_identity():
+    backend = SyntheticBackend(profile=ADMIN_PROFILE)
+
+    assert backend.profile["role"] == "admin"
+    assert backend.profile["id"] != PRODUCT["id"]
+    assert backend.profile["email"].endswith(".invalid")
+
+
+def test_central_one_sync_edge_function_is_explicitly_forbidden():
+    path = "/functions/v1/central-one-sync"
+
+    assert path in FORBIDDEN_DISPATCH_PATHS
+    assert classify_supabase_write("POST", path) == "blocked-central-one-dispatch"
+
+
+def test_central_one_read_is_mocked_instead_of_contacting_the_provider():
+    assert classify_supabase_write("POST", "/functions/v1/central-one-read") == "synthetic-mock"
