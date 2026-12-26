@@ -468,12 +468,28 @@ test("un pedido terminado después del SMS sigue bloqueando la reutilización de
   assert.equal(result.order, null);
 });
 
+test("ETECSA no reutiliza un SMS si central_one_submitted_at es posterior aunque paid_at sea anterior", () => {
+  const completedAfterSms = order({
+    id: "completed-after-sms-mixed-timestamps",
+    status: "processing",
+    payment_confirmed_at: null,
+    paid_at: "2026-12-24T14:58:00.000Z",
+    central_one_submitted_at: "2026-12-24T15:04:00.000Z",
+    central_one_order_id: "provider-order",
+    central_one_status: "completed",
+  });
+  const newOrder = order({ id: "new-order-after-prior", created_at: "2026-12-24T15:05:00.000Z" });
+  const result = findUniqueMobileOrderMatch({ event: event(), orders: [completedAfterSms, newOrder] });
+  assert.equal(result.status, "conflict_with_confirmed_order");
+  assert.equal(result.order, null);
+});
+
 test("la migración ETECSA solo cuenta pedidos abiertos no consumidos", () => {
   assert.match(eteOpenUnconsumedCandidatesMigrationSource, /o\.status IN \('pending', 'payment_review'\)/);
   assert.match(eteOpenUnconsumedCandidatesMigrationSource, /o\.payment_confirmation_event_id IS NULL/);
   assert.match(eteOpenUnconsumedCandidatesMigrationSource, /o\.central_one_order_id IS NULL/);
   assert.match(eteOpenUnconsumedCandidatesMigrationSource, /event_matches_previously_consumed_order/);
-  assert.match(eteOpenUnconsumedCandidatesMigrationSource, /coalesce\(o\.payment_confirmed_at, o\.paid_at, o\.central_one_submitted_at\) >= v_event\.posted_at/);
+  assert.match(eteOpenUnconsumedCandidatesMigrationSource, /greatest\(o\.payment_confirmed_at, o\.paid_at, o\.central_one_submitted_at\) >= v_event\.posted_at/);
 });
 
 test("usa el precio CUP calculado por el servidor porque el checkout móvil deja payment_reported_amount nulo", () => {
