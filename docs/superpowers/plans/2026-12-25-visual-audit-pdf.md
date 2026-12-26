@@ -124,7 +124,7 @@
 
 ## Self-review
 
-- All 12 public URLs in the production map are assigned once across six groups.
+- All 13 public URLs in the production map are assigned once across six groups.
 - The runner, PDF generator, workflow, artifact download and visual inspection each have explicit deliverables and verification.
 - The size guard and retention policy bound storage usage.
 - Authentication and all financial/admin actions are excluded from the first release.
