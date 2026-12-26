@@ -73,8 +73,8 @@ BEGIN
         OR o.central_one_status IS DISTINCT FROM 'not_submitted'
       )
       AND (
-        coalesce(o.payment_confirmed_at, o.paid_at, o.central_one_submitted_at) IS NULL
-        OR coalesce(o.payment_confirmed_at, o.paid_at, o.central_one_submitted_at) >= v_event.posted_at
+        greatest(o.payment_confirmed_at, o.paid_at, o.central_one_submitted_at) IS NULL
+        OR greatest(o.payment_confirmed_at, o.paid_at, o.central_one_submitted_at) >= v_event.posted_at
       )
   ) THEN
     UPDATE private.ete_cubacel_events
