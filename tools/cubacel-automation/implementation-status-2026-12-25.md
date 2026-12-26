@@ -188,3 +188,17 @@ No se han realizado transferencias, compras ni recargas reales.
 - Verificación SQL directa staging: el filtro de submétodo aparece en la consulta de candidatos y el guard de elegibilidad aparece antes de confirmar. No se modificaron pedidos en la verificación.
 - El listado de staging muestra cinco filas históricas de test del 23-11-2026 con nombres ficticios ("Diamantes ficticios", "Pedido pendiente de prueba", "Pedido fallido de prueba", etc.). No tienen payment_method, payment_source, price ni proof_path. No corresponden a pagos de la automatización actual. Se conservaron; no se borraron. ETECSA, PAGOxMOVIL y EnZona event ledgers continúan en cero.
 - PR #151 se mantiene Draft y el cambio permanece en desarrollo/staging. No se modificó main ni Supabase de producción.
+
+
+## 26-12-2026 — Cubacel: limitar candidatos a pedidos abiertos no consumidos
+
+- Auditoría adicional detectó que la búsqueda ETECSA contaba también pedidos ya confirmados/entregados cuando compartían importe y teléfono dentro de la ventana de 60 minutos. Eso podía dejar un nuevo SMS legítimo en conflicto con una compra previa ya terminada.
+- Nueva migración aplicada solo a staging: `20261226023000_scope_ete_candidates_to_open_unconsumed_orders`.
+- El chequeo de coincidencias previas evita reutilizar un SMS que ya se usó para confirmar un pedido después de que llegó la notificación (o cuando la fecha de consumo no es verificable).
+- La consulta de candidatos solo cuenta pedidos `pending` o `payment_review`, con todos los marcadores de pago/claim/orden Central One vacíos y `central_one_status='not_submitted'`.
+- Un pedido antiguo completado antes de la hora del SMS queda fuera y no bloquea otra compra legítima posterior del mismo teléfono/importe.
+- Los pedidos abiertos múltiples siguen produciendo `ambiguous`; un pedido pendiente sin captura sigue esperando la prueba, sin saltar a otro.
+- El helper `findUniqueMobileOrderMatch` y sus pruebas se alinean con esta regla. Se añadieron casos de: compra anterior completada que no bloquea un nuevo pedido; confirmación posterior al SMS que sí bloquea la reutilización; y verificación estática del SQL.
+- Verificación SQL staging: filtro de estados abiertos presente, marcadores de consumo nulos, guard de notificación previamente consumida presente. Conteos de eventos ETECSA/CUP/EnZona y dispositivos continúan en cero.
+- Supabase confirma que `public.orders.central_one_status` tiene DEFAULT `'not_submitted'` y NOT NULL, por lo que nuevos pedidos reciben el estado esperado.
+- Producción no se modificó; el cambio permanece en la rama feature/PR #151.
