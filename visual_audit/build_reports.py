@@ -213,6 +213,7 @@ def write_summary(
     generated_at: str,
     results: list[dict] | None = None,
     interaction_summary: dict | None = None,
+    public_comparison: dict | None = None,
 ) -> None:
     results = results or []
     clean_captures = []
@@ -238,6 +239,7 @@ def write_summary(
         clean_results.append({
             "group_id": item.get("group_id"),
             "page_name": item.get("page_name"),
+            "snapshot": item.get("snapshot"),
             "path": item.get("path"),
             "viewport": item.get("viewport"),
             "http_status": item.get("http_status"),
@@ -254,6 +256,7 @@ def write_summary(
         "page_view_count": len(clean_results),
         "captures": clean_captures,
         "page_results": clean_results,
+        "public_site_comparison": public_comparison,
         "safety": {
             "authenticated": False,
             "synthetic_authentication_only": bool(interaction_summary),
