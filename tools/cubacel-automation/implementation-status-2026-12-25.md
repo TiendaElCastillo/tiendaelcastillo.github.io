@@ -92,7 +92,7 @@ No se han realizado transferencias, compras ni recargas reales.
 ### Checkout y protección de pedidos
 - isTransferCupSubmethodReady no habilita Transfermóvil sin cuenta/tarjeta receptora y móvil cubano de confirmación; MiTransfer requiere teléfono cubano receptor válido. EnZona e Hipone requieren que su configuración esté activa y tenga instrucciones no vacías.
 - El parser de Transfermóvil también reconoce la etiqueta “Tarjeta de prueba” utilizada por el staging, sin confundirla con el móvil del remitente.
-- Nueva migración 20261225203000_require_valid_cup_receiver_details.sql, aplicada exclusivamente a Supabase de pruebas kmotmgpzmeooznyymcxl. Actualiza las RPC de 10 argumentos (submétodo explícito) y de 9 argumentos (compatibilidad antigua de Transfermóvil) para exigir en servidor la tarjeta/cuenta y móvil receptor correctos; MiTransfer debe tener número receptor cubano válido. Esto evita confiar solo en la interfaz.
+- Nueva migración 20261225194953_require_valid_cup_receiver_details.sql, aplicada exclusivamente a Supabase de pruebas kmotmgpzmeooznyymcxl. Actualiza las RPC de 10 argumentos (submétodo explícito) y de 9 argumentos (compatibilidad antigua de Transfermóvil) para exigir en servidor la tarjeta/cuenta y móvil receptor correctos; MiTransfer debe tener número receptor cubano válido. Esto evita confiar solo en la interfaz.
 - Verificación de configuración de staging: solo la fila Transferencia CUP está activa y usa instrucciones rotuladas como entorno de prueba; no contiene datos productivos. No existen filas activas configuradas para EnZona, Bolsa MiTransfer o Hipone, por lo que esos tres botones permanecen deshabilitados. No se activó ningún método.
 - Prueba nueva en tests/admin-orders-panel.test.cjs: las cuatro opciones pasan la validación con fixtures configurados; Transfermóvil falla si falta tarjeta/cuenta o móvil; MiTransfer falla con móvil no cubano; un método desactivado falla. También se prueba que los iconos/estilos estén alineados y se precarguen offline.
 - CI del commit de código 086abe2bdfe11e44f9bba77d3f8884cba219ea48: workflow tienda 51839812389 terminó exitosamente en pruebas de tienda/SEO/promociones y PostgreSQL 17. Workflow del lector 51839812404 terminó con éxito en sus tres jobs: conciliación, validación de APIs y compilación del APK diagnóstico.
@@ -122,7 +122,7 @@ No se han realizado transferencias, compras ni recargas reales.
 
 - Investigación de elTOQUE (artículo publicado y actualizado el 24-02-2025): el teléfono que recibe la notificación EnZona puede ser el de un trabajador y no necesariamente el titular de la cuenta; el SMS expresa el importe entrante y luego se recomienda contrastarlo con las últimas operaciones de la cuenta. Fuente: https://eltoque.com/como-evitar-estafas-mediante-pagos-electronicos-a-negocios-privados-en-cuba
 - El ejemplo SMS conocido de EnZona contiene remitente, importe y referencia, pero no tarjeta/cuenta destino. Por tanto, a diferencia de PAGOxMOVIL, no podemos comparar desde el aviso el beneficiario con la tarjeta receptora de la tienda.
-- Se añadió la migración `20261225210000_hold_enzona_until_bank_credit_verification.sql` en la rama de desarrollo. Staging recibió la misma migración como `hold_enzona_until_bank_credit_verification`.
+- Se añadió la migración `20261226020334_hold_enzona_until_bank_credit_verification.sql` en la rama de desarrollo. Staging recibió la misma migración como `hold_enzona_until_bank_credit_verification`.
 - `private.enzona_cup_reconcile_event` ahora conserva el evento pendiente con `awaiting_independent_bank_credit_confirmation`; no asigna el pedido ni lo mueve a `processing`.
 - `public.claim_central_one_enzona_order` devuelve un bloqueo explícito `enzona_bank_credit_not_verified`, como defensa adicional.
 - La función `central-one-order` deja pausado el despacho automático de EnZona. Cubacel, Transfermóvil y compras con Coronas mantienen sus rutas independientes.
@@ -130,3 +130,48 @@ No se han realizado transferencias, compras ni recargas reales.
 - Resultado de seguridad esperado: un SMS EnZona puede quedar registrado para revisión, pero no dispara ni reserva una compra de Central One.
 - Pendiente para reactivar la automatización EnZona: conseguir una señal independiente y verificable del abono a la cuenta beneficiaria (por ejemplo, un aviso bancario que identifique el crédito o consulta bancaria autenticada). No activar EnZona automático basándose solo en importe + referencia.
 - PR #151 sigue en Draft; esta corrección permanece en la rama feature, no en `main`. No se desplegó nada en producción ni se hicieron pagos reales.
+
+
+## 26-12-2026 — endurecimiento adicional y alineación del historial de Supabase
+
+### Bloqueo EnZona
+- La conciliación EnZona queda en `pending` con motivo `awaiting_independent_bank_credit_confirmation`; no asigna pedido, no acredita y no despacha a Central One.
+- La función de reclamación `public.claim_central_one_enzona_order` devuelve el bloqueo `enzona_bank_credit_not_verified`.
+- El worker programado `central-one-order` deja en pausa la cola EnZona (`paused: true`) hasta que exista una señal independiente del crédito a la cuenta beneficiaria.
+- Migración aplicada solo a staging y alineada con su historial: `20261226020334_hold_enzona_until_bank_credit_verification`.
+- El lector conserva la notificación EnZona normalizada, cifrada y firmada; el texto de la aplicación ya advierte que no autoriza un pago.
+
+### Coincidencias ambiguas: no elegir el pedido más antiguo
+- Auditoría en staging detectó que las funciones ETECSA y PAGOxMOVIL contaban los pedidos candidatos, pero cuando había más de uno seleccionaban el más antiguo. Eso contradice el requisito de no adivinar qué pedido se quiso pagar.
+- Nueva migración aplicada en staging: `20261226020809_fail_closed_on_ambiguous_payment_matches`.
+- ETECSA y Transfermóvil ahora marcan el evento `ambiguous`, motivo `multiple_exact_orders`, registran auditoría y devuelven `credit_verified=false` cuando hay más de un pedido candidato. No modifican el estado de ningún pedido ni despachan a Central One.
+- Los helpers Node `findUniqueMobileOrderMatch` y `findUniqueTransferCupOrderMatch` reproducen la misma regla.
+- Las pruebas sustituyen las expectativas antiguas de “seleccionar el más antiguo” por revisión ambigua; se conserva la espera cuando existe un solo pedido que todavía necesita captura o validación del jugador.
+- Verificación SQL en staging: ambas funciones contienen el guard de ambigüedad; ninguna conserva `oldest_created_order_selected`. Conteos siguen en cero: eventos ETECSA/CUP/EnZona, dispositivos y cuentas receptoras.
+
+### Token del sincronizador Central One
+- Hallazgo anterior en staging: `private.is_central_one_sync_token_valid(text)` comparaba con el literal público `development-test-only`. No se debe desplegar ni reutilizar.
+- La extensión Supabase Vault está disponible en staging. Nueva migración aplicada: `20261226021156_move_central_one_sync_token_to_vault`.
+- La migración genera dentro de Postgres un token aleatorio de 256 bits, lo guarda cifrado en Vault bajo el nombre `central_one_sync_token` y cambia la función privada para comparar contra `vault.decrypted_secrets`. El valor del secreto no se guarda en GitHub ni en esta documentación.
+- La función pública `authorize_central_one_sync` sigue siendo una puerta booleana invocable con rol `anon`; requiere conocer el token aleatorio de 256 bits. El advisor de Supabase seguirá avisando de `SECURITY DEFINER` público por diseño. La función privada no se puede ejecutar directamente por `anon` ni `authenticated`.
+- Verificación staging: el nuevo secreto existe; la puerta autoriza el secreto guardado; rechaza el token fijo antiguo y el token vacío. No se desplegó `central-one-sync` y todavía no hay cron/pg_net configurado.
+
+### Limpieza del índice duplicado
+- Supabase detectó dos índices UNIQUE idénticos en `public.orders(payment_confirmation_transfer_event_id)`, con la condición `IS NOT NULL`.
+- Se conserva `orders_payment_confirmation_transfer_event_id_uidx`, definido por la migración original BANDEC.
+- Se eliminó únicamente el índice redundante `orders_payment_confirmation_transfer_event_unique`; no se modificaron filas ni restricciones.
+- Migración staging: `20261226021223_remove_duplicate_transfer_event_order_index`.
+- Verificación SQL: queda un solo índice, `orders_payment_confirmation_transfer_event_id_uidx`.
+
+### Otros avisos aún abiertos
+- El advisor de seguridad sigue mostrando la puerta RPC Central One como función pública SECURITY DEFINER; ahora valida contra un token secreto Vault de alta entropía, no contra un literal. Mantener anotado el diseño y valorar endurecimiento adicional antes de desplegar el programador.
+- Supabase Auth mantiene desactivada la protección contra contraseñas filtradas; cambiar esta configuración exige el panel Auth de Supabase y no se ha tocado.
+- Hay 16 avisos RLS sin política: 15 tablas están en esquema privado y sin acceso directo de `anon`; no crear políticas para silenciar el aviso. `public.player_id_validations` también aparece sin política y requiere revisar privilegios/uso de la tabla antes de alterar su modelo.
+- El advisor de rendimiento informa 20 claves foráneas sin índice y 29 índices sin uso (staging tiene casi cero datos). Revisar selectivamente, no borrar índices por conteos de uso en vacío.
+- El aviso de índices duplicados ya desapareció tras la migración anterior.
+- Las versiones de migración de staging se usan como prefijo de los archivos SQL del branch. En cada futura migración aplicada mediante Supabase MCP, consultar `list_migrations` y alinear la ruta de origen para evitar divergencias entre Git y el historial remoto.
+
+### Límite operativo
+- Staging aún no tiene desplegadas las funciones Central One del branch (`central-one-order` y `central-one-sync`), programación `pg_cron/pg_net` ni credenciales aisladas del proveedor. Por tanto no se probó despacho real ni se invocó Central One.
+- No hay dispositivos emparejados, cuentas receptoras ni eventos reales/sintéticos persistentes en las bandejas después de las transacciones de prueba.
+- No se hicieron pagos, compras ni recargas reales. Producción (`main` y proyecto Supabase `kfllglkfncebpknnugnx`) permanece sin cambios.
