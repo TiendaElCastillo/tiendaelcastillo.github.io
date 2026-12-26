@@ -67,6 +67,7 @@ CREATE TABLE public.orders (
   central_one_order_id uuid,
   central_one_idempotency_key text,
   customer_rejection_reason text,
+  central_one_status text DEFAULT 'not_submitted',
   created_at timestamptz DEFAULT now()
 );
 
@@ -306,6 +307,24 @@ BEGIN
     v_blocked := position('evento ETECSA válido' in SQLERRM) > 0;
   END;
   IF NOT v_blocked THEN RAISE EXCEPTION 'Direct table update bypassed automatic Saldo móvil confirmation'; END IF;
+END;
+$test$;
+
+-- A processing order must remain mutable by the Central One status
+-- synchronizer. Metadata changes are not status transitions and must not
+-- re-run the payment-confirmation gate.
+UPDATE public.orders
+SET central_one_status='submitted'
+WHERE id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1';
+DO $test$
+DECLARE v_status text;
+BEGIN
+  SELECT central_one_status INTO v_status
+  FROM public.orders
+  WHERE id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1';
+  IF v_status IS DISTINCT FROM 'submitted' THEN
+    RAISE EXCEPTION 'Central One status sync was blocked for a confirmed manual order';
+  END IF;
 END;
 $test$;
 
