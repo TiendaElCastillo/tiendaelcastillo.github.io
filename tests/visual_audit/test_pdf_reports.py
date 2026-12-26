@@ -33,19 +33,22 @@ def make_capture(tmp_path: Path, group_id: str, index: int = 1):
     }
 
 
-def test_builds_exactly_six_nonempty_pdfs(tmp_path):
+def test_builds_one_nonempty_consolidated_pdf(tmp_path):
     captures = [make_capture(tmp_path, group["id"]) for group in GROUPS]
     output = tmp_path / "out"
     reports = build_reports(captures, GROUPS, output, "2026-12-25T12:00:00Z")
-    assert len(reports) == 6
-    assert all(p.exists() and p.read_bytes().startswith(b"%PDF-") for p in reports)
+    assert len(reports) == 1
+    assert reports[0].name == "auditoria-visual-tienda-el-castillo.pdf"
+    assert reports[0].exists() and reports[0].read_bytes().startswith(b"%PDF-")
+    assert len(reports[0].read_bytes()) > 1000
 
 
-def test_empty_group_still_gets_a_pdf_with_summary_page(tmp_path):
+def test_empty_groups_still_get_one_consolidated_pdf(tmp_path):
     output = tmp_path / "out"
     reports = build_reports([], GROUPS, output, "2026-12-25T12:00:00Z")
-    assert len(reports) == 6
-    assert all(p.stat().st_size > 500 for p in reports)
+    assert len(reports) == 1
+    assert reports[0].name == "auditoria-visual-tienda-el-castillo.pdf"
+    assert reports[0].stat().st_size > 1000
 
 
 def test_size_guard_rejects_oversized_artifact(tmp_path):
@@ -70,7 +73,7 @@ def test_pdf_contains_cover_and_capture_page_objects(tmp_path):
     captures = [make_capture(tmp_path, GROUPS[0]["id"])]
     reports = build_reports(captures, GROUPS, tmp_path / "out", "2026-12-25T12:00:00Z")
     payload = reports[0].read_bytes()
-    assert len(re.findall(rb"/Type\s*/Page\b", payload)) >= 2
+    assert len(re.findall(rb"/Type\s*/Page\b", payload)) >= 13
 
 
 def test_summary_redacts_diagnostics_urls_and_messages(tmp_path):
