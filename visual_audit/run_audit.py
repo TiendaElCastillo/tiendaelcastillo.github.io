@@ -1,0 +1,326 @@
+"""Capture public Tienda El Castillo pages and generate six visual PDF reports."""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import shutil
+import tempfile
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.parse import unquote, urljoin, urlparse, urlunparse
+
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
+from playwright.sync_api import sync_playwright
+
+from visual_audit.build_reports import build_reports, check_artifact_size, write_summary
+
+ROOT = Path(__file__).resolve().parents[1]
+CONFIG_PATH = Path(__file__).with_name("targets.json")
+DEFAULT_OUTPUT = ROOT / "visual-audit-output"
+ALLOWED_HOST = "tiendaelcastillo.github.io"
+
+
+def load_config(path: Path = CONFIG_PATH) -> dict:
+    config = json.loads(path.read_text(encoding="utf-8"))
+    if len(config.get("groups", [])) != 6:
+        raise ValueError("visual audit config must define exactly six document groups")
+    return config
+
+
+def validate_target(base_url: str, path: str) -> str:
+    base = urlparse(base_url)
+    if base.scheme != "https" or base.hostname != ALLOWED_HOST or base.username or base.password:
+        raise ValueError("base URL must be HTTPS on the official store host")
+    if base.path not in {"", "/"} or base.query or base.fragment:
+        raise ValueError("base URL must point to the official host root")
+    if not isinstance(path, str) or not path.startswith("/") or path.startswith("//"):
+        raise ValueError("target must be an absolute path on the approved host")
+    if "?" in path or "#" in path or "\\" in path or "\x00" in path:
+        raise ValueError("target paths cannot contain query, fragment or backslash")
+    decoded_path = unquote(path)
+    if any(segment == ".." for segment in decoded_path.split("/")):
+        raise ValueError("target path traversal is not allowed")
+    resolved = urljoin(base_url.rstrip("/") + "/", path.lstrip("/"))
+    parsed = urlparse(resolved)
+    if parsed.scheme != "https" or parsed.hostname != ALLOWED_HOST:
+        raise ValueError("resolved target is outside the public store host")
+    return resolved
+
+
+def is_allowed_navigation(url: str) -> bool:
+    """Allow top-level navigation only to the public store origin."""
+    parsed = urlparse(str(url))
+    return parsed.scheme == "https" and parsed.hostname == ALLOWED_HOST and not parsed.username and not parsed.password
+
+
+def sanitize_url(url: str) -> str:
+    """Remove query, fragment, credentials and any non-store host details."""
+    try:
+        parsed = urlparse(str(url))
+    except Exception:
+        return "[invalid-url]"
+    host = parsed.hostname or ""
+    if parsed.scheme not in {"http", "https"} or not host:
+        return "[non-http-url]"
+    port = f":{parsed.port}" if parsed.port else ""
+    netloc = host + port
+    clean = urlunparse((parsed.scheme, netloc, parsed.path or "/", "", "", ""))
+    return clean[:500]
+
+
+def sanitize_message(message: str, limit: int = 240) -> str:
+    value = str(message).splitlines()[0] if message else ""
+    value = re.sub(r"https?://[^\\s)]+", lambda m: sanitize_url(m.group(0)), value)
+    value = re.sub(r"(?i)(bearer\\s+)[A-Za-z0-9._~+/=-]+", r"\\1[redacted]", value)
+    value = re.sub(r"(?i)(token|apikey|api_key|authorization|password|secret)(\\s*[:=]\\s*)[^\\s,;]+", r"\\1\\2[redacted]", value)
+    value = re.sub(r"[\\r\\n\\t]+", " ", value)
+    return value[:limit]
+
+
+def iter_scroll_positions(
+    content_height: int,
+    viewport_height: int,
+    max_captures: int,
+    overlap_ratio: float = 0.22,
+) -> tuple[list[int], bool]:
+    """Return bounded vertical screenshot positions with configurable overlap."""
+    if viewport_height <= 0 or max_captures <= 0:
+        raise ValueError("viewport height and max captures must be positive")
+    max_scroll = max(0, int(content_height) - int(viewport_height))
+    step = max(1, int(viewport_height * (1 - overlap_ratio)))
+    positions: list[int] = []
+    current = 0
+    while True:
+        position = min(current, max_scroll)
+        if not positions or positions[-1] != position:
+            positions.append(position)
+        if position >= max_scroll:
+            return positions, False
+        if len(positions) >= max_captures:
+            return positions, True
+        current += step
+
+
+def _slug(value: str) -> str:
+    value = re.sub(r"[^a-zA-Z0-9]+", "-", value.strip().lower()).strip("-")
+    return value[:64] or "pagina"
+
+
+def _attach_diagnostics(page) -> list[dict]:
+    diagnostics: list[dict] = []
+
+    def add(kind: str, message: str, url: str | None = None, status: int | None = None):
+        if len(diagnostics) >= 100:
+            return
+        item = {"type": kind, "message": sanitize_message(message)}
+        if url:
+            item["url"] = sanitize_url(url)
+        if status is not None:
+            item["status"] = int(status)
+        diagnostics.append(item)
+
+    page.on("console", lambda msg: add("console_error", msg.text) if msg.type == "error" else None)
+    page.on("pageerror", lambda error: add("page_error", str(error)))
+    page.on(
+        "requestfailed",
+        lambda request: add(
+            "request_failed",
+            getattr(request, "failure", None) or "request failed",
+            request.url,
+        ),
+    )
+    page.on(
+        "response",
+        lambda response: add("http_error", f"HTTP {response.status}", response.url, response.status)
+        if response.status >= 400 else None,
+    )
+    return diagnostics
+
+
+def capture_page(page, target: dict, viewport: dict, output_dir: Path, config: dict) -> dict:
+    """Capture one public URL in scroll-sized viewport segments."""
+    requested_url = validate_target(config["base_url"], target["path"])
+    diagnostics = _attach_diagnostics(page)
+    status = None
+    navigation_error = None
+    title = target["name"]
+    final_url = requested_url
+
+    def navigation_guard(route):
+        if route.request.is_navigation_request() and not is_allowed_navigation(route.request.url):
+            route.abort("blockedbyclient")
+        else:
+            route.continue_()
+
+    page.route("**/*", navigation_guard)
+    try:
+        response = page.goto(
+            requested_url,
+            wait_until="domcontentloaded",
+            timeout=config.get("page_load_timeout_ms", 45000),
+        )
+        status = response.status if response else None
+        try:
+            page.wait_for_load_state("networkidle", timeout=config.get("settle_timeout_ms", 8000))
+        except PlaywrightTimeoutError:
+            pass
+        try:
+            page.evaluate("() => document.fonts && document.fonts.ready")
+        except Exception:
+            pass
+        page.wait_for_timeout(450)
+        if not is_allowed_navigation(page.url):
+            raise ValueError("navigation did not finish on the official store host")
+        final_url = sanitize_url(page.url)
+        title = page.title() or target["name"]
+    except Exception as exc:
+        navigation_error = sanitize_message(exc)
+        diagnostics.append({"type": "navigation_error", "message": navigation_error})
+
+    viewport_height = int(viewport["height"])
+    output_dir.mkdir(parents=True, exist_ok=True)
+    screenshots = []
+    prefix = "-".join((_slug(target["path"]), viewport["name"]))
+    max_captures = int(config["max_screenshots_per_target_viewport"])
+    step = max(1, int(viewport_height * (1 - float(config.get("scroll_overlap_ratio", 0.22)))))
+    current_y = 0
+    previous_y = -1
+    truncated = False
+    safe_page = is_allowed_navigation(page.url)
+    index = 0
+    while safe_page and index < max_captures:
+        try:
+            content_height = int(page.evaluate("() => Math.max(document.body.scrollHeight, document.documentElement.scrollHeight)"))
+            max_scroll = max(0, content_height - viewport_height)
+            scroll_y = min(current_y, max_scroll)
+            page.evaluate("(y) => window.scrollTo(0, y)", scroll_y)
+            page.wait_for_timeout(250)
+            actual_y = int(page.evaluate("() => window.scrollY"))
+            if actual_y <= previous_y and index > 0:
+                break
+            image_path = output_dir / f"{prefix}-{index + 1:02d}.jpg"
+            page.screenshot(
+                path=str(image_path),
+                type="jpeg",
+                quality=int(config.get("screenshot_quality", 72)),
+                full_page=False,
+                animations="disabled",
+                caret="hide",
+            )
+            screenshots.append({
+                "group_id": target["group_id"],
+                "group_title": target["group_title"],
+                "page_name": target["name"],
+                "requested_path": target["path"],
+                "url": final_url,
+                "page_title": sanitize_message(title, 160),
+                "viewport_name": viewport["name"],
+                "viewport_width": int(viewport["width"]),
+                "viewport_height": int(viewport["height"]),
+                "scroll_y": actual_y,
+                "screenshot_index": index + 1,
+                "screenshot_path": str(image_path),
+                "http_status": status,
+                "error": navigation_error,
+                "diagnostics": diagnostics if index == 0 else [],
+                "truncated": False,
+            })
+            index += 1
+            previous_y = actual_y
+            content_height = int(page.evaluate("() => Math.max(document.body.scrollHeight, document.documentElement.scrollHeight)"))
+            max_scroll = max(0, content_height - viewport_height)
+            if actual_y >= max_scroll:
+                break
+            current_y = actual_y + step
+            if index >= max_captures:
+                truncated = current_y < max_scroll
+        except Exception as exc:
+            diagnostics.append({"type": "screenshot_error", "message": sanitize_message(exc)})
+            break
+
+    for capture in screenshots:
+        capture["truncated"] = truncated
+
+    return {
+        "captures": screenshots,
+        "requested_url": sanitize_url(requested_url),
+        "final_url": sanitize_url(final_url),
+        "http_status": status,
+        "navigation_error": navigation_error,
+        "diagnostics": diagnostics,
+        "truncated": truncated,
+        "screenshot_count": len(screenshots),
+    }
+
+
+def run_audit(config_path: Path = CONFIG_PATH, output_dir: Path = DEFAULT_OUTPUT) -> list[Path]:
+    config = load_config(config_path)
+    if output_dir.exists():
+        shutil.rmtree(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    generated_at = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+    all_captures: list[dict] = []
+    results: list[dict] = []
+
+    with tempfile.TemporaryDirectory(prefix="tienda-visual-audit-") as temporary:
+        temp_dir = Path(temporary)
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True)
+            try:
+                for viewport in config["viewports"]:
+                    context = browser.new_context(
+                        viewport={"width": viewport["width"], "height": viewport["height"]},
+                        device_scale_factor=viewport.get("device_scale_factor", 1),
+                        is_mobile=viewport.get("is_mobile", False),
+                        has_touch=viewport.get("is_mobile", False),
+                        color_scheme="light",
+                        locale="es-ES",
+                    )
+                    try:
+                        for group in config["groups"]:
+                            for target in group["pages"]:
+                                scoped_target = {**target, "group_id": group["id"], "group_title": group["title"]}
+                                page = context.new_page()
+                                try:
+                                    result = capture_page(page, scoped_target, viewport, temp_dir, config)
+                                finally:
+                                    page.close()
+                                all_captures.extend(result["captures"])
+                                results.append({
+                                    "group_id": group["id"],
+                                    "page_name": target["name"],
+                                    "path": target["path"],
+                                    "viewport": viewport["name"],
+                                    "http_status": result["http_status"],
+                                    "navigation_error": result["navigation_error"],
+                                    "screenshot_count": result["screenshot_count"],
+                                    "truncated": result["truncated"],
+                                    "diagnostics": result["diagnostics"],
+                                })
+                    finally:
+                        context.close()
+                reports = build_reports(all_captures, config["groups"], output_dir, generated_at, results)
+                write_summary(all_captures, output_dir / "resumen-visual.json", generated_at, results)
+            finally:
+                browser.close()
+
+    if len(reports) != 6:
+        raise RuntimeError(f"expected six PDF reports, generated {len(reports)}")
+    check_artifact_size(output_dir, int(config.get("max_artifact_bytes", 40 * 1024 * 1024)))
+    return reports
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Capture public store pages into six PDF visual reports")
+    parser.add_argument("--config", type=Path, default=CONFIG_PATH)
+    parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
+    args = parser.parse_args()
+    reports = run_audit(args.config, args.output)
+    print(f"Generated {len(reports)} PDF reports in {args.output}")
+    for report in reports:
+        print(f"- {report.name} ({report.stat().st_size} bytes)")
+
+
+if __name__ == "__main__":
+    main()
