@@ -89,3 +89,13 @@ def test_summary_redacts_diagnostics_urls_and_messages(tmp_path):
     assert "token=secret" not in serialized
     assert "abc123" not in serialized
     assert "?" not in data["captures"][0]["diagnostics"][0].get("url", "")
+
+
+def test_summary_declares_analytics_and_write_blocking(tmp_path):
+    from visual_audit.build_reports import write_summary
+
+    output = tmp_path / "summary.json"
+    write_summary([], output, "2026-12-25T12:00:00Z")
+    safety = json.loads(output.read_text(encoding="utf-8"))["safety"]
+    assert safety["mutating_http_requests_blocked"] is True
+    assert safety["analytics_requests_blocked"] is True
