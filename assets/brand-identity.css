@@ -353,3 +353,101 @@
   .nav-item,#homeGames .game-tile,#gamesView .game-tile,
   #homeView #homeFeaturedProducts .catalog-product{transition:none!important;transform:none!important}
 }
+
+
+/* Iconografía de los submétodos CUP en checkout e historial del cliente. */
+.checkout-method-icon{
+  flex:0 0 42px;
+  width:42px;
+  height:42px;
+  border-radius:11px;
+  background:#fff;
+}
+.checkout-method-icon .payment-brand-logo{
+  display:block;
+  width:38px;
+  height:38px;
+  object-fit:contain;
+  padding:1px;
+  border:1px solid #e1eaf6;
+  border-radius:9px;
+  background:#fff;
+}
+.checkout-method-choice.active .checkout-method-icon .payment-brand-logo{
+  border-color:#bfd5f0;
+}
+.customer-order-payment-brand{
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  min-width:0;
+  max-width:100%;
+  vertical-align:middle;
+  color:#24466f;
+  font-size:12px;
+  font-weight:850;
+  line-height:1.3;
+}
+.customer-order-payment-brand>span{min-width:0;overflow-wrap:anywhere}
+.customer-order-payment-brand .payment-brand-logo{
+  display:block;
+  flex:0 0 36px;
+  width:36px;
+  height:36px;
+  object-fit:contain;
+  padding:2px;
+  border:1px solid #e4ebf4;
+  border-radius:9px;
+  background:#fff;
+}
+.customer-order-payment-legacy{
+  color:#71809a;
+  font-size:11px;
+  font-weight:700;
+}
+@media(max-width:480px){
+  .checkout-method-icon{flex-basis:40px;width:40px;height:40px}
+  .checkout-method-icon .payment-brand-logo{width:36px;height:36px}
+  .customer-order-payment-brand{gap:6px;font-size:11px}
+  .customer-order-payment-brand .payment-brand-logo{flex-basis:32px;width:32px;height:32px}
+}
+
+
+.payment-guide{
+ display:grid;grid-template-columns:minmax(0,1fr);gap:8px;
+ margin:14px 0 2px;padding:12px;
+ border:1px solid #dfe8f6;border-radius:16px;
+ background:linear-gradient(180deg,#fbfdff,#f4f8ff);
+}
+.payment-guide img{
+ display:block;width:100%;height:auto;max-height:300px;
+ object-fit:contain;border-radius:10px;
+}
+.payment-guide figcaption{display:grid;gap:3px;color:#536783;font-size:12px;line-height:1.45}
+.payment-guide figcaption strong{color:#24436f;font-size:13px}
+.payment-guide figcaption span{color:#71809a}
+@media(max-width:560px){
+ .payment-guide{padding:8px;margin-top:11px}
+ .payment-guide img{max-height:240px}
+ .payment-guide figcaption{font-size:11px}
+}
+
+
+/* Información de automatización visible antes de elegir el método de pago. */
+.game-method-copy{
+ display:grid;gap:3px;min-width:0;flex:1;text-align:left;
+}
+.game-method-copy>span,.game-method-copy>strong{
+ display:block;min-width:0;line-height:1.25;
+}
+.game-method-copy>small,.payment-method-guidance{
+ display:block;color:#667993;font-size:10px;font-weight:650;line-height:1.35;
+ white-space:normal;overflow-wrap:anywhere;
+}
+.checkout-method-locked .game-method-copy>strong{font-size:13px}
+.checkout-method-locked .game-method-copy>small{font-size:10.5px}
+.product-pay-choice .payment-method-guidance{margin-top:3px;text-align:left}
+@media(max-width:560px){
+ .game-method-copy>small,.payment-method-guidance{font-size:9px;line-height:1.3}
+ .checkout-method-locked .game-method-copy>small{font-size:9.5px}
+}

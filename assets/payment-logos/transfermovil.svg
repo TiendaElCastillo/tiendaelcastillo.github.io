@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" role="img" aria-label="Transfermóvil">
+  <rect width="108" height="108" rx="22" fill="#fff"/>
+  <path fill="#2CA800" d="M38 22h48v48H74V40L47 67 38 56l27-24H38z"/>
+  <path fill="#003DA5" d="M70 86H22V38h12v30l27-27 9 11-27 24h27z"/>
+</svg>

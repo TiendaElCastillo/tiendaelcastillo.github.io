@@ -1,6 +1,7 @@
 (function(){
 "use strict";
 let activeOrderFilter="pending";
+let activeOrderPaymentFilter="all";
 let orderSearchQuery="";
 const groupLabels={pending:"Pagos por revisar",incomplete:"Pedidos incompletos",ready:"Listos para autorizar",provider:"En Central One",history:"Finalizados",all:"Todos"};
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}
@@ -166,26 +167,50 @@ function classifyOrder(card){
  if(card.querySelector("[data-provider-submit]"))return "ready";
  return "pending";
 }
+function applyOrderPaymentFilter(method){
+ activeOrderPaymentFilter=["all","transfermovil","enzona","hipone","mitransfer","legacy"].includes(method)?method:"all";
+ applyOrderFilter(activeOrderFilter);
+}
 function applyOrderFilter(group){
  activeOrderFilter=groupLabels[group]?group:"pending";
  const container=document.getElementById("allorders");if(!container)return;
  const cards=Array.from(container.querySelectorAll(":scope > .order-card"));
- let visible=0;const counts={pending:0,incomplete:0,ready:0,provider:0,history:0,all:cards.length};
- cards.forEach(card=>{const category=classifyOrder(card);counts[category]++;const searchMatch=!orderSearchQuery||card.textContent.toLocaleLowerCase("es").includes(orderSearchQuery);const show=(activeOrderFilter==="all"||category===activeOrderFilter)&&searchMatch;card.classList.toggle("hidden",!show);if(show)visible++;});
- document.querySelectorAll("[data-order-filter]").forEach(b=>{b.classList.toggle("active",b.dataset.orderFilter===activeOrderFilter);const badge=b.querySelector(".admin-filter-count");if(badge)badge.textContent=String(counts[b.dataset.orderFilter]||0);});
+ let visible=0;
+ const counts={pending:0,incomplete:0,ready:0,provider:0,history:0,all:cards.length};
+ const paymentCounts={all:cards.length,transfermovil:0,enzona:0,hipone:0,mitransfer:0,legacy:0};
+ const filteredCounts={pending:0,incomplete:0,ready:0,provider:0,history:0,all:0};
+ cards.forEach(card=>{
+  const category=classifyOrder(card);counts[category]++;
+  const paymentMethod=String(card.dataset.paymentMethod||"");
+  const submethod=String(card.dataset.paymentSubmethod||"");
+  if(paymentMethod==="Transferencia CUP"&&!submethod)paymentCounts.legacy++;
+  else if(Object.prototype.hasOwnProperty.call(paymentCounts,submethod))paymentCounts[submethod]++;
+  const paymentMatch=activeOrderPaymentFilter==="all"||
+   (activeOrderPaymentFilter==="legacy"?paymentMethod==="Transferencia CUP"&&!submethod:submethod===activeOrderPaymentFilter);
+  const searchMatch=!orderSearchQuery||card.textContent.toLocaleLowerCase("es").includes(orderSearchQuery);
+  if(paymentMatch){filteredCounts[category]++;filteredCounts.all++;}
+  const show=(activeOrderFilter==="all"||category===activeOrderFilter)&&paymentMatch&&searchMatch;
+  card.classList.toggle("hidden",!show);if(show)visible++;
+ });
+ document.querySelectorAll("[data-order-filter]").forEach(b=>{b.classList.toggle("active",b.dataset.orderFilter===activeOrderFilter);const badge=b.querySelector(".admin-filter-count");if(badge)badge.textContent=String(filteredCounts[b.dataset.orderFilter]||0);});
+ document.querySelectorAll("[data-admin-payment-filter]").forEach(b=>{b.classList.toggle("active",b.dataset.adminPaymentFilter===activeOrderPaymentFilter);const badge=b.querySelector(".admin-payment-filter-count");if(badge)badge.textContent=String(paymentCounts[b.dataset.adminPaymentFilter]||0);});
  document.querySelectorAll("[data-admin-kpi]").forEach(node=>{node.textContent=String(counts[node.dataset.adminKpi]||0);});
  const empty=document.getElementById("adminOrderFilterEmpty");if(empty){empty.classList.toggle("show",cards.length>0&&visible===0);empty.textContent=orderSearchQuery?"No se encontraron pedidos con esa búsqueda.":"No hay pedidos en este apartado.";}
 }
+window.castleApplyOrderPaymentFilter=applyOrderPaymentFilter;
 function setupOrderFilters(panel){
  const container=panel.querySelector("#allorders");if(!container)return;
- const intro=el("p","track-note","Los pedidos están separados por etapa. «Revisar pagos» solo muestra comprobantes recibidos; los pedidos sin captura quedan en «Incompletos».");
- const filters=el("div","admin-order-filters");filters.setAttribute("aria-label","Filtrar pedidos");
- [["incomplete","Incompletos"],["pending","Revisar pagos"],["ready","Pago confirmado · autorizar"],["provider","En Central One"],["history","Finalizados"],["all","Todos"]].forEach(([key,label])=>{
+ const intro=el("p","track-note","Cada pedido conserva su método. Selecciona primero una bandeja de pago y, debajo, filtra por la etapa de revisión. Los comprobantes son evidencia de apoyo: el abono debe verificarse antes de autorizar.");
+ const filters=el("div","admin-order-filters");filters.setAttribute("aria-label","Filtrar pedidos por etapa");
+ [["incomplete","Incompletos"],["pending","Revisar pagos"],["ready","Pago confirmado · autorizar"],["provider","En Central One"],["history","Finalizados"],["all","Todos los estados"]].forEach(([key,label])=>{
   const b=el("button","admin-order-filter"+(key==="pending"?" active":""));b.type="button";b.dataset.orderFilter=key;b.append(document.createTextNode(label+" "));b.append(el("span","admin-filter-count","0"));b.addEventListener("click",()=>applyOrderFilter(key));filters.append(b);
  });
  const search=el("input","admin-order-search");search.type="search";search.placeholder="Buscar folio, jugador, paquete o pago…";search.setAttribute("aria-label","Buscar pedidos por folio, jugador, paquete o pago");search.autocomplete="off";search.addEventListener("input",()=>{orderSearchQuery=search.value.trim().toLocaleLowerCase("es");applyOrderFilter(activeOrderFilter);});
  const empty=el("div","admin-filter-empty","No hay pedidos en este apartado.");empty.id="adminOrderFilterEmpty";
- container.parentNode.insertBefore(intro,container);container.parentNode.insertBefore(search,container);container.parentNode.insertBefore(filters,container);container.parentNode.insertBefore(empty,container.nextSibling);
+ container.parentNode.insertBefore(intro,container);
+ container.parentNode.insertBefore(search,container);
+ container.parentNode.insertBefore(filters,container);
+ container.parentNode.insertBefore(empty,container.nextSibling);
 }
 function installOrderRefreshFilter(){
  if(typeof window.loadAllOrders!=="function"||window.loadAllOrders.__castleWrapped)return;
@@ -216,15 +241,20 @@ function refreshCheckoutButton(){
   const validationTarget=typeof currentPlayerTarget==="function"?currentPlayerTarget(product):player;
   const verified=!product?.provider_product_id||(typeof isPlayerValidationCurrent==="function"?isPlayerValidationCurrent(product.id,validationTarget):(typeof validatedPlayerCheckout!=="undefined"&&validatedPlayerCheckout&&validatedPlayerCheckout.productId===String(product.id)&&validatedPlayerCheckout.playerId===validationTarget));
  const validFile=isWallet||(Boolean(proof)&&typeof validateProofFile==="function"&&!validateProofFile(proof));
- const needsReference=method==="Transferencia CUP"||method==="USDT";
- const needsSender=method==="Transferencia CUP"||method==="Saldo móvil";
- const validReference=method==="USDT"?/^[a-f0-9]{64}$/i.test(reference):reference.length>=3&&reference.length<=100;
+ const cupSubmethod=method==="Transferencia CUP"&&typeof checkoutPaymentSubmethod!=="undefined"?String(checkoutPaymentSubmethod||""):"";
+ const hasCupSubmethod=method==="Transferencia CUP";
+ const submethodReady=!hasCupSubmethod||(typeof checkoutPaymentSubmethod==="undefined"&&typeof isTransferCupSubmethodReady!=="function")||(typeof isTransferCupSubmethodReady==="function"&&isTransferCupSubmethodReady(cupSubmethod));
+ const needsReference=method==="USDT"||(hasCupSubmethod&&["transfermovil","enzona"].includes(cupSubmethod));
+ const optionalReference=hasCupSubmethod&&["mitransfer","hipone"].includes(cupSubmethod);
+ const needsSender=method==="Saldo móvil";
+ const validReference=method==="USDT"?/^[a-f0-9]{64}$/i.test(reference):needsReference?/^[A-Z0-9]{8,32}$/.test(reference):!optionalReference||!reference||(reference.length>=3&&reference.length<=100);
  const validSender=typeof cubaMobileNational==="function"?Boolean(cubaMobileNational(senderPhone)):/^\+?[0-9\s().-]+$/.test(senderPhone)&&senderDigits.length>=8&&senderDigits.length<=15;
+ const senderOptionalValid=!hasCupSubmethod||cupSubmethod!=="transfermovil"||!senderPhone||validSender;
  const price=typeof priceForMethod==="function"&&product?Number(priceForMethod(product,method)):0;
  const methodReady=isWallet?Boolean(typeof currentUser!=="undefined"&&currentUser):typeof isPaymentMethodReady==="function"?isPaymentMethodReady(method):typeof paymentMethods!=="undefined"&&paymentMethods.some(item=>item.name===method&&item.active===true&&String(item.instructions||"").trim().length>0);
  const walletBalance=typeof walletBalanceUSD!=="undefined"?Number(walletBalanceUSD):0;
  const enoughWallet=!isWallet||walletBalance>=price;
- const ready=Boolean(product&&player.length>=3&&player.length<=64&&verified&&methodReady&&validFile&&(!needsReference||validReference)&&(!needsSender||validSender)&&enoughWallet&&consent&&price>0);
+ const ready=Boolean(product&&player.length>=3&&player.length<=64&&verified&&methodReady&&submethodReady&&validFile&&(!needsReference||validReference)&&(!needsSender||validSender)&&senderOptionalValid&&enoughWallet&&consent&&price>0);
  button.disabled=checkoutSubmitting||!ready;
  button.textContent=checkoutSubmitting?"Comprobando pedido…":ready?(isWallet?"Comprar con saldo de tienda":"Ya transferí · Enviar a revisión"):!verified?"Primero verifica tu ID de jugador":!methodReady?"Este método de pago no está disponible":isWallet&&!enoughWallet?"Saldo USD insuficiente":!validFile?"Adjunta la captura del comprobante":needsReference&&!validReference?(method==="USDT"?"Escribe el TxID completo de 64 caracteres":"Escribe el N.º de transacción completo"):needsSender&&!validSender?"Escribe los 8 dígitos de tu móvil cubano (debe empezar por 5)":!consent?"Acepta la política y los términos":"Completa los datos del pedido";
 }

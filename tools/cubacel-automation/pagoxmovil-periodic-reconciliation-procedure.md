@@ -13,7 +13,7 @@ El aviso PAGOxMOVIL se acepta como señal operativa de pago únicamente cuando s
 3. La tarjeta/cuenta destinataria que trae el aviso coincide por hash y últimos cuatro dígitos con la tarjeta BANDEC configurada actualmente en el checkout y registrada como autorizada.
 4. La moneda es CUP y el importe coincide exactamente con `orders.price`, calculado por el servidor.
 5. El Nro. de Transacción coincide exactamente con el del pedido y no fue consumido antes.
-6. Existe un único pedido elegible. Si hay más de un candidato, se aplica la selección determinista del pedido más antiguo y se conserva auditoría de los candidatos.
+6. Existe un único pedido abierto y no consumido compatible. Si hay más de un candidato, el evento queda `ambiguous`, con auditoría y sin confirmar ni despachar ningún pedido. Nunca se selecciona el más antiguo. Los pedidos históricos con `payment_submethod IS NULL` se interpretan como Transfermóvil; los submétodos EnZona, MiTransfer e Hipone quedan excluidos de PAGOxMOVIL.
 7. El pedido ya tiene la captura almacenada realmente en el bucket privado y el ID del jugador validado.
 8. El pedido no está pagado, procesándose, entregado, vinculado a otro evento ni enviado anteriormente a Central One.
 9. Si el aviso y el pedido incluyen el teléfono del ordenante, ambos valores deben coincidir. La ausencia del teléfono en el SMS o en el pedido no bloquea por sí sola la conciliación.

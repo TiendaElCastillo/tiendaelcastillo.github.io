@@ -66,6 +66,46 @@ const paymentEventOldestMigration = readFileSync(
   "utf8"
 );
 
+const ambiguousPaymentMatchMigration = readFileSync(
+  new URL("../supabase/migrations/20261226020809_fail_closed_on_ambiguous_payment_matches.sql", import.meta.url),
+  "utf8"
+);
+
+const pagoxmovilSubmethodIsolationMigrationSource = readFileSync(
+  new URL("../supabase/migrations/20261226022040_isolate_pagoxmovil_to_transfermovil_submethod.sql", import.meta.url),
+  "utf8"
+);
+
+const explicitTransfermovilOnlyMigrationSource = readFileSync(
+  new URL("../supabase/migrations/20261226142000_require_explicit_transfermovil_for_auto.sql", import.meta.url),
+  "utf8"
+);
+
+const eteOpenUnconsumedCandidatesMigrationSource = readFileSync(
+  new URL("../supabase/migrations/20261226023340_scope_ete_candidates_to_open_unconsumed_orders.sql", import.meta.url),
+  "utf8"
+);
+
+const eteLatestConsumptionTimestampMigrationSource = readFileSync(
+  new URL("../supabase/migrations/20261226024041_fix_ete_latest_consumption_timestamp.sql", import.meta.url),
+  "utf8"
+);
+
+const originalPagoxmovilSubmethodGuardsMigrationSource = readFileSync(
+  new URL("../supabase/migrations/20261225125500_restrict_pagoxmovil_to_transfermovil.sql", import.meta.url),
+  "utf8"
+);
+
+const centralOneSyncVaultMigrationSource = readFileSync(
+  new URL("../supabase/migrations/20261226021156_move_central_one_sync_token_to_vault.sql", import.meta.url),
+  "utf8"
+);
+
+const duplicateTransferOrderIndexMigrationSource = readFileSync(
+  new URL("../supabase/migrations/20261226021223_remove_duplicate_transfer_event_order_index.sql", import.meta.url),
+  "utf8"
+);
+
 const providerRefundMigration = readFileSync(
   new URL("../supabase/migrations/20261225004216_allow_verified_auto_payment_refunds.sql", import.meta.url),
   "utf8"
@@ -83,6 +123,56 @@ const transferCupDuplicatePayloadMigration = readFileSync(
 
 const transferCupReconciliationStatesMigration = readFileSync(
   new URL("../supabase/migrations/20261225024930_allow_active_transfer_cup_reconciliation_states.sql", import.meta.url),
+  "utf8"
+);
+
+const cupSubmethodLedgerMigrationSource = readFileSync(
+  new URL("../supabase/migrations/20261225123000_create_cup_submethods_and_enzona_event_ledger.sql", import.meta.url),
+  "utf8"
+);
+
+const cupSubmethodCheckoutMigrationSource = readFileSync(
+  new URL("../supabase/migrations/20261225124500_add_protected_cup_submethod_checkout_rpc.sql", import.meta.url),
+  "utf8"
+);
+
+const transferCupSubmethodIsolationMigrationSource = readFileSync(
+  new URL("../supabase/migrations/20261225125500_restrict_pagoxmovil_to_transfermovil.sql", import.meta.url),
+  "utf8"
+);
+
+const enzonaEventLedgerMigrationSource = readFileSync(
+  new URL("../supabase/migrations/20261225130000_add_signed_enzona_event_ingestion_and_reconciliation.sql", import.meta.url),
+  "utf8"
+);
+
+const enzonaCentralOneClaimMigrationSource = readFileSync(
+  new URL("../supabase/migrations/20261225130500_add_enzona_central_one_claim_guard.sql", import.meta.url),
+  "utf8"
+);
+
+const enzonaDuplicateTimestampMigrationSource = readFileSync(
+  new URL("../supabase/migrations/20261225193000_ignore_enzona_notification_repost_timestamp_drift.sql", import.meta.url),
+  "utf8"
+);
+
+const enzonaBankCreditHoldMigrationSource = readFileSync(
+  new URL("../supabase/migrations/20261226020334_hold_enzona_until_bank_credit_verification.sql", import.meta.url),
+  "utf8"
+);
+
+const centralOneSyncAuthorizationMigrationSource = readFileSync(
+  new URL("../supabase/migrations/20261225191000_restore_central_one_sync_authorization_rpc.sql", import.meta.url),
+  "utf8"
+);
+
+const requireConfiguredCupSubmethodMigrationSource = readFileSync(
+  new URL("../supabase/migrations/20261225192500_require_configured_cup_submethod_on_server.sql", import.meta.url),
+  "utf8"
+);
+
+const directOrderSnapshotMigrationSource = readFileSync(
+  new URL("../supabase/migrations/20261225194000_snapshot_direct_order_product_and_price.sql", import.meta.url),
   "utf8"
 );
 
@@ -106,6 +196,11 @@ const androidSyncWorkerSource = readFileSync(
   "utf8"
 );
 
+const androidDeviceIdentitySource = readFileSync(
+  new URL("../android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/CubacelDeviceIdentity.kt", import.meta.url),
+  "utf8"
+);
+
 const androidHttpRetryPolicySource = readFileSync(
   new URL("../android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/HttpRetryPolicy.kt", import.meta.url),
   "utf8"
@@ -123,6 +218,11 @@ const androidMainActivitySource = readFileSync(
 
 const eteCubacelApiSource = readFileSync(
   new URL("../supabase/functions/ete-cubacel-api/index.ts", import.meta.url),
+  "utf8"
+);
+
+const centralOneOrderSource = readFileSync(
+  new URL("../supabase/functions/central-one-order/index.ts", import.meta.url),
   "utf8"
 );
 
@@ -156,6 +256,7 @@ function order(overrides = {}) {
     payment_sender_phone: "+5350593897",
     price: 207,
     payment_reported_amount: null,
+    central_one_status: "not_submitted",
     created_at: "2026-12-24T15:02:00.000Z",
     ...overrides,
   };
@@ -318,15 +419,15 @@ test("no concilia con número o importe diferente", () => {
   assert.equal(amountMismatch.status, "no_match");
 });
 
-test("un mismo pago ETECSA selecciona solo el pedido compatible creado primero", () => {
+test("ETECSA no elige automáticamente entre dos pedidos compatibles", () => {
   const newest = order({ id: "order-2", created_at: "2026-12-24T15:04:00.000Z" });
   const oldest = order({ id: "order-1", created_at: "2026-12-24T15:02:00.000Z" });
   const result = findUniqueMobileOrderMatch({
     event: event(),
     orders: [newest, oldest],
   });
-  assert.equal(result.status, "matched");
-  assert.equal(result.order.id, "order-1");
+  assert.equal(result.status, "ambiguous");
+  assert.equal(result.order, null);
   assert.equal(result.candidates.length, 2);
 });
 
@@ -335,6 +436,70 @@ test("ignora pedidos que no tienen comprobante o ya están pagados", () => {
   const paid = order({ payment_confirmed_at: "2026-12-24T15:03:30.000Z" });
   assert.equal(findUniqueMobileOrderMatch({ event: event(), orders: [noProof] }).status, "pending_order");
   assert.equal(findUniqueMobileOrderMatch({ event: event(), orders: [paid] }).status, "conflict_with_confirmed_order");
+});
+
+test("un pedido completado antes del SMS no bloquea una nueva compra abierta del mismo teléfono e importe", () => {
+  const olderCompleted = order({
+    id: "older-completed",
+    status: "processing",
+    created_at: "2026-12-24T14:40:00.000Z",
+    payment_confirmed_at: "2026-12-24T14:55:00.000Z",
+    paid_at: "2026-12-24T14:55:00.000Z",
+    central_one_order_id: "provider-old-order",
+    central_one_submitted_at: "2026-12-24T14:56:00.000Z",
+    central_one_status: "completed",
+  });
+  const newOrder = order({
+    id: "new-open-order",
+    created_at: "2026-12-24T15:04:00.000Z",
+  });
+  const result = findUniqueMobileOrderMatch({
+    event: event(),
+    orders: [olderCompleted, newOrder],
+  });
+  assert.equal(result.status, "matched");
+  assert.equal(result.order.id, "new-open-order");
+  assert.deepEqual(result.candidates.map(order => order.id), ["new-open-order"]);
+});
+
+test("un pedido terminado después del SMS sigue bloqueando la reutilización de esa notificación", () => {
+  const completedAfterSms = order({
+    id: "completed-after-sms",
+    status: "processing",
+    payment_confirmed_at: "2026-12-24T15:03:30.000Z",
+    paid_at: "2026-12-24T15:03:30.000Z",
+    central_one_order_id: "provider-order",
+    central_one_submitted_at: "2026-12-24T15:04:00.000Z",
+    central_one_status: "completed",
+  });
+  const newOrder = order({ id: "duplicate-new-order", created_at: "2026-12-24T15:05:00.000Z" });
+  const result = findUniqueMobileOrderMatch({ event: event(), orders: [completedAfterSms, newOrder] });
+  assert.equal(result.status, "conflict_with_confirmed_order");
+  assert.equal(result.order, null);
+});
+
+test("ETECSA no reutiliza un SMS si central_one_submitted_at es posterior aunque paid_at sea anterior", () => {
+  const completedAfterSms = order({
+    id: "completed-after-sms-mixed-timestamps",
+    status: "processing",
+    payment_confirmed_at: null,
+    paid_at: "2026-12-24T14:58:00.000Z",
+    central_one_submitted_at: "2026-12-24T15:04:00.000Z",
+    central_one_order_id: "provider-order",
+    central_one_status: "completed",
+  });
+  const newOrder = order({ id: "new-order-after-prior", created_at: "2026-12-24T15:05:00.000Z" });
+  const result = findUniqueMobileOrderMatch({ event: event(), orders: [completedAfterSms, newOrder] });
+  assert.equal(result.status, "conflict_with_confirmed_order");
+  assert.equal(result.order, null);
+});
+
+test("la migración ETECSA solo cuenta pedidos abiertos no consumidos", () => {
+  assert.match(eteOpenUnconsumedCandidatesMigrationSource, /o\.status IN \('pending', 'payment_review'\)/);
+  assert.match(eteOpenUnconsumedCandidatesMigrationSource, /o\.payment_confirmation_event_id IS NULL/);
+  assert.match(eteOpenUnconsumedCandidatesMigrationSource, /o\.central_one_order_id IS NULL/);
+  assert.match(eteOpenUnconsumedCandidatesMigrationSource, /event_matches_previously_consumed_order/);
+  assert.match(eteLatestConsumptionTimestampMigrationSource, /greatest\(o\.payment_confirmed_at, o\.paid_at, o\.central_one_submitted_at\) >= v_event\.posted_at/);
 });
 
 test("usa el precio CUP calculado por el servidor porque el checkout móvil deja payment_reported_amount nulo", () => {
@@ -511,10 +676,10 @@ test("no reutiliza un SMS para otro pedido si ya existe una confirmación manual
 });
 
 
-test("si el pedido más antiguo aún no tiene captura, el mismo pago queda pendiente y no salta al segundo", () => {
+test("ETECSA deja en revisión una referencia que coincide con dos pedidos aunque uno aún no tenga captura", () => {
   const ready = order({ id: "newer-ready", created_at: "2026-12-24T15:04:00.000Z" });
-  const oldestPending = order({
-    id: "oldest-pending",
+  const olderPending = order({
+    id: "older-pending",
     status: "pending",
     proof_path: null,
     player_id_validated: false,
@@ -523,11 +688,11 @@ test("si el pedido más antiguo aún no tiene captura, el mismo pago queda pendi
   });
   const result = findUniqueMobileOrderMatch({
     event: event(),
-    orders: [ready, oldestPending],
+    orders: [ready, olderPending],
   });
-  assert.equal(result.status, "pending_order");
+  assert.equal(result.status, "ambiguous");
   assert.equal(result.order, null);
-  assert.equal(result.candidates[0].id, "oldest-pending");
+  assert.equal(result.candidates.length, 2);
 });
 
 const transferMovilSampleWithPhone =
@@ -730,6 +895,7 @@ function transferCupOrder(overrides = {}) {
   return {
     id: "transfer-order-1",
     payment_method: "Transferencia CUP",
+    payment_submethod: "transfermovil",
     payment_source: "direct",
     status: "payment_review",
     payment_reference: "TESTBAND0001",
@@ -874,6 +1040,88 @@ test("BANDEC solo confirma cuando tarjeta actual de checkout, allowlist, importe
   assert.equal(result.order.id, "transfer-order-1");
 });
 
+test("un pedido CUP marcado explícitamente como Transfermóvil es elegible para PAGOxMOVIL", () => {
+  const result = findUniqueTransferCupOrderMatch({
+    event: transferCupEvent(),
+    orders: [transferCupOrder({ payment_submethod: "transfermovil" })],
+    currentRecipientAccountHash: bandecSyntheticAccountHash,
+    allowlistedRecipientAccountHashes: [bandecSyntheticAccountHash],
+  });
+  assert.equal(result.status, "matched");
+  assert.equal(result.order.id, "transfer-order-1");
+});
+
+test("PAGOxMOVIL solo considera pedidos marcados explícitamente como Transfermóvil", () => {
+  const orders = [
+    transferCupOrder({ id: "enzona-order", payment_submethod: "enzona" }),
+    transferCupOrder({ id: "mitransfer-order", payment_submethod: "mitransfer" }),
+    transferCupOrder({ id: "iphone-order", payment_submethod: "hipone" }),
+    transferCupOrder({ id: "legacy-null-order", payment_submethod: null }),
+    transferCupOrder({ id: "transfermovil-order", payment_submethod: "transfermovil" }),
+  ];
+  const result = findUniqueTransferCupOrderMatch({
+    event: transferCupEvent(),
+    orders,
+    currentRecipientAccountHash: bandecSyntheticAccountHash,
+    allowlistedRecipientAccountHashes: [bandecSyntheticAccountHash],
+  });
+  assert.equal(result.status, "matched");
+  assert.equal(result.candidates.length, 1);
+  assert.equal(result.order.id, "transfermovil-order");
+});
+
+test("un aviso PAGOxMOVIL nunca concilia pedidos EnZona, MiTransfer o Hipone", () => {
+  for (const payment_submethod of ["enzona", "mitransfer", "hipone"]) {
+    const result = findUniqueTransferCupOrderMatch({
+      event: transferCupEvent(),
+      orders: [transferCupOrder({ payment_submethod })],
+      currentRecipientAccountHash: bandecSyntheticAccountHash,
+      allowlistedRecipientAccountHashes: [bandecSyntheticAccountHash],
+    });
+    assert.equal(result.status, "no_match", payment_submethod);
+    assert.equal(result.order, null);
+  }
+});
+
+test("la cola Central One solo despacha pedidos marcados explícitamente como Transfermóvil", () => {
+  const start = centralOneOrderSource.indexOf("async function fetchTransferCupDispatchCandidates");
+  const end = centralOneOrderSource.indexOf("async function dispatchPendingTransferCupOrders", start);
+  assert.ok(start >= 0 && end > start);
+  const transferLookup = centralOneOrderSource.slice(start, end);
+  assert.ok(transferLookup.includes('lookup.searchParams.set("payment_submethod", "eq.transfermovil");'));
+  assert.ok(!transferLookup.includes("payment_submethod.is.null"));
+  assert.ok(transferLookup.includes('lookup.searchParams.set("payment_confirmation_source", "eq.transfermovil");'));
+});
+
+test("PAGOxMOVIL mantiene los guards del trigger y claim además del filtro de candidatos", () => {
+  assert.ok(
+    originalPagoxmovilSubmethodGuardsMigrationSource.includes(
+      "coalesce(NEW.payment_submethod,''transfermovil'') <> ''transfermovil''"
+    )
+  );
+  assert.ok(
+    originalPagoxmovilSubmethodGuardsMigrationSource.includes(
+      "coalesce(v_order.payment_submethod,''transfermovil'') <> ''transfermovil''"
+    )
+  );
+  assert.ok(
+    pagoxmovilSubmethodIsolationMigrationSource.includes(
+      "coalesce(o.payment_submethod, 'transfermovil') = 'transfermovil'"
+    )
+  );
+  assert.ok(
+    pagoxmovilSubmethodIsolationMigrationSource.includes(
+      "coalesce(v_order.payment_submethod, 'transfermovil') IS DISTINCT FROM 'transfermovil'"
+    )
+  );
+});
+
+test("la migración final deja los pedidos CUP sin submétodo fuera de la cola automática", () => {
+  assert.match(explicitTransfermovilOnlyMigrationSource, /o\.payment_submethod = ''transfermovil''/);
+  assert.match(explicitTransfermovilOnlyMigrationSource, /v_order\.payment_submethod IS DISTINCT FROM ''transfermovil''/);
+  assert.match(explicitTransfermovilOnlyMigrationSource, /NEW\.payment_submethod IS DISTINCT FROM ''transfermovil''/);
+});
+
 test("BANDEC no acredita una transferencia enviada a otra tarjeta aunque llegue el aviso al móvil de la tienda", () => {
   const otherCardHash = createHash("sha256").update("9999888877776666").digest("hex");
   const result = findUniqueTransferCupOrderMatch({
@@ -954,8 +1202,8 @@ test("BANDEC acredita sin teléfono cuando tarjeta, importe y referencia identif
     currentRecipientAccountHash: bandecSyntheticAccountHash,
     allowlistedRecipientAccountHashes: [bandecSyntheticAccountHash],
   });
-  assert.equal(duplicateReference.status, "matched");
-  assert.equal(duplicateReference.order.id, "transfer-order-1");
+  assert.equal(duplicateReference.status, "ambiguous");
+  assert.equal(duplicateReference.order, null);
   assert.equal(duplicateReference.candidates.length, 2);
 });
 
@@ -1004,9 +1252,9 @@ test("el checkout no exige teléfono ni casilla de consentimiento para Transfere
   assert.doesNotMatch(checkoutHtml, /transferMovilSenderNumberConsent/);
   assert.doesNotMatch(checkoutHtml, /transferMovilConfirmationAcknowledged/);
   assert.match(checkoutHtml, /\$\("senderPhone"\)\.required=!isWallet&&isMobile/);
-  assert.match(checkoutHtml, /Tu móvil de contacto \(opcional\)/);
-  assert.match(checkoutHtml, /Puedes dejar este dato vacío/);
-  assert.match(checkoutReliability, /if\(phone&&!national\)/);
+  assert.match(checkoutHtml, /Tu móvil de origen \(opcional\)/);
+  assert.match(checkoutHtml, /Puedes dejarlo vacío/);
+  assert.match(checkoutReliability, /cupSubmethod==="transfermovil"&&phone&&!national/);
   assert.doesNotMatch(checkoutReliability, /transferMovilSenderNumberConsent/);
   assert.match(checkoutReliability, /if\(!national\)return fail\("Escribe los 8 dígitos válidos del móvil desde el que enviaste el saldo/);
 });
@@ -1117,24 +1365,33 @@ test("la migración permite conciliar BANDEC sin móvil mediante tarjeta, import
   assert.match(transferCupOptionalSenderMigration, /WHERE status = 'manual_review_missing_sender_phone'/);
 });
 
-test("la migración selecciona el pedido más antiguo y soporta avisos ETECSA demorados con límite", () => {
-  const oldestSelection =
-    paymentEventOldestMigration.split("array_agg(o.id ORDER BY o.created_at ASC, o.id ASC)").length - 1;
-  assert.equal(oldestSelection, 2);
-  assert.ok(paymentEventOldestMigration.includes("oldest_created_order_selected"));
-  assert.ok(paymentEventOldestMigration.includes("interval '60 minutes'"));
-  assert.ok(paymentEventOldestMigration.includes("abs(extract(epoch FROM (v_order.created_at - v_event.posted_at))) > 3600"));
-  assert.ok(!paymentEventOldestMigration.includes("AND o.payment_confirmed_at IS NULL"));
-  assert.ok(!paymentEventOldestMigration.includes("AND o.payment_confirmed_by IS NULL"));
-  assert.ok(!paymentEventOldestMigration.includes("AND o.status IN ('pending', 'payment_review')"));
-  assert.ok(!paymentEventOldestMigration.includes("transaction_reference_already_used_by_another_order"));
-  assert.ok(!paymentEventOldestMigration.includes("SET status = 'ambiguous', match_reason = 'multiple_exact_orders'"));
+test("el token de sincronización Central One se guarda en Vault y no queda hardcodeado", () => {
+  assert.match(centralOneSyncVaultMigrationSource, /vault\.create_secret/);
+  assert.match(centralOneSyncVaultMigrationSource, /extensions\.gen_random_bytes\(32\)/);
+  assert.match(centralOneSyncVaultMigrationSource, /vault\.decrypted_secrets/);
+  assert.match(centralOneSyncVaultMigrationSource, /central_one_sync_token/);
+  assert.doesNotMatch(centralOneSyncVaultMigrationSource, /development-test-only/);
+});
+
+test("elimina solo el índice redundante de eventos Transfermóvil y conserva el original", () => {
+  assert.match(duplicateTransferOrderIndexMigrationSource, /DROP INDEX IF EXISTS public\.orders_payment_confirmation_transfer_event_unique/);
+  assert.doesNotMatch(duplicateTransferOrderIndexMigrationSource, /DROP INDEX[^;]*orders_payment_confirmation_transfer_event_id_uidx/i);
+});
+
+test("las conciliaciones Cubacel y PAGOxMOVIL fallan de forma segura si hay varios pedidos", () => {
+  assert.match(ambiguousPaymentMatchMigration, /private\.ete_cubacel_reconcile_event/);
+  assert.match(ambiguousPaymentMatchMigration, /private\.transfer_cup_reconcile_event/);
+  assert.equal((ambiguousPaymentMatchMigration.match(/status = 'ambiguous'/g) || []).length, 2);
+  assert.equal((ambiguousPaymentMatchMigration.match(/multiple_exact_orders/g) || []).length >= 4, true);
+  assert.doesNotMatch(ambiguousPaymentMatchMigration, /oldest_created_order_selected/);
+  assert.match(paymentEventOldestMigration, /interval '60 minutes'/);
+  assert.match(paymentEventOldestMigration, /abs\(extract\(epoch FROM \(v_order\.created_at - v_event\.posted_at\)\)\) > 3600/);
 });
 
 test("detecta Últimas Operaciones de PAGOxMOVIL solo para diagnóstico", () => {
   assert.match(androidNotificationListenerSource, /historial_págoxmovil_detectado_revision_muestra/);
   const historyStart = androidNotificationListenerSource.indexOf("val bankHistoryNotice");
-  const historyEnd = androidNotificationListenerSource.indexOf("// EnZona is recognized only", historyStart);
+  const historyEnd = androidNotificationListenerSource.indexOf("// EnZona has its own signed queue", historyStart);
   const historyBlock = androidNotificationListenerSource.slice(historyStart, historyEnd);
   assert.ok(historyStart >= 0 && historyEnd > historyStart);
   assert.match(historyBlock, /Número de Transacción/);
@@ -1142,23 +1399,65 @@ test("detecta Últimas Operaciones de PAGOxMOVIL solo para diagnóstico", () => 
   assert.doesNotMatch(historyBlock, /CubacelLocalStore|enqueue|transfer_cup_ingest_event|payment_confirmed/);
 });
 
-test("EnZona reconoce el ejemplo dudoso solo como diagnóstico y no lo sincroniza", () => {
+test("EnZona deduplica reenvíos aunque Android cambie la hora de publicación", () => {
+  assert.match(enzonaDuplicateTimestampMigrationSource, /v_existing\.package_name=p_package_name/);
+  assert.match(enzonaDuplicateTimestampMigrationSource, /different OS timestamp/);
+  assert.match(enzonaDuplicateTimestampMigrationSource, /v_def:=replace\(v_def,v_old/);
+  assert.match(enzonaEventLedgerMigrationSource, /same_reference_different_signed_payload/);
+  assert.match(enzonaEventLedgerMigrationSource, /v_existing\.amount=round\(p_amount,2\)/);
+});
+
+test("la RPC de comprobante crea un pedido con snapshot completo del catálogo", () => {
+  assert.match(directOrderSnapshotMigrationSource, /id, user_id, game, package_name, price, payment_source/);
+  assert.match(directOrderSnapshotMigrationSource, /p\.game, p\.name/);
+  assert.match(directOrderSnapshotMigrationSource, /p\.price_transfer/);
+  assert.match(directOrderSnapshotMigrationSource, /p\.price_mobile/);
+  assert.match(directOrderSnapshotMigrationSource, /p\.price_usdt/);
+  assert.match(directOrderSnapshotMigrationSource, /p\.provider_product_id, p\.provider_region/);
+  assert.match(directOrderSnapshotMigrationSource, /payment_submethod/);
+  assert.match(directOrderSnapshotMigrationSource, /p\.storefront_visible IS TRUE/);
+  assert.match(directOrderSnapshotMigrationSource, /IF NOT FOUND THEN/);
+});
+
+test("el servidor exige un submétodo CUP activo y con instrucciones", () => {
+  assert.match(requireConfiguredCupSubmethodMigrationSource, /p_payment_submethod IS NULL OR p_payment_submethod NOT IN/);
+  assert.match(requireConfiguredCupSubmethodMigrationSource, /pm\.active IS TRUE/);
+  assert.match(requireConfiguredCupSubmethodMigrationSource, /length\(btrim\(coalesce\(pm\.instructions/);
+  for (const label of ["Transferencia CUP", "EnZona", "Bolsa MiTransfer", "Hipone"]) {
+    assert.ok(requireConfiguredCupSubmethodMigrationSource.includes(label));
+  }
+  assert.match(requireConfiguredCupSubmethodMigrationSource, /El método CUP elegido no está configurado/);
+});
+
+test("la sincronización de pedidos exige el token privado del sincronizador", () => {
+  assert.match(centralOneOrderSource, /authorize_central_one_sync/);
+  assert.match(centralOneSyncAuthorizationMigrationSource, /CREATE OR REPLACE FUNCTION public\.authorize_central_one_sync/);
+  assert.match(centralOneSyncAuthorizationMigrationSource, /SECURITY DEFINER/);
+  assert.match(centralOneSyncAuthorizationMigrationSource, /REVOKE ALL ON FUNCTION public\.authorize_central_one_sync\(text\) FROM PUBLIC, anon, authenticated/);
+  assert.match(centralOneSyncAuthorizationMigrationSource, /GRANT EXECUTE ON FUNCTION public\.authorize_central_one_sync\(text\) TO anon/);
+  assert.match(centralOneSyncAuthorizationMigrationSource, /private\.is_central_one_sync_token_valid\(p_token\)/);
+  assert.doesNotMatch(centralOneSyncAuthorizationMigrationSource, /CENTRAL_ONE_API_KEY|SUPABASE_SERVICE_ROLE_KEY/);
+});
+
+test("EnZona se guarda firmado, pero no confirma ni despacha sin evidencia independiente del abono bancario", () => {
   assert.match(androidNotificationListenerSource, /equals\("EnZona", ignoreCase = true\)/);
-  assert.match(androidNotificationListenerSource, /aviso_enzona_detectado_revision_muestra/);
-  assert.match(androidNotificationListenerSource, /aviso_enzona_formato_referencia_detectado_revision_muestra/);
-  assert.match(androidNotificationListenerSource, /EnzonaSmsParser\.parse\(enZonaTitle, body\)/);
-  const enZonaStart = androidNotificationListenerSource.indexOf("val enZonaTitle");
-  const enZonaEnd = androidNotificationListenerSource.indexOf("val transfer =", enZonaStart);
-  const enZonaBlock = androidNotificationListenerSource.slice(enZonaStart, enZonaEnd);
-  assert.ok(enZonaStart >= 0 && enZonaEnd > enZonaStart);
-  assert.doesNotMatch(enZonaBlock, /CubacelLocalStore|enqueue|transfer_cup_ingest_event|payment_confirmed/);
-  assert.match(androidEnzonaParserSource, /DiagnosticCandidate/);
-  assert.ok(androidEnzonaParserSource.includes("No\\\\.\\\\s*"));
-  assert.match(androidEnzonaParserSource, /diagnostic/i);
-  assert.doesNotMatch(androidEnzonaParserSource, /autoEligible|eventType|recipientAccount|creditVerified/);
-  assert.match(androidReaderReadme, /no autoriza pedidos/);
-  assert.match(androidReaderReadme, /Bolsa MiTransfer/);
-  assert.match(androidReaderReadme, /Safari/);
+  assert.match(androidNotificationListenerSource, /eventType", "enzona_cup"/);
+  assert.match(androidNotificationListenerSource, /CubacelLocalStore\(this\)\.append\(record\)/);
+  assert.match(androidNotificationListenerSource, /CubacelSyncScheduler\.enqueue\(this\)/);
+  assert.match(androidEnzonaParserSource, /data class IncomingPayment/);
+  assert.match(androidEnzonaParserSource, /transactionReference/);
+  assert.match(androidDeviceIdentitySource, /fun signEnzonaEvent/);
+  assert.match(androidSyncWorkerSource, /"sync_enzona_event"/);
+  assert.match(eteCubacelApiSource, /async function verifyAndStoreEnzonaEvent/);
+  assert.match(eteCubacelApiSource, /"enzona_cup_ingest_event"/);
+  assert.match(enzonaBankCreditHoldMigrationSource, /awaiting_independent_bank_credit_confirmation/);
+  assert.match(enzonaBankCreditHoldMigrationSource, /enzona_sms_does_not_identify_beneficiary_account/);
+  assert.match(enzonaBankCreditHoldMigrationSource, /'claim_status', 'blocked'/);
+  assert.match(enzonaBankCreditHoldMigrationSource, /enzona_bank_credit_not_verified/);
+  assert.doesNotMatch(enzonaBankCreditHoldMigrationSource, /SET status\s*=\s*'matched'/i);
+  assert.match(centralOneOrderSource, /enzonaAutoDispatch\s*=\s*\{[^}]*paused:\s*true/s);
+  assert.match(androidMainActivitySource, /EnZona no confirma pagos ni autoriza recargas/i);
+  assert.match(androidReaderReadme, /no identifica la cuenta beneficiaria; por eso no confirma pagos ni despacha pedidos/i);
 });
 
 test("el lector explica la confirmación PAGOxMOVIL por coincidencia exacta y deja la revisión bancaria como control periódico", () => {
@@ -1242,4 +1541,33 @@ test("la restricción CUP admite los estados que escribe el conciliador y conser
       "Missing permitted CUP event status: " + status
     );
   }
+});
+
+
+test("las únicas colas de acreditación automática son ETECSA para Saldo móvil y PAGOxMOVIL para Transfermóvil", () => {
+  const eteStart = centralOneOrderSource.indexOf("async function fetchEtecsaDispatchCandidates");
+  const eteEnd = centralOneOrderSource.indexOf("async function dispatchPendingEtecsaOrders", eteStart);
+  assert.ok(eteStart >= 0 && eteEnd > eteStart);
+  const eteLookup = centralOneOrderSource.slice(eteStart, eteEnd);
+  assert.ok(eteLookup.includes('lookup.searchParams.set("payment_method", "eq.Saldo móvil");'));
+  assert.ok(eteLookup.includes('lookup.searchParams.set("payment_confirmation_source", "eq.ete_cubacel");'));
+  assert.ok(eteLookup.includes('lookup.searchParams.set("payment_confirmation_event_id", "not.is.null");'));
+
+  const cupStart = centralOneOrderSource.indexOf("async function fetchTransferCupDispatchCandidates");
+  const cupEnd = centralOneOrderSource.indexOf("async function dispatchPendingTransferCupOrders", cupStart);
+  assert.ok(cupStart >= 0 && cupEnd > cupStart);
+  const cupLookup = centralOneOrderSource.slice(cupStart, cupEnd);
+  assert.ok(cupLookup.includes('lookup.searchParams.set("payment_method", "eq.Transferencia CUP");'));
+  assert.ok(cupLookup.includes('lookup.searchParams.set("payment_submethod", "eq.transfermovil");'));
+  assert.ok(cupLookup.includes('lookup.searchParams.set("payment_confirmation_source", "eq.transfermovil");'));
+  assert.ok(!cupLookup.includes("payment_submethod.is.null"));
+
+  const syncStart = centralOneOrderSource.indexOf("async function syncOpenOrders");
+  const syncEnd = centralOneOrderSource.indexOf("\nDeno.serve", syncStart);
+  const sync = centralOneOrderSource.slice(syncStart, syncEnd);
+  assert.match(sync, /enzonaAutoDispatch[\s\S]*?paused:true/);
+  assert.match(sync, /reason:"enzona_bank_credit_not_verified"/);
+  assert.doesNotMatch(sync, /dispatchPendingEnzonaOrders\(/);
+  assert.match(enzonaBankCreditHoldMigrationSource, /awaiting_independent_bank_credit_confirmation/);
+  assert.ok(enzonaBankCreditHoldMigrationSource.includes("'credit_verified', false"));
 });

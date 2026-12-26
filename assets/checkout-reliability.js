@@ -134,9 +134,14 @@
   const phone=String($("senderPhone")?.value||"").trim();
   const national=typeof cubaMobileNational==="function"?cubaMobileNational(phone):"";
   const reference=String($("reference")?.value||"").trim().toUpperCase().replace(/\\s+/g,"");
+  const cupSubmethod=method==="Transferencia CUP"?(typeof checkoutPaymentSubmethod!=="undefined"?String(checkoutPaymentSubmethod||""):"transfermovil"):"";
   if(method==="Transferencia CUP"){
-    if(reference.length<3||reference.length>100)return fail("Escribe el número de transacción bancaria completo.","reference");
-    if(phone&&!national)return fail("Si indicas un móvil de contacto, escribe sus 8 dígitos cubanos válidos.","senderPhone");
+    if(!["transfermovil","enzona","mitransfer","hipone"].includes(cupSubmethod))return fail("Selecciona uno de los cuatro métodos de Transferencia CUP.","transferCupSubmethods");
+    const referenceRequired=["transfermovil","enzona"].includes(cupSubmethod);
+    if(referenceRequired&&!/^[A-Z0-9]{8,32}$/.test(reference))return fail("El número de operación debe tener entre 8 y 32 letras o números, sin espacios.","reference");
+    if(!referenceRequired&&reference&&(reference.length<3||reference.length>100))return fail("La referencia opcional debe tener entre 3 y 100 caracteres.","reference");
+    if(cupSubmethod==="transfermovil"&&phone&&!national)return fail("Si indicas el móvil de origen, escribe sus 8 dígitos cubanos válidos.","senderPhone");
+    if(cupSubmethod!=="transfermovil"&&phone)return fail("Este método no solicita teléfono de origen. Deja ese campo vacío.","senderPhone");
    }else if(method==="Saldo móvil"){
    if(reference)return fail("Saldo móvil no utiliza número de transacción. Deja ese campo vacío y adjunta el SMS de confirmación.","reference");
    if(!national)return fail("Escribe los 8 dígitos válidos del móvil desde el que enviaste el saldo.","senderPhone");

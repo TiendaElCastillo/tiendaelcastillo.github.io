@@ -241,29 +241,49 @@ export function findUniqueMobileOrderMatch({
     return Math.abs(orderTime - eventTime) <= windowMs;
   });
 
-  // If the oldest matching order is already consumed, this receipt must not be
-  // reassigned to a later duplicate. ETECSA has no unique transaction reference
-  // in the notification, so this conservative rule prevents double credit.
-  const consumed = sameTransfer.filter((order) =>
-    !["pending", "payment_review"].includes(String(order?.status || "")) ||
-    Boolean(
-      order?.payment_confirmation_source ||
-      order?.payment_confirmation_event_id ||
-      order?.payment_confirmation_transfer_event_id ||
-      order?.payment_confirmed_at ||
-      order?.payment_confirmed_by ||
-      order?.paid_at ||
-      order?.central_one_order_id ||
-      order?.central_one_submitted_at ||
-      order?.central_one_idempotency_key ||
-      order?.central_one_status != null && order.central_one_status !== "not_submitted"
-    )
+  const isConsumed = (order) => Boolean(
+    order?.payment_confirmation_source ||
+    order?.payment_confirmation_event_id ||
+    order?.payment_confirmation_transfer_event_id ||
+    order?.payment_confirmed_at ||
+    order?.payment_confirmed_by ||
+    order?.paid_at ||
+    order?.central_one_order_id ||
+    order?.central_one_submitted_at ||
+    order?.central_one_idempotency_key ||
+    order?.central_one_status != null && order.central_one_status !== "not_submitted"
   );
-  if (consumed.length > 0) {
-    return { status: "conflict_with_confirmed_order", order: null, candidates: consumed };
+
+  // If this notification was already used to confirm an order after the SMS
+  // arrived (for example, a manual review), do not reassign it to a duplicate.
+  // Older completed orders predate this new notification and must not block a
+  // separate payment by the same customer for the same amount.
+  const consumedAfterNotification = sameTransfer.filter((order) => {
+    if (!isConsumed(order)) return false;
+    const consumedAtValues = [
+      order?.payment_confirmed_at,
+      order?.paid_at,
+      order?.central_one_submitted_at,
+    ].filter(value => value != null);
+    if (consumedAtValues.length === 0) return true;
+    const consumedTimes = consumedAtValues.map(value => new Date(value).getTime());
+    if (consumedTimes.some(value => !Number.isFinite(value))) return true;
+    return Math.max(...consumedTimes) >= eventTime;
+  });
+  if (consumedAfterNotification.length > 0) {
+    return {
+      status: "conflict_with_confirmed_order",
+      order: null,
+      candidates: consumedAfterNotification,
+    };
   }
 
   const candidates = sameTransfer
+    .filter((order) =>
+      ["pending", "payment_review"].includes(String(order?.status || "")) &&
+      !isConsumed(order) &&
+      order?.central_one_status === "not_submitted"
+    )
     .sort((a, b) => {
       const timeDifference = new Date(a?.created_at).getTime() - new Date(b?.created_at).getTime();
       if (timeDifference !== 0) return timeDifference;
@@ -274,8 +294,12 @@ export function findUniqueMobileOrderMatch({
     return { status: "no_match", order: null, candidates: [] };
   }
 
-  // Multiple exact matches are not ambiguous: this event can select only the
-  // oldest order. Later matching orders remain unpaid and await another receipt.
+  // A payment event must identify exactly one eligible order. Never guess
+  // which customer/order was intended when multiple candidates match.
+  if (candidates.length > 1) {
+    return { status: "ambiguous", order: null, candidates };
+  }
+
   const candidate = candidates[0];
   if (candidate?.status === "pending") {
     return { status: "pending_order", order: null, candidates };
@@ -572,6 +596,7 @@ export function findUniqueTransferCupOrderMatch({
   const sameReference = orders.filter((order) =>
     order?.payment_method === "Transferencia CUP" &&
     order?.payment_source === "direct" &&
+    order?.payment_submethod === "transfermovil" &&
     String(order?.payment_reference ?? "").trim().replace(/\s+/g, "").toUpperCase() === reference
   );
   const previouslyConsumed = sameReference.filter((order) =>
@@ -608,8 +633,12 @@ export function findUniqueTransferCupOrderMatch({
     return { status: "no_match", order: null, candidates: [] };
   }
 
-  // A bank transaction reference is unique and can be linked once, to the
-  // oldest open order containing that exact reference.
+  // A bank transaction reference must resolve to exactly one eligible order.
+  // If multiple open orders reuse it, keep the event for manual review.
+  if (candidates.length > 1) {
+    return { status: "ambiguous", order: null, candidates };
+  }
+
   const candidate = candidates[0];
   if (candidate.status === "pending" || !candidate.proof_path ||
       candidate.player_id_validated !== true || !candidate.player_id_validated_at) {

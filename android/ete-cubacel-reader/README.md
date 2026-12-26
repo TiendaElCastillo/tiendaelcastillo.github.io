@@ -11,12 +11,15 @@ La automatización de pagos solo puede activarse después de que el servidor val
 - Solo inspecciona notificaciones publicadas por esa aplicación SMS.
 - Extrae título y texto desde los formatos comunes de notificación: texto ampliado, texto normal, líneas y mensajes de `MessagingStyle`.
 - Acepta únicamente el título `ETECSA` y el patrón conocido `Usted ha recibido ... CUP del numero ...`.
+- La conciliación ETECSA solo cuenta pedidos abiertos no consumidos (`pending` o `payment_review`) con `central_one_status='not_submitted'`. Un pedido completado antes de la hora de este SMS no bloquea otra compra posterior del mismo importe/teléfono; si una orden fue confirmada después de llegar ese SMS, el evento queda en conflicto y no puede reutilizarse.
 - Acepta por separado notificaciones entrantes con título `PAGOxMOVIL` en los dos formatos de Transfermóvil observados: con el móvil del ordenante o sin él.
 - En eventos Transfermóvil guarda solo importe, referencia, fecha, paquete, móvil cuando aparezca, hash SHA-256 de la cuenta receptora y sus últimos cuatro dígitos. Nunca conserva el número completo de cuenta ni el texto íntegro del SMS.
+- La ruta PAGOxMOVIL solo puede conciliar pedidos CUP cuyo submétodo sea `transfermovil`. Un valor histórico `payment_submethod = NULL` conserva el significado legacy de Transfermóvil; pedidos EnZona, Bolsa MiTransfer e Hipone quedan fuera de esta conciliación.
 - El propietario decidió confiar operativamente en el aviso entrante PAGOxMOVIL porque coincide con la experiencia real del negocio. El servidor confirma automáticamente cuando el remitente/formato son válidos y coinciden la cuenta BANDEC destinataria, el importe, el Nro. de Transacción único y un solo pedido elegible. Si el móvil aparece, se compara también; su ausencia no bloquea el pago.
-- Detecta el remitente `EnZona` y muestra un estado diagnóstico específico, pero no guarda el contenido ni acredita pedidos; el parser permanece pendiente de una muestra real completa.
+- Acepta únicamente el aviso entrante EnZona observado (`ENZONA transferencia recibida · Importe · CUP · No.`). Guarda solo importe y referencia, firma el evento con la clave RSA del teléfono emparejado y lo sincroniza por una ruta independiente. Como el SMS no identifica la cuenta beneficiaria, el backend lo conserva pendiente con `awaiting_independent_bank_credit_confirmation`; no confirma pedidos ni autoriza recargas.
 - También detecta de forma diagnóstica el SMS de consulta `Últimas Operaciones` de PAGOxMOVIL (por título y campos de historial como `Número de Transacción`). No lo interpreta ni acredita todavía; el parser de movimientos bancarios requiere una muestra real de la cuenta de la tienda.
 - Rechaza transferencias salientes, avisos incompletos y números que no coinciden con el formato móvil cubano que valida el checkout.
+- `Bolsa MiTransfer` y `Hipone` son submétodos CUP separados y se mantienen en revisión manual; no se confirman mediante el lector ETECSA, PAGOxMOVIL ni EnZona. La automatización de MiTransfer queda pendiente de recibir y validar su SMS real.
 - Muestra por separado el permiso de notificaciones, la conexión viva del servicio, la aplicación SMS detectada, Android y la versión instalada.
 - Guarda el importe, el teléfono remitente, la hora y una huella del evento. El contenido de cada evento se cifra con AES-GCM usando una clave no exportable de Android Keystore y se almacena en SQLite. No conserva el texto completo del SMS. La app crea además una identidad RSA 2048 en Android Keystore y muestra una huella pública corta para verificar que pudo generarla.
 - Deduplica los reavisos locales mediante una clave de evento.
@@ -77,21 +80,23 @@ Los APK de diagnóstico de CI son de desarrollo y no tienen una firma estable pa
 ## Otros avisos de transferencias CUP investigados
 
 - **Transfermóvil:** sus mensajes oficiales utilizan el remitente `PAGOxMOVIL`. El mensaje enviado al móvil que el pagador introduce como aviso de destinatario no es prueba de que el dinero ya se haya acreditado en la cuenta del negocio; BANDEC indica que hay que comprobar el saldo/últimas operaciones.
-- **EnZona:** utiliza el remitente `EnZona` para avisos SMS al receptor. La documentación de EnZona describe SMS para transferencias a tarjeta y pagos por QR. El parser todavía no está implementado porque falta una muestra real y completa del SMS para definir campos, referencias y fecha sin adivinar.
+- **EnZona:** utiliza el remitente `EnZona`. Existe un parser estricto basado en el ejemplo proporcionado por el propietario y un evento firmado que se sincroniza al backend. El aviso conocido contiene importe y referencia, pero no identifica la cuenta beneficiaria; por eso no confirma pagos ni despacha pedidos hasta que exista una señal independiente del abono bancario.
 - **Kiosco Bandec:** es un servicio opcional de notificaciones bancarias de BANDEC. No es necesario para el flujo acordado y no se exigirá configurarlo. No se ha confirmado públicamente el identificador exacto de su SMS.
 - **Banca Remota y otras apps alternativas:** las fuentes consultadas no acreditan un remitente SMS universal para ellas; algunas alternativas no ofrecen aviso SMS al receptor. Una captura enviada por el cliente no sustituye la verificación del abono.
 
-El SMS PAGOxMOVIL se considera suficiente para confirmar cada pago cuando supera todas las comprobaciones exactas descritas arriba. Como control adicional, el propietario revisará periódicamente «Últimas Operaciones» de la cuenta BANDEC receptora y comparará los movimientos con los pedidos acreditados. Esta revisión sirve para detectar diferencias y reclamar al banco si fuera necesario; no es un requisito previo para cada recarga. Kiosco Bandec no forma parte del flujo obligatorio.
+Por decisión del propietario (PR #148), el SMS PAGOxMOVIL puede confirmar operativamente un pedido si supera todas las comprobaciones exactas descritas arriba: tarjeta BANDEC destinataria, importe, referencia, único pedido elegible, captura almacenada, ID validado y móvil cuando aparece en ambos lados. Como control adicional, el propietario revisará periódicamente «Últimas Operaciones» de la cuenta BANDEC receptora. Esa revisión detecta diferencias, pero no es requisito previo para cada compra. Kiosco Bandec no forma parte del flujo obligatorio.
 
 ## EnZona, iPhone y Bolsa MiTransfer (alcance actual)
 
-El lector reconoce EnZona aparte de PAGOxMOVIL. Se añadió un reconocedor estricto basado en el único ejemplo textual proporcionado por el propietario:
+El lector reconoce EnZona aparte de PAGOxMOVIL. Se añadió un reconocedor estricto basado en el ejemplo textual proporcionado por el propietario:
 
 ~~~text
 ENZONA transferencia recibida Importe: 700.00 CUP No.: D7M70sRlkv1z
 ~~~
 
-Ese texto se considera una referencia provisional, no una muestra bancaria validada. El parser solo identifica importe y referencia, y el estado se conserva como diagnóstico local. No almacena el texto, no crea eventos, no sincroniza información de EnZona y no autoriza pedidos. El ejemplo no incluye la cuenta receptora, la fecha ni el teléfono del ordenante.
+El lector extrae importe y número de operación, guarda el evento normalizado en la cola cifrada, lo firma con la clave RSA no exportable del Android Keystore y lo sincroniza por la ruta independiente `sync_enzona_event`. No conserva el cuerpo íntegro del SMS.
+
+**Límite de seguridad vigente:** el aviso observado no incluye la tarjeta/cuenta beneficiaria. Una investigación de elTOQUE describe que el teléfono que recibe la confirmación EnZona puede ser el de un trabajador y no necesariamente el titular de la cuenta. Por eso importe + referencia no prueban que el dinero llegó a la cuenta de Tienda El Castillo. El backend conserva el evento pendiente con motivo `awaiting_independent_bank_credit_confirmation`; no confirma el pedido ni permite el despacho automático a Central One. Hace falta una evidencia independiente del crédito bancario antes de habilitar esa ruta.
 
 **iPhone** no es otra pasarela: los iPhone no ejecutan Transfermóvil; la alternativa descrita para sus usuarios es realizar EnZona desde Safari. Por tanto, el soporte EnZona debe cubrir ese uso sin duplicar un método llamado «iPhone».
 

@@ -444,7 +444,7 @@ async function preflightPriceAndStock(claim: any) {
   };
 }
 
-async function submitOrder(orderId: string, adminId: string, walletUserId: string | null = null, allowWalletAutoRefund = true, eteCubacelEventId: string | null = null, transferCupEventId: string | null = null) {
+async function submitOrder(orderId: string, adminId: string, walletUserId: string | null = null, allowWalletAutoRefund = true, eteCubacelEventId: string | null = null, transferCupEventId: string | null = null, enzonaEventId: string | null = null) {
   const refundBlockedWallet = async () => {
     if (!walletUserId || !allowWalletAutoRefund) return null;
     try {
@@ -465,6 +465,8 @@ async function submitOrder(orderId: string, adminId: string, walletUserId: strin
       ? await serviceRpc("claim_central_one_ete_cubacel_order", { p_order_id: orderId, p_event_id: eteCubacelEventId })
       : transferCupEventId
       ? await serviceRpc("claim_central_one_transfer_cup_order", { p_order_id: orderId, p_event_id: transferCupEventId })
+      : enzonaEventId
+      ? await serviceRpc("claim_central_one_enzona_order", { p_order_id: orderId, p_event_id: enzonaEventId })
       : walletUserId
       ? await serviceRpc("claim_central_one_wallet_order", { p_order_id: orderId, p_user_id: walletUserId })
       : await serviceRpc("claim_central_one_order", { p_order_id: orderId, p_admin_id: adminId });
@@ -490,6 +492,14 @@ async function submitOrder(orderId: string, adminId: string, walletUserId: strin
   }
   if (claim?.claim_status === "in_progress") {
     return reply(409, { error: "submission_in_progress", message: "La solicitud anterior todavía se está procesando. No vuelvas a autorizarla ahora." });
+  }
+  if (claim?.claim_status === "blocked" && claim?.code === "enzona_bank_credit_not_verified") {
+    return reply(409, {
+      error: "enzona_bank_credit_not_verified",
+      message: claim.message || "EnZona requiere una señal independiente del abono bancario antes de autorizar la recarga.",
+      retryable: false,
+      no_provider_order_created: true,
+    });
   }
   if (claim?.claim_status !== "claimed") {
     const walletRefund = await refundBlockedWallet();
@@ -1149,6 +1159,9 @@ async function fetchTransferCupDispatchCandidates(
   lookup.searchParams.set("status", "eq.processing");
   lookup.searchParams.set("payment_source", "eq.direct");
   lookup.searchParams.set("payment_method", "eq.Transferencia CUP");
+  // Only explicitly selected Transfermóvil orders may enter the PAGOxMOVIL
+  // dispatch queue. Legacy CUP rows with unknown submethod stay in manual review.
+  lookup.searchParams.set("payment_submethod", "eq.transfermovil");
   lookup.searchParams.set("payment_confirmation_source", "eq.transfermovil");
   lookup.searchParams.set("payment_confirmation_transfer_event_id", "not.is.null");
   lookup.searchParams.set("payment_confirmed_at", "not.is.null");
@@ -1262,6 +1275,135 @@ async function dispatchPendingTransferCupOrders(requestedLimit: number) {
   return stats;
 }
 
+async function fetchEnzonaDispatchCandidates(
+  expectedStatus: string,
+  limit: number,
+  staleSubmissionCutoff: string,
+  retryCutoff: string,
+) {
+  if (!["not_submitted", "submitting", "retryable", "unknown"].includes(expectedStatus)) {
+    return [];
+  }
+
+  const lookup = new URL(SUPABASE_URL + "/rest/v1/orders");
+  lookup.searchParams.set("select", "id,payment_confirmation_enzona_event_id,central_one_status");
+  lookup.searchParams.set("status", "eq.processing");
+  lookup.searchParams.set("payment_source", "eq.direct");
+  lookup.searchParams.set("payment_method", "eq.Transferencia CUP");
+  lookup.searchParams.set("payment_submethod", "eq.enzona");
+  lookup.searchParams.set("payment_confirmation_source", "eq.enzona");
+  lookup.searchParams.set("payment_confirmation_enzona_event_id", "not.is.null");
+  lookup.searchParams.set("payment_confirmed_at", "not.is.null");
+  lookup.searchParams.set("payment_confirmed_by", "is.null");
+  lookup.searchParams.set("paid_at", "not.is.null");
+  lookup.searchParams.set("proof_path", "not.is.null");
+  lookup.searchParams.set("player_id_validated", "eq.true");
+  lookup.searchParams.set("player_id_validated_at", "not.is.null");
+  lookup.searchParams.set("provider_product_id", "not.is.null");
+  lookup.searchParams.set("provider_region", "not.is.null");
+  lookup.searchParams.set("central_one_order_id", "is.null");
+  lookup.searchParams.set("central_one_reference_code", "is.null");
+  lookup.searchParams.set("central_one_status", "eq." + expectedStatus);
+
+  if (expectedStatus === "not_submitted") {
+    lookup.searchParams.set("central_one_idempotency_key", "is.null");
+    lookup.searchParams.set("central_one_submitted_at", "is.null");
+  } else {
+    lookup.searchParams.set("central_one_idempotency_key", "not.is.null");
+    lookup.searchParams.set("central_one_submitted_at", "not.is.null");
+    lookup.searchParams.set("central_one_checked_at", "lt." + retryCutoff);
+    if (expectedStatus === "submitting") {
+      lookup.searchParams.set("central_one_submitted_at", "lt." + staleSubmissionCutoff);
+    }
+  }
+
+  lookup.searchParams.set("order", "created_at.asc");
+  lookup.searchParams.set("limit", String(limit));
+
+  const response = await fetch(lookup, {
+    headers: {
+      apikey: SUPABASE_SERVICE_ROLE_KEY,
+      Authorization: "Bearer " + SUPABASE_SERVICE_ROLE_KEY,
+    },
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    console.error("EnZona dispatch candidate lookup failed:", response.status, detail.slice(0, 300));
+    throw new Error("No se pudieron consultar los pagos EnZona pendientes de recarga.");
+  }
+  const rows = await response.json().catch(() => []);
+  return Array.isArray(rows) ? rows : [];
+}
+
+async function dispatchPendingEnzonaOrders(requestedLimit: number) {
+  const limit = Math.max(1, Math.min(3, Math.floor(Number(requestedLimit) || 3)));
+  const now = Date.now();
+  const staleSubmissionCutoff = new Date(now - 90000).toISOString();
+  const retryCutoff = new Date(now - 120000).toISOString();
+  const candidates: any[] = [];
+
+  for (const expectedStatus of ["not_submitted", "submitting", "retryable", "unknown"]) {
+    const remaining = limit - candidates.length;
+    if (remaining <= 0) break;
+    const rows = await fetchEnzonaDispatchCandidates(
+      expectedStatus, remaining, staleSubmissionCutoff, retryCutoff,
+    );
+    candidates.push(...rows);
+  }
+
+  const stats = {
+    checked: candidates.length,
+    attempted: 0,
+    submitted: 0,
+    in_progress: 0,
+    retryable: 0,
+    skipped: 0,
+    errors: 0,
+  };
+  let cursor = 0;
+
+  const worker = async () => {
+    while (cursor < candidates.length) {
+      const row = candidates[cursor++];
+      const orderId = String(row?.id || "");
+      const eventId = String(row?.payment_confirmation_enzona_event_id || "");
+      if (!/^[0-9a-f-]{36}$/i.test(orderId) || !/^[0-9a-f-]{36}$/i.test(eventId)) {
+        stats.errors++;
+        continue;
+      }
+
+      try {
+        stats.attempted++;
+        // The signed EnZona event has already confirmed the direct CUP payment.
+        // Never use wallet refunds for a direct transfer.
+        const result = await submitOrder(orderId, "", null, false, null, null, eventId);
+        const payload = await result.json().catch(() => ({}));
+
+        if (payload?.error === "submission_in_progress") {
+          stats.in_progress++;
+        } else if (result.ok && (payload?.ok === true || payload?.already_submitted === true)) {
+          stats.submitted++;
+        } else if (
+          payload?.retryable === true ||
+          ["provider_result_unknown", "provider_response_incomplete"].includes(String(payload?.error || ""))
+        ) {
+          stats.retryable++;
+        } else {
+          stats.errors++;
+        }
+      } catch (error) {
+        stats.errors++;
+        console.error("EnZona auto-dispatch attempt failed:",
+          error instanceof Error ? error.message : "unknown error");
+      }
+    }
+  };
+
+  await Promise.all(Array.from({ length: Math.min(2, candidates.length) }, () => worker()));
+  return stats;
+}
+
 async function syncOpenOrders(req: Request, body: any) {
   if (!CENTRAL_ONE_API_KEY) return reply(503,{error:"central_one_not_configured",message:"Falta la clave de Central One."});
   if (!(await authorizeScheduledOrderSync(req))) {
@@ -1310,7 +1452,17 @@ async function syncOpenOrders(req: Request, body: any) {
       transferQueueError instanceof Error ? transferQueueError.message : "unknown error");
   }
 
-  // Cron runs every 20 seconds; this guard avoids checking the same order twice per tick.
+  // EnZona is intentionally held: its notice does not identify the beneficiary
+  // account. Do not query or dispatch EnZona orders until a bank-ledger signal is
+  // implemented and validated independently of the payer's notification.
+  const enzonaAutoDispatch = {
+    checked:0, attempted:0, submitted:0, in_progress:0,
+    retryable:0, skipped:0, errors:0,
+    paused:true,
+    reason:"enzona_bank_credit_not_verified",
+  };
+
+  // The deployed pg_cron job runs every minute; the 12-second cutoff prevents repeated checks within a tick.
   const cutoff = new Date(Date.now() - 12000).toISOString();
   const lookup = new URL(SUPABASE_URL + "/rest/v1/orders");
   lookup.searchParams.set("select","id");
@@ -1373,6 +1525,7 @@ async function syncOpenOrders(req: Request, body: any) {
     wallet_auto_dispatch:walletAutoDispatch,
     ete_cubacel_auto_dispatch:eteCubacelAutoDispatch,
     transfer_cup_auto_dispatch:transferCupAutoDispatch,
+    enzona_auto_dispatch:enzonaAutoDispatch,
     checked_at:new Date().toISOString(),
   });
 }

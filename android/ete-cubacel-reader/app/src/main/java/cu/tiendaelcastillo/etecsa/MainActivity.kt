@@ -59,7 +59,7 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, dp(8))
         })
         content.addView(TextView(this).apply {
-            text = "Detecta avisos entrantes de Cubacel y Transfermóvil. Reconoce EnZona solo como diagnóstico, incluida una posible referencia de operación; no autoriza pagos. Las consultas de Últimas Operaciones sirven para auditoría manual."
+            text = "Detecta avisos entrantes de Cubacel y Transfermóvil y guarda avisos EnZona firmados. EnZona no confirma pagos ni autoriza recargas: requiere una comprobación independiente del abono a la cuenta de la tienda. Las consultas de Últimas Operaciones sirven para auditoría manual."
             textSize = 15f
             setTextColor(0xFF35465A.toInt())
             setPadding(0, 0, 0, dp(16))

@@ -52,10 +52,19 @@ class CubacelSyncWorker(
 
             try {
                 val identity = CubacelDeviceIdentity(applicationContext)
-                val isTransferCup = event.optString("eventType") == "transfer_cup"
-                val envelope = if (isTransferCup) identity.signTransferEvent(event) else identity.signEvent(event)
+                val eventType = event.optString("eventType")
+                val envelope = when (eventType) {
+                    "transfer_cup" -> identity.signTransferEvent(event)
+                    "enzona_cup" -> identity.signEnzonaEvent(event)
+                    else -> identity.signEvent(event)
+                }
+                val action = when (eventType) {
+                    "transfer_cup" -> "sync_transfer_event"
+                    "enzona_cup" -> "sync_enzona_event"
+                    else -> "sync_event"
+                }
                 val payload = JSONObject()
-                    .put("action", if (isTransferCup) "sync_transfer_event" else "sync_event")
+                    .put("action", action)
                     .put("envelope", envelope)
                 val response = CubacelApiClient.post(applicationContext, payload)
 
