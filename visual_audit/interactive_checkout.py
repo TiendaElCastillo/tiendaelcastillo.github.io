@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import re
 import threading
+import tempfile
 from datetime import datetime, timezone
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
