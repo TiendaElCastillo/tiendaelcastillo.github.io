@@ -789,7 +789,21 @@ def _run_one_viewport(
                     timeout=15000,
                 )
             except Exception as error:
-                checkout_debug = page.evaluate("""() => ({
+                checkout_debug = page.evaluate("""async () => {
+                  const button = document.querySelector('#continueToPaymentBtn');
+                  let manualResult = null;
+                  let manualError = null;
+                  try {
+                    if (typeof continueToPayment === 'function') {
+                      await continueToPayment();
+                      manualResult = 'continueToPayment() invoked directly';
+                    } else {
+                      manualError = 'continueToPayment is not a global function';
+                    }
+                  } catch (error) {
+                    manualError = String(error);
+                  }
+                  return {
                   player: document.querySelector('#player')?.value || null,
                   playerName: document.querySelector('#playerName')?.value || null,
                   playerValidation: document.querySelector('#playerNameWrap')?.className || null,
@@ -804,8 +818,14 @@ def _run_one_viewport(
                   paymentMethodReady: (() => { try { return isPaymentMethodReady(checkoutLockedPaymentMethod); } catch(error) { return String(error); } })(),
                   checkoutStage: document.querySelector('#checkoutStagePayment')?.className || null,
                   productId: document.querySelector('#product')?.value || null,
-                  diagnostics: window.__playwrightDiagnostics || null
-                })""")
+                  diagnostics: window.__playwrightDiagnostics || null,
+                  continueFunction: typeof continueToPayment,
+                  buttonOnclick: button?.getAttribute('onclick') || null,
+                  manualResult,
+                  manualError
+                };
+                }""")
+                checkout_debug["python_browser_diagnostics"] = diagnostics[-20:]
                 capture_index += 1
                 _capture_state(page, screenshot_dir, snapshot, viewport, *group_pay,
                                f"Checkout · diagnóstico antes del pago · {method}", capture_index, captures, diagnostics)
