@@ -133,7 +133,7 @@ def test_cup_payment_visual_fixtures_cover_the_four_submethods_without_enabling_
     assert "Cuenta o tarjeta receptora" in by_name["EnZona"]["instructions"]
     assert "Móvil a confirmar" in by_name["EnZona"]["instructions"]
     assert by_name["Hipone"]["active"] is False
-    assert by_name["Bolsa MiTransfer"]["active"] is False
+    assert by_name["Bolsa MiTransfer"]["active"] is True
 
 
 def test_visual_journey_captures_manual_enzona_and_keeps_iphone_and_mitransfer_disabled():
@@ -146,5 +146,6 @@ def test_visual_journey_captures_manual_enzona_and_keeps_iphone_and_mitransfer_d
     assert '("hipone", "iPhone")' in text
     assert '("mitransfer", "MiTransfer")' in text
     assert 'result["cup_submethods_disabled"]' in text
-    assert 'result["cup_submethods_previewed"] != ["transfermovil", "enzona"]' in text
-    assert "No se contactó al proveedor" in text or "central_one_dispatch_attempts" in text
+    assert 'result["cup_submethods_previewed"] != ["transfermovil", "enzona", "mitransfer"]' in text
+    assert 'result["cup_submethods_disabled"]' in text and '["hipone"]' in text
+    assert "central_one_dispatch_attempts" in text
