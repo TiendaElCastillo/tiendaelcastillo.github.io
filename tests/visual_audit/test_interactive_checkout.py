@@ -3,6 +3,7 @@ from visual_audit.interactive_checkout import (
     FORBIDDEN_DISPATCH_PATHS,
     PRODUCT,
     SyntheticBackend,
+    _wait_for_admin_section,
     classify_supabase_write,
 )
 
@@ -71,3 +72,30 @@ def test_central_one_sync_edge_function_is_explicitly_forbidden():
 
 def test_central_one_read_is_mocked_instead_of_contacting_the_provider():
     assert classify_supabase_write("POST", "/functions/v1/central-one-read") == "synthetic-mock"
+
+
+
+def test_admin_section_waits_for_every_matching_panel():
+    events = []
+
+    class WaitablePanel:
+        def __init__(self, index):
+            self.index = index
+
+        def wait_for(self, *, state, timeout):
+            events.append((self.index, state, timeout))
+
+    class AdminSectionLocator:
+        def count(self):
+            return 2
+
+        def nth(self, index):
+            return WaitablePanel(index)
+
+    class FakePage:
+        def locator(self, selector):
+            assert selector == '#admin [data-admin-section="central"]'
+            return AdminSectionLocator()
+
+    assert _wait_for_admin_section(FakePage(), "central", timeout=1234) == 2
+    assert events == [(0, "visible", 1234), (1, "visible", 1234)]
