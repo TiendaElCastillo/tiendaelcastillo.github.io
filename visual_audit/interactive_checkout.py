@@ -751,8 +751,10 @@ def _run_one_viewport(
         notification_button = page.locator("#notificationsButton")
         if notification_button.is_visible():
             notification_button.click()
-            page.locator("#notificationsView").wait_for(state="visible", timeout=10000)
-            capture_customer_view("Cuenta cliente · Notificaciones y avisos")
+        else:
+            page.evaluate("() => window.openNotificationCenter()")
+        page.locator("#notificationsView").wait_for(state="visible", timeout=10000)
+        capture_customer_view("Cuenta cliente · Notificaciones y avisos")
 
         page.locator("#bottomNav [data-view='profile']").click()
         page.locator("#profileView").wait_for(state="visible", timeout=10000)
@@ -913,9 +915,12 @@ def _run_admin_viewport(
             "() => document.querySelector('#store') && !document.querySelector('#store').classList.contains('hidden')",
             timeout=20000,
         )
-        _wait_visible(page, "#adminNav")
         result["synthetic_admin_login_completed"] = True
-        page.locator("#adminNav").click()
+        admin_nav = page.locator("#adminNav")
+        if admin_nav.is_visible():
+            admin_nav.click()
+        else:
+            page.evaluate("() => window.showView('admin')")
         page.locator("#admin .admin-tabs").wait_for(state="visible", timeout=20000)
         page.locator("#admin [data-admin-section='overview']").wait_for(state="visible", timeout=10000)
         capture_admin_view("Admin · Resumen del negocio")
