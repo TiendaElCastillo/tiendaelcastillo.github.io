@@ -250,7 +250,7 @@ test("iPhone solo se habilita con aplicación, destino y pantalla final de confi
   const configs = {
     hipone: {
       active: true,
-      instructions: "Aplicación: Banca Remota; Cuenta o tarjeta receptora: 1234567890123456; Pantalla de confirmación: operación exitosa con importe, destino y fecha; adjunta captura."
+      instructions: "Aplicación: App bancaria ficticia; Cuenta o tarjeta receptora: 1234567890123456; Pantalla de confirmación: operación exitosa con importe, destino y fecha; adjunta captura."
     }
   };
   const sandbox = {
@@ -265,9 +265,9 @@ test("iPhone solo se habilita con aplicación, destino y pantalla final de confi
   assert.equal(sandbox.ready("hipone"), true);
   configs.hipone.instructions = "Cuenta o tarjeta receptora: 1234567890123456; Pantalla de confirmación: operación realizada; captura.";
   assert.equal(sandbox.ready("hipone"), false, "iPhone necesita identificar la aplicación");
-  configs.hipone.instructions = "Aplicación: Banca Remota; Pantalla de confirmación: operación realizada; captura.";
+  configs.hipone.instructions = "Aplicación: App bancaria ficticia; Pantalla de confirmación: operación realizada; captura.";
   assert.equal(sandbox.ready("hipone"), false, "iPhone necesita el destino receptor");
-  configs.hipone.instructions = "Aplicación: Banca Remota; Cuenta o tarjeta receptora: 1234567890123456; captura.";
+  configs.hipone.instructions = "Aplicación: App bancaria ficticia; Cuenta o tarjeta receptora: 1234567890123456; captura.";
   assert.equal(sandbox.ready("hipone"), false, "iPhone necesita definir la pantalla de confirmación");
   assert.match(html, /Aplicación para pagar desde iPhone/);
   assert.match(html, /Pantalla que debes capturar/);
