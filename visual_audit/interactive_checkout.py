@@ -1080,11 +1080,12 @@ def _run_admin_viewport(
             timeout=20000,
         )
         result["synthetic_admin_login_completed"] = True
+        # openStore reveals the customer shell before the profile lookup finishes.
+        # Wait until the synthetic admin role has been loaded and the Admin nav is visible
+        # instead of racing showView("admin") against currentProfile initialization.
         admin_nav = page.locator("#adminNav")
-        if admin_nav.is_visible():
-            admin_nav.click()
-        else:
-            page.evaluate("() => window.showView('admin')")
+        admin_nav.wait_for(state="visible", timeout=20000)
+        admin_nav.click()
         page.locator("#admin .admin-tabs").wait_for(state="visible", timeout=20000)
         _wait_for_admin_section(page, "overview", timeout=10000)
         capture_admin_view("Admin · Resumen del negocio")
