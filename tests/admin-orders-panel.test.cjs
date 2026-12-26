@@ -116,7 +116,7 @@ test("solo habilita submétodos CUP con datos receptores válidos", () => {
   const readySource = html.slice(start, end);
   const configs = {
     transfermovil: { active: true, instructions: "Tarjeta de prueba: 1234567890123456 Móvil a confirmar: +53 51234567" },
-    enzona: { active: true, instructions: "Cuenta receptora EnZona: instrucciones de ejemplo" },
+    enzona: { active: true, instructions: "EnZona · Cuenta o tarjeta receptora: 1234567890123456 · Móvil a confirmar: +53 51234567" },
     mitransfer: { active: true, instructions: "Número de destino: +53 51234567" },
     hipone: { active: true, instructions: "Instrucciones de pago iPhone y comprobante" }
   };
@@ -133,6 +133,12 @@ test("solo habilita submétodos CUP con datos receptores válidos", () => {
     assert.equal(sandbox.ready(method), true, method + " debe habilitarse con instrucciones válidas");
   }
   assert.equal(sandbox.ready("mitransfer"), false, "MiTransfer debe permanecer bloqueado hasta validar su flujo real");
+  configs.enzona.instructions = "EnZona · Cuenta o tarjeta receptora: 1234567890123456";
+  assert.equal(sandbox.ready("enzona"), false, "EnZona necesita móvil de confirmación");
+  configs.enzona.instructions = "EnZona · Móvil a confirmar: +53 51234567";
+  assert.equal(sandbox.ready("enzona"), false, "EnZona necesita cuenta o tarjeta receptora");
+  configs.enzona.instructions = "EnZona · Cuenta o tarjeta receptora: 1234567890123456 · Móvil a confirmar: +53 51234567";
+  assert.equal(sandbox.ready("enzona"), true, "EnZona se habilita solo con destinatario y móvil válidos");
   assert.equal(sandbox.ready("hipone"), false, "iPhone debe permanecer bloqueado hasta validar la app y su comprobante");
 
   configs.transfermovil.instructions = "Tarjeta de prueba: 1234567890123456";
