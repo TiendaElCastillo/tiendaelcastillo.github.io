@@ -851,3 +851,11 @@
  #admin .admin-order-payment-brand{gap:6px;font-size:11px}
  #admin .payment-brand-logo-admin-summary{width:26px;height:26px}
 }
+
+
+.admin-order-method-heading{margin:13px 0 4px;color:#425777;font-size:12px;font-weight:900;letter-spacing:.02em}
+.admin-order-method-filters{padding:10px;margin:0 0 12px;border:1px solid #e3eaf5;border-radius:15px;background:#f7faff;gap:8px}
+.admin-order-method-filters .admin-order-filter{background:#fff;border-color:#dfe7f2}
+.admin-order-method-filters .admin-order-filter.active{background:#e8f0ff;border-color:#b9d0ff;color:#1e5bc5}
+.admin-payment-filter-count{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:20px;background:rgba(20,45,90,.08);margin-left:4px;font-size:10px}
+.admin-order-method-filters .admin-order-filter.active .admin-payment-filter-count{background:#fff}
