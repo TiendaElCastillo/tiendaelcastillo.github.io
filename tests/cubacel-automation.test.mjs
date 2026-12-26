@@ -67,7 +67,17 @@ const paymentEventOldestMigration = readFileSync(
 );
 
 const ambiguousPaymentMatchMigration = readFileSync(
-  new URL("../supabase/migrations/20261225211500_fail_closed_on_ambiguous_payment_matches.sql", import.meta.url),
+  new URL("../supabase/migrations/20261226020809_fail_closed_on_ambiguous_payment_matches.sql", import.meta.url),
+  "utf8"
+);
+
+const centralOneSyncVaultMigrationSource = readFileSync(
+  new URL("../supabase/migrations/20261226021156_move_central_one_sync_token_to_vault.sql", import.meta.url),
+  "utf8"
+);
+
+const duplicateTransferOrderIndexMigrationSource = readFileSync(
+  new URL("../supabase/migrations/20261226021223_remove_duplicate_transfer_event_order_index.sql", import.meta.url),
   "utf8"
 );
 
@@ -122,7 +132,7 @@ const enzonaDuplicateTimestampMigrationSource = readFileSync(
 );
 
 const enzonaBankCreditHoldMigrationSource = readFileSync(
-  new URL("../supabase/migrations/20261225210000_hold_enzona_until_bank_credit_verification.sql", import.meta.url),
+  new URL("../supabase/migrations/20261226020334_hold_enzona_until_bank_credit_verification.sql", import.meta.url),
   "utf8"
 );
 
@@ -1180,6 +1190,19 @@ test("la migración permite conciliar BANDEC sin móvil mediante tarjeta, import
   assert.match(transferCupOptionalSenderMigration, /retry_after_optional_sender_phone_rule/);
   assert.match(transferCupOptionalSenderMigration, /claim_central_one_transfer_cup_order/);
   assert.match(transferCupOptionalSenderMigration, /WHERE status = 'manual_review_missing_sender_phone'/);
+});
+
+test("el token de sincronización Central One se guarda en Vault y no queda hardcodeado", () => {
+  assert.match(centralOneSyncVaultMigrationSource, /vault\.create_secret/);
+  assert.match(centralOneSyncVaultMigrationSource, /extensions\.gen_random_bytes\(32\)/);
+  assert.match(centralOneSyncVaultMigrationSource, /vault\.decrypted_secrets/);
+  assert.match(centralOneSyncVaultMigrationSource, /central_one_sync_token/);
+  assert.doesNotMatch(centralOneSyncVaultMigrationSource, /development-test-only/);
+});
+
+test("elimina solo el índice redundante de eventos Transfermóvil y conserva el original", () => {
+  assert.match(duplicateTransferOrderIndexMigrationSource, /DROP INDEX IF EXISTS public\.orders_payment_confirmation_transfer_event_unique/);
+  assert.doesNotMatch(duplicateTransferOrderIndexMigrationSource, /DROP INDEX[^;]*orders_payment_confirmation_transfer_event_id_uidx/i);
 });
 
 test("las conciliaciones Cubacel y PAGOxMOVIL fallan de forma segura si hay varios pedidos", () => {
