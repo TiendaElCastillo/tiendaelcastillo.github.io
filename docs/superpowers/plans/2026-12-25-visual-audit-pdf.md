@@ -17,7 +17,7 @@
 - Block PostHog and Google Analytics event endpoints so synthetic visits do not pollute production analytics.
 - Capture only public logged-out pages.
 - Use standard GitHub-hosted runners in the public repo; do not use larger runners or third-party paid browser services.
-- Keep artifact retention at 3 days and fail if total output exceeds 40 MB.
+- Keep artifact retention at 14 days and fail if total output exceeds 40 MB.
 - Do not store raw screenshot files separately in the artifact; embed compressed images in PDFs and remove temporary captures.
 - Sanitize diagnostics: no query parameters, headers, cookies, request bodies, tokens, account IDs, or personal data.
 - Generate exactly six themed PDFs plus `resumen-visual.json`.
@@ -104,7 +104,7 @@
 
 - [ ] Pin Playwright 1.66.1, ReportLab 5.2.0 and Pillow 13.0.0 in `requirements.txt`.
 - [ ] Write the workflow with `contents: read`, standard `ubuntu-latest`, concurrency cancellation, 30-minute timeout and no secrets.
-- [ ] Upload the PDF set with `actions/upload-artifact@v4`, 3-day retention and compression; preserve partial diagnostics on failure.
+- [ ] Upload the PDF set with `actions/upload-artifact@v4`, 14-day retention and compression; preserve partial diagnostics on failure.
 - [ ] Validate YAML/workflow structure and run existing store tests unchanged.
 - [ ] Commit only workflow, requirements, and README changes.
 
