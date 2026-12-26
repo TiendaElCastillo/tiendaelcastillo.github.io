@@ -11,6 +11,7 @@ const sw = fs.readFileSync(path.join(root, "sw.js"), "utf8");
 const adminJs = fs.readFileSync(path.join(root, "assets/admin-panel.js"), "utf8");
 const brandCss = fs.readFileSync(path.join(root, "assets/brand-identity.css"), "utf8");
 const enzonaReceiverMigration = fs.readFileSync(path.join(root, "supabase/migrations/20261226140000_require_valid_enzona_receiver_details.sql"), "utf8");
+const adminPaymentReviewMigration = fs.readFileSync(path.join(root, "supabase/migrations/20261226150000_secure_manual_payment_review_and_block_auto_override.sql"), "utf8");
 
 const loadStart = html.indexOf("async function loadAllOrders(options={})");
 const loadEnd = html.indexOf("async function logout()", loadStart);
@@ -284,4 +285,27 @@ test("el selector inicial informa automatización y plazo manual antes de que el
   assert.match(brandCss, /\.payment-method-guidance[\s\S]*?overflow-wrap:anywhere/);
   assert.match(sw, /shell-v236/);
   assert.match(sw, /brand-identity\.css\?v=5/);
+});
+
+
+test("la confirmación manual tiene un RPC administrativo protegido y no puede acreditar métodos automáticos", () => {
+  assert.match(adminPaymentReviewMigration, /CREATE OR REPLACE FUNCTION public\.admin_update_order_status\(/);
+  assert.match(adminPaymentReviewMigration, /v_admin_id uuid := auth\.uid\(\)/);
+  assert.match(adminPaymentReviewMigration, /public\.profiles p[\s\S]*p\.role = ''admin''/);
+  assert.match(adminPaymentReviewMigration, /CREATE OR REPLACE FUNCTION public\.guard_order_status_update\(\)/);
+  assert.match(adminPaymentReviewMigration, /Saldo móvil solo se confirma con un evento ETECSA válido y único/);
+  assert.match(adminPaymentReviewMigration, /Transfermóvil solo se confirma con un evento PAGOxMOVIL validado para este pedido/);
+  assert.match(adminPaymentReviewMigration, /payment_confirmation_source = ''admin_manual''/);
+  assert.match(adminPaymentReviewMigration, /payment_confirmed_by = v_admin_id/);
+  assert.match(adminPaymentReviewMigration, /REVOKE ALL ON FUNCTION public\.admin_update_order_status/);
+  assert.match(adminPaymentReviewMigration, /GRANT EXECUTE ON FUNCTION public\.admin_update_order_status/);
+  assert.match(html, /db\.rpc\("admin_update_order_status",\{p_order_id:orderId,p_status:newStatus,p_reason:newStatus==="rejected"\?reason:null\}\)/);
+});
+
+test("la migración permite acreditar manualmente EnZona pero bloquea un salto directo a completed", () => {
+  assert.match(adminPaymentReviewMigration, /v_order\.payment_method = ''Saldo móvil''/);
+  assert.match(adminPaymentReviewMigration, /v_order\.payment_submethod = ''transfermovil''/);
+  assert.match(adminPaymentReviewMigration, /v_order\.payment_submethod NOT IN \(''enzona'', ''mitransfer'', ''hipone''\)/);
+  assert.match(adminPaymentReviewMigration, /Una compra directa solo puede completarse después de su autorización y respuesta de Central One/);
+  assert.match(adminPaymentReviewMigration, /payment_confirmation_source = ''admin_manual''/);
 });
