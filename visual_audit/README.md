@@ -82,3 +82,6 @@ python -m playwright install chromium
 python -m pytest -q tests/visual_audit
 python -m visual_audit.run_audit --output visual-audit-output
 ```
+
+
+El límite es de 16 capturas por ruta y viewport. Los abortos intencionales por el bloqueo de analítica o métodos mutadores no se reportan como errores reales de la web.
