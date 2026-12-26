@@ -4741,6 +4741,29 @@ function adminOrderPaymentReviewLabel(order){
  if(item.id==="mitransfer")return "MiTransfer · revisión manual · objetivo <10 min · flujo por validar";
  return "Revisión manual";
 }
+function adminOrderPaymentVerificationGuideHtml(order){
+ const method=String(order?.payment_method||"");
+ const submethod=String(order?.payment_submethod||"");
+ if(method==="Saldo móvil"){
+  return '<div class="payment-transfer-note admin-payment-verification-note"><strong>Verificación automática · Saldo móvil:</strong> el sistema compara el SMS entrante de ETECSA, el importe exacto y el móvil remitente. Si el pedido sigue en revisión, comprueba si hubo una discrepancia o un aviso duplicado; no lo confirmes solo por la captura.</div>';
+ }
+ if(method==="Transferencia CUP"&&submethod==="transfermovil"){
+  return '<div class="payment-transfer-note admin-payment-verification-note"><strong>Verificación automática · Transfermóvil:</strong> PAGOxMOVIL debe coincidir con la cuenta receptora actual/permitida, el importe y el N.º de transacción. El teléfono remitente se coteja cuando aparece en ambos lados. Los pedidos antiguos sin submétodo no entran en la cola automática.</div>';
+ }
+ if(method==="Transferencia CUP"&&submethod==="enzona"){
+  return '<div class="payment-transfer-note admin-payment-verification-note"><strong>Revisión manual · EnZona:</strong> abre la cuenta o tarjeta receptora de la tienda y confirma que el abono real aparece allí. Contrasta el importe, la hora y el número de operación con el pedido y la captura. El SMS o la imagen del cliente no bastan.</div>';
+ }
+ if(method==="Transferencia CUP"&&submethod==="hipone"){
+  return '<div class="payment-transfer-note admin-payment-verification-note"><strong>Revisión manual · iPhone:</strong> comprueba el abono real en el destino de la tienda y compáralo con el importe, hora, referencia disponible y captura. El flujo exacto sigue pendiente de validación; el método permanece desactivado.</div>';
+ }
+ if(method==="Transferencia CUP"&&submethod==="mitransfer"){
+  return '<div class="payment-transfer-note admin-payment-verification-note"><strong>Revisión manual · MiTransfer:</strong> comprueba el abono real en la Bolsa receptora de la tienda y compáralo con importe, hora, referencia disponible y captura. El flujo exacto sigue pendiente de validación; el método permanece desactivado.</div>';
+ }
+ if(method==="Transferencia CUP"&&!submethod){
+  return '<div class="payment-transfer-note admin-payment-verification-note"><strong>Pedido CUP antiguo sin submétodo:</strong> no lo trates como Transfermóvil automático. Identifica el canal de pago y verifica el abono manualmente en la cuenta receptora antes de confirmar.</div>';
+ }
+ return "";
+}
 function transferCupSubmethodPaymentConfig(value){
  if(value==="transfermovil")return paymentMethods.find(item=>item.name==="Transferencia CUP")||null;
  if(value==="enzona")return paymentMethods.find(item=>item.name==="EnZona")||null;
@@ -8372,7 +8395,7 @@ async function loadAllOrders(options={}){
   const rejectReasonField=allowed.includes("rejected")?'<div class="order-reject-reason-field hidden" id="'+rejectReasonId+'-wrap"><label for="'+rejectReasonId+'">Motivo que verá el cliente (obligatorio)</label><textarea id="'+rejectReasonId+'" maxlength="500" rows="2" placeholder="Ej. El importe o los datos de la operación no coinciden con el comprobante."></textarea><small>Escribe entre 5 y 500 caracteres. El cliente recibirá esta explicación en sus mensajes.</small></div>':"";
   let proofLink=o.payment_source==="wallet"?'<span class="subtle">Pago realizado con Coronas</span>':'<span class="subtle">Sin comprobante</span>';
   if(o.proof_path){
-   proofLink='<a href="#" data-proof-preview data-proof-path="'+clean(o.proof_path)+'" data-order-code="'+clean(o.order_code||"")+'" data-payment-reference="'+clean(o.payment_reference||"No indicado")+'" data-payment-sender-phone="'+clean(o.payment_sender_phone||"No indicado")+'" data-payment-method="'+clean(o.payment_method||"")+'" data-payment-amount="'+clean(o.price||"")+'">Ver comprobante</a>';
+   proofLink='<a href="#" data-proof-preview data-proof-path="'+clean(o.proof_path)+'" data-order-code="'+clean(o.order_code||"")+'" data-payment-reference="'+clean(o.payment_reference||"No indicado")+'" data-payment-sender-phone="'+clean(o.payment_sender_phone||(o.payment_method==="Transferencia CUP"&&o.payment_submethod!=="transfermovil"?"No requerido por este flujo":"No indicado"))+'" data-payment-method="'+clean(o.payment_method||"")+'" data-payment-amount="'+clean(o.price||"")+'">Ver comprobante</a>';
   }
   const providerStatus=String(o.central_one_status||"not_submitted");
   const adminRejectionInfo=o.status==="rejected"&&o.customer_rejection_reason?'<p class="track-note"><strong>Motivo enviado al cliente:</strong> '+clean(o.customer_rejection_reason)+'</p>':"";
@@ -8482,12 +8505,12 @@ async function loadAllOrders(options={}){
       '<div class="admin-order-field"><span>Jugador</span><strong>'+clean(o.player_id)+' '+(o.player_name?"("+clean(o.player_name)+")":"")+'</strong></div>'+
       '<div class="admin-order-field"><span>Precio cobrado</span><strong>'+money(o.price)+' '+clean(orderPaymentDisplayName(o))+'</strong></div>'+
       (o.payment_method==="Transferencia CUP"?'<div class="admin-order-field"><span>Método de pago</span>'+adminOrderPaymentBrandHtml(o,"admin-detail")+'<small>'+adminOrderPaymentReviewLabel(o)+'</small></div>':"")+
-      '<div class="admin-order-field"><span>'+(o.payment_method==="Saldo móvil"?"Remitente del SMS":"Móvil de origen")+'</span><strong>'+clean(o.payment_sender_phone||"No indicado")+'</strong></div>'+
+      '<div class="admin-order-field"><span>'+(o.payment_method==="Saldo móvil"?"Móvil remitente (SMS ETECSA)":o.payment_method==="Transferencia CUP"&&o.payment_submethod==="transfermovil"?"Móvil remitente (opcional)":"Dato de remitente")+'</span><strong>'+clean(o.payment_sender_phone||(o.payment_method==="Transferencia CUP"&&o.payment_submethod!=="transfermovil"?"No requerido por este flujo":"No indicado"))+'</strong></div>'+
       (o.payment_method==="Saldo móvil"?'<div class="admin-order-field"><span>Importe esperado (CUP)</span><strong>'+money(o.price)+' CUP</strong></div><div class="admin-order-field"><span>Compara con el SMS que recibes</span><strong>Usted ha recibido '+money(o.price)+' CUP del numero '+clean(String(o.payment_sender_phone||"").replace(/^\+?53/,""))+'</strong></div>':"")+
-      ((o.payment_method==="Transferencia CUP"||o.payment_method==="USDT")?'<div class="admin-order-field"><span>'+(o.payment_method==="USDT"?"Hash / TxID":"N.º transacción")+'</span><strong>'+clean(o.payment_reference||"No indicado")+'</strong></div>':"")+
+      ((o.payment_method==="Transferencia CUP"||o.payment_method==="USDT")?'<div class="admin-order-field"><span>'+(o.payment_method==="USDT"?"Hash / TxID":o.payment_submethod==="enzona"?"N.º de operación EnZona":o.payment_submethod==="transfermovil"?"N.º de transacción Transfermóvil":"Referencia disponible")+'</span><strong>'+clean(o.payment_reference||"No indicado")+'</strong></div>':"")+
       '<div class="admin-order-field admin-order-proof"><span>Comprobante</span><strong>'+proofLink+'</strong></div>'+
      '</div>'+
-     adminRejectionInfo+providerInfo+priceCheckHtml+safeCancelAction+walletRefundAction+
+     adminRejectionInfo+providerInfo+priceCheckHtml+adminOrderPaymentVerificationGuideHtml(o)+safeCancelAction+walletRefundAction+
      (allowed.length?rejectReasonField+'<div class="order-actions"><select id="'+selectId+'" aria-label="Acción para pedido '+clean(o.order_code)+'">'+options+'</select><button type="button" data-update-order data-order-id="'+clean(o.id)+'" data-select-id="'+selectId+'" data-reject-reason-id="'+rejectReasonId+'">'+actionLabel+'</button></div>':"")+
      providerAction+noticeComposer+
      (o.payment_confirmed_at?'<p class="track-note">Pago confirmado: '+new Date(o.payment_confirmed_at).toLocaleString("es-CU")+'</p>':"")+
