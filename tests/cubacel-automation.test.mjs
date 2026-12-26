@@ -76,6 +76,11 @@ const pagoxmovilSubmethodIsolationMigrationSource = readFileSync(
   "utf8"
 );
 
+const eteOpenUnconsumedCandidatesMigrationSource = readFileSync(
+  new URL("../supabase/migrations/20261226023000_scope_ete_candidates_to_open_unconsumed_orders.sql", import.meta.url),
+  "utf8"
+);
+
 const originalPagoxmovilSubmethodGuardsMigrationSource = readFileSync(
   new URL("../supabase/migrations/20261225125500_restrict_pagoxmovil_to_transfermovil.sql", import.meta.url),
   "utf8"
@@ -241,6 +246,7 @@ function order(overrides = {}) {
     payment_sender_phone: "+5350593897",
     price: 207,
     payment_reported_amount: null,
+    central_one_status: "not_submitted",
     created_at: "2026-12-24T15:02:00.000Z",
     ...overrides,
   };
@@ -420,6 +426,54 @@ test("ignora pedidos que no tienen comprobante o ya están pagados", () => {
   const paid = order({ payment_confirmed_at: "2026-12-24T15:03:30.000Z" });
   assert.equal(findUniqueMobileOrderMatch({ event: event(), orders: [noProof] }).status, "pending_order");
   assert.equal(findUniqueMobileOrderMatch({ event: event(), orders: [paid] }).status, "conflict_with_confirmed_order");
+});
+
+test("un pedido completado antes del SMS no bloquea una nueva compra abierta del mismo teléfono e importe", () => {
+  const olderCompleted = order({
+    id: "older-completed",
+    status: "processing",
+    created_at: "2026-12-24T14:40:00.000Z",
+    payment_confirmed_at: "2026-12-24T14:55:00.000Z",
+    paid_at: "2026-12-24T14:55:00.000Z",
+    central_one_order_id: "provider-old-order",
+    central_one_submitted_at: "2026-12-24T14:56:00.000Z",
+    central_one_status: "completed",
+  });
+  const newOrder = order({
+    id: "new-open-order",
+    created_at: "2026-12-24T15:04:00.000Z",
+  });
+  const result = findUniqueMobileOrderMatch({
+    event: event(),
+    orders: [olderCompleted, newOrder],
+  });
+  assert.equal(result.status, "matched");
+  assert.equal(result.order.id, "new-open-order");
+  assert.deepEqual(result.candidates.map(order => order.id), ["new-open-order"]);
+});
+
+test("un pedido terminado después del SMS sigue bloqueando la reutilización de esa notificación", () => {
+  const completedAfterSms = order({
+    id: "completed-after-sms",
+    status: "processing",
+    payment_confirmed_at: "2026-12-24T15:03:30.000Z",
+    paid_at: "2026-12-24T15:03:30.000Z",
+    central_one_order_id: "provider-order",
+    central_one_submitted_at: "2026-12-24T15:04:00.000Z",
+    central_one_status: "completed",
+  });
+  const newOrder = order({ id: "duplicate-new-order", created_at: "2026-12-24T15:05:00.000Z" });
+  const result = findUniqueMobileOrderMatch({ event: event(), orders: [completedAfterSms, newOrder] });
+  assert.equal(result.status, "conflict_with_confirmed_order");
+  assert.equal(result.order, null);
+});
+
+test("la migración ETECSA solo cuenta pedidos abiertos no consumidos", () => {
+  assert.match(eteOpenUnconsumedCandidatesMigrationSource, /o\.status IN \('pending', 'payment_review'\)/);
+  assert.match(eteOpenUnconsumedCandidatesMigrationSource, /o\.payment_confirmation_event_id IS NULL/);
+  assert.match(eteOpenUnconsumedCandidatesMigrationSource, /o\.central_one_order_id IS NULL/);
+  assert.match(eteOpenUnconsumedCandidatesMigrationSource, /event_matches_previously_consumed_order/);
+  assert.match(eteOpenUnconsumedCandidatesMigrationSource, /coalesce\(o\.payment_confirmed_at, o\.paid_at, o\.central_one_submitted_at\) >= v_event\.posted_at/);
 });
 
 test("usa el precio CUP calculado por el servidor porque el checkout móvil deja payment_reported_amount nulo", () => {
