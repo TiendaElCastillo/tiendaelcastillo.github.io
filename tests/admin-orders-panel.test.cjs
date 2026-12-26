@@ -270,3 +270,18 @@ test("el contador del método manual empieza al recibir comprobante y su objetiv
   assert.match(html, /Acreditación habitual: menos de 10 min/);
   assert.match(html, /Más de "\+targetMinutes\+" min/);
 });
+
+
+test("el selector inicial informa automatización y plazo manual antes de que el cliente elija", () => {
+  assert.match(html, /function paymentMethodGuidance\(name\)/);
+  assert.match(html, /Automático · confirmación por SMS de ETECSA/);
+  assert.match(html, /4 formas: solo Transfermóvil automático; las otras 3, revisión manual/);
+  assert.match(html, /Revisión manual \(habitual <10 min\)/);
+  assert.match(html, /gamePaymentButton\(method,rows\)[\s\S]*?paymentMethodGuidance\(method\.name\)/);
+  assert.match(html, /productCard\(p\)[\s\S]*?class="payment-method-guidance"/);
+  assert.match(html, /checkout-method-locked[\s\S]*?paymentMethodGuidance\(method\)/);
+  assert.match(brandCss, /\.game-method-copy[\s\S]*?text-align:left/);
+  assert.match(brandCss, /\.payment-method-guidance[\s\S]*?overflow-wrap:anywhere/);
+  assert.match(sw, /shell-v236/);
+  assert.match(sw, /brand-identity\.css\?v=5/);
+});
