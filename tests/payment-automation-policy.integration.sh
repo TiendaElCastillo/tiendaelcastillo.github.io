@@ -198,7 +198,7 @@ INSERT INTO public.profiles(id,role) VALUES
  ('11111111-1111-4111-8111-111111111111','admin'),
  ('22222222-2222-4222-8222-222222222222','customer');
 INSERT INTO public.payment_methods(name,active,instructions) VALUES
- ('Hipone',true,'Aplicación: Banca Remota; Cuenta o tarjeta receptora: 1234567890123456; Pantalla de confirmación: operación exitosa con importe, destino y fecha; adjunta captura.');
+ ('Hipone',true,'Aplicación: App bancaria ficticia; Cuenta o tarjeta receptora: 1234567890123456; Pantalla de confirmación: operación exitosa con importe, destino y fecha; adjunta captura.');
 INSERT INTO storage.objects(bucket_id,name) VALUES
  ('payment-proofs','proof/enzona.webp'),
  ('payment-proofs','proof/saldo.webp'),
@@ -371,7 +371,7 @@ BEGIN
   END IF;
 
   UPDATE public.payment_methods
-  SET instructions='Aplicación: Banca Remota; Cuenta o tarjeta receptora: 1234567890123456; adjunta captura.'
+  SET instructions='Aplicación: App bancaria ficticia; Cuenta o tarjeta receptora: 1234567890123456; adjunta captura.'
   WHERE name='Hipone';
   SELECT private.create_direct_order_with_payment_proof(
     v_order_id,v_product_id,'123456789','Jugador','Hipone',NULL,'2026-11-06-v1',NULL,NULL,'hipone'
@@ -381,7 +381,7 @@ BEGIN
   END IF;
 
   UPDATE public.payment_methods
-  SET instructions='Aplicación: Banca Remota; Cuenta o tarjeta receptora: 1234567890123456; Pantalla de confirmación: operación exitosa con importe, destino y fecha; adjunta captura.'
+  SET instructions='Aplicación: App bancaria ficticia; Cuenta o tarjeta receptora: 1234567890123456; Pantalla de confirmación: operación exitosa con importe, destino y fecha; adjunta captura.'
   WHERE name='Hipone';
   SELECT private.create_direct_order_with_payment_proof(
     v_order_id,v_product_id,'123456789','Jugador','Hipone',NULL,'2026-11-06-v1',NULL,NULL,'hipone'
