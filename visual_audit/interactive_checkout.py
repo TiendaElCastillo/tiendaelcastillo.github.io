@@ -520,6 +520,20 @@ def _safe_url(url: str) -> str:
     return urlunparse((parsed.scheme, netloc, parsed.path or "/", "", "", ""))[:500]
 
 
+def _capture_filename(snapshot: str, viewport_name: str, group_id: str, index: int) -> str:
+    """Build a deterministic filename that cannot collide across report groups."""
+    if index < 1:
+        raise ValueError("capture index must be a positive integer")
+    if viewport_name not in {"desktop", "mobile"}:
+        raise ValueError("unsupported capture viewport")
+    if not re.fullmatch(r"[a-z0-9-]+", group_id):
+        raise ValueError("capture group id must be a lowercase slug")
+    snapshot_slug = re.sub(r"[^a-z0-9]+", "-", snapshot.lower()).strip("-")
+    if not snapshot_slug:
+        raise ValueError("capture snapshot must contain a safe label")
+    return f"{snapshot_slug}-{group_id}-{viewport_name}-{index:03d}.jpg"
+
+
 def _capture_state(
     page: Page,
     screenshot_dir: Path,
@@ -533,7 +547,7 @@ def _capture_state(
     diagnostics: list[dict[str, Any]],
 ) -> None:
     screenshot_dir.mkdir(parents=True, exist_ok=True)
-    filename = f"{snapshot.lower()}-{viewport['name']}-{index:03d}.jpg"
+    filename = _capture_filename(snapshot, viewport["name"], group_id, index)
     target = screenshot_dir / filename
     page.screenshot(
         path=str(target),
