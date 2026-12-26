@@ -493,6 +493,14 @@ async function submitOrder(orderId: string, adminId: string, walletUserId: strin
   if (claim?.claim_status === "in_progress") {
     return reply(409, { error: "submission_in_progress", message: "La solicitud anterior todavía se está procesando. No vuelvas a autorizarla ahora." });
   }
+  if (claim?.claim_status === "blocked" && claim?.code === "enzona_bank_credit_not_verified") {
+    return reply(409, {
+      error: "enzona_bank_credit_not_verified",
+      message: claim.message || "EnZona requiere una señal independiente del abono bancario antes de autorizar la recarga.",
+      retryable: false,
+      no_provider_order_created: true,
+    });
+  }
   if (claim?.claim_status !== "claimed") {
     const walletRefund = await refundBlockedWallet();
     if (walletRefund?.refunded === true) {
@@ -1441,17 +1449,15 @@ async function syncOpenOrders(req: Request, body: any) {
       transferQueueError instanceof Error ? transferQueueError.message : "unknown error");
   }
 
-  let enzonaAutoDispatch = {
+  // EnZona is intentionally held: its notice does not identify the beneficiary
+  // account. Do not query or dispatch EnZona orders until a bank-ledger signal is
+  // implemented and validated independently of the payer's notification.
+  const enzonaAutoDispatch = {
     checked:0, attempted:0, submitted:0, in_progress:0,
     retryable:0, skipped:0, errors:0,
+    paused:true,
+    reason:"enzona_bank_credit_not_verified",
   };
-  try {
-    enzonaAutoDispatch = await dispatchPendingEnzonaOrders(Math.min(3, limit));
-  } catch (enzonaQueueError) {
-    enzonaAutoDispatch.errors++;
-    console.error("EnZona auto-dispatch queue lookup failed:",
-      enzonaQueueError instanceof Error ? enzonaQueueError.message : "unknown error");
-  }
 
   // Cron runs every 20 seconds; this guard avoids checking the same order twice per tick.
   const cutoff = new Date(Date.now() - 12000).toISOString();
