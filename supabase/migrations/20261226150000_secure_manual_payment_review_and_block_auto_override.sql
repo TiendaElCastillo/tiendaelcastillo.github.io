@@ -110,7 +110,7 @@ BEGIN
     RAISE EXCEPTION 'No tienes permiso para revisar pagos.';
   END IF;
 
-  IF p_order_id IS NULL OR p_status NOT IN ('processing', 'rejected') THEN
+  IF p_order_id IS NULL OR p_status IS NULL OR p_status NOT IN ('processing', 'rejected') THEN
     RAISE EXCEPTION 'La acción solicitada para el pedido no es válida.';
   END IF;
 
