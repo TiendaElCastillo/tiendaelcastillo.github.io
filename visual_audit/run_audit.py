@@ -79,18 +79,21 @@ def _origin(url: str) -> str:
 
 
 def is_allowed_navigation(url: str, allowed_local_origin: str | None = None) -> bool:
-    """Allow the official HTTPS site or one exact, explicitly supplied local snapshot origin."""
+    """Allow only the public HTTPS origin, or the exact local origin selected for this capture."""
     parsed = urlparse(str(url))
-    if parsed.scheme == "https" and parsed.hostname == ALLOWED_HOST and not parsed.username and not parsed.password:
-        return True
-    if not allowed_local_origin:
-        return False
+    if allowed_local_origin:
+        return (
+            parsed.scheme == "http"
+            and parsed.hostname in {"127.0.0.1", "localhost"}
+            and not parsed.username
+            and not parsed.password
+            and _origin(url) == allowed_local_origin
+        )
     return (
-        parsed.scheme == "http"
-        and parsed.hostname in {"127.0.0.1", "localhost"}
+        parsed.scheme == "https"
+        and parsed.hostname == ALLOWED_HOST
         and not parsed.username
         and not parsed.password
-        and _origin(url) == allowed_local_origin
     )
 
 
@@ -231,7 +234,7 @@ def capture_page(
     status = None
     navigation_error = None
     title = target["name"]
-    final_url = requested_url
+    final_url = display_url
 
     def navigation_guard(route):
         request = route.request
@@ -431,7 +434,7 @@ def run_audit(
                                     for target in group["pages"]:
                                         scoped_target = {
                                             **target,
-                                            "name": f"{snapshot} · {target['name']}",
+                                            "name": target["name"],
                                             "group_id": group["id"],
                                             "group_title": group["title"],
                                         }
@@ -451,7 +454,7 @@ def run_audit(
                                         all_captures.extend(result["captures"])
                                         results.append({
                                             "group_id": group["id"],
-                                            "page_name": scoped_target["name"],
+                                            "page_name": f"{snapshot} · {target['name']}",
                                             "snapshot": snapshot,
                                             "path": target["path"],
                                             "viewport": viewport["name"],
