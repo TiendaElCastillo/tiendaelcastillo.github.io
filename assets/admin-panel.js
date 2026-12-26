@@ -178,6 +178,7 @@ function applyOrderFilter(group){
  let visible=0;
  const counts={pending:0,incomplete:0,ready:0,provider:0,history:0,all:cards.length};
  const paymentCounts={all:cards.length,transfermovil:0,enzona:0,hipone:0,mitransfer:0,legacy:0};
+ const filteredCounts={pending:0,incomplete:0,ready:0,provider:0,history:0,all:0};
  cards.forEach(card=>{
   const category=classifyOrder(card);counts[category]++;
   const paymentMethod=String(card.dataset.paymentMethod||"");
@@ -187,22 +188,19 @@ function applyOrderFilter(group){
   const paymentMatch=activeOrderPaymentFilter==="all"||
    (activeOrderPaymentFilter==="legacy"?paymentMethod==="Transferencia CUP"&&!submethod:submethod===activeOrderPaymentFilter);
   const searchMatch=!orderSearchQuery||card.textContent.toLocaleLowerCase("es").includes(orderSearchQuery);
+  if(paymentMatch){filteredCounts[category]++;filteredCounts.all++;}
   const show=(activeOrderFilter==="all"||category===activeOrderFilter)&&paymentMatch&&searchMatch;
   card.classList.toggle("hidden",!show);if(show)visible++;
  });
- document.querySelectorAll("[data-order-filter]").forEach(b=>{b.classList.toggle("active",b.dataset.orderFilter===activeOrderFilter);const badge=b.querySelector(".admin-filter-count");if(badge)badge.textContent=String(counts[b.dataset.orderFilter]||0);});
- document.querySelectorAll("[data-order-payment-filter]").forEach(b=>{b.classList.toggle("active",b.dataset.orderPaymentFilter===activeOrderPaymentFilter);const badge=b.querySelector(".admin-payment-filter-count");if(badge)badge.textContent=String(paymentCounts[b.dataset.orderPaymentFilter]||0);});
+ document.querySelectorAll("[data-order-filter]").forEach(b=>{b.classList.toggle("active",b.dataset.orderFilter===activeOrderFilter);const badge=b.querySelector(".admin-filter-count");if(badge)badge.textContent=String(filteredCounts[b.dataset.orderFilter]||0);});
+ document.querySelectorAll("[data-admin-payment-filter]").forEach(b=>{b.classList.toggle("active",b.dataset.adminPaymentFilter===activeOrderPaymentFilter);const badge=b.querySelector(".admin-payment-filter-count");if(badge)badge.textContent=String(paymentCounts[b.dataset.adminPaymentFilter]||0);});
  document.querySelectorAll("[data-admin-kpi]").forEach(node=>{node.textContent=String(counts[node.dataset.adminKpi]||0);});
  const empty=document.getElementById("adminOrderFilterEmpty");if(empty){empty.classList.toggle("show",cards.length>0&&visible===0);empty.textContent=orderSearchQuery?"No se encontraron pedidos con esa búsqueda.":"No hay pedidos en este apartado.";}
 }
+window.castleApplyOrderPaymentFilter=applyOrderPaymentFilter;
 function setupOrderFilters(panel){
  const container=panel.querySelector("#allorders");if(!container)return;
  const intro=el("p","track-note","Cada pedido conserva su método. Selecciona primero una bandeja de pago y, debajo, filtra por la etapa de revisión. Los comprobantes son evidencia de apoyo: el abono debe verificarse antes de autorizar.");
- const paymentHeading=el("p","admin-order-method-heading","Bandejas por método de pago");
- const paymentFilters=el("div","admin-order-filters admin-order-method-filters");paymentFilters.setAttribute("aria-label","Bandejas independientes por método de pago");
- [["all","Todos"],["transfermovil","Transfermóvil"],["enzona","EnZona"],["hipone","iPhone"],["mitransfer","MiTransfer"],["legacy","CUP antiguos"]].forEach(([key,label])=>{
-  const b=el("button","admin-order-filter"+(key==="all"?" active":""));b.type="button";b.dataset.orderPaymentFilter=key;b.append(document.createTextNode(label+" "));b.append(el("span","admin-payment-filter-count","0"));b.addEventListener("click",()=>applyOrderPaymentFilter(key));paymentFilters.append(b);
- });
  const filters=el("div","admin-order-filters");filters.setAttribute("aria-label","Filtrar pedidos por etapa");
  [["incomplete","Incompletos"],["pending","Revisar pagos"],["ready","Pago confirmado · autorizar"],["provider","En Central One"],["history","Finalizados"],["all","Todos los estados"]].forEach(([key,label])=>{
   const b=el("button","admin-order-filter"+(key==="pending"?" active":""));b.type="button";b.dataset.orderFilter=key;b.append(document.createTextNode(label+" "));b.append(el("span","admin-filter-count","0"));b.addEventListener("click",()=>applyOrderFilter(key));filters.append(b);
@@ -210,8 +208,6 @@ function setupOrderFilters(panel){
  const search=el("input","admin-order-search");search.type="search";search.placeholder="Buscar folio, jugador, paquete o pago…";search.setAttribute("aria-label","Buscar pedidos por folio, jugador, paquete o pago");search.autocomplete="off";search.addEventListener("input",()=>{orderSearchQuery=search.value.trim().toLocaleLowerCase("es");applyOrderFilter(activeOrderFilter);});
  const empty=el("div","admin-filter-empty","No hay pedidos en este apartado.");empty.id="adminOrderFilterEmpty";
  container.parentNode.insertBefore(intro,container);
- container.parentNode.insertBefore(paymentHeading,container);
- container.parentNode.insertBefore(paymentFilters,container);
  container.parentNode.insertBefore(search,container);
  container.parentNode.insertBefore(filters,container);
  container.parentNode.insertBefore(empty,container.nextSibling);
