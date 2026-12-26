@@ -1,48 +1,55 @@
 # Auditoría visual de Tienda El Castillo
 
-Auditoría automática con Playwright que captura las 13 páginas públicas en escritorio y móvil y recorre interactivamente el checkout real del código con una cuenta, un pago y un pedido completamente simulados.
+Auditoría automática con Playwright que inspecciona las 13 rutas públicas, recorre el checkout real del código con cuentas y datos sintéticos, navega por las áreas del cliente y recorre el panel administrativo en modo solo lectura.
 
-El resultado es **un solo PDF consolidado** con seis capítulos temáticos, capturas etiquetadas como ANTES (main) y DESPUÉS (candidato), además de un archivo `resumen-visual.json`.
+El resultado es **un solo PDF consolidado** con capítulos temáticos, capturas etiquetadas como ANTES (main) y DESPUÉS (candidato), además de `resumen-visual.json`. Los capítulos pueden crecer según las pantallas y acciones que incorporemos, sin exigir seis archivos separados.
 
 ## Qué puede inspeccionar ChatGPT
 
-- Las 13 páginas públicas, a tamaño escritorio 1365 × 900 y móvil 390 × 844, con capturas a lo largo del scroll.
-- La apertura de sesión de prueba, navegación entre apartados y catálogo.
-- Free Fire, selección de paquetes y métodos de pago.
-- Validación del ID del jugador (respuesta simulada).
-- Los formularios de Transferencia CUP, USDT y Saldo móvil.
-- Vista previa y subida ficticia de un comprobante local.
-- Creación de un pedido de prueba en memoria y presentación en «Mis pedidos», con estado `payment_review`.
-- Comparación de las mismas acciones en el snapshot de `main` y en el código candidato de la PR.
+- Las 13 rutas públicas, escritorio 1365 × 900 y móvil 390 × 844, con capturas a lo largo del scroll.
+- Inicio de sesión con una cuenta cliente ficticia y navegación por el catálogo.
+- Free Fire, selección de paquete, validación de jugador simulada y checkout.
+- Formularios de Transferencia CUP, USDT y Saldo móvil, incluyendo instrucciones, referencia, teléfono, captura y consentimiento.
+- Subida ficticia del comprobante, creación de un pedido temporal en memoria y la vista «Mis pedidos» con estado `payment_review`.
+- Cartera Coronas, perfil, notificaciones, centro de ayuda, guías, preguntas frecuentes, soporte (sin enviar el formulario), información legal, términos y privacidad.
+- Inicio de sesión con una cuenta administrativa ficticia.
+- Los ocho apartados administrativos: resumen, pedidos, wallet, productos, pagos, precios, Central One y soporte.
+- Las subsecciones de wallet: depósitos, invitaciones, compras y configuración, solo para observar su estado visual.
+- Los controles de lectura de Central One (ping, catálogo y balance) con respuestas de prueba locales, nunca con conexión al proveedor.
+- Comparación de los mismos pasos en el snapshot de `main` y la versión candidata, en escritorio y móvil.
 
-No se utiliza un usuario real ni se contacta el backend real.
+No se utiliza una cuenta real. Las credenciales, los jugadores, el pago, el comprobante, el pedido y todas las respuestas de backend son ficticios.
 
 ## Modelo de aislamiento
 
-La prueba interactiva sirve ambas versiones desde servidores locales efímeros. Todas las solicitudes de la aplicación al host de Supabase se interceptan y reciben respuestas de fixtures en memoria.
+Las dos versiones se sirven desde servidores locales efímeros. Todas las solicitudes al host de Supabase de la aplicación se interceptan antes de salir del navegador y reciben respuestas de fixtures en memoria.
 
-El simulador permite exclusivamente los endpoints sintéticos necesarios para:
-- Crear una sesión ficticia de Auth.
-- Devolver el perfil, catálogo y métodos de pago demo.
-- Simular la respuesta de validación del ID.
-- Simular la preparación y subida del archivo de comprobante.
-- Simular la RPC `create_direct_order_with_payment_proof`, que devuelve un único pedido temporal en estado `payment_review`.
+El simulador admite únicamente las operaciones sintéticas incluidas en una lista explícita:
+- Crear una sesión Auth ficticia y devolver perfil cliente o administrador de pruebas.
+- Devolver catálogo, métodos de pago, perfil y datos de ejemplo.
+- Simular validación del ID de jugador.
+- Simular preparación y subida de un comprobante local que indica claramente que no es un recibo real.
+- Simular `create_direct_order_with_payment_proof`, que crea en memoria un pedido directo con estado `payment_review`.
+- Responder localmente los RPC de lectura usados por el área administrativa.
+- Simular `central-one-read` para las acciones ping, catálogo y balance.
+- Simular en memoria la copia histórica de catálogo que la pantalla administrativa guarda tras la consulta; esa solicitud no se envía a Supabase.
 
-El pedido se guarda en memoria dentro del proceso del test; no se inserta ninguna fila real. El navegador se cierra y el servidor temporal desaparece al terminar. No se usa saldo ni se realiza ninguna transferencia.
+El pedido existe solo en la memoria del proceso de prueba. Se descarta al cerrar el navegador y el servidor temporal. Nunca se mueve saldo, se efectúa una transferencia ni se crea una fila en la base real.
 
-### Bloqueos absolutos
+## Bloqueos absolutos y comprobables
 
 - Bloquear cualquier petición dirigida a `centraloneglobal.com`.
-- Bloquear `central-one-order`, `create_wallet_order`, `claim_central_one_order`, `claim_central_one_wallet_order` y otras operaciones de despacho.
-- No seleccionar el método Coronas en la prueba ni ejecutar RPC de compra de cartera.
-- Cualquier escritura de Supabase no incluida en la lista de simulaciones se deniega y hace fallar la auditoría.
-- Cualquier mutación externa no simulada también se bloquea.
-- Los endpoints de analítica se bloquean para no registrar sesiones ficticias.
-- Las pruebas fallan si aparece un intento de despacho a Central One o una escritura no autorizada.
+- Bloquear las rutas `central-one-order` y `central-one-sync`, así como `create_wallet_order`, `claim_central_one_order`, `claim_central_one_wallet_order` y `finish_central_one_order`.
+- No seleccionar Coronas ni ejecutar una compra desde la cartera.
+- No autorizar ni rechazar pagos, aprobar depósitos, cambiar precios o productos, editar métodos, responder tickets ni publicar avisos.
+- No enviar el formulario de soporte.
+- Denegar cualquier mutación de Supabase que no esté explícitamente interceptada como fixture temporal.
+- Denegar peticiones mutadoras a otros dominios y navegación principal fuera del servidor local.
+- Bloquear endpoints de PostHog y Google Analytics para no registrar las sesiones sintéticas.
 
-Las únicas escrituras que se observan en los logs de Playwright son operaciones sintéticas interceptadas localmente. No salen del navegador de prueba.
+La auditoría falla si detecta un intento de despacho a Central One, una escritura real no permitida, una mutación externa o una navegación externa. La lectura de Central One visible en la interfaz también es una respuesta simulada localmente y se contabiliza en el resumen como tal.
 
-## Los seis capítulos del PDF
+## Capítulos del PDF consolidado
 
 1. Portada y catálogo.
 2. Free Fire y Pase Booyah.
@@ -50,8 +57,10 @@ Las únicas escrituras que se observan en los logs de Playwright son operaciones
 4. Otros juegos.
 5. Pagos, checkout y seguimiento de pedidos.
 6. Marca y canales.
+7. Cuenta del cliente: pedidos, wallet, perfil, avisos, ayuda, guías, preguntas, soporte, legal, términos y privacidad.
+8. Administración: resumen y todas las pestañas, con controles de lectura Central One simulados.
 
-Las capturas interactivas se incluyen dentro de los capítulos correspondientes y se marcan como `ANTES · main` o `DESPUÉS · candidato`, con tamaño de pantalla y sección de checkout.
+Cada captura queda rotulada con snapshot ANTES/DESPUÉS, viewport, sección y tamaño de pantalla. El archivo JSON enumera cobertura, acciones simuladas, intentos bloqueados, errores y límites.
 
 ## Ejecución
 
@@ -63,34 +72,35 @@ El workflow se ejecuta:
 
 En PR o push, Actions descarga el snapshot de `origin/main` para el ANTES y utiliza la revisión candidata para el DESPUÉS. Ambos se sirven localmente; no se modifica GitHub Pages ni se escribe en Supabase.
 
-El workflow aún no debe integrarse a `main` hasta que el propietario autorice expresamente la PR.
+El workflow todavía no debe integrarse a `main` hasta que el propietario autorice expresamente la PR.
 
 ## Obtener el informe desde ChatGPT
 
-1. Consultar las ejecuciones del workflow `Auditoría visual - informe comparativo`.
+1. Consultar las ejecuciones de `Auditoría visual - informe comparativo`.
 2. Elegir la ejecución más reciente que haya terminado correctamente.
 3. Descargar el artefacto `visual-audit-pdf-<número>` mediante el conector GitHub.
 4. Leer el PDF completo con imágenes y el `resumen-visual.json`.
-5. Para una modificación visual, comparar las capturas de la misma sección, vista y estado ANTES/DESPUÉS.
+5. Al cambiar el diseño, comparar las capturas de la misma pantalla, estado, viewport y recorrido ANTES/DESPUÉS.
 
-No se necesitan capturas ni vídeos manuales del propietario para recorrer los escenarios automatizados que están cubiertos.
+No se necesitan capturas ni vídeos manuales del propietario para los recorridos cubiertos.
 
 ## Coste y almacenamiento
 
 - Runner estándar `ubuntu-latest` de GitHub Actions en repositorio público.
-- Sin Browserless, servicios de pago, API keys nuevas o cuentas externas.
+- Sin Browserless, SaaS de pago, API keys nuevas ni cuentas externas.
 - Artefactos retenidos durante 14 días.
-- Capturas JPEG incrustadas en un PDF, sin subir imágenes independientes.
+- Capturas JPEG incrustadas directamente en un PDF; no se suben imágenes independientes.
 - Límite estricto de 40 MiB para PDF y JSON.
 
 ## Límites de la prueba
 
-- La identidad, los métodos, los importes, el jugador, la validación, el comprobante y el pedido del checkout son datos sintéticos; no se deben interpretar como una transacción ni como evidencia de que los pagos o la entrega real funcionan.
-- El pedido demo termina en `payment_review`. No se simula una autorización administrativa ni una entrega por Central One.
-- No incluye la vista administrativa, recargas de cartera ni compra con Coronas, precisamente porque tienen acciones que pueden alterar datos o disparar el proveedor.
-- El snapshot ANTES es una copia del código de `main`; el DESPUÉS es la revisión candidata de la PR. Ambos usan el mismo entorno local, fixtures, dispositivo y secuencia de clics.
-- La auditoría visual no certifica accesibilidad total, seguridad ni comportamiento real del backend.
-- Las cargas externas de imágenes o fuentes pueden variar por la conectividad de GitHub Actions.
+- Cuentas, perfil, productos demo, ID de jugador, instrucciones de pago, referencias, comprobante, validación, pedido y datos de administrador son ficticios; no prueban que un pago real o la entrega real funcionen.
+- Se crea un pedido por sesión de cliente sintética, pero solo en memoria y en estado `payment_review`; no se confirma el pago ni se entrega el contenido.
+- Las acciones administrativas de cambio y autorización se fotografían como controles, pero no se pulsan. Las tres lecturas Central One (ping, catálogo, balance) reciben respuestas sintéticas.
+- No se compra con Coronas ni se inicia ninguna operación que pueda despachar al proveedor.
+- El snapshot ANTES es una copia del código de `main`; el DESPUÉS es la revisión candidata. Ambos usan el mismo navegador, datos ficticios y secuencia de acciones.
+- La auditoría visual y de interacción no certifica por sí sola accesibilidad total, seguridad del backend ni funcionamiento de pagos reales.
+- Las imágenes y fuentes externas pueden variar según la conectividad del runner.
 
 ## Desarrollo local
 
