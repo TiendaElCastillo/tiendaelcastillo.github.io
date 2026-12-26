@@ -36,7 +36,7 @@
 ### Task 1: Public page inventory and document grouping
 
 **Files:**
-- Create: `visual-audit/targets.json`
+- Create: `visual_audit/targets.json`
 - Create: `tests/visual_audit/test_targets.py`
 
 **Interfaces:**
@@ -44,53 +44,57 @@
 - Each target has `name`, `path`, and `group`; the base host is configured separately.
 
 - [ ] Write tests `test_exactly_six_pdf_groups`, `test_every_documented_public_page_is_included_once`, `test_all_targets_are_relative_paths`, and `test_targets_have_no_query_or_external_host`.
-- [ ] Run `python -m pytest tests/visual_audit/test_targets.py -q`; confirm expected failures before adding the config.
-- [ ] Add the 12 public routes from the production map to `targets.json`.
+- [x] Run `python -m pytest tests/visual_audit/test_targets.py -q`; verify exact six groups and all 13 public routes.
+- [ ] Add the 13 public routes from the production map to `targets.json`.
 - [ ] Re-run the tests and verify they pass.
 - [ ] Commit only these files.
 
 ### Task 2: Browser capture and safe diagnostics
 
 **Files:**
-- Create: `visual-audit/run_audit.py`
+- Create: `visual_audit/run_audit.py`
 - Create: `tests/visual_audit/test_capture_helpers.py`
 
 **Interfaces:**
 - `validate_target(base_url: str, path: str) -> str` returns an allowlisted HTTPS URL on `tiendaelcastillo.github.io`.
 - `sanitize_url(url: str) -> str` removes query, fragment, and credentials.
-- `capture_page(page, target, viewport, output_dir, max_screenshots) -> dict` captures bounded viewport segments and returns metadata/diagnostics.
+- `capture_page(page, target, viewport, output_dir, config) -> dict` captures bounded viewport segments and returns metadata/diagnostics.
+- `is_read_only_request(method: str) -> bool` permits only GET/HEAD/OPTIONS.
+- `is_tracking_request(url: str) -> bool` blocks PostHog and Google Analytics event endpoints while allowing static scripts.
 - Desktop viewport: 1365 × 900. Mobile viewport: 390 × 844.
 - Maximum screenshots per target and viewport: 12; record `truncated=true` when more content remains.
 
-- [ ] Write tests `test_rejects_external_host`, `test_sanitizes_query_and_fragment`, `test_rejects_non_https_base`, `test_scroll_capture_is_bounded`, and `test_diagnostics_omit_query_strings`.
+- [x] Write tests for external host rejection, query sanitization, non-HTTPS base rejection, bounded scroll, secret redaction, HTTP method allowlist, and analytics endpoint blocking.
+- [x] Verify RED: the two new security helper imports fail before implementation.
 - [ ] Run `python -m pytest tests/visual_audit/test_capture_helpers.py -q`; confirm expected failures.
-- [ ] Implement the allowlist, Playwright navigation, load stabilization, scroll segmentation, error collection, and failure isolation.
-- [ ] Run the focused tests and a mocked/synthetic browser test; confirm they pass.
+- [x] Implement the allowlist, Playwright navigation, load stabilization, scroll segmentation, error collection, and failure isolation.
+- [x] Block mutating HTTP methods and tracking event endpoints.
+- [x] Run the focused tests locally; confirm all security helper tests pass. GitHub runner's latest end-to-end run remains in progress.
 - [ ] Commit only the runner and its tests.
 
 ### Task 3: Six readable PDF documents
 
 **Files:**
-- Create: `visual-audit/build_reports.py`
+- Create: `visual_audit/build_reports.py`
 - Create: `tests/visual_audit/test_pdf_reports.py`
 
 **Interfaces:**
-- `build_reports(captures: list[dict], output_dir: Path, generated_at: str) -> list[Path]` creates exactly six PDFs, including a summary page and labeled capture pages.
-- `write_summary(captures: list[dict], output_path: Path) -> None` writes sanitized JSON diagnostics.
+- `build_reports(captures: list[dict], groups: list[dict], output_dir: Path, generated_at: str, results: list[dict] | None = None) -> list[Path]` creates exactly six PDFs, including a summary page and labeled capture pages.
+- `write_summary(captures: list[dict], output_path: Path, generated_at: str, results: list[dict] | None = None) -> None` writes sanitized JSON diagnostics.
 - `check_artifact_size(output_dir: Path, max_bytes: int) -> int` returns total size or raises a descriptive error when the 40 MB ceiling is exceeded.
 
-- [ ] Write tests `test_builds_six_pdfs`, `test_pdf_contains_page_objects_and_nonempty_bytes`, `test_page_metadata_is_included`, `test_summary_has_no_sensitive_query_strings`, and `test_size_guard_rejects_oversized_output`.
+- [x] Write tests for six PDF outputs, empty-group report output, page object creation, query redaction, error-message redaction, output-size limit, and the read-only safety flags.
 - [ ] Run `python -m pytest tests/visual_audit/test_pdf_reports.py -q`; confirm expected failures.
 - [ ] Implement PDF building with image fit, clear labels, group summaries, and one screenshot per PDF page.
 - [ ] Remove temporary screenshots only after all six PDFs and summary have been created successfully.
-- [ ] Run all PDF tests and render a sample PDF for visual inspection.
+- [x] Run all PDF tests locally and render a sample PDF for visual inspection. First-run GitHub Actions is still being corrected/verified.
 
 ### Task 4: GitHub Actions workflow and artifact delivery
 
 **Files:**
 - Create: `.github/workflows/visual-audit-pdf.yml`
-- Create: `visual-audit/requirements.txt`
-- Modify: `visual-audit/README.md`
+- Create: `visual_audit/requirements.txt`
+- Modify: `visual_audit/README.md`
 
 **Interfaces:**
 - Workflow name: `Auditoría visual - informes PDF`.
@@ -108,7 +112,7 @@
 
 **Files:**
 - No production files may be modified.
-- Update: `visual-audit/README.md` with the actual run and artifact retrieval steps.
+- Update: `visual_audit/README.md` with the actual run and artifact retrieval steps.
 
 **Interfaces:**
 - Outputs six PDFs and one JSON summary within one downloadable GitHub artifact.
