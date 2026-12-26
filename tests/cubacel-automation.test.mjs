@@ -116,6 +116,11 @@ const enzonaDuplicateTimestampMigrationSource = readFileSync(
   "utf8"
 );
 
+const enzonaBankCreditHoldMigrationSource = readFileSync(
+  new URL("../supabase/migrations/20261225210000_hold_enzona_until_bank_credit_verification.sql", import.meta.url),
+  "utf8"
+);
+
 const centralOneSyncAuthorizationMigrationSource = readFileSync(
   new URL("../supabase/migrations/20261225191000_restore_central_one_sync_authorization_rpc.sql", import.meta.url),
   "utf8"
@@ -1237,34 +1242,25 @@ test("la sincronización de pedidos exige el token privado del sincronizador", (
   assert.doesNotMatch(centralOneSyncAuthorizationMigrationSource, /CENTRAL_ONE_API_KEY|SUPABASE_SERVICE_ROLE_KEY/);
 });
 
-test("EnZona se convierte en un evento firmado y se concilia por importe y referencia", () => {
+test("EnZona se guarda firmado, pero no confirma ni despacha sin evidencia independiente del abono bancario", () => {
   assert.match(androidNotificationListenerSource, /equals\("EnZona", ignoreCase = true\)/);
   assert.match(androidNotificationListenerSource, /eventType", "enzona_cup"/);
   assert.match(androidNotificationListenerSource, /CubacelLocalStore\(this\)\.append\(record\)/);
   assert.match(androidNotificationListenerSource, /CubacelSyncScheduler\.enqueue\(this\)/);
   assert.match(androidEnzonaParserSource, /data class IncomingPayment/);
   assert.match(androidEnzonaParserSource, /transactionReference/);
-  assert.match(androidEnzonaParserSource, /fun fingerprint/);
   assert.match(androidDeviceIdentitySource, /fun signEnzonaEvent/);
-  assert.match(androidDeviceIdentitySource, /ENZONA_CUP_SIGNING_VERSION/);
   assert.match(androidSyncWorkerSource, /"sync_enzona_event"/);
   assert.match(eteCubacelApiSource, /async function verifyAndStoreEnzonaEvent/);
-  assert.match(eteCubacelApiSource, /ENZONA_CUP_EVENT_V1/);
   assert.match(eteCubacelApiSource, /"enzona_cup_ingest_event"/);
-  assert.match(enzonaEventLedgerMigrationSource, /INSERT INTO private\.ete_cubacel_nonces/);
-  assert.match(enzonaEventLedgerMigrationSource, /CREATE OR REPLACE FUNCTION private\.enzona_cup_reconcile_event/);
-  assert.match(enzonaEventLedgerMigrationSource, /o\.payment_submethod='enzona'/);
-  assert.match(enzonaEventLedgerMigrationSource, /o\.payment_reference/);
-  assert.match(enzonaEventLedgerMigrationSource, /v_order\.price/);
-  assert.match(enzonaEventLedgerMigrationSource, /status='ambiguous'/);
-  assert.match(enzonaEventLedgerMigrationSource, /payment_confirmation_source='enzona'/);
-  assert.match(centralOneOrderSource, /dispatchPendingEnzonaOrders/);
-  assert.match(centralOneOrderSource, /"claim_central_one_enzona_order"/);
-  assert.match(enzonaCentralOneClaimMigrationSource, /credit_verified|status='matched'/);
-  assert.match(enzonaCentralOneClaimMigrationSource, /provider_target_schema/);
-  assert.match(androidReaderReadme, /EnZona.*importe.*referencia/i);
-  assert.match(androidReaderReadme, /MiTransfer.*revisión manual/i);
-  assert.doesNotMatch(centralOneOrderSource, /payment_submethod.*(?:mitransfer|hipone)/);
+  assert.match(enzonaBankCreditHoldMigrationSource, /awaiting_independent_bank_credit_confirmation/);
+  assert.match(enzonaBankCreditHoldMigrationSource, /enzona_sms_does_not_identify_beneficiary_account/);
+  assert.match(enzonaBankCreditHoldMigrationSource, /'claim_status', 'blocked'/);
+  assert.match(enzonaBankCreditHoldMigrationSource, /enzona_bank_credit_not_verified/);
+  assert.doesNotMatch(enzonaBankCreditHoldMigrationSource, /SET status\s*=\s*'matched'/i);
+  assert.match(centralOneOrderSource, /enzonaAutoDispatch\s*=\s*\{[^}]*paused:\s*true/s);
+  assert.match(androidMainActivitySource, /EnZona.*no autoriza pagos/i);
+  assert.match(androidReaderReadme, /no confirma.*abono/i);
 });
 
 test("el lector explica la confirmación PAGOxMOVIL por coincidencia exacta y deja la revisión bancaria como control periódico", () => {
