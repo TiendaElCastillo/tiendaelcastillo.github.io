@@ -5045,7 +5045,13 @@ function updatePaymentFields(){
  $("reportedAmountWrap")?.classList.add("hidden");
  $("proofWrap")?.classList.toggle("hidden",isWallet);
  $("reference").required=!isWallet&&(isUsdt||cupNeedsReference);
- $("reference").minLength=isUsdt?64:cupNeedsReference?8:cupOptionalReference?3:0;$("reference").maxLength=isUsdt?64:cupNeedsReference?32:100;
+ const referenceField=$("reference");
+ // Changing the maximum first while a previous method has minLength=64 can
+ // throw IndexSizeError in browsers. Clear the minimum, set the new maximum,
+ // then apply the new minimum for the selected payment method.
+ referenceField.minLength=0;
+ referenceField.maxLength=isUsdt?64:cupNeedsReference?32:100;
+ referenceField.minLength=isUsdt?64:cupNeedsReference?8:cupOptionalReference?3:0;
  $("senderPhone").required=!isWallet&&isMobile;
  $("reportedAmount").required=false;
  $("reportedAmount").value="";
