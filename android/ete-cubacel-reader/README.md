@@ -86,13 +86,15 @@ El SMS PAGOxMOVIL se considera suficiente para confirmar cada pago cuando supera
 
 ## EnZona, iPhone y Bolsa MiTransfer (alcance actual)
 
-El lector reconoce EnZona aparte de PAGOxMOVIL. Se añadió un reconocedor estricto basado en el único ejemplo textual proporcionado por el propietario:
+El lector reconoce EnZona aparte de PAGOxMOVIL. Se añadió un reconocedor estricto basado en el ejemplo textual proporcionado por el propietario:
 
 ~~~text
 ENZONA transferencia recibida Importe: 700.00 CUP No.: D7M70sRlkv1z
 ~~~
 
-Ese texto se considera una referencia provisional, no una muestra bancaria validada. El parser solo identifica importe y referencia, y el estado se conserva como diagnóstico local. No almacena el texto, no crea eventos, no sincroniza información de EnZona y no autoriza pedidos. El ejemplo no incluye la cuenta receptora, la fecha ni el teléfono del ordenante.
+El lector extrae importe y número de operación, guarda el evento normalizado en la cola cifrada, lo firma con la clave RSA no exportable del Android Keystore y lo sincroniza por la ruta independiente `sync_enzona_event`. No conserva el cuerpo íntegro del SMS.
+
+**Límite de seguridad vigente:** el aviso observado no incluye la tarjeta/cuenta beneficiaria. Una investigación de elTOQUE describe que el teléfono que recibe la confirmación EnZona puede ser el de un trabajador y no necesariamente el titular de la cuenta. Por eso importe + referencia no prueban que el dinero llegó a la cuenta de Tienda El Castillo. El backend conserva el evento pendiente con motivo `awaiting_independent_bank_credit_confirmation`; no confirma el pedido ni permite el despacho automático a Central One. Hace falta una evidencia independiente del crédito bancario antes de habilitar esa ruta.
 
 **iPhone** no es otra pasarela: los iPhone no ejecutan Transfermóvil; la alternativa descrita para sus usuarios es realizar EnZona desde Safari. Por tanto, el soporte EnZona debe cubrir ese uso sin duplicar un método llamado «iPhone».
 
