@@ -783,7 +783,35 @@ def _run_one_viewport(
 
             if method == "Transferencia CUP":
                 submethods = page.locator("#transferCupSubmethods [data-transfer-cup-submethod]")
-                submethods.first.wait_for(state="visible", timeout=15000)
+                page.wait_for_timeout(700)
+                cup_debug = page.evaluate("""() => {
+                  const wrap = document.querySelector('#transferCupSubmethodWrap');
+                  const box = document.querySelector('#transferCupSubmethods');
+                  const payment = document.querySelector('#payment');
+                  let selected = null;
+                  let choices = null;
+                  let readiness = null;
+                  try { selected = typeof checkoutPaymentSubmethod === 'undefined' ? 'undefined' : checkoutPaymentSubmethod; } catch (_) {}
+                  try { choices = typeof transferCupSubmethodChoices === 'undefined' ? 'undefined' : transferCupSubmethodChoices.map(x => x.id); } catch (_) {}
+                  try { readiness = ['transfermovil','enzona','hipone','mitransfer'].map(id => [id, isTransferCupSubmethodReady(id)]); } catch (error) { readiness = String(error); }
+                  return {
+                    paymentValue: payment?.value || null,
+                    selectedSubmethod: selected,
+                    choices,
+                    readiness,
+                    wrapClass: wrap?.className || null,
+                    wrapHidden: wrap ? getComputedStyle(wrap).display === 'none' : null,
+                    boxClass: box?.className || null,
+                    boxHtml: box?.innerHTML || null,
+                    paymentInstructions: document.querySelector('#paymentInstructions')?.innerText || null,
+                    paymentMethodsLoaded: typeof paymentMethods === 'undefined' ? null : paymentMethods.map(x => ({name:x.name,active:x.active,hasInstructions:!!x.instructions}))
+                  };
+                }""")
+                if submethods.count() == 0 or not submethods.first.is_visible():
+                    capture_index += 1
+                    _capture_state(page, screenshot_dir, snapshot, viewport, *group_pay,
+                                   "Checkout · diagnóstico del selector CUP", capture_index, captures, diagnostics)
+                    raise RuntimeError(f"El selector CUP no se dibujó; diagnóstico: {cup_debug}")
                 capture_index += 1
                 _capture_state(page, screenshot_dir, snapshot, viewport, *group_pay,
                                "Checkout · cuatro métodos CUP y etiquetas automático/manual", capture_index, captures, diagnostics)
