@@ -241,29 +241,46 @@ export function findUniqueMobileOrderMatch({
     return Math.abs(orderTime - eventTime) <= windowMs;
   });
 
-  // If the oldest matching order is already consumed, this receipt must not be
-  // reassigned to a later duplicate. ETECSA has no unique transaction reference
-  // in the notification, so this conservative rule prevents double credit.
-  const consumed = sameTransfer.filter((order) =>
-    !["pending", "payment_review"].includes(String(order?.status || "")) ||
-    Boolean(
-      order?.payment_confirmation_source ||
-      order?.payment_confirmation_event_id ||
-      order?.payment_confirmation_transfer_event_id ||
-      order?.payment_confirmed_at ||
-      order?.payment_confirmed_by ||
-      order?.paid_at ||
-      order?.central_one_order_id ||
-      order?.central_one_submitted_at ||
-      order?.central_one_idempotency_key ||
-      order?.central_one_status != null && order.central_one_status !== "not_submitted"
-    )
+  const isConsumed = (order) => Boolean(
+    order?.payment_confirmation_source ||
+    order?.payment_confirmation_event_id ||
+    order?.payment_confirmation_transfer_event_id ||
+    order?.payment_confirmed_at ||
+    order?.payment_confirmed_by ||
+    order?.paid_at ||
+    order?.central_one_order_id ||
+    order?.central_one_submitted_at ||
+    order?.central_one_idempotency_key ||
+    order?.central_one_status != null && order.central_one_status !== "not_submitted"
   );
-  if (consumed.length > 0) {
-    return { status: "conflict_with_confirmed_order", order: null, candidates: consumed };
+
+  // If this notification was already used to confirm an order after the SMS
+  // arrived (for example, a manual review), do not reassign it to a duplicate.
+  // Older completed orders predate this new notification and must not block a
+  // separate payment by the same customer for the same amount.
+  const consumedAfterNotification = sameTransfer.filter((order) => {
+    if (!isConsumed(order)) return false;
+    const consumedAtRaw = order?.payment_confirmed_at ??
+      order?.paid_at ??
+      order?.central_one_submitted_at;
+    if (consumedAtRaw == null) return true;
+    const consumedAt = new Date(consumedAtRaw).getTime();
+    return !Number.isFinite(consumedAt) || consumedAt >= eventTime;
+  });
+  if (consumedAfterNotification.length > 0) {
+    return {
+      status: "conflict_with_confirmed_order",
+      order: null,
+      candidates: consumedAfterNotification,
+    };
   }
 
   const candidates = sameTransfer
+    .filter((order) =>
+      ["pending", "payment_review"].includes(String(order?.status || "")) &&
+      !isConsumed(order) &&
+      order?.central_one_status === "not_submitted"
+    )
     .sort((a, b) => {
       const timeDifference = new Date(a?.created_at).getTime() - new Date(b?.created_at).getTime();
       if (timeDifference !== 0) return timeDifference;
