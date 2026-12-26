@@ -274,8 +274,12 @@ export function findUniqueMobileOrderMatch({
     return { status: "no_match", order: null, candidates: [] };
   }
 
-  // Multiple exact matches are not ambiguous: this event can select only the
-  // oldest order. Later matching orders remain unpaid and await another receipt.
+  // A payment event must identify exactly one eligible order. Never guess
+  // which customer/order was intended when multiple candidates match.
+  if (candidates.length > 1) {
+    return { status: "ambiguous", order: null, candidates };
+  }
+
   const candidate = candidates[0];
   if (candidate?.status === "pending") {
     return { status: "pending_order", order: null, candidates };
@@ -608,8 +612,12 @@ export function findUniqueTransferCupOrderMatch({
     return { status: "no_match", order: null, candidates: [] };
   }
 
-  // A bank transaction reference is unique and can be linked once, to the
-  // oldest open order containing that exact reference.
+  // A bank transaction reference must resolve to exactly one eligible order.
+  // If multiple open orders reuse it, keep the event for manual review.
+  if (candidates.length > 1) {
+    return { status: "ambiguous", order: null, candidates };
+  }
+
   const candidate = candidates[0];
   if (candidate.status === "pending" || !candidate.proof_path ||
       candidate.player_id_validated !== true || !candidate.player_id_validated_at) {
