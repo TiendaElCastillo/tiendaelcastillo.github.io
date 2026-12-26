@@ -135,7 +135,7 @@ test("solo habilita submétodos CUP con datos receptores válidos", () => {
   for (const method of ["transfermovil", "enzona"]) {
     assert.equal(sandbox.ready(method), true, method + " debe habilitarse con instrucciones válidas");
   }
-  assert.equal(sandbox.ready("mitransfer"), true, "MiTransfer se habilita cuando la Bolsa tiene un número receptor cubano válido");
+  assert.equal(sandbox.ready("mitransfer"), false, "MiTransfer permanece bloqueado hasta validar su flujo y pantalla final");
   configs.enzona.instructions = "EnZona · Cuenta o tarjeta receptora: 1234567890123456";
   assert.equal(sandbox.ready("enzona"), false, "EnZona necesita móvil de confirmación");
   configs.enzona.instructions = "EnZona · Móvil a confirmar: +53 51234567";
@@ -277,11 +277,23 @@ test("iPhone solo se habilita con aplicación, destino y pantalla final de confi
   assert.match(iphonePaymentMigration, /pm\.instructions ~\* ''captura''/);
 });
 
-test("MiTransfer activo explica su captura final y el plazo manual al cliente", () => {
-  assert.match(html, /Revisión manual · acreditación habitual en menos de 10 min/);
-  assert.match(html, /Guía visual para MiTransfer/);
-  assert.match(html, /teléfono receptor y la fecha\. La tienda comprobará el saldo real en la Bolsa receptora/);
-  assert.doesNotMatch(html, /Esta vía está en preparación\. Cuando se valide MiTransfer/);
+test("MiTransfer permanece desactivado hasta validar la aplicación y la pantalla final", () => {
+  const start = html.indexOf("function isTransferCupSubmethodReady(value){");
+  const end = html.indexOf("\\nfunction renderTransferCupSubmethods(){", start);
+  const readySource = html.slice(start, end);
+  const sandbox = {
+    transferCupSubmethodPaymentConfig() { return { active: true, instructions: "Número de destino: +53 50000000" }; },
+    cubaMobileNational(value) {
+      let digits = String(value || "").replace(/\\D/g, "");
+      if (digits.length === 10 && digits.startsWith("53")) digits = digits.slice(2);
+      return /^[56][0-9]{7}$/.test(digits) ? digits : "";
+    }
+  };
+  vm.runInNewContext(readySource + "\\nthis.ready = isTransferCupSubmethodReady;", sandbox);
+  assert.equal(sandbox.ready("mitransfer"), false);
+  assert.match(html, /MiTransfer permanecerá desactivado hasta validar el flujo y el comprobante/);
+  assert.match(html, /enableMethod=name!=="Bolsa MiTransfer"/);
+  assert.match(html, /MiTransfer continúa desactivado hasta que confirmemos el flujo real/);
 });
 
 test("el cliente distingue pago automático, revisión manual y objetivo menor a diez minutos", () => {
@@ -318,8 +330,8 @@ test("el contador del método manual empieza al recibir comprobante y su objetiv
 test("el selector inicial informa automatización y plazo manual antes de que el cliente elija", () => {
   assert.match(html, /function paymentMethodGuidance\(name\)/);
   assert.match(html, /Automático · confirmación por SMS de ETECSA/);
-  assert.match(html, /Transfermóvil automático · EnZona y MiTransfer manuales \(habitual <10 min\) · iPhone en preparación/);
-  assert.match(html, /EnZona y MiTransfer manuales \(habitual <10 min\) · iPhone en preparación/);
+  assert.match(html, /Transfermóvil automático · EnZona manual \\(<10 min\\) · MiTransfer e iPhone en preparación/);
+  assert.match(html, /EnZona manual \\(<10 min\\) · MiTransfer e iPhone en preparación/);
   assert.match(html, /gamePaymentButton\(method,rows\)[\s\S]*?paymentMethodGuidance\(method\.name\)/);
   assert.match(html, /productCard\(p\)[\s\S]*?class="payment-method-guidance"/);
   assert.match(html, /checkout-method-locked[\s\S]*?paymentMethodGuidance\(method\)/);
