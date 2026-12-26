@@ -13,6 +13,7 @@ const brandCss = fs.readFileSync(path.join(root, "assets/brand-identity.css"), "
 const enzonaReceiverMigration = fs.readFileSync(path.join(root, "supabase/migrations/20261226140000_require_valid_enzona_receiver_details.sql"), "utf8");
 const iphonePaymentMigration = fs.readFileSync(path.join(root, "supabase/migrations/20261226160000_require_valid_iphone_payment_details.sql"), "utf8");
 const adminPaymentReviewMigration = fs.readFileSync(path.join(root, "supabase/migrations/20261226150000_secure_manual_payment_review_and_block_auto_override.sql"), "utf8");
+const miTransferHoldMigration = fs.readFileSync(path.join(root, "supabase/migrations/20261226170000_hold_mitransfer_until_flow_validated.sql"), "utf8");
 
 const loadStart = html.indexOf("async function loadAllOrders(options={})");
 const loadEnd = html.indexOf("async function logout()", loadStart);
@@ -279,7 +280,7 @@ test("iPhone solo se habilita con aplicación, destino y pantalla final de confi
 
 test("MiTransfer permanece desactivado hasta validar la aplicación y la pantalla final", () => {
   const start = html.indexOf("function isTransferCupSubmethodReady(value){");
-  const end = html.indexOf("\\nfunction renderTransferCupSubmethods(){", start);
+  const end = html.indexOf("\nfunction renderTransferCupSubmethods(){", start);
   const readySource = html.slice(start, end);
   const sandbox = {
     transferCupSubmethodPaymentConfig() { return { active: true, instructions: "Número de destino: +53 50000000" }; },
@@ -292,6 +293,11 @@ test("MiTransfer permanece desactivado hasta validar la aplicación y la pantall
   vm.runInNewContext(readySource + "\\nthis.ready = isTransferCupSubmethodReady;", sandbox);
   assert.equal(sandbox.ready("mitransfer"), false);
   assert.match(html, /MiTransfer permanecerá desactivado hasta validar el flujo y el comprobante/);
+  assert.match(html, /enableMethod=name!=="Bolsa MiTransfer"/);
+  assert.match(html, /MiTransfer continúa desactivado hasta que confirmemos el flujo real/);
+  assert.match(miTransferHoldMigration, /private\.prepare_direct_order_proof\(uuid,text,bigint,text\)/);
+  assert.match(miTransferHoldMigration, /private\.create_direct_order_with_payment_proof\(uuid,uuid,text,text,text,uuid,text,text,text,text\)/);
+  assert.match(miTransferHoldMigration, /p_payment_submethod NOT IN \(''transfermovil'',''enzona'',''hipone''\)/);
   assert.match(html, /enableMethod=name!=="Bolsa MiTransfer"/);
   assert.match(html, /MiTransfer continúa desactivado hasta que confirmemos el flujo real/);
 });
