@@ -1,4 +1,4 @@
-"""Build six labeled, multi-page PDF reports from Playwright JPEG captures."""
+"""Build one consolidated, chapter-based PDF report from Playwright JPEG captures."""
 from __future__ import annotations
 
 import json
@@ -52,6 +52,45 @@ def _group_summary(group: dict, captures: list[dict], results: list[dict]) -> li
             note += " - captura parcial por límite"
         rows.append(f"• {item.get('page_name')} ({item.get('viewport')}): {status}; {item.get('screenshot_count', 0)} capturas{note}")
     return rows
+
+
+def _draw_master_cover(pdf: canvas.Canvas, groups: list[dict], captures: list[dict], results: list[dict], generated_at: str) -> None:
+    width, height = 612, 792
+    pdf.setPageSize((width, height))
+    pdf.setFillColor(colors.HexColor("#0B2347"))
+    pdf.rect(0, height - 235, width, 235, stroke=0, fill=1)
+    pdf.setFillColor(colors.white)
+    pdf.setFont("Helvetica-Bold", 23)
+    pdf.drawString(42, height - 66, "Tienda El Castillo")
+    pdf.setFont("Helvetica", 16)
+    pdf.drawString(42, height - 98, "Auditoría visual de producción")
+    pdf.setFont("Helvetica", 10)
+    pdf.drawString(42, height - 125, "Un único documento con capítulos y capturas de escritorio y móvil")
+    pdf.setFillColor(colors.HexColor("#102D5A"))
+    pdf.setFont("Helvetica-Bold", 18)
+    pdf.drawString(42, height - 282, "Contenido del informe")
+    pdf.setFillColor(colors.HexColor("#425466"))
+    pdf.setFont("Helvetica", 10)
+    pdf.drawString(42, height - 306, f"Generado: {generated_at}")
+    pdf.drawString(42, height - 326, f"Capítulos: {len(groups)}  |  Capturas: {len(captures)}  |  Vistas de página: {len(results)}")
+    pdf.drawString(42, height - 346, "Viewports: escritorio 1365 × 900 y móvil 390 × 844")
+    y = height - 392
+    for index, group in enumerate(groups, start=1):
+        if y < 90:
+            break
+        group_captures = [item for item in captures if item.get("group_id") == group["id"]]
+        pdf.setFillColor(colors.HexColor("#102D5A"))
+        pdf.setFont("Helvetica-Bold", 11)
+        pdf.drawString(48, y, f"{index}. {group['title']}")
+        y -= 17
+        pdf.setFillColor(colors.HexColor("#425466"))
+        pdf.setFont("Helvetica", 9)
+        pdf.drawString(62, y, f"{len(group.get('pages', []))} páginas configuradas · {len(group_captures)} capturas")
+        y -= 25
+    pdf.setFillColor(colors.HexColor("#6B7280"))
+    pdf.setFont("Helvetica-Oblique", 8)
+    pdf.drawString(42, 48, "La auditoría visual observa la interfaz; no certifica operaciones, seguridad ni funcionamiento del backend.")
+    pdf.showPage()
 
 
 def _draw_cover(pdf: canvas.Canvas, group: dict, captures: list[dict], results: list[dict], generated_at: str) -> None:
@@ -136,33 +175,36 @@ def build_reports(
     generated_at: str,
     results: list[dict] | None = None,
 ) -> list[Path]:
+    """Create one PDF with a master cover and one chapter per configured group."""
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     results = results or []
-    reports = []
+    filename = output_dir / "auditoria-visual-tienda-el-castillo.pdf"
+    pdf = canvas.Canvas(str(filename), invariant=1, pageCompression=1)
+    pdf.setTitle("Tienda El Castillo - auditoría visual de producción")
+    pdf.setAuthor("Tienda El Castillo - auditoría automática")
+    pdf.setSubject("Capturas visuales organizadas por capítulos para escritorio y móvil")
+    _draw_master_cover(pdf, groups, captures, results, generated_at)
+
     for group in groups:
         group_captures = [item for item in captures if item.get("group_id") == group["id"]]
-        filename = output_dir / f"{group['id']}.pdf"
-        pdf = canvas.Canvas(str(filename), invariant=1, pageCompression=1)
-        pdf.setTitle(f"Tienda El Castillo - {group['title']}")
-        pdf.setAuthor("Tienda El Castillo - auditoría automática")
-        pdf.setSubject("Capturas visuales públicas en escritorio y móvil")
         _draw_cover(pdf, group, group_captures, results, generated_at)
+        included = 0
         for capture in group_captures:
             if Path(capture["screenshot_path"]).is_file():
                 _draw_capture(pdf, capture, generated_at)
-        if not group_captures:
+                included += 1
+        if included == 0:
             pdf.setPageSize((612, 792))
             pdf.setFillColor(colors.HexColor("#B91C1C"))
             pdf.setFont("Helvetica-Bold", 14)
-            pdf.drawString(42, 730, "No se pudieron obtener capturas para este grupo.")
+            pdf.drawString(42, 730, "No se pudieron obtener capturas para este capítulo.")
             pdf.setFillColor(colors.black)
             pdf.setFont("Helvetica", 9)
             pdf.drawString(42, 710, "Consultar resumen-visual.json para errores de carga o navegación.")
             pdf.showPage()
-        pdf.save()
-        reports.append(filename)
-    return reports
+    pdf.save()
+    return [filename]
 
 
 def write_summary(
@@ -203,7 +245,8 @@ def write_summary(
         })
     data = {
         "generated_at": generated_at,
-        "report_count": 6,
+        "report_count": 1,
+        "report_files": ["auditoria-visual-tienda-el-castillo.pdf"],
         "capture_count": len(clean_captures),
         "page_view_count": len(clean_results),
         "captures": clean_captures,
