@@ -6,22 +6,31 @@ BEGIN;
 DO $migration$
 DECLARE
   v_def text;
-  v_old text;
 BEGIN
   SELECT pg_get_functiondef('private.transfer_cup_reconcile_event(uuid)'::regprocedure)
   INTO v_def;
 
-  v_old := E'    AND coalesce(o.payment_submethod, ''transfermovil'') = ''transfermovil''';
-  IF position(v_old in v_def) = 0 THEN
-    RAISE EXCEPTION 'No se encontró el filtro de submétodo en la conciliación BANDEC.';
-  END IF;
-  v_def := replace(v_def, v_old, E'    AND o.payment_submethod = ''transfermovil''');
+  -- pg_get_functiondef normalizes formatting/indentation, so match SQL
+  -- expressions rather than a fixed amount of whitespace.
+  v_def := regexp_replace(
+    v_def,
+    'coalesce\(o\.payment_submethod,\s*''transfermovil''\)\s*=\s*''transfermovil''',
+    'o.payment_submethod = ''transfermovil''',
+    'g'
+  );
+  v_def := regexp_replace(
+    v_def,
+    'coalesce\(v_order\.payment_submethod,\s*''transfermovil''\)\s+IS DISTINCT FROM\s+''transfermovil''',
+    'v_order.payment_submethod IS DISTINCT FROM ''transfermovil''',
+    'g'
+  );
 
-  v_old := E'     OR coalesce(v_order.payment_submethod, ''transfermovil'') IS DISTINCT FROM ''transfermovil''';
-  IF position(v_old in v_def) = 0 THEN
-    RAISE EXCEPTION 'No se encontró la guarda final de submétodo en la conciliación BANDEC.';
+  IF v_def ~ 'coalesce\(o\.payment_submethod,\s*''transfermovil''\)'
+     OR v_def ~ 'coalesce\(v_order\.payment_submethod,\s*''transfermovil''\)'
+     OR position('o.payment_submethod = ''transfermovil''' in v_def) = 0
+     OR position('v_order.payment_submethod IS DISTINCT FROM ''transfermovil''' in v_def) = 0 THEN
+    RAISE EXCEPTION 'No se pudo restringir la conciliación BANDEC a Transfermóvil explícito.';
   END IF;
-  v_def := replace(v_def, v_old, E'     OR v_order.payment_submethod IS DISTINCT FROM ''transfermovil''');
 
   EXECUTE v_def;
 END
@@ -30,16 +39,22 @@ $migration$;
 DO $migration$
 DECLARE
   v_def text;
-  v_old text;
 BEGIN
   SELECT pg_get_functiondef('private.transfer_cup_reconcile_order_trigger()'::regprocedure)
   INTO v_def;
 
-  v_old := E'     OR coalesce(NEW.payment_submethod, ''transfermovil'') <> ''transfermovil''';
-  IF position(v_old in v_def) = 0 THEN
-    RAISE EXCEPTION 'No se encontró la guarda del trigger PAGOxMOVIL.';
+  v_def := regexp_replace(
+    v_def,
+    'coalesce\(NEW\.payment_submethod,\s*''transfermovil''\)\s*<>\s*''transfermovil''',
+    'NEW.payment_submethod IS DISTINCT FROM ''transfermovil''',
+    'g'
+  );
+
+  IF v_def ~ 'coalesce\(NEW\.payment_submethod,\s*''transfermovil''\)'
+     OR position('NEW.payment_submethod IS DISTINCT FROM ''transfermovil''' in v_def) = 0 THEN
+    RAISE EXCEPTION 'No se pudo restringir el trigger PAGOxMOVIL a Transfermóvil explícito.';
   END IF;
-  v_def := replace(v_def, v_old, E'     OR NEW.payment_submethod IS DISTINCT FROM ''transfermovil''');
+
   EXECUTE v_def;
 END
 $migration$;
@@ -47,16 +62,22 @@ $migration$;
 DO $migration$
 DECLARE
   v_def text;
-  v_old text;
 BEGIN
   SELECT pg_get_functiondef('public.claim_central_one_transfer_cup_order(uuid,uuid)'::regprocedure)
   INTO v_def;
 
-  v_old := E'     OR coalesce(v_order.payment_submethod, ''transfermovil'') <> ''transfermovil''';
-  IF position(v_old in v_def) = 0 THEN
-    RAISE EXCEPTION 'No se encontró la guarda de submétodo en el claim BANDEC.';
+  v_def := regexp_replace(
+    v_def,
+    'coalesce\(v_order\.payment_submethod,\s*''transfermovil''\)\s*<>\s*''transfermovil''',
+    'v_order.payment_submethod IS DISTINCT FROM ''transfermovil''',
+    'g'
+  );
+
+  IF v_def ~ 'coalesce\(v_order\.payment_submethod,\s*''transfermovil''\)'
+     OR position('v_order.payment_submethod IS DISTINCT FROM ''transfermovil''' in v_def) = 0 THEN
+    RAISE EXCEPTION 'No se pudo restringir el claim BANDEC a Transfermóvil explícito.';
   END IF;
-  v_def := replace(v_def, v_old, E'     OR v_order.payment_submethod IS DISTINCT FROM ''transfermovil''');
+
   EXECUTE v_def;
 END
 $migration$;
