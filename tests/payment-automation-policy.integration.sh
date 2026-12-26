@@ -261,9 +261,11 @@ BEGIN
 END;
 $test$;
 
--- Automatic ETECSA update: the reconciler runs without an authenticated user
--- and presents the unique pending signed event attached to the exact order.
-SELECT set_config('request.jwt.claim.sub','',false);
+-- Automatic ETECSA update: the ETECSA event is private and signed; the
+-- reconciliation may run inside the customer's authenticated checkout when
+-- the SMS arrived before the order proof, so it must validate the event rather
+-- than require auth.uid() to be NULL.
+SELECT set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',false);
 INSERT INTO private.ete_cubacel_events(id,status,matched_order_id,amount,sender_phone)
 VALUES ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1','pending',NULL,1200,'50000000');
 UPDATE public.orders
@@ -275,8 +277,9 @@ SET status='processing',
     payment_confirmation_event_id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1'
 WHERE id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2';
 
--- Automatic BANDEC update: the event must already have matched and verified
--- the receiver credit before the reconciliation updates the order.
+-- Automatic BANDEC update: even when reconciliation runs in an authenticated
+-- checkout session, the event must already be matched and have independently
+-- verified receiver credit before the order can be confirmed.
 INSERT INTO private.transfer_cup_events(id,status,candidate_order_id,credit_verified_at,amount,transaction_reference)
 VALUES ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2','matched','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa3',now(),1200,'BANDEC123456');
 UPDATE public.orders
