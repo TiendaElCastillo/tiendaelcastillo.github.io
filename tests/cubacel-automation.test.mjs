@@ -895,6 +895,7 @@ function transferCupOrder(overrides = {}) {
   return {
     id: "transfer-order-1",
     payment_method: "Transferencia CUP",
+    payment_submethod: "transfermovil",
     payment_source: "direct",
     status: "payment_review",
     payment_reference: "TESTBAND0001",
@@ -1568,5 +1569,5 @@ test("las únicas colas de acreditación automática son ETECSA para Saldo móvi
   assert.match(sync, /reason:"enzona_bank_credit_not_verified"/);
   assert.doesNotMatch(sync, /dispatchPendingEnzonaOrders\(/);
   assert.match(enzonaBankCreditHoldMigrationSource, /awaiting_independent_bank_credit_confirmation/);
-  assert.match(enzonaBankCreditHoldMigrationSource, /credit_verified:\s*false/);
+  assert.ok(enzonaBankCreditHoldMigrationSource.includes("'credit_verified', false"));
 });
