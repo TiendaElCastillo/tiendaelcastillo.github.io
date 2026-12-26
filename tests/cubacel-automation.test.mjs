@@ -1005,6 +1005,19 @@ test("un aviso PAGOxMOVIL nunca concilia pedidos EnZona, MiTransfer o Hipone", (
   }
 });
 
+test("la cola Central One solo consulta Transfermóvil y pedidos CUP legacy sin submétodo", () => {
+  const start = centralOneOrderSource.indexOf("async function fetchTransferCupDispatchCandidates");
+  const end = centralOneOrderSource.indexOf("async function dispatchPendingTransferCupOrders", start);
+  assert.ok(start >= 0 && end > start);
+  const transferLookup = centralOneOrderSource.slice(start, end);
+  assert.ok(
+    transferLookup.includes(
+      'lookup.searchParams.set("or", "(payment_submethod.eq.transfermovil,payment_submethod.is.null)");'
+    )
+  );
+  assert.ok(transferLookup.includes('lookup.searchParams.set("payment_confirmation_source", "eq.transfermovil");'));
+});
+
 test("PAGOxMOVIL mantiene los guards del trigger y claim además del filtro de candidatos", () => {
   assert.ok(
     originalPagoxmovilSubmethodGuardsMigrationSource.includes(
