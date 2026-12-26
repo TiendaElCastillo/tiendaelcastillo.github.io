@@ -262,10 +262,10 @@ def write_summary(
             "real_supabase_contacted": False if interaction_summary else None,
             "synthetic_orders_created": int((interaction_summary or {}).get("synthetic_order_count", 0)),
             "real_central_one_contacted": False,
-            "central_one_dispatch_attempts": int((interaction_summary or {}).get("central_one_dispatch_attempts", 0)),
+            "central_one_dispatch_attempts": int((interaction_summary or {}).get("central_one_dispatch_attempts", 0)) + int((interaction_summary or {}).get("admin_central_one_dispatch_attempts", 0)),
             "mutating_http_requests_blocked": True,
             "analytics_requests_blocked": True,
-            "admin_pages_accessed": False,
+            "admin_pages_accessed": bool((interaction_summary or {}).get("admin_pages_accessed", False)),
         },
         "interactive_checkout": interaction_summary,
     }
