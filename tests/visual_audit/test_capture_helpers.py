@@ -36,9 +36,9 @@ def test_rejects_paths_with_query_or_traversal():
 
 def test_scroll_capture_is_bounded_and_overlaps_viewports():
     positions, truncated = iter_scroll_positions(
-        content_height=50_000, viewport_height=844, max_captures=12
+        content_height=50_000, viewport_height=844, max_captures=16
     )
-    assert len(positions) == 12
+    assert len(positions) == 16
     assert positions[0] == 0
     assert all(a < b for a, b in zip(positions, positions[1:]))
     assert truncated is True
@@ -46,7 +46,7 @@ def test_scroll_capture_is_bounded_and_overlaps_viewports():
 
 def test_short_page_is_captured_once_without_truncation():
     positions, truncated = iter_scroll_positions(
-        content_height=700, viewport_height=844, max_captures=12
+        content_height=700, viewport_height=844, max_captures=16
     )
     assert positions == [0]
     assert truncated is False
