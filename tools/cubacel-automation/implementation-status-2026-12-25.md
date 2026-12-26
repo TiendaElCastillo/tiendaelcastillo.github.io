@@ -202,3 +202,13 @@ No se han realizado transferencias, compras ni recargas reales.
 - Verificación SQL staging: filtro de estados abiertos presente, marcadores de consumo nulos, guard de notificación previamente consumida presente. Conteos de eventos ETECSA/CUP/EnZona y dispositivos continúan en cero.
 - Supabase confirma que `public.orders.central_one_status` tiene DEFAULT `'not_submitted'` y NOT NULL, por lo que nuevos pedidos reciben el estado esperado.
 - Producción no se modificó; el cambio permanece en la rama feature/PR #151.
+
+
+## CI completo en verde — HEAD `5011175a16a99b5e3ff7f466e675d09f0285b78f` (26-12-2026)
+
+- PR #151 permanece `open / Draft`, base `feature/ete-cubacel-backend-v1`, head `feature/cup-submethods-enzona-hipone`.
+- Workflow tienda #51884725112: SUCCESS. Jobs PostgreSQL 17 y pruebas tienda/SEO/promociones completados.
+- Workflow lector #51884725121: SUCCESS. Jobs parser/conciliación Node, validación Deno de APIs/Edge Functions, JUnit de parsers Android y build del APK diagnóstico completados.
+- Artefacto: `lector-etecsa-diagnostico`, Artifact ID `17887476987`, tamaño 2,908,223 bytes. Hash SHA-256 del ZIP de artefacto: `c9b5c492daddfeed617d445756b465f0ce40645b5c55ed7cadff048e5787f753`. Este hash corresponde al archivo ZIP subido a Actions, no al APK individual.
+- El APK sigue siendo debug/diagnóstico no firmado con una clave release persistente. No distribuir ni confundir con release final.
+- Resultado: las pruebas automáticas para este HEAD pasaron; siguen pendientes validación física Redmi Note 13, staging Central One aislado, scheduler real y evidencias auténticas de métodos que aún no se automatizan.
