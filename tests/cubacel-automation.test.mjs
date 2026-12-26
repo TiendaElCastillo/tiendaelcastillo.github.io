@@ -1006,21 +1006,25 @@ test("un aviso PAGOxMOVIL nunca concilia pedidos EnZona, MiTransfer o Hipone", (
 });
 
 test("PAGOxMOVIL mantiene los guards del trigger y claim además del filtro de candidatos", () => {
-  assert.match(
-    originalPagoxmovilSubmethodGuardsMigrationSource,
-    /coalesce\(NEW\.payment_submethod,'transfermovil'\) <> 'transfermovil'/
+  assert.ok(
+    originalPagoxmovilSubmethodGuardsMigrationSource.includes(
+      "coalesce(NEW.payment_submethod,''transfermovil'') <> ''transfermovil''"
+    )
   );
-  assert.match(
-    originalPagoxmovilSubmethodGuardsMigrationSource,
-    /coalesce\(v_order\.payment_submethod,'transfermovil'\) <> 'transfermovil'/
+  assert.ok(
+    originalPagoxmovilSubmethodGuardsMigrationSource.includes(
+      "coalesce(v_order.payment_submethod,''transfermovil'') <> ''transfermovil''"
+    )
   );
-  assert.match(
-    pagoxmovilSubmethodIsolationMigrationSource,
-    /coalesce\(o\.payment_submethod, 'transfermovil'\) = 'transfermovil'/
+  assert.ok(
+    pagoxmovilSubmethodIsolationMigrationSource.includes(
+      "coalesce(o.payment_submethod, 'transfermovil') = 'transfermovil'"
+    )
   );
-  assert.match(
-    pagoxmovilSubmethodIsolationMigrationSource,
-    /coalesce\(v_order\.payment_submethod, 'transfermovil'\) IS DISTINCT FROM 'transfermovil'/
+  assert.ok(
+    pagoxmovilSubmethodIsolationMigrationSource.includes(
+      "coalesce(v_order.payment_submethod, 'transfermovil') IS DISTINCT FROM 'transfermovil'"
+    )
   );
 });
 
