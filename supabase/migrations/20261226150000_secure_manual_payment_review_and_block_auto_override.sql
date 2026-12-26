@@ -15,7 +15,7 @@ BEGIN
   SELECT pg_get_functiondef('public.guard_order_status_update()'::regprocedure)
   INTO v_def;
 
-  v_anchor := E'BEGIN\n  IF NEW.status IS DISTINCT FROM OLD.status THEN';
+  v_anchor := E'  IF NEW.status IS DISTINCT FROM OLD.status THEN';
   IF position(v_anchor in v_def) = 0 THEN
     RAISE EXCEPTION 'No se encontró el inicio del guard de estados de pedidos.';
   END IF;
