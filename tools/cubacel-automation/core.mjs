@@ -260,12 +260,15 @@ export function findUniqueMobileOrderMatch({
   // separate payment by the same customer for the same amount.
   const consumedAfterNotification = sameTransfer.filter((order) => {
     if (!isConsumed(order)) return false;
-    const consumedAtRaw = order?.payment_confirmed_at ??
-      order?.paid_at ??
-      order?.central_one_submitted_at;
-    if (consumedAtRaw == null) return true;
-    const consumedAt = new Date(consumedAtRaw).getTime();
-    return !Number.isFinite(consumedAt) || consumedAt >= eventTime;
+    const consumedAtValues = [
+      order?.payment_confirmed_at,
+      order?.paid_at,
+      order?.central_one_submitted_at,
+    ].filter(value => value != null);
+    if (consumedAtValues.length === 0) return true;
+    const consumedTimes = consumedAtValues.map(value => new Date(value).getTime());
+    if (consumedTimes.some(value => !Number.isFinite(value))) return true;
+    return Math.max(...consumedTimes) >= eventTime;
   });
   if (consumedAfterNotification.length > 0) {
     return {
