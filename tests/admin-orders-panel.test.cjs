@@ -11,6 +11,7 @@ const sw = fs.readFileSync(path.join(root, "sw.js"), "utf8");
 const adminJs = fs.readFileSync(path.join(root, "assets/admin-panel.js"), "utf8");
 const brandCss = fs.readFileSync(path.join(root, "assets/brand-identity.css"), "utf8");
 const enzonaReceiverMigration = fs.readFileSync(path.join(root, "supabase/migrations/20261226140000_require_valid_enzona_receiver_details.sql"), "utf8");
+const iphonePaymentMigration = fs.readFileSync(path.join(root, "supabase/migrations/20261226160000_require_valid_iphone_payment_details.sql"), "utf8");
 const adminPaymentReviewMigration = fs.readFileSync(path.join(root, "supabase/migrations/20261226150000_secure_manual_payment_review_and_block_auto_override.sql"), "utf8");
 
 const loadStart = html.indexOf("async function loadAllOrders(options={})");
@@ -240,6 +241,40 @@ test("EnZona solo se habilita con cuenta receptora, móvil de confirmación, ope
   assert.match(enzonaReceiverMigration, /pm\.instructions ~\* ''enzona''/);
   assert.match(enzonaReceiverMigration, /m\[oó\]vil a confirmar/);
   assert.match(enzonaReceiverMigration, /\^\(53\)\?\[56\]\[0-9\]\{7\}\$/);
+});
+
+test("iPhone solo se habilita con aplicación, destino y pantalla final de confirmación", () => {
+  const start = html.indexOf("function isTransferCupSubmethodReady(value){");
+  const end = html.indexOf("\nfunction renderTransferCupSubmethods(){", start);
+  const readySource = html.slice(start, end);
+  const configs = {
+    hipone: {
+      active: true,
+      instructions: "Aplicación: Banca Remota; Cuenta o tarjeta receptora: 1234567890123456; Pantalla de confirmación: operación exitosa con importe, destino y fecha; adjunta captura."
+    }
+  };
+  const sandbox = {
+    transferCupSubmethodPaymentConfig(value) { return configs[value] || null; },
+    cubaMobileNational(value) {
+      let digits = String(value || "").replace(/\\D/g, "");
+      if (digits.length === 10 && digits.startsWith("53")) digits = digits.slice(2);
+      return /^[56][0-9]{7}$/.test(digits) ? digits : "";
+    }
+  };
+  vm.runInNewContext(readySource + "\\nthis.ready = isTransferCupSubmethodReady;", sandbox);
+  assert.equal(sandbox.ready("hipone"), true);
+  configs.hipone.instructions = "Cuenta o tarjeta receptora: 1234567890123456; Pantalla de confirmación: operación realizada; captura.";
+  assert.equal(sandbox.ready("hipone"), false, "iPhone necesita identificar la aplicación");
+  configs.hipone.instructions = "Aplicación: Banca Remota; Pantalla de confirmación: operación realizada; captura.";
+  assert.equal(sandbox.ready("hipone"), false, "iPhone necesita el destino receptor");
+  configs.hipone.instructions = "Aplicación: Banca Remota; Cuenta o tarjeta receptora: 1234567890123456; captura.";
+  assert.equal(sandbox.ready("hipone"), false, "iPhone necesita definir la pantalla de confirmación");
+  assert.match(html, /Aplicación para pagar desde iPhone/);
+  assert.match(html, /Pantalla que debes capturar/);
+  assert.match(html, /Captura de confirmación desde iPhone \\(obligatoria\\)/);
+  assert.match(iphonePaymentMigration, /WHEN ''hipone'' THEN/);
+  assert.match(iphonePaymentMigration, /pantalla de confirmación/);
+  assert.match(iphonePaymentMigration, /pm\.instructions ~\* ''captura''/);
 });
 
 test("el cliente distingue pago automático, revisión manual y objetivo menor a diez minutos", () => {
