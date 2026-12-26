@@ -77,12 +77,12 @@ const pagoxmovilSubmethodIsolationMigrationSource = readFileSync(
 );
 
 const eteOpenUnconsumedCandidatesMigrationSource = readFileSync(
-  new URL("../supabase/migrations/20261226023000_scope_ete_candidates_to_open_unconsumed_orders.sql", import.meta.url),
+  new URL("../supabase/migrations/20261226023340_scope_ete_candidates_to_open_unconsumed_orders.sql", import.meta.url),
   "utf8"
 );
 
 const eteLatestConsumptionTimestampMigrationSource = readFileSync(
-  new URL("../supabase/migrations/20261226023140_fix_ete_latest_consumption_timestamp.sql", import.meta.url),
+  new URL("../supabase/migrations/20261226024041_fix_ete_latest_consumption_timestamp.sql", import.meta.url),
   "utf8"
 );
 
