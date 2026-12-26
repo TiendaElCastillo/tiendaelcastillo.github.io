@@ -34,6 +34,14 @@ PROFILE = {
     "created_at": "2026-01-01T00:00:00Z",
 }
 
+ADMIN_PROFILE = {
+    **PROFILE,
+    "id": "00000000-0000-4000-8000-000000000099",
+    "email": "auditoria-admin@example.invalid",
+    "full_name": "Administración simulada",
+    "role": "admin",
+}
+
 PRODUCT = {
     "id": PRODUCT_ID,
     "game": "Free Fire",
@@ -94,6 +102,7 @@ ALLOWED_MOCK_POSTS = {
 
 FORBIDDEN_DISPATCH_PATHS = {
     "/functions/v1/central-one-order",
+    "/functions/v1/central-one-sync",
     "/rest/v1/rpc/create_wallet_order",
     "/rest/v1/rpc/claim_central_one_order",
     "/rest/v1/rpc/claim_central_one_wallet_order",
@@ -103,7 +112,9 @@ FORBIDDEN_DISPATCH_PATHS = {
 READ_ONLY_RPC = {
     "get_wallet_deposit_settings",
     "get_wallet_referral_summary",
+    "get_wallet_referral_admin_summary",
     "get_total_delivered_recargas",
+    "admin_get_user_security_summary",
 }
 
 
@@ -113,6 +124,10 @@ def classify_supabase_write(method: str, path: str) -> str:
     path = str(path).split("?", 1)[0]
     if path in FORBIDDEN_DISPATCH_PATHS:
         return "blocked-central-one-dispatch"
+    if method == "POST" and path == "/functions/v1/central-one-read":
+        return "synthetic-mock"
+    if method == "POST" and path == "/rest/v1/central_one_catalog_snapshots":
+        return "synthetic-mock"
     if method == "POST" and path in {
         "/auth/v1/token",
         "/functions/v1/central-one-player-validate",
@@ -159,8 +174,10 @@ def _cors_headers() -> dict[str, str]:
 class SyntheticBackend:
     """In-memory Supabase stand-in with a deny-by-default write policy."""
 
-    def __init__(self) -> None:
+    def __init__(self, profile: dict[str, Any] | None = None) -> None:
+        self.profile = dict(profile or PROFILE)
         self.fake_order: dict[str, Any] | None = None
+        self.fake_catalog_snapshot: dict[str, Any] | None = None
         self.order_create_count = 0
         self.player_validation_count = 0
         self.proof_upload_count = 0
@@ -168,6 +185,7 @@ class SyntheticBackend:
         self.synthetic_writes: list[str] = []
         self.unexpected_write_attempts: list[str] = []
         self.central_one_attempts: list[str] = []
+        self.central_one_read_calls: list[str] = []
         self.blocked_external_mutations: list[str] = []
         self.external_navigation_attempts: list[str] = []
 
@@ -212,7 +230,7 @@ class SyntheticBackend:
         self.fake_order = {
             "id": order_id,
             "order_code": ORDER_CODE,
-            "user_id": USER_ID,
+            "user_id": self.profile["id"],
             "product_id": PRODUCT_ID,
             "game": "Free Fire",
             "package_name": "110 diamantes · DEMO",
@@ -222,7 +240,7 @@ class SyntheticBackend:
             "payment_source": "direct",
             "price": price,
             "status": "payment_review",
-            "proof_path": f"{USER_ID}/{order_id}/comprobante-demo.webp",
+            "proof_path": f"{self.profile['id']}/{order_id}/comprobante-demo.webp",
             "payment_reference": payload.get("p_reference"),
             "payment_sender_phone": payload.get("p_sender_phone"),
             "payment_reported_amount": None,
@@ -258,17 +276,48 @@ class SyntheticBackend:
             self._fulfill_empty(route)
             return
 
+        if path in FORBIDDEN_DISPATCH_PATHS and method in {"POST", "PUT", "PATCH", "DELETE"}:
+            self.central_one_attempts.append(path)
+            self._fulfill_json(route, {"code": "AUDIT_CENTRAL_ONE_BLOCKED", "message": "Central One dispatch is prohibited in visual audit."}, 403)
+            return
+
+        if path == "/functions/v1/central-one-read" and method == "POST":
+            payload = self._post_json(route)
+            action = str(payload.get("action") or "unknown")
+            self.central_one_read_calls.append(action)
+            self.synthetic_writes.append(f"synthetic_central_one_read:{action}")
+            data = {
+                "items": [],
+                "products": [],
+                "balance": 0,
+                "currency": "USDT",
+                "status": "connected",
+                "message": "Respuesta ficticia de auditoría; no se contactó al proveedor.",
+            }
+            self._fulfill_json(route, {"provider_status": 200, "data": data, "synthetic": True})
+            return
+
+        if path == "/rest/v1/central_one_catalog_snapshots" and method == "POST":
+            self.synthetic_writes.append("synthetic_admin_catalog_snapshot")
+            payload = self._post_json(route)
+            self.fake_catalog_snapshot = {
+                **payload,
+                "fetched_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
+            }
+            self._fulfill_empty(route, status=201)
+            return
+
         if path == "/auth/v1/token" and method == "POST":
             self.synthetic_writes.append("synthetic_auth_session")
             now = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
             user = {
-                **PROFILE,
+                **self.profile,
                 "aud": "authenticated",
                 "role": "authenticated",
                 "email_confirmed_at": now,
                 "last_sign_in_at": now,
                 "app_metadata": {"provider": "email", "providers": ["email"]},
-                "user_metadata": {"full_name": PROFILE["full_name"]},
+                "user_metadata": {"full_name": self.profile["full_name"]},
                 "identities": [],
             }
             session = {
@@ -284,11 +333,11 @@ class SyntheticBackend:
 
         if path == "/auth/v1/user" and method == "GET":
             self._fulfill_json(route, {
-                **PROFILE,
+                **self.profile,
                 "aud": "authenticated",
                 "role": "authenticated",
                 "app_metadata": {"provider": "email", "providers": ["email"]},
-                "user_metadata": {"full_name": PROFILE["full_name"]},
+                "user_metadata": {"full_name": self.profile["full_name"]},
             })
             return
 
@@ -324,6 +373,10 @@ class SyntheticBackend:
                         "rewarded_count": 0,
                         "earned_usd": 0,
                     })
+                elif rpc_name == "get_wallet_referral_admin_summary":
+                    self._fulfill_json(route, {"referrals_count": 0, "rewarded_count": 0, "earned_usd": 0, "referrals": []})
+                elif rpc_name == "admin_get_user_security_summary":
+                    self._fulfill_json(route, [])
                 else:
                     self._fulfill_json(route, 0)
                 return
@@ -333,7 +386,7 @@ class SyntheticBackend:
                 order_id = str(payload.get("p_order_id") or "00000000-0000-4000-8000-000000000099")
                 self._fulfill_json(route, {
                     "order_id": order_id,
-                    "object_path": f"{USER_ID}/{order_id}/comprobante-demo.webp",
+                    "object_path": f"{self.profile['id']}/{order_id}/comprobante-demo.webp",
                     "already_attached": False,
                     "expires_at": datetime.now(timezone.utc).isoformat(),
                     "synthetic": True,
@@ -379,7 +432,13 @@ class SyntheticBackend:
 
         if method in {"GET"}:
             if path == "/rest/v1/profiles":
-                data = [PROFILE]
+                data = [self.profile]
+            elif path == "/rest/v1/central_one_catalog_snapshots":
+                data = [self.fake_catalog_snapshot] if self.fake_catalog_snapshot else []
+            elif path == "/rest/v1/pricing_settings":
+                data = [{"id": 1, "usdt_cup_rate": 1200, "markup_percent": 13, "mobile_units_per_usdt": 255, "updated_at": "2026-12-01T00:00:00Z"}]
+            elif path in {"/rest/v1/pricing_rate_history", "/rest/v1/central_one_catalog_sync_status", "/rest/v1/wallet_deposits", "/rest/v1/wallet_transactions", "/rest/v1/support_tickets"}:
+                data = []
             elif path == "/rest/v1/products":
                 data = [PRODUCT]
             elif path == "/rest/v1/payment_methods":
