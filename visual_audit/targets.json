@@ -1,0 +1,64 @@
+{
+  "base_url": "https://tiendaelcastillo.github.io",
+  "viewports": [
+    {"name": "desktop", "width": 1365, "height": 900, "is_mobile": false, "device_scale_factor": 1},
+    {"name": "mobile", "width": 390, "height": 844, "is_mobile": true, "device_scale_factor": 1}
+  ],
+  "max_screenshots_per_target_viewport": 16,
+  "max_artifact_bytes": 41943040,
+  "scroll_overlap_ratio": 0.22,
+  "page_load_timeout_ms": 45000,
+  "settle_timeout_ms": 8000,
+  "screenshot_quality": 72,
+  "groups": [
+    {
+      "id": "01-portada-y-catalogo",
+      "title": "Portada y catálogo general",
+      "pages": [
+        {"name": "Inicio de la tienda", "path": "/"},
+        {"name": "Catálogo y recargas de juegos", "path": "/recargas-juegos-cuba.html"}
+      ]
+    },
+    {
+      "id": "02-free-fire-y-booyah",
+      "title": "Free Fire y Pase Booyah",
+      "pages": [
+        {"name": "Recargar Free Fire desde Cuba", "path": "/recargar-free-fire-cuba.html"},
+        {"name": "Pase Booyah Free Fire", "path": "/pase-booyah-free-fire-cuba.html"}
+      ]
+    },
+    {
+      "id": "03-mobile-legends",
+      "title": "Mobile Legends",
+      "pages": [
+        {"name": "Recargar Mobile Legends", "path": "/recargar-mobile-legends-cuba.html"},
+        {"name": "Pases Mobile Legends", "path": "/pases-mobile-legends-cuba.html"}
+      ]
+    },
+    {
+      "id": "04-otros-juegos",
+      "title": "Otros juegos",
+      "pages": [
+        {"name": "Recargar Blood Strike", "path": "/recargar-blood-strike-cuba.html"},
+        {"name": "Recargar PUBG Mobile", "path": "/recargar-pubg-mobile-cuba.html"},
+        {"name": "Recargar Arena Breakout", "path": "/recargar-arena-breakout-cuba.html"}
+      ]
+    },
+    {
+      "id": "05-pagos-y-seguimiento",
+      "title": "Pagos y seguimiento de pedidos",
+      "pages": [
+        {"name": "Cómo pagar una recarga", "path": "/como-pagar-recargas-juegos-cuba.html"},
+        {"name": "Consultar estado de una recarga", "path": "/consultar-estado-recarga-cuba.html"}
+      ]
+    },
+    {
+      "id": "06-marca-y-canales",
+      "title": "La marca y canales oficiales",
+      "pages": [
+        {"name": "Sobre Tienda El Castillo", "path": "/sobre-tienda-el-castillo.html"},
+        {"name": "Canal oficial de WhatsApp", "path": "/canal-whatsapp-tienda-el-castillo.html"}
+      ]
+    }
+  ]
+}
