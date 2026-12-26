@@ -76,11 +76,6 @@ const pagoxmovilSubmethodIsolationMigrationSource = readFileSync(
   "utf8"
 );
 
-const pagoxmovilSubmethodIsolationMigrationSource = readFileSync(
-  new URL("../supabase/migrations/20261226022000_isolate_pagoxmovil_to_transfermovil_submethod.sql", import.meta.url),
-  "utf8"
-);
-
 const centralOneSyncVaultMigrationSource = readFileSync(
   new URL("../supabase/migrations/20261226021156_move_central_one_sync_token_to_vault.sql", import.meta.url),
   "utf8"
