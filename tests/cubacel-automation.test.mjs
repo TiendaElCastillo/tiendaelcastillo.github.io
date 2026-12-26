@@ -76,6 +76,11 @@ const pagoxmovilSubmethodIsolationMigrationSource = readFileSync(
   "utf8"
 );
 
+const originalPagoxmovilSubmethodGuardsMigrationSource = readFileSync(
+  new URL("../supabase/migrations/20261225125500_restrict_pagoxmovil_to_transfermovil.sql", import.meta.url),
+  "utf8"
+);
+
 const centralOneSyncVaultMigrationSource = readFileSync(
   new URL("../supabase/migrations/20261226021156_move_central_one_sync_token_to_vault.sql", import.meta.url),
   "utf8"
@@ -998,6 +1003,25 @@ test("un aviso PAGOxMOVIL nunca concilia pedidos EnZona, MiTransfer o Hipone", (
     assert.equal(result.status, "no_match", payment_submethod);
     assert.equal(result.order, null);
   }
+});
+
+test("PAGOxMOVIL mantiene los guards del trigger y claim además del filtro de candidatos", () => {
+  assert.match(
+    originalPagoxmovilSubmethodGuardsMigrationSource,
+    /coalesce\(NEW\.payment_submethod,'transfermovil'\) <> 'transfermovil'/
+  );
+  assert.match(
+    originalPagoxmovilSubmethodGuardsMigrationSource,
+    /coalesce\(v_order\.payment_submethod,'transfermovil'\) <> 'transfermovil'/
+  );
+  assert.match(
+    pagoxmovilSubmethodIsolationMigrationSource,
+    /coalesce\(o\.payment_submethod, 'transfermovil'\) = 'transfermovil'/
+  );
+  assert.match(
+    pagoxmovilSubmethodIsolationMigrationSource,
+    /coalesce\(v_order\.payment_submethod, 'transfermovil'\) IS DISTINCT FROM 'transfermovil'/
+  );
 });
 
 test("la migración SQL limita candidatos y elegibilidad PAGOxMOVIL a Transfermóvil", () => {
