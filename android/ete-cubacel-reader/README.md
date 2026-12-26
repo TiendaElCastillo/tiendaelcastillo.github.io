@@ -11,6 +11,7 @@ La automatización de pagos solo puede activarse después de que el servidor val
 - Solo inspecciona notificaciones publicadas por esa aplicación SMS.
 - Extrae título y texto desde los formatos comunes de notificación: texto ampliado, texto normal, líneas y mensajes de `MessagingStyle`.
 - Acepta únicamente el título `ETECSA` y el patrón conocido `Usted ha recibido ... CUP del numero ...`.
+- La conciliación ETECSA solo cuenta pedidos abiertos no consumidos (`pending` o `payment_review`) con `central_one_status='not_submitted'`. Un pedido completado antes de la hora de este SMS no bloquea otra compra posterior del mismo importe/teléfono; si una orden fue confirmada después de llegar ese SMS, el evento queda en conflicto y no puede reutilizarse.
 - Acepta por separado notificaciones entrantes con título `PAGOxMOVIL` en los dos formatos de Transfermóvil observados: con el móvil del ordenante o sin él.
 - En eventos Transfermóvil guarda solo importe, referencia, fecha, paquete, móvil cuando aparezca, hash SHA-256 de la cuenta receptora y sus últimos cuatro dígitos. Nunca conserva el número completo de cuenta ni el texto íntegro del SMS.
 - La ruta PAGOxMOVIL solo puede conciliar pedidos CUP cuyo submétodo sea `transfermovil`. Un valor histórico `payment_submethod = NULL` conserva el significado legacy de Transfermóvil; pedidos EnZona, Bolsa MiTransfer e Hipone quedan fuera de esta conciliación.
