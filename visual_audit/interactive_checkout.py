@@ -148,7 +148,7 @@ def _cors_headers() -> dict[str, str]:
     return {
         "Access-Control-Allow-Origin": "*",
         "Access-Control-Allow-Methods": "GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS",
-        "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, prefer, range, x-upsert",
+        "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, prefer, range, x-upsert, x-supabase-api-version, x-supabase-auth-api-version, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
         "Access-Control-Expose-Headers": "content-range, x-total-count, x-supabase-api-version",
         "Content-Type": "application/json; charset=utf-8",
         "Cache-Control": "no-store",
@@ -195,9 +195,13 @@ class SyntheticBackend:
         route.fulfill(status=status, headers=headers, body="")
 
     def _create_fake_order(self, payload: dict[str, Any]) -> dict[str, Any]:
+        method = str(payload.get("p_payment_method") or "Saldo móvil")
+        if method not in {"Transferencia CUP", "Saldo móvil", "USDT"}:
+            raise ValueError("La auditoría solo puede crear pedidos directos sintéticos; Coronas está prohibido.")
+        if self.order_create_count >= 1:
+            raise ValueError("Solo se permite un pedido sintético por recorrido de prueba.")
         self.order_create_count += 1
         now = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
-        method = str(payload.get("p_payment_method") or "Saldo móvil")
         price = {
             "Transferencia CUP": PRODUCT["price_transfer"],
             "Saldo móvil": PRODUCT["price_mobile"],
@@ -475,7 +479,7 @@ def _capture_state(
         path=str(target),
         type="jpeg",
         quality=76,
-        full_page=True,
+        full_page=False,
         animations="disabled",
         caret="hide",
     )
