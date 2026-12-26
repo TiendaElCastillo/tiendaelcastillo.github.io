@@ -9,6 +9,9 @@ on:
       - ".github/workflows/visual-audit-pdf.yml"
       - "visual_audit/**"
       - "tests/visual_audit/**"
+      - "index.html"
+      - "assets/brand-identity.css"
+      - "sw.js"
   pull_request:
     branches:
       - main
@@ -16,6 +19,9 @@ on:
       - ".github/workflows/visual-audit-pdf.yml"
       - "visual_audit/**"
       - "tests/visual_audit/**"
+      - "index.html"
+      - "assets/brand-identity.css"
+      - "sw.js"
   workflow_dispatch:
   schedule:
     - cron: "0 10 * * 1"
