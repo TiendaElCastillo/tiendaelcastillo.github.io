@@ -7,6 +7,8 @@ El resultado es **un solo PDF consolidado** con capítulos temáticos, capturas 
 ## Qué puede inspeccionar ChatGPT
 
 - Las 13 rutas públicas, escritorio 1365 × 900 y móvil 390 × 844, con capturas a lo largo del scroll.
+- Comparación visual antes/después de las 13 rutas: el ANTES se sirve desde una copia local efímera de `main`; el DESPUÉS desde la rama candidata. Se conserva el mismo viewport y URL pública de referencia.
+- En una ejecución de PR se esperan 13 rutas × 2 viewports × 2 snapshots = 52 vistas públicas, además de los recorridos interactivos de cliente y administración.
 - Inicio de sesión con una cuenta cliente ficticia y navegación por el catálogo.
 - Free Fire, selección de paquete, validación de jugador simulada y checkout.
 - Formularios de Transferencia CUP, USDT y Saldo móvil, incluyendo instrucciones, referencia, teléfono, captura y consentimiento.
