@@ -7504,7 +7504,7 @@ function customerOrderProgress(order,statusEvents=[]){
  const isAutomaticPayment=paymentMethod==="Saldo móvil"||
   (paymentMethod==="Transferencia CUP"&&paymentSubmethod==="transfermovil");
  const isManualCupPayment=paymentMethod==="Transferencia CUP"&&["enzona","mitransfer","hipone"].includes(paymentSubmethod);
- const reviewStartValue=statusEventDate("payment_review")||orderData.created_at||null;
+ const reviewStartValue=statusEventDate("payment_review")||orderData.updated_at||orderData.created_at||null;
  const timerStage=status==="payment_review"?"payment_review":"";
  const reviewStartMs=reviewStartValue?new Date(reviewStartValue).getTime():NaN;
  const reviewTargetMinutes=isManualCupPayment?10:30;
@@ -7642,9 +7642,24 @@ async function updateOrderStatus(orderId,selectId,reasonId){
   $("orderadminmsg").textContent="Escribe el motivo que verá el cliente (entre 5 y 500 caracteres).";
   $(reasonId)?.focus();return;
  }
- if(newStatus==="processing"&&!window.confirm("CONFIRMAR RECEPCIÓN DEL PAGO\n\nComprueba primero en tu banco o teléfono que el dinero/saldo llegó realmente. Compara el móvil del remitente, el número de transacción, el importe declarado y el comprobante.\n\nEsta acción SOLO confirma que recibiste el pago. NO envía la recarga ni utiliza saldo de Central One. La autorización de la recarga será un segundo paso separado.\n\n¿Confirmas que recibiste el pago?"))return;
- if(newStatus==="rejected"&&!window.confirm("RECHAZAR PEDIDO\n\nMotivo que recibirá el cliente:\n"+reason+"\n\nNo se enviará ninguna recarga a Central One. ¿Confirmas el rechazo?"))return;
  const button=document.querySelector('[data-update-order][data-order-id="'+CSS.escape(orderId)+'"]');
+ const orderCard=button?.closest(".admin-order-card");
+ const paymentMethod=String(orderCard?.dataset.paymentMethod||"");
+ const paymentSubmethod=String(orderCard?.dataset.paymentSubmethod||"");
+ let receiptCheck="Comprueba primero en el banco o teléfono receptor que el dinero/saldo llegó realmente. Compara el importe exacto, la operación y el comprobante; una captura no demuestra por sí sola la recepción.";
+ if(paymentMethod==="Saldo móvil"){
+  receiptCheck="SALDO MÓVIL · AUTOMÁTICO. Comprueba si el pedido ya fue confirmado por el aviso ETECSA único. Si el sistema lo dejó en revisión por una discrepancia, verifica el SMS de entrada en la línea receptora: importe exacto, número remitente y que no se haya utilizado ya en otro pedido. No lo confirmes solo por la captura del cliente.";
+ }else if(paymentMethod==="Transferencia CUP"&&paymentSubmethod==="transfermovil"){
+  receiptCheck="TRANSFERMÓVIL · AUTOMÁTICO. Comprueba el aviso PAGOxMOVIL/BANDEC de entrada y compara cuenta receptora autorizada, importe exacto y número de operación. El móvil del remitente es adicional cuando aparece. Si la conciliación no encontró una coincidencia única, investiga antes de confirmar manualmente.";
+ }else if(paymentMethod==="Transferencia CUP"&&paymentSubmethod==="enzona"){
+  receiptCheck="ENZONA · REVISIÓN MANUAL. Abre la cuenta/tarjeta receptora de la tienda y comprueba que el abono real aparece allí. Compara importe exacto, fecha/hora y número de operación con el pedido y la captura del cliente. El SMS de EnZona o la captura del cliente NO prueban que el dinero llegó. No autorices hasta ver el crédito real en el destino correcto.";
+ }else if(paymentMethod==="Transferencia CUP"&&paymentSubmethod==="hipone"){
+  receiptCheck="IPHONE · REVISIÓN MANUAL. Comprueba el abono real en el medio receptor de la tienda y contrasta el importe, la fecha y los datos de operación disponibles con el pedido y la captura. No confirmes solo por una pantalla del teléfono. La guía exacta de este método sigue pendiente de validar.";
+ }else if(paymentMethod==="Transferencia CUP"&&paymentSubmethod==="mitransfer"){
+  receiptCheck="MITRANSFER · REVISIÓN MANUAL. Comprueba el abono real en la Bolsa receptora de la tienda y contrasta importe, fecha/hora y referencia disponible con el pedido y la captura. No confirmes solo por el mensaje enviado desde el teléfono del cliente.";
+ }
+ if(newStatus==="processing"&&!window.confirm("CONFIRMAR RECEPCIÓN DEL PAGO\n\n"+receiptCheck+"\n\nEsta acción SOLO confirma que recibiste el pago. NO envía la recarga ni utiliza saldo de Central One. Después tendrás que autorizarla en un segundo paso separado.\n\n¿Confirmas que el dinero/saldo llegó realmente?"))return;
+ if(newStatus==="rejected"&&!window.confirm("RECHAZAR PEDIDO\n\nMotivo que recibirá el cliente:\n"+reason+"\n\nNo se enviará ninguna recarga a Central One. ¿Confirmas el rechazo?"))return;
  const originalText=button?.textContent||"";
  if(button){button.disabled=true;button.textContent="Guardando decisión…";}
  $("orderadminmsg").textContent="";
