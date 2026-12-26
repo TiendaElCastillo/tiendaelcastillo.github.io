@@ -569,6 +569,25 @@ def _wait_visible(page: Page, selector: str, timeout: int = 15000) -> None:
     page.locator(selector).wait_for(state="visible", timeout=timeout)
 
 
+def _wait_for_admin_section(page: Page, section: str, timeout: int = 15000) -> int:
+    """Wait for every panel mapped to an admin tab; some tabs intentionally contain multiple panels."""
+    valid_sections = {
+        "overview", "orders", "wallet", "products",
+        "payments", "pricing", "central", "support",
+    }
+    if section not in valid_sections:
+        raise ValueError(f"Sección administrativa no permitida en la auditoría: {section}")
+
+    panels = page.locator(f'#admin [data-admin-section="{section}"]')
+    count = panels.count()
+    if count == 0:
+        raise RuntimeError(f"No se encontró ningún panel administrativo para: {section}")
+
+    for index in range(count):
+        panels.nth(index).wait_for(state="visible", timeout=timeout)
+    return count
+
+
 def _navigate_store_view(page: Page, name: str, timeout: int = 10000) -> None:
     """Use a visible navigation control, falling back to the app's own router on compact layouts."""
     view_ids = {
@@ -947,12 +966,12 @@ def _run_admin_viewport(
         else:
             page.evaluate("() => window.showView('admin')")
         page.locator("#admin .admin-tabs").wait_for(state="visible", timeout=20000)
-        page.locator("#admin [data-admin-section='overview']").wait_for(state="visible", timeout=10000)
+        _wait_for_admin_section(page, "overview", timeout=10000)
         capture_admin_view("Admin · Resumen del negocio")
 
         for section in ["orders", "wallet", "products", "payments", "pricing", "central", "support"]:
             page.locator(f'#admin [data-admin-tab="{section}"]').click()
-            page.locator(f'#admin [data-admin-section="{section}"]').wait_for(state="visible", timeout=12000)
+            _wait_for_admin_section(page, section, timeout=12000)
             page.wait_for_timeout(250)
             result["admin_sections_visited"].append(section)
             capture_admin_view(f"Admin · Apartado {section}")
