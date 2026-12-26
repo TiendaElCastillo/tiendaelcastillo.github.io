@@ -6,6 +6,8 @@ Sistema de capturas automáticas de las 13 páginas públicas, en escritorio y m
 
 - Primera fase: solo páginas públicas, visitante sin autenticar.
 - No crea usuarios, pedidos, pagos, depósitos, recargas ni escrituras en Supabase.
+- Solo permite HTTP GET, HEAD y OPTIONS. Bloquea POST, PUT, PATCH y DELETE a cualquier host.
+- Bloquea los endpoints de eventos de PostHog y Google Analytics para no registrar visitas sintéticas; puede cargar los scripts estáticos necesarios para renderizar la interfaz.
 - No accede al panel de administración.
 - No toca GitHub Pages ni archivos productivos; el workflow solo lee las páginas publicadas.
 - Informes: seis PDF agrupados y `resumen-visual.json`.
@@ -58,6 +60,8 @@ El repositorio es público, por lo que los runners estándar de GitHub Actions n
 - Solo host HTTPS `tiendaelcastillo.github.io`.
 - No persistir query strings, fragmentos, headers, cookies, cuerpos de solicitudes, tokens o credenciales.
 - Se bloquea navegación principal hacia dominios externos.
+- Se bloquean todos los métodos HTTP mutadores y los endpoints de tracking de PostHog/Google Analytics.
+- Los informes JSON/PDF declaran que la revisión se ejecutó sin autenticación, sin operaciones financieras, sin escrituras de Supabase y sin administración.
 - Los PDF se guardan como artefactos de ejecución con acceso autenticado, no en el hosting público.
 - Una captura puede reflejar contenido visible públicamente. No se realizan interacciones que accedan a cuentas ni datos privados.
 
