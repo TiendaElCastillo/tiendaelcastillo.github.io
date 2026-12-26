@@ -797,7 +797,14 @@ def _run_one_viewport(
                   continueText: document.querySelector('#continueToPaymentBtn')?.textContent || null,
                   message: document.querySelector('#checkoutPlayerMsg')?.textContent || null,
                   playerValidationState: typeof validatedPlayerCheckout === 'undefined' ? null : validatedPlayerCheckout,
-                  productId: document.querySelector('#product')?.value || null
+                  validationCurrent: (() => { try { const p=products.find(item=>String(item.id)===String(document.querySelector('#product')?.value)); return isPlayerValidationCurrent(p?.id,currentPlayerTarget(p)); } catch(error) { return String(error); } })(),
+                  requiresValidation: (() => { try { const p=products.find(item=>String(item.id)===String(document.querySelector('#product')?.value)); return requiresPlayerValidation(p); } catch(error) { return String(error); } })(),
+                  paymentMethod: document.querySelector('#payment')?.value || null,
+                  lockedPaymentMethod: typeof checkoutLockedPaymentMethod === 'undefined' ? null : checkoutLockedPaymentMethod,
+                  paymentMethodReady: (() => { try { return isPaymentMethodReady(checkoutLockedPaymentMethod); } catch(error) { return String(error); } })(),
+                  checkoutStage: document.querySelector('#checkoutStagePayment')?.className || null,
+                  productId: document.querySelector('#product')?.value || null,
+                  diagnostics: window.__playwrightDiagnostics || null
                 })""")
                 capture_index += 1
                 _capture_state(page, screenshot_dir, snapshot, viewport, *group_pay,
