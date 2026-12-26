@@ -3506,6 +3506,13 @@ const gamePaymentCatalog=[
  {name:"USDT",short:"USDT",icon:"₮",unit:"USDT"},
  {name:"Saldo de Tienda El Castillo",short:"Coronas",icon:"👑",unit:"Coronas"}
 ];
+function paymentMethodGuidance(name){
+ if(name==="Saldo móvil")return "Automático · confirmación por SMS de ETECSA";
+ if(name==="Transferencia CUP")return "4 formas: solo Transfermóvil automático; las otras 3, revisión manual (habitual <10 min)";
+ if(name==="USDT")return "Captura y verificación manual del envío";
+ if(name==="Saldo de Tienda El Castillo")return "Compra automática con tu saldo en Coronas";
+ return "Consulta las instrucciones antes de pagar";
+}
 function gameFor(name){return gameCatalog.find(item=>fold(item.name)===fold(name))||gameCatalog.find(item=>(item.match||[]).some(word=>fold(name).includes(fold(word))||fold(word).includes(fold(name))))}
 function isLevelUpPackage(p){return /paquete\s+de\s+(?:mejora|subida)\s+de\s+nivel|level\s*up/i.test(fold(String(p.name||"")));}
 function isFreeFireLevelUpPackage(p){return fold(p?.game||"")==="free fire"&&isLevelUpPackage(p);}
@@ -3647,7 +3654,11 @@ function isPaymentMethodReady(name){
  return true;
 }
 function gameMethodsFor(rows){return gamePaymentCatalog.filter(method=>isPaymentMethodReady(method.name)&&rows.some(p=>Number(priceForMethod(p,method.name))>0))}
-function gamePaymentButton(method,rows){const enabled=isPaymentMethodReady(method.name)&&rows.some(p=>Number(priceForMethod(p,method.name))>0);return '<button type="button" class="game-method '+(gamePaymentMethod===method.name?'active':'')+'" '+(enabled?'':'disabled')+' aria-pressed="'+(gamePaymentMethod===method.name)+'" onclick="selectGamePaymentMethod(&quot;'+clean(method.name)+'&quot;)"><span class="method-icon">'+method.icon+'</span><span>'+method.short+'</span></button>';}
+function gamePaymentButton(method,rows){
+ const enabled=isPaymentMethodReady(method.name)&&rows.some(p=>Number(priceForMethod(p,method.name))>0);
+ const guidance=paymentMethodGuidance(method.name);
+ return '<button type="button" class="game-method '+(gamePaymentMethod===method.name?'active':'')+'" '+(enabled?'':'disabled')+' aria-pressed="'+(gamePaymentMethod===method.name)+'" aria-label="'+clean(method.short+". "+guidance)+'" onclick="selectGamePaymentMethod(&quot;'+clean(method.name)+'&quot;)"><span class="method-icon">'+method.icon+'</span><span class="game-method-copy"><span>'+clean(method.short)+'</span><small>'+clean(guidance)+'</small></span></button>';
+}
 
 function additionalGamePlanIcon(src,alt,fallback){
  return '<img class="plan-icon-image game-currency-icon" src="'+clean(src)+'" alt="'+clean(alt)+'" loading="lazy" decoding="async" width="112" height="112" referrerpolicy="no-referrer" onerror="this.onerror=null;this.hidden=true;this.nextElementSibling.hidden=false"><span class="plan-icon-emoji game-icon-fallback" aria-hidden="true" hidden>'+fallback+'</span>';
@@ -4149,7 +4160,7 @@ function productArtwork(p){
 function productCard(p){
  const choices=gamePaymentCatalog.filter(method=>isPaymentMethodReady(method.name)&&Number(priceForMethod(p,method.name))>0).map(method=>{
   const price=Number(priceForMethod(p,method.name)),unit=method.unit||"";
-  return '<button type="button" class="product-pay-choice" onclick="openCheckout(&quot;'+clean(p.id)+'&quot;,&quot;'+clean(method.name)+'&quot;)"><span class="product-pay-choice-method">'+clean(method.icon)+' '+clean(method.short)+'</span><strong>'+money(price)+' '+clean(unit)+'</strong><small>Elegir esta forma de pago</small></button>';
+  return '<button type="button" class="product-pay-choice" onclick="openCheckout(&quot;'+clean(p.id)+'&quot;,&quot;'+clean(method.name)+'&quot;)"><span class="product-pay-choice-method">'+clean(method.icon)+' '+clean(method.short)+'</span><strong>'+money(price)+' '+clean(unit)+'</strong><small class="payment-method-guidance">'+clean(paymentMethodGuidance(method.name))+'</small></button>';
  }).join("");
  const regionTag=p.provider_region?'<span class="provider-region-tag">Región '+clean(p.provider_region||"")+'</span>':"";
  const paymentOptions=choices?'<div class="product-payment-options"><strong class="product-payment-prompt">Elige cómo quieres pagar</strong><div class="product-payment-choice-grid">'+choices+'</div></div>':'<p class="empty-note">No hay métodos de pago disponibles para este paquete.</p>';
@@ -4379,7 +4390,7 @@ function renderCheckoutPaymentMethods(){
  const box=$("checkoutPaymentMethods"),method=String(checkoutLockedPaymentMethod||"");if(!box)return;
  if(!method){box.innerHTML='<p class="empty-note">Selecciona la forma de pago en el catálogo antes de continuar.</p>';return;}
  const item=gamePaymentCatalog.find(entry=>entry.name===method);
- box.innerHTML='<div class="checkout-method-choice active checkout-method-locked" role="status" aria-label="Forma de pago elegida y bloqueada"><span class="checkout-method-icon">'+clean(item?.icon||"✓")+'</span><span><strong>'+clean(item?.short||method)+'</strong><small>Elegida antes de abrir el formulario</small></span><span class="checkout-method-lock" aria-hidden="true">🔒</span></div>';
+ box.innerHTML='<div class="checkout-method-choice active checkout-method-locked" role="status" aria-label="Forma de pago elegida y bloqueada"><span class="checkout-method-icon">'+clean(item?.icon||"✓")+'</span><span class="game-method-copy"><strong>'+clean(item?.short||method)+'</strong><small>'+clean(paymentMethodGuidance(method))+'</small></span><span class="checkout-method-lock" aria-hidden="true">🔒</span></div>';
 }
 function chooseCheckoutPaymentMethod(name){
  return String(name||"")===String(checkoutLockedPaymentMethod||"");
