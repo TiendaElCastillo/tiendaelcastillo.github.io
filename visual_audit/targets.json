@@ -4,7 +4,7 @@
     {"name": "desktop", "width": 1365, "height": 900, "is_mobile": false, "device_scale_factor": 1},
     {"name": "mobile", "width": 390, "height": 844, "is_mobile": true, "device_scale_factor": 1}
   ],
-  "max_screenshots_per_target_viewport": 12,
+  "max_screenshots_per_target_viewport": 16,
   "max_artifact_bytes": 41943040,
   "scroll_overlap_ratio": 0.22,
   "page_load_timeout_ms": 45000,
