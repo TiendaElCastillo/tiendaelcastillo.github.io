@@ -134,7 +134,7 @@ test("solo habilita submétodos CUP con datos receptores válidos", () => {
   for (const method of ["transfermovil", "enzona"]) {
     assert.equal(sandbox.ready(method), true, method + " debe habilitarse con instrucciones válidas");
   }
-  assert.equal(sandbox.ready("mitransfer"), false, "MiTransfer debe permanecer bloqueado hasta validar su flujo real");
+  assert.equal(sandbox.ready("mitransfer"), true, "MiTransfer se habilita cuando la Bolsa tiene un número receptor cubano válido");
   configs.enzona.instructions = "EnZona · Cuenta o tarjeta receptora: 1234567890123456";
   assert.equal(sandbox.ready("enzona"), false, "EnZona necesita móvil de confirmación");
   configs.enzona.instructions = "EnZona · Móvil a confirmar: +53 51234567";
@@ -276,8 +276,8 @@ test("el contador del método manual empieza al recibir comprobante y su objetiv
 test("el selector inicial informa automatización y plazo manual antes de que el cliente elija", () => {
   assert.match(html, /function paymentMethodGuidance\(name\)/);
   assert.match(html, /Automático · confirmación por SMS de ETECSA/);
-  assert.match(html, /Transfermóvil automático · EnZona manual \(<10 min\) · iPhone y MiTransfer en preparación/);
-  assert.match(html, /EnZona manual \(<10 min\) · iPhone y MiTransfer en preparación/);
+  assert.match(html, /Transfermóvil automático · EnZona y MiTransfer manuales \(habitual <10 min\) · iPhone en preparación/);
+  assert.match(html, /EnZona y MiTransfer manuales \(habitual <10 min\) · iPhone en preparación/);
   assert.match(html, /gamePaymentButton\(method,rows\)[\s\S]*?paymentMethodGuidance\(method\.name\)/);
   assert.match(html, /productCard\(p\)[\s\S]*?class="payment-method-guidance"/);
   assert.match(html, /checkout-method-locked[\s\S]*?paymentMethodGuidance\(method\)/);
