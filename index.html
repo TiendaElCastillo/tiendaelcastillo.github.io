@@ -3508,7 +3508,7 @@ const gamePaymentCatalog=[
 ];
 function paymentMethodGuidance(name){
  if(name==="Saldo móvil")return "Automático · confirmación por SMS de ETECSA";
- if(name==="Transferencia CUP")return "Transfermóvil automático · EnZona y MiTransfer manuales (habitual <10 min) · iPhone en preparación";
+ if(name==="Transferencia CUP")return "Transfermóvil automático · EnZona manual (<10 min) · MiTransfer e iPhone en preparación";
  if(name==="USDT")return "Captura y verificación manual del envío";
  if(name==="Saldo de Tienda El Castillo")return "Compra automática con tu saldo en Coronas";
  return "Consulta las instrucciones antes de pagar";
@@ -4749,7 +4749,7 @@ function adminOrderPaymentReviewLabel(order){
  if(item.id==="enzona")return "EnZona · revisión manual · objetivo <10 min";
  if(item.id==="transfermovil")return "Transfermóvil · automático (PAGOxMOVIL)";
  if(item.id==="hipone")return "iPhone · revisión manual · objetivo <10 min";
- if(item.id==="mitransfer")return "MiTransfer · revisión manual · objetivo <10 min";
+ if(item.id==="mitransfer")return "MiTransfer · en preparación · flujo por validar";
  return "Revisión manual";
 }
 function adminOrderPaymentVerificationGuideHtml(order){
@@ -4798,8 +4798,9 @@ function isTransferCupSubmethodReady(value){
   return Boolean(account&&cubaMobileNational(confirm));
  }
  if(value==="mitransfer"){
-  const phone=instructions.match(/(?:n[uú]mero(?:\s+de\s+tel[eé]fono)?|tel[eé]fono)(?:\s+(?:de\s+destino|receptora?))?\s*:?\s*([+]?[0-9][0-9\s-]{7,})/i)?.[1]?.trim().replace(/[.\s]+$/,"")||"";
-  return Boolean(cubaMobileNational(phone));
+  // The owner has not yet validated the exact MiTransfer success screen.
+  // A destination phone alone is not enough to expose the payment method.
+  return false;
  }
  if(value==="hipone"){
   const app=instructions.match(/(?:aplicación|app)(?:\s+de pago)?\s*:?\s*([^.;]+)/i)?.[1]?.trim()||"";
@@ -5120,7 +5121,8 @@ async function savePaymentMethod(){
   }
  }
  const existing=paymentMethods.find(item=>item.name===name);
- const result=existing?await db.from("payment_methods").update({instructions,active:true}).eq("id",existing.id):await db.from("payment_methods").insert({name,instructions,active:true});
+ const enableMethod=name!=="Bolsa MiTransfer";
+ const result=existing?await db.from("payment_methods").update({instructions,active:enableMethod}).eq("id",existing.id):await db.from("payment_methods").insert({name,instructions,active:enableMethod});
  if(result.error){$("paymentAdminMsg").textContent="No se pudieron guardar: "+result.error.message;return}
  if(name==="USDT"){
   const sync=await db.from("wallet_settings").update({usdt_address:usdtAddress,usdt_network:"BNB Smart Chain (BEP20)",updated_at:new Date().toISOString(),updated_by:currentUser.id}).eq("id",1);
@@ -5131,12 +5133,23 @@ async function savePaymentMethod(){
   }
   await loadWalletSettings();
  }
- $("paymentAdminMsg").textContent="Instrucciones guardadas para "+name+(name==="USDT"?". La dirección BEP20 también quedó sincronizada con las recargas de Coronas.":".");
+ $("paymentAdminMsg").textContent=name==="Bolsa MiTransfer"
+  ?"Instrucciones guardadas. MiTransfer continúa desactivado hasta que confirmemos el flujo real y la pantalla final que debe capturar el cliente."
+  :"Instrucciones guardadas para "+name+(name==="USDT"?". La dirección BEP20 también quedó sincronizada con las recargas de Coronas.":".");
  $("payInstructions").value="";
  await loadPaymentMethods();
 }
 async function togglePaymentMethod(id,active){
  if(currentProfile?.role!=="admin")return;
+ const method=paymentMethods.find(item=>String(item.id)===String(id));
+ if(active&&method?.name==="Bolsa MiTransfer"){
+  $("paymentAdminMsg").textContent="MiTransfer no se puede activar hasta que el propietario confirme la aplicación y la pantalla real de transferencia exitosa.";
+  return;
+ }
+ if(active&&method?.name==="Hipone"&&!isTransferCupSubmethodReady("hipone")){
+  $("paymentAdminMsg").textContent="iPhone no se puede activar hasta completar la aplicación, el destino y las instrucciones de captura de la pantalla final.";
+  return;
+ }
  const result=await db.from("payment_methods").update({active}).eq("id",id);
  $("paymentAdminMsg").textContent=result.error?"No se pudo cambiar el estado: "+result.error.message:(active?"Método activado.":"Método desactivado.");
  if(!result.error)await loadPaymentMethods();
