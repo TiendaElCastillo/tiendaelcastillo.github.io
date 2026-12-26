@@ -289,7 +289,6 @@ class SyntheticBackend:
 
         if path == "/functions/v1/central-one-player-validate" and method == "POST":
             self.player_validation_count += 1
-            payload = self._post_json(route)
             region = "LATAM"
             self._fulfill_json(route, {
                 "valid": True,
@@ -592,7 +591,7 @@ def _run_one_viewport(
             "() => document.querySelector('#store') && !document.querySelector('#store').classList.contains('hidden')",
             timeout=20000,
         )
-        page.wait_for_selector("#gamesTiles .game-tile:not([disabled])", timeout=20000)
+        page.wait_for_selector("#homeGames .game-tile:not([disabled])", timeout=20000)
         result["synthetic_login_completed"] = True
 
         capture_index += 1
