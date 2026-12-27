@@ -880,6 +880,15 @@ async function refreshOrder(orderId: string) {
     local:saved,details:safe
   });
 }
+// The scheduler invokes this function every 20 seconds. Rotate queue-state priority
+// on each tick so a steady stream of fresh orders cannot starve older retries.
+function dispatchStatusOrder(nowMs = Date.now()): string[] {
+  const statuses = ["not_submitted", "submitting", "retryable", "unknown"];
+  const tick = Math.floor(nowMs / 20_000);
+  const offset = ((tick % statuses.length) + statuses.length) % statuses.length;
+  return statuses.slice(offset).concat(statuses.slice(0, offset));
+}
+
 async function authorizeScheduledOrderSync(req: Request) {
   const token = req.headers.get("x-sync-token") || "";
   if (!token) return false;
@@ -1017,7 +1026,7 @@ async function dispatchPendingWalletOrders(requestedLimit: number) {
   const retryCutoff = new Date(now - 120000).toISOString();
 
   const candidates: any[] = [];
-  for (const expectedStatus of ["not_submitted", "submitting", "retryable", "unknown"]) {
+  for (const expectedStatus of dispatchStatusOrder()) {
     const remaining = limit - candidates.length;
     if (remaining <= 0) break;
     const rows = await fetchWalletDispatchCandidates(
@@ -1160,7 +1169,7 @@ async function dispatchPendingEtecsaOrders(requestedLimit: number) {
   const retryCutoff = new Date(now - 120000).toISOString();
   const candidates: any[] = [];
 
-  for (const expectedStatus of ["not_submitted", "submitting", "retryable", "unknown"]) {
+  for (const expectedStatus of dispatchStatusOrder()) {
     const remaining = limit - candidates.length;
     if (remaining <= 0) break;
     const rows = await fetchEtecsaDispatchCandidates(
@@ -1290,7 +1299,7 @@ async function dispatchPendingTransferCupOrders(requestedLimit: number) {
   const retryCutoff = new Date(now - 120000).toISOString();
   const candidates: any[] = [];
 
-  for (const expectedStatus of ["not_submitted", "submitting", "retryable", "unknown"]) {
+  for (const expectedStatus of dispatchStatusOrder()) {
     const remaining = limit - candidates.length;
     if (remaining <= 0) break;
     const rows = await fetchTransferCupDispatchCandidates(
@@ -1419,7 +1428,7 @@ async function dispatchPendingEnzonaOrders(requestedLimit: number) {
   const retryCutoff = new Date(now - 120000).toISOString();
   const candidates: any[] = [];
 
-  for (const expectedStatus of ["not_submitted", "submitting", "retryable", "unknown"]) {
+  for (const expectedStatus of dispatchStatusOrder()) {
     const remaining = limit - candidates.length;
     if (remaining <= 0) break;
     const rows = await fetchEnzonaDispatchCandidates(
