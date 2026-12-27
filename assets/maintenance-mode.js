@@ -17,9 +17,16 @@ function setStatus(message){
 }
 function keepClosed(message){
  if(!document.getElementById("castleMaintenanceScreen"))return;
+ screen.style.display="grid";
  document.documentElement.classList.add("castle-maintenance-open");
  document.body.classList.add("castle-maintenance-open");
+ ["siteHeader","auth","store","bottomNav"].forEach(id=>document.getElementById(id)?.classList.add("hidden"));
  setStatus(message||"La tienda continúa en mantenimiento.");
+}
+function pauseForAdminLogin(){
+ screen.style.display="none";
+ document.documentElement.classList.remove("castle-maintenance-open");
+ document.body.classList.remove("castle-maintenance-open");
 }
 function unlockForAdmin(){
  document.getElementById("castleMaintenanceScreen")?.remove();
@@ -65,13 +72,12 @@ async function openAdminLogin(){
    back.className="secondary-btn block-btn";
    back.textContent="Volver al aviso de mantenimiento";
    back.addEventListener("click",()=>{
-    document.getElementById("auth")?.classList.add("hidden");
     keepClosed("La tienda continúa en mantenimiento.");
    });
    panel.appendChild(back);
   }
   document.getElementById("auth")?.classList.remove("hidden");
-  unlockForAdmin();
+  pauseForAdminLogin();
   document.getElementById("email")?.focus();
  }catch(error){
   keepClosed(error?.message||"No se pudo preparar el acceso administrativo. Vuelve a intentarlo.");
