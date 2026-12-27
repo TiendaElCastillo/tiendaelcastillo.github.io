@@ -93,7 +93,7 @@ test("el cron del servidor sigue independiente del estado en línea del teléfon
   assert.match(sync, /dispatchPendingTransferCupOrders/);
   assert.match(sync, /refreshOrder\(orderId\)/);
   assert.doesNotMatch(sync, /ete_cubacel_devices|last_seen_at|device_paired|reader_online/i);
-  assert.match(sync, /order\("central_one_checked_at\.asc\.nullsfirst,created_at\.asc"\)/);
+  assert.match(sync, /searchParams\.set\("order","central_one_checked_at\.asc\.nullsfirst,created_at\.asc"\)/);
 });
 
 test("el retraso de sincronización no altera la ventana de conciliación: se usa la hora original de la notificación", () => {
