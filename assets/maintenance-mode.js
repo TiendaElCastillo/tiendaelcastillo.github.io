@@ -1,6 +1,6 @@
 (function(){
 "use strict";
-const pathname=String(window.location.pathname||"/").replace(/\\/+$/,"")||"/";
+const pathname=String(window.location.pathname||"/").replace(/\/+$/,"")||"/";
 const isStoreEntry=pathname==="/"||pathname.endsWith("/index.html");
 if(!isStoreEntry)return;
 
