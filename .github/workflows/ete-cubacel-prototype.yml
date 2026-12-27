@@ -59,7 +59,7 @@ jobs:
         with:
           deno-version: v2.x
       - name: Comprobar tipos de las funciones Edge
-        run: deno check supabase/functions/ete-cubacel-api/index.ts supabase/functions/central-one-order/index.ts
+        run: deno check supabase/functions/ete-cubacel-api/index.ts supabase/functions/central-one-order/index.ts supabase/functions/central-one-sync/index.ts
 
   android-diagnostic:
     name: Compilar lector Android de diagnóstico
@@ -86,13 +86,13 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "9.6.0"
-      - name: Ejecutar pruebas unitarias de parsers Android
-        run: gradle -p android/ete-cubacel-reader testDebugUnitTest
-      - name: Compilar APK de diagnóstico
-        run: gradle -p android/ete-cubacel-reader assembleDebug
-      - name: Guardar APK de diagnóstico
+      - name: Ejecutar pruebas unitarias del lector staging
+        run: gradle -p android/ete-cubacel-reader testStagingDebugUnitTest
+      - name: Compilar APK de diagnóstico staging
+        run: gradle -p android/ete-cubacel-reader assembleStagingDebug
+      - name: Guardar APK de diagnóstico staging
         uses: actions/upload-artifact@v4
         with:
-          name: lector-etecsa-diagnostico
-          path: android/ete-cubacel-reader/app/build/outputs/apk/debug/app-debug.apk
+          name: lector-etecsa-staging
+          path: android/ete-cubacel-reader/app/build/outputs/apk/staging/debug/app-staging-debug.apk
           if-no-files-found: error
