@@ -41,6 +41,7 @@ function initAdminLayout(){
  setupWalletDepositFilters(panels[5]);
  setupWalletAdminTabs(panels[5]);
  setupOrderFilters(panels[6]);
+ setupPaymentOperationsPanel(panels[4]);
  showAdminSection("overview");
 }
 function showAdminSection(key){
@@ -49,7 +50,10 @@ function showAdminSection(key){
  document.querySelectorAll("#admin [data-admin-section]").forEach(n=>n.classList.toggle("hidden",n.dataset.adminSection!==selected));
  document.querySelectorAll("#admin [data-admin-tab]").forEach(n=>n.classList.toggle("active",n.dataset.adminTab===selected));
  if(selected==="support"&&typeof window.loadAdminSupportTickets==="function")window.loadAdminSupportTickets();
- if(selected==="payments")loadEteCubacelDevices({quiet:true});
+ if(selected==="payments"){
+  loadEteCubacelDevices({quiet:true});
+  loadPaymentOperationsPanel({quiet:true});
+ }
  if(selected==="wallet")showWalletAdminSection(activeWalletAdminSection);
 }
 
@@ -343,6 +347,195 @@ window.createEteCubacelPairingCode=createEteCubacelPairingCode;
 window.copyEteCubacelPairingCode=copyEteCubacelPairingCode;
 window.loadEteCubacelDevices=loadEteCubacelDevices;
 window.revokeEteCubacelDevice=revokeEteCubacelDevice;
+
+function callCentralOneAdminApi(action,extra={}){
+ if(typeof db==="undefined"||!db?.functions?.invoke)throw new Error("La conexión administrativa no está disponible. Inicia sesión de nuevo.");
+ return db.functions.invoke("central-one-order",{body:{action,...extra}});
+}
+function maskPaymentSender(value){
+ const digits=String(value||"").replace(/\D/g,"");
+ return digits.length?"•••• "+digits.slice(-4):"No disponible";
+}
+function paymentEventDate(value){
+ if(!value)return "Fecha no disponible";
+ const date=new Date(value);
+ return Number.isFinite(date.getTime())?date.toLocaleString("es-CU",{dateStyle:"short",timeStyle:"short"}):"Fecha no disponible";
+}
+function paymentEventCard(title,details){
+ const card=el("article","order-card");
+ card.append(el("strong","",title));
+ details.forEach(value=>{if(value)card.append(el("p","track-note",value));});
+ return card;
+}
+function renderPaymentEventList(container,events,kind){
+ if(!container)return;
+ container.replaceChildren();
+ const rows=Array.isArray(events)?events.slice(0,100):[];
+ if(!rows.length){
+  container.append(el("p","empty-note","No hay notificaciones registradas en esta bandeja."));
+  return;
+ }
+ rows.forEach(event=>{
+  const amount=Number(event.amount);
+  const amountText=Number.isFinite(amount)?amount.toLocaleString("es-CU",{maximumFractionDigits:2})+" "+String(event.currency||""):"Importe no disponible";
+  const reference=kind==="transfer"?String(event.transaction_reference||"").trim():"";
+  const sender=kind==="ete"?(event.sender_last4?"•••• "+String(event.sender_last4):"No disponible"):maskPaymentSender(event.sender_phone);
+  const date=paymentEventDate(event.posted_at||event.operation_date||event.received_at);
+  const status=String(event.status||"Estado no disponible");
+  const match=String(event.match_reason||"");
+  const order=String(event.order_code||"");
+  const credit=kind==="transfer"?(event.credit_verified===true?"Abono verificado":"Abono aún no verificado"):"";
+  const details=[
+   "Importe: "+amountText,
+   "Remitente: "+sender,
+   "Fecha: "+date,
+   "Estado: "+status,
+   match?"Conciliación: "+match:"",
+   reference?"Referencia: "+reference:"",
+   kind==="transfer"&&event.recipient_bank?"Banco receptor: "+String(event.recipient_bank):"",
+   kind==="transfer"&&event.recipient_last_four?"Cuenta receptora terminada en "+String(event.recipient_last_four):"",
+   credit,
+   order?"Pedido: "+order:(event.order_id||event.candidate_order_id)?"Pedido asociado: "+String(event.order_id||event.candidate_order_id):"Sin pedido asociado",
+  ];
+  container.append(paymentEventCard(amountText,details));
+ });
+}
+async function loadPaymentEventInbox(options={}){
+ const ete=document.getElementById("paymentEventInboxEte");
+ const transfer=document.getElementById("paymentEventInboxTransfer");
+ if(!ete||!transfer)return;
+ if(!options.quiet){
+  ete.textContent="Consultando notificaciones…";
+  transfer.textContent="Consultando notificaciones…";
+ }
+ try{
+  const data=await callEteCubacelAdminApi("list_payment_events");
+  if(data?.ok!==true)throw new Error(data?.message||"El servidor no confirmó la consulta de notificaciones.");
+  renderPaymentEventList(ete,data.ete_events,"ete");
+  renderPaymentEventList(transfer,data.transfer_events,"transfer");
+ }catch(error){
+  ete.textContent=error.message||"No se pudieron consultar los eventos ETECSA.";
+  transfer.textContent=error.message||"No se pudieron consultar los eventos Transfermóvil.";
+ }
+}
+async function loadPaymentOperationsPanel(options={}){
+ const status=document.getElementById("centralOneDispatchStatus");
+ const reason=document.getElementById("centralOneDispatchUpdated");
+ if(!status)return;
+ try{
+  const {data,error}=await callCentralOneAdminApi("dispatch_control_get");
+  if(error)throw new Error(error.message||"No se pudo consultar el control de despacho.");
+  if(!data||data.ok!==true||typeof data.paused!=="boolean")throw new Error(data?.message||"El estado del despacho no está disponible.");
+  status.className=data.paused?"msg is-error":"msg is-success";
+  status.textContent=data.paused?"Despacho automático PAUSADO":"Despacho automático ACTIVO";
+  if(reason){
+   reason.textContent=data.paused
+    ?"Motivo: "+String(data.reason||"No especificado")+". Último cambio: "+paymentEventDate(data.updated_at)
+    :"Último cambio: "+paymentEventDate(data.updated_at);
+  }
+  const pauseButton=document.getElementById("centralOneDispatchPause");
+  const resumeButton=document.getElementById("centralOneDispatchResume");
+  if(pauseButton)pauseButton.disabled=data.paused;
+  if(resumeButton)resumeButton.disabled=!data.paused;
+ }catch(error){
+  status.className="msg is-error";
+  status.textContent=error.message||"No se pudo confirmar el estado del despacho.";
+  const reasonText=document.getElementById("centralOneDispatchUpdated");
+  if(reasonText)reasonText.textContent="Por seguridad, no se puede asumir que el despacho está pausado o activo.";
+  const pauseButton=document.getElementById("centralOneDispatchPause");
+  const resumeButton=document.getElementById("centralOneDispatchResume");
+  if(pauseButton)pauseButton.disabled=true;
+  if(resumeButton)resumeButton.disabled=true;
+ }
+ await loadPaymentEventInbox({quiet:true});
+}
+function setupPaymentOperationsPanel(panel){
+ if(!panel||panel.querySelector("#paymentOperationsPanel"))return;
+ const section=el("section","wallet-panel");
+ section.id="paymentOperationsPanel";
+ section.style.marginTop="18px";
+ section.append(el("h3","","Control operativo de pagos"));
+ section.append(el("p","subtle","Supervisa las notificaciones recibidas y detén nuevas recargas automáticas ante cualquier incidencia."));
+ const status=el("p","msg is-info","Consultando el estado del despacho…");
+ status.id="centralOneDispatchStatus";
+ status.setAttribute("role","status");
+ status.setAttribute("aria-live","polite");
+ section.append(status);
+ const updated=el("p","track-note","El estado y la última modificación aparecerán aquí.");
+ updated.id="centralOneDispatchUpdated";
+ section.append(updated);
+ const reasonField=el("div","field");
+ const reasonLabel=el("label","","Motivo de la pausa (obligatorio)");
+ const reasonInput=document.createElement("textarea");
+ reasonInput.id="centralOneDispatchReason";
+ reasonInput.rows=2;
+ reasonInput.maxLength=300;
+ reasonInput.placeholder="Ej.: notificaciones retrasadas, saldo del proveedor por verificar…";
+ reasonInput.setAttribute("aria-label","Motivo de la pausa del despacho");
+ reasonField.append(reasonLabel,reasonInput);
+ section.append(reasonField);
+ const actions=el("div","field-row");
+ const pause=el("button","primary-btn","Pausar nuevas recargas");
+ pause.id="centralOneDispatchPause";
+ pause.type="button";
+ pause.addEventListener("click",()=>setCentralOneDispatchPaused(true,pause));
+ const resume=el("button","secondary-btn","Reanudar recargas");
+ resume.id="centralOneDispatchResume";
+ resume.type="button";
+ resume.addEventListener("click",()=>setCentralOneDispatchPaused(false,resume));
+ actions.append(pause,resume);
+ section.append(actions);
+ section.append(el("p","track-note","La pausa impide iniciar nuevos envíos. Una solicitud que ya estuviera en curso en Central One antes de activarla podría terminar; las órdenes ya enviadas seguirán consultándose."));
+ const message=el("p","msg","");
+ message.id="centralOneDispatchActionMessage";
+ message.setAttribute("role","status");
+ message.setAttribute("aria-live","polite");
+ section.append(message);
+ const refresh=el("button","secondary-btn","Actualizar eventos y estado");
+ refresh.type="button";
+ refresh.addEventListener("click",()=>loadPaymentOperationsPanel());
+ section.append(refresh);
+ const grid=el("div","wallet-panel-grid");
+ const etePanel=el("section","wallet-panel");
+ etePanel.append(el("h4","","Avisos ETECSA"));
+ const eteList=el("div","");
+ eteList.id="paymentEventInboxEte";
+ etePanel.append(eteList);
+ const transferPanel=el("section","wallet-panel");
+ transferPanel.append(el("h4","","Transfermóvil / PAGOxMOVIL"));
+ const transferList=el("div","");
+ transferList.id="paymentEventInboxTransfer";
+ transferPanel.append(transferList);
+ grid.append(etePanel,transferPanel);
+ section.append(grid);
+ panel.append(section);
+}
+async function setCentralOneDispatchPaused(paused,button){
+ if(button?.disabled)return;
+ const status=document.getElementById("centralOneDispatchActionMessage");
+ const reasonNode=document.getElementById("centralOneDispatchReason");
+ const reason=String(reasonNode?.value||"").trim();
+ if(paused&&(reason.length<5||reason.length>300)){
+  if(status){status.className="msg is-error";status.textContent="Escribe un motivo de entre 5 y 300 caracteres.";}
+  return;
+ }
+ if(!paused&&!window.confirm("¿Reanudar las recargas automáticas? Comprueba primero que las notificaciones y el saldo del proveedor estén correctos."))return;
+ if(button)button.disabled=true;
+ if(status){status.className="msg is-info";status.textContent=paused?"Solicitando pausa del despacho…":"Solicitando reanudación…";}
+ try{
+  const {data,error}=await callCentralOneAdminApi("dispatch_control_set",{paused,reason:paused?reason:null});
+  if(error)throw new Error(error.message||"No se pudo guardar el cambio.");
+  if(!data||data.ok!==true||data.paused!==paused)throw new Error(data?.message||"El servidor no confirmó el cambio del despacho.");
+  if(status){status.className="msg is-success";status.textContent=paused?"Despacho pausado. No se iniciarán nuevas recargas.":"Despacho reanudado. Las colas podrán continuar.";}
+  if(paused&&reasonNode)reasonNode.value="";
+  await loadPaymentOperationsPanel({quiet:true});
+ }catch(error){
+  if(status){status.className="msg is-error";status.textContent=error.message||"No se pudo cambiar el control de despacho.";}
+ }finally{
+  if(button)button.disabled=false;
+  await loadPaymentOperationsPanel({quiet:true});
+ }
+}
 
 function refreshCheckoutButton(){
  const button=document.getElementById("placeOrderBtn");if(!button)return;
