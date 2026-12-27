@@ -1220,7 +1220,7 @@ def _run_admin_viewport(
 
             if section == "orders" and snapshot == "DESPUÉS · candidato":
                 page.locator("#adminPaymentSubmethodTabs").wait_for(state="visible", timeout=10000)
-                page.locator("#allorders > .order-card").first.wait_for(state="visible", timeout=15000)
+                page.locator("#allorders > .admin-order-card").first.wait_for(state="visible", timeout=15000)
                 for submethod, expected_count, label in [
                     ("transfermovil", 1, "Transfermóvil"),
                     ("enzona", 0, "EnZona"),
