@@ -49,6 +49,7 @@ function showAdminSection(key){
  document.querySelectorAll("#admin [data-admin-section]").forEach(n=>n.classList.toggle("hidden",n.dataset.adminSection!==selected));
  document.querySelectorAll("#admin [data-admin-tab]").forEach(n=>n.classList.toggle("active",n.dataset.adminTab===selected));
  if(selected==="support"&&typeof window.loadAdminSupportTickets==="function")window.loadAdminSupportTickets();
+ if(selected==="payments")loadEteCubacelDevices({quiet:true});
  if(selected==="wallet")showWalletAdminSection(activeWalletAdminSection);
 }
 
@@ -225,6 +226,123 @@ function installViewHook(){
  const wrapped=function(name){const result=original.apply(this,arguments);if(name==="admin")showAdminSection("overview");return result;};
  wrapped.__castleWrapped=true;window.showView=wrapped;
 }
+
+function setEteCubacelAdminMessage(message,isError=false){
+ const node=document.getElementById("eteCubacelAdminMessage");
+ if(!node)return;
+ node.textContent=message;
+ node.classList.toggle("error",Boolean(isError));
+}
+async function callEteCubacelAdminApi(action,extra={}){
+ if(typeof db==="undefined"||!db?.functions?.invoke)throw new Error("La conexión de administración no está disponible. Inicia sesión de nuevo.");
+ const {data,error}=await db.functions.invoke("ete-cubacel-api",{body:{action,...extra}});
+ if(error){
+  let message=error.message||"No se pudo conectar con el servicio del lector.";
+  try{
+   const body=await error.context?.json?.();
+   if(body?.message)message=body.message;
+  }catch(_){}
+  throw new Error(message);
+ }
+ if(!data?.ok)throw new Error(data?.message||"El servidor no confirmó la operación del lector.");
+ return data;
+}
+function formatEteCubacelDate(value){
+ if(!value)return "Nunca";
+ const date=new Date(value);
+ if(!Number.isFinite(date.getTime()))return "Fecha no disponible";
+ return date.toLocaleString("es-CU",{dateStyle:"short",timeStyle:"short"});
+}
+async function createEteCubacelPairingCode(){
+ const button=document.getElementById("eteCubacelCreatePairingCode");
+ const panel=document.getElementById("eteCubacelPairingCodePanel");
+ const codeNode=document.getElementById("eteCubacelPairingCodeValue");
+ const expiryNode=document.getElementById("eteCubacelPairingCodeExpiry");
+ if(!button||button.disabled)return;
+ button.disabled=true;
+ button.textContent="Generando código…";
+ panel?.classList.add("hidden");
+ setEteCubacelAdminMessage("Comprobando tu sesión de administrador y generando un código de un solo uso…");
+ try{
+  const data=await callEteCubacelAdminApi("create_pairing_code");
+  const code=String(data.code||"").trim();
+  if(!/^(?:[A-F0-9]{4}-){4}[A-F0-9]{4}$/.test(code))throw new Error("El servidor devolvió un código con formato inesperado.");
+  codeNode.textContent=code;
+  expiryNode.textContent="Caduca: "+formatEteCubacelDate(data.expires_at)+". Solo puede utilizarse una vez.";
+  panel?.classList.remove("hidden");
+  setEteCubacelAdminMessage("Código creado. Escríbelo en la app del teléfono antes de que caduque; al emparejarse desaparecerá del panel.");
+ }catch(error){
+  setEteCubacelAdminMessage(error.message||"No se pudo generar el código.",true);
+ }finally{
+  button.disabled=false;
+  button.textContent="Generar código de emparejamiento";
+ }
+}
+async function copyEteCubacelPairingCode(){
+ const code=document.getElementById("eteCubacelPairingCodeValue")?.textContent||"";
+ if(!code)return;
+ try{
+  await navigator.clipboard.writeText(code);
+  setEteCubacelAdminMessage("Código copiado. Pégalo únicamente en el teléfono que estás emparejando.");
+ }catch(_){
+  setEteCubacelAdminMessage("No se pudo copiar automáticamente. Selecciona el código y cópialo manualmente.",true);
+ }
+}
+async function loadEteCubacelDevices(options={}){
+ const container=document.getElementById("eteCubacelDevicesList");
+ if(!container)return;
+ if(!options.quiet)container.textContent="Consultando dispositivos emparejados…";
+ try{
+  const data=await callEteCubacelAdminApi("list_devices");
+  const devices=Array.isArray(data.devices)?data.devices:[];
+  container.replaceChildren();
+  if(!devices.length){
+   container.append(el("p","empty-note","Todavía no hay teléfonos emparejados."));
+   return devices;
+  }
+  devices.forEach(device=>{
+   const card=el("article","order-card");
+   const heading=el("div","order-toolbar");
+   const identity=el("div");
+   identity.append(el("strong","","Lector "+String(device.fingerprint||device.device_id||"").slice(0,16)));
+   identity.append(el("span",device.status==="active"?"status status-processing":"status status-cancelled",device.status==="active"?"Activo":"Revocado"));
+   heading.append(identity);
+   card.append(heading);
+   card.append(el("p","track-note","Emparejado: "+formatEteCubacelDate(device.paired_at)+" · Última conexión: "+formatEteCubacelDate(device.last_seen_at)));
+   if(device.status==="active"){
+    const revoke=el("button","secondary-btn","Revocar teléfono");
+    revoke.type="button";
+    revoke.addEventListener("click",()=>revokeEteCubacelDevice(String(device.device_id||""),revoke));
+    card.append(revoke);
+   }
+   container.append(card);
+  });
+  return devices;
+ }catch(error){
+  container.textContent=error.message||"No se pudieron consultar los teléfonos.";
+  setEteCubacelAdminMessage(error.message||"No se pudieron consultar los teléfonos.",true);
+  return null;
+ }
+}
+async function revokeEteCubacelDevice(deviceId,button){
+ if(!deviceId||button?.disabled)return;
+ if(!window.confirm("¿Revocar este teléfono? Dejará de poder sincronizar avisos y no podrá conciliar eventos pendientes."))return;
+ if(button)button.disabled=true;
+ setEteCubacelAdminMessage("Revocando teléfono…");
+ try{
+  const data=await callEteCubacelAdminApi("revoke_device",{device_id:deviceId});
+  if(data.revoked!==true)throw new Error("El servidor no confirmó la revocación. Actualiza la lista antes de continuar.");
+  setEteCubacelAdminMessage("Teléfono revocado. Sus futuros avisos ya no podrán sincronizarse.");
+  await loadEteCubacelDevices({quiet:true});
+ }catch(error){
+  setEteCubacelAdminMessage(error.message||"No se pudo revocar el teléfono.",true);
+  if(button)button.disabled=false;
+ }
+}
+window.createEteCubacelPairingCode=createEteCubacelPairingCode;
+window.copyEteCubacelPairingCode=copyEteCubacelPairingCode;
+window.loadEteCubacelDevices=loadEteCubacelDevices;
+window.revokeEteCubacelDevice=revokeEteCubacelDevice;
 
 function refreshCheckoutButton(){
  const button=document.getElementById("placeOrderBtn");if(!button)return;
