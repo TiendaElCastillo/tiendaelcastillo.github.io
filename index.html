@@ -2450,7 +2450,7 @@ body{min-width:0}
    <p class="proof-upload-reassurance">El pedido solo se registrará cuando el servidor confirme que recibió la captura.</p>
   </div></div>
   <div class="privacy-consent"><label for="privacyConsent"><input id="privacyConsent" type="checkbox" value="yes"><span>He leído y acepto la <a href="#privacidad" onclick="showView('privacy');return false">Política de privacidad</a> y los <a href="#condiciones" onclick="showView('terms');return false">Términos de compra</a>.</span></label></div>
-  <div class="notice checkout-safety-note"><strong>Importante:</strong> no tenemos conexión automática con los SMS de tu banco. La captura y los datos son obligatorios; revisaremos el pago manualmente antes de autorizar la recarga. Adjuntar una imagen no confirma que el dinero haya llegado.</div>
+  <div class="notice checkout-safety-note"><strong>Importante:</strong> <span id="checkoutSafetyCopy">El método elegido indicará si el pago se confirma automáticamente o requiere revisión manual. La captura por sí sola no confirma que el dinero haya llegado.</span></div>
   <div class="checkout-stage-actions"><button class="secondary-btn" type="button" onclick="updateCheckoutStage('player')">← Volver a datos</button><button id="placeOrderBtn" class="primary-btn" type="button" onclick="placeOrder()" disabled>Completa los datos de pago</button></div>
   <p id="ordermsg" class="msg" role="status" aria-live="polite"></p>
  </div>
@@ -3548,6 +3548,32 @@ function paymentMethodGuidance(name){
  if(name==="USDT")return "Captura y verificación manual del envío";
  if(name==="Saldo de Tienda El Castillo")return "Compra automática con tu saldo en Coronas";
  return "Consulta las instrucciones antes de pagar";
+}
+function updateCheckoutSafetyNote(){
+ const copy=$("checkoutSafetyCopy");
+ if(!copy)return;
+ const method=String(checkoutLockedPaymentMethod||$("payment")?.value||"");
+ const submethod=method==="Transferencia CUP"?String(checkoutPaymentSubmethod||""):"";
+ const messages={
+  "Saldo móvil":"Confirmación automática: después de enviar el saldo y adjuntar la captura, el servidor cotejará el aviso ETECSA recibido por la tienda con el importe y tu número remitente. La recarga solo se envía tras una coincidencia única y válida; la captura por sí sola no confirma el pago.",
+  "USDT":"Revisión manual: adjunta el comprobante y espera a que verifiquemos la transacción en la red indicada. La captura por sí sola no confirma el pago.",
+  "Saldo de Tienda El Castillo":"Compra automática con Coronas: el servidor comprobará tu saldo y los datos del jugador. No necesitas realizar una transferencia; el pedido se enviará al proveedor cuando pase las validaciones.",
+ };
+ if(method==="Transferencia CUP"){
+  if(submethod==="transfermovil"){
+   copy.textContent="Confirmación automática: el servidor comprobará el aviso PAGOxMOVIL y la cuenta receptora, el importe y la referencia de la operación. Si la coincidencia no es única, el pago quedará en revisión. La captura por sí sola no confirma el abono.";
+  }else if(submethod==="enzona"){
+   copy.textContent="Revisión manual: EnZona no confirma automáticamente el abono a la cuenta de la tienda. Adjunta la captura y espera a que verifiquemos la recepción real del dinero.";
+  }else if(submethod==="mitransfer"){
+   copy.textContent="Método en preparación: no envíes el dinero hasta que la tienda habilite y valide su flujo de confirmación.";
+  }else if(submethod==="banca_remota"){
+   copy.textContent="Método en preparación: Banca Remota/iPhone no está habilitado para compras automáticas. No envíes el dinero por este canal.";
+  }else{
+   copy.textContent="Selecciona el método CUP exacto. Transfermóvil confirma automáticamente mediante PAGOxMOVIL; EnZona requiere comprobación manual. La captura por sí sola no confirma el abono.";
+  }
+  return;
+ }
+ copy.textContent=messages[method]||"La captura acredita que enviaste un comprobante, no que el dinero llegó. La confirmación dependerá del método de pago seleccionado.";
 }
 function gameFor(name){return gameCatalog.find(item=>fold(item.name)===fold(name))||gameCatalog.find(item=>(item.match||[]).some(word=>fold(name).includes(fold(word))||fold(word).includes(fold(name))))}
 function isLevelUpPackage(p){return /paquete\s+de\s+(?:mejora|subida)\s+de\s+nivel|level\s*up/i.test(fold(String(p.name||"")));}
@@ -4876,6 +4902,7 @@ function chooseTransferCupSubmethod(value){
  return true;
 }
 function updateCheckoutSummary(){
+ updateCheckoutSafetyNote();
  const p=products.find(item=>String(item.id)===$("product").value);if(!p)return;
  const select=$("payment"),method=String(checkoutLockedPaymentMethod||"");
  if(!select||!method){
