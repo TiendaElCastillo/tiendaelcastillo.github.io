@@ -250,7 +250,7 @@ test("iPhone solo se habilita con aplicación, destino y pantalla final de confi
   const end = html.indexOf("\nfunction renderTransferCupSubmethods(){", start);
   const readySource = html.slice(start, end);
   const configs = {
-    hipone: {
+    banca_remota: {
       active: true,
       instructions: "Aplicación: App bancaria ficticia; Cuenta o tarjeta receptora: 1234567890123456; Pantalla de confirmación: operación exitosa con importe, destino y fecha; adjunta captura."
     }
