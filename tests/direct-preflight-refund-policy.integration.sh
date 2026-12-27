@@ -61,7 +61,9 @@ DECLARE
   v_refund public.wallet_transactions%rowtype;
 BEGIN
   SELECT * INTO v_order FROM public.orders WHERE id=p_order_id FOR UPDATE;
-  IF NOT FOUND THEN RAISE EXCEPTION 'Pedido no encontrado'; END IF;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'No encontramos ese pedido.';
+  END IF;
   IF v_order.status <> 'processing' THEN RAISE EXCEPTION 'Estado no válido'; END IF;
 
   IF v_order.payment_source = 'wallet' THEN
