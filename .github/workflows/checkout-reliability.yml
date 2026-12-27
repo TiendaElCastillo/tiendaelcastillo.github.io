@@ -119,3 +119,4 @@ jobs:
           bash tests/direct-preflight-refund-policy.integration.sh
           bash tests/central-one-sync-auth.integration.sh
           bash tests/cup-submethod-rename.integration.sh
+          bash tests/referral-volume-rpc-security.integration.sh
