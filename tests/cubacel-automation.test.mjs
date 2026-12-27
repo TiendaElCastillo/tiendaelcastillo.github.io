@@ -349,6 +349,34 @@ test("reconcilia cuando el pedido llega antes que el SMS retrasado", () => {
   assert.equal(result.status, "matched");
 });
 
+test("ETECSA se concilia aunque el lector sincronice cinco horas después de recibir la notificación", () => {
+  const delayedEvent = event({
+    postedAt: "2026-12-24T15:03:00.000Z",
+    serverReceivedAt: "2026-12-24T20:03:00.000Z",
+  });
+  const result = findUniqueMobileOrderMatch({
+    event: delayedEvent,
+    orders: [order({ created_at: "2026-12-24T15:05:00.000Z" })],
+  });
+  assert.equal(result.status, "matched");
+  assert.equal(result.order.id, "order-1");
+});
+
+test("Transfermóvil se concilia cinco horas tarde usando postedAt y no la hora de subida al servidor", () => {
+  const delayedEvent = transferCupEvent({
+    postedAt: "2026-12-24T15:03:00.000Z",
+    serverReceivedAt: "2026-12-24T20:03:00.000Z",
+  });
+  const result = findUniqueTransferCupOrderMatch({
+    event: delayedEvent,
+    orders: [transferCupOrder({ created_at: "2026-12-24T15:05:00.000Z" })],
+    currentRecipientAccountHash: bandecSyntheticAccountHash,
+    allowlistedRecipientAccountHashes: [bandecSyntheticAccountHash],
+  });
+  assert.equal(result.status, "matched");
+  assert.equal(result.creditVerified, true);
+});
+
 test("conserva el evento si el pedido ya existe pero todavía está en pending", () => {
   const result = findUniqueMobileOrderMatch({
     event: event(),
