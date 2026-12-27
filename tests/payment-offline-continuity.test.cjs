@@ -31,6 +31,12 @@ test("los métodos automáticos de la web no dependen de que el teléfono propie
   assert.match(guidance, /Compra automática con tu saldo en Coronas/);
   assert.doesNotMatch(guidance, /device_paired|last_seen|reader_online|phone_online|listener_connected/i);
   assert.doesNotMatch(guidance, /EtecsaNotificationListener|CubacelSyncWorker/i);
+  const safety = section(html, "function updateCheckoutSafetyNote()", "function gameFor(name)");
+  assert.match(safety, /Confirmación automática:.*aviso ETECSA/);
+  assert.match(safety, /PAGOxMOVIL/);
+  assert.match(safety, /Revisión manual: EnZona/);
+  assert.match(safety, /Compra automática con Coronas/);
+  assert.doesNotMatch(safety, /no tenemos conexión automática con los SMS/);
 });
 
 test("la cola local cifra eventos, conserva los pendientes sin caducidad y los lee de más antiguo a más nuevo", () => {
