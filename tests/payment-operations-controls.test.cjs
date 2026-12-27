@@ -96,3 +96,13 @@ test("la caché PWA incluye la versión nueva del panel administrativo", () => {
   assert.match(sw, /shell-v243/);
   assert.match(sw, /admin-panel\.js\?v=30/);
 });
+
+test("el cron valida su token con service_role porque la RPC está cerrada a anon/authenticated", () => {
+  const authStart = order.indexOf("async function authorizeScheduledOrderSync");
+  const authEnd = order.indexOf("async function fetchWalletDispatchCandidates", authStart);
+  assert.ok(authStart >= 0 && authEnd > authStart, "No se encontró el validador del cron");
+  const authSource = order.slice(authStart, authEnd);
+  assert.match(authSource, /apikey:\s*SUPABASE_SERVICE_ROLE_KEY/);
+  assert.match(authSource, /Authorization:\s*["']Bearer ["']\s*\+\s*SUPABASE_SERVICE_ROLE_KEY/);
+  assert.doesNotMatch(authSource, /SUPABASE_ANON_KEY/);
+});
