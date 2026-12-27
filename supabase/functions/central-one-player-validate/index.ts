@@ -21,6 +21,21 @@ function reply(status: number, payload: unknown) {
   return new Response(JSON.stringify(payload), { status, headers: corsHeaders });
 }
 
+async function consumePlayerValidationLimit(userId: string): Promise<boolean> {
+  const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/consume_player_validation_rate_limit`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      apikey: SUPABASE_SERVICE_ROLE_KEY,
+      Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+    },
+    body: JSON.stringify({ p_user_id: userId }),
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!response.ok) throw new Error("validation_rate_limiter_unavailable");
+  return (await response.json()) === true;
+}
+
 function getPlayerName(data: any): string | null {
   const candidates = [
     data?.player_name,
@@ -110,6 +125,25 @@ Deno.serve(async (req: Request) => {
     if (!userResponse.ok) return reply(401, { error: "invalid_session" });
     const user = await userResponse.json();
     if (!user?.id) return reply(401, { error: "invalid_session" });
+
+    let validationAllowed: boolean;
+    try {
+      validationAllowed = await consumePlayerValidationLimit(user.id);
+    } catch {
+      return reply(503, {
+        error: "validation_rate_limiter_unavailable",
+        message: "La protección de seguridad está temporalmente ocupada. No se ha consultado al proveedor ni creado ningún pedido; inténtalo de nuevo.",
+      });
+    }
+    if (!validationAllowed) {
+      return new Response(JSON.stringify({
+        error: "validation_rate_limited",
+        message: "Has realizado demasiadas verificaciones seguidas. Espera un minuto antes de volver a comprobar el ID.",
+      }), {
+        status: 429,
+        headers: { ...corsHeaders, "Retry-After": "60" },
+      });
+    }
 
     const body = await req.json().catch(() => ({}));
     const productId = typeof body?.product_id === "string" ? body.product_id.trim() : "";
