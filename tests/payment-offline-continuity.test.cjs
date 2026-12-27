@@ -13,7 +13,7 @@ const worker = read("android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcas
 const scheduler = read("android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/CubacelSyncScheduler.kt");
 const listener = read("android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/EtecsaNotificationListener.kt");
 const activity = read("android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/MainActivity.kt");
-const eteMigration = read("supabase/migrations/20261224205622_ete_cubacel_secure_automatic_payments.sql");
+const eteMigration = read("supabase/migrations/20261226024041_fix_ete_latest_consumption_timestamp.sql");
 const transferMigration = read("supabase/migrations/20261226022040_isolate_pagoxmovil_to_transfermovil_submethod.sql");
 
 function section(source, start, end) {
@@ -63,7 +63,7 @@ test("la sincronización local espera conectividad y drena cada lote completo si
   assert.match(scheduler, /setInitialDelay\(delaySeconds, TimeUnit\.SECONDS\)/);
   assert.match(scheduler, /PeriodicWorkRequestBuilder<CubacelSyncTriggerWorker>\(15, TimeUnit\.MINUTES\)/);
   assert.match(scheduler, /ExistingWorkPolicy\.APPEND_OR_REPLACE/);
-  const continuation = section(worker, "if (pending.length() == BATCH_SIZE)", "companion object");
+  const continuation = section(worker, "if (store.hasPendingEvents())", "companion object");
   assert.match(continuation, /store\.hasPendingEvents\(\)/);
   assert.match(continuation, /CubacelSyncScheduler\.enqueueContinuation/);
   assert.match(continuation, /Result\.success\(\)/);
