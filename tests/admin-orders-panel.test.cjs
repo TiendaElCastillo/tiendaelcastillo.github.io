@@ -208,6 +208,7 @@ test("el panel de administración mantiene cuatro bandejas CUP separadas, con co
   assert.equal((html.match(/admin-payment-filter-count/g) || []).length >= 6, true);
   assert.match(html, /data-payment-method=/);
   assert.match(adminJs, /activeOrderPaymentFilter=\["all","transfermovil","enzona","banca_remota","mitransfer","legacy"\]/);
+  assert.match(adminJs, /rawSubmethod==="hipone"\?"banca_remota":rawSubmethod/);
   assert.match(adminJs, /paymentCounts/);
   assert.match(adminJs, /filteredCounts/);
   assert.match(adminJs, /data-admin-payment-filter/);
