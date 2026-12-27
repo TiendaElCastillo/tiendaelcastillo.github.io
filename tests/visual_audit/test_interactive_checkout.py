@@ -2,6 +2,7 @@ from visual_audit.interactive_checkout import (
     ADMIN_PROFILE,
     FORBIDDEN_DISPATCH_PATHS,
     PRODUCT,
+    PAYMENT_METHODS,
     SyntheticBackend,
     _wait_for_admin_section,
     _capture_filename,
@@ -122,3 +123,65 @@ def test_capture_filename_is_safe_deterministic_and_unique_by_viewport_and_index
     assert first != other_index
     assert first.endswith(".jpg")
     assert all(char.islower() or char.isdigit() or char in "-." for char in first)
+
+
+
+def test_cup_payment_fixtures_cover_four_submethods_with_only_two_enabled():
+    by_name = {item["name"]: item for item in PAYMENT_METHODS}
+
+    assert by_name["Transferencia CUP"]["active"] is True
+    assert by_name["EnZona"]["active"] is True
+    assert by_name["Bolsa MiTransfer"]["active"] is False
+    assert by_name["iPhone"]["active"] is False
+    assert "Banca Remota" in by_name["iPhone"]["instructions"]
+
+
+def test_synthetic_cup_order_requires_and_persists_canonical_submethod():
+    backend = SyntheticBackend()
+    result = backend._create_fake_order({
+        "p_order_id": "00000000-0000-4000-8000-000000000091",
+        "p_payment_method": "Transferencia CUP",
+        "p_payment_submethod": "transfermovil",
+        "p_player_id": "123456789",
+        "p_player_name": "Jugador simulado",
+        "p_reference": "AUDITCUP123",
+    })
+
+    assert result["status"] == "payment_review"
+    assert backend.fake_order["payment_method"] == "Transferencia CUP"
+    assert backend.fake_order["payment_submethod"] == "transfermovil"
+    assert backend.fake_order["central_one_status"] == "not_submitted"
+    assert backend.central_one_attempts == []
+
+
+def test_synthetic_cup_order_rejects_missing_or_disabled_submethod():
+    for submethod in (None, "mitransfer", "banca_remota"):
+        backend = SyntheticBackend()
+        try:
+            backend._create_fake_order({
+                "p_payment_method": "Transferencia CUP",
+                "p_payment_submethod": submethod,
+                "p_player_id": "123456789",
+            })
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"El auditor permitió crear un pedido CUP con el ID bloqueado {submethod!r}.")
+        assert backend.order_create_count == 0
+        assert backend.fake_order is None
+
+
+def test_synthetic_enzona_order_stays_in_manual_payment_review():
+    backend = SyntheticBackend()
+    result = backend._create_fake_order({
+        "p_payment_method": "Transferencia CUP",
+        "p_payment_submethod": "enzona",
+        "p_player_id": "123456789",
+    })
+
+    assert result["status"] == "payment_review"
+    assert backend.fake_order["payment_submethod"] == "enzona"
+    assert backend.fake_order["paid_at"] is None
+    assert backend.fake_order["payment_confirmed_at"] is None
+    assert backend.fake_order["central_one_status"] == "not_submitted"
+    assert backend.central_one_attempts == []
