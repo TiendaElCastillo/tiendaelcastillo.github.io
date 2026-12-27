@@ -73,6 +73,20 @@ class CubacelLocalStore(context: Context) {
         result
     }
 
+    /** True while any event is still waiting for server acknowledgement. */
+    fun hasPendingEvents(): Boolean = synchronized(PROCESS_LOCK) {
+        database.readableDatabase.query(
+            TABLE_EVENTS,
+            arrayOf(COLUMN_EVENT_ID),
+            "$COLUMN_SYNC_STATE IN (?, ?, ?)",
+            arrayOf(STATE_LOCAL_ONLY, STATE_PENDING, STATE_RETRY),
+            null,
+            null,
+            "$COLUMN_POSTED_AT ASC, $COLUMN_CREATED_AT ASC",
+            "1"
+        ).use { cursor -> cursor.moveToFirst() }
+    }
+
     /** Reads only encrypted events still awaiting server acknowledgement. */
     fun readPendingEvents(limit: Int = SYNC_BATCH_LIMIT): JSONArray = synchronized(PROCESS_LOCK) {
         val safeLimit = limit.coerceIn(1, MAX_SYNC_BATCH_LIMIT)
