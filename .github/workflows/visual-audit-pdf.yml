@@ -12,6 +12,7 @@ on:
     branches:
       - main
       - feature/ete-cubacel-backend-v1
+      - feature/cup-submethods-enzona-hipone
     paths:
       - ".github/workflows/visual-audit-pdf.yml"
       - "visual_audit/**"
