@@ -101,6 +101,28 @@ BEGIN
 
   v_def := replace(v_def, v_anchor, v_insert);
 
+  -- Make the manual-refund queue idempotent before the main state guards run.
+  v_anchor := E'  if not found then\\n    raise exception ''No encontramos ese pedido.'';\\n  end if;';
+  v_occurrences := (
+    length(v_def) - length(replace(v_def, v_anchor, ''))
+  ) / length(v_anchor);
+  IF v_occurrences <> 1 THEN
+    RAISE EXCEPTION 'No se pudo localizar de forma única la comprobación de pedido existente.';
+  END IF;
+
+  v_insert := v_anchor ||
+    E'\\n\\n  IF coalesce(v_order.central_one_response->''external_payment_refund_review''->>''required'',''false'') = ''true'' THEN\\n' ||
+    E'    RETURN jsonb_build_object(\\n' ||
+    E'      ''ok'',true,''order_id'',v_order.id,''order_code'',v_order.order_code,\\n' ||
+    E'      ''status'',''cancelled'',''provider_order_created'',false,\\n' ||
+    E'      ''automatic_refund'',false,''refunded'',false,\\n' ||
+    E'      ''already_processed'',true,''requires_manual_resolution'',true,\\n' ||
+    E'      ''reason'',''external_payment_refund_requires_manual_resolution''\\n' ||
+    E'    );\\n' ||
+    E'  END IF;';
+
+  v_def := replace(v_def, v_anchor, v_insert);
+
   IF position('external_payment_refund_requires_manual_resolution' in v_def) = 0 THEN
     RAISE EXCEPTION 'No se pudo instalar la protección de pagos externos en el reembolso previo al proveedor.';
   END IF;
