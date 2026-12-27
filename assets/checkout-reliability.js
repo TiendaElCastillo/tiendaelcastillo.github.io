@@ -137,6 +137,7 @@
   const cupSubmethod=method==="Transferencia CUP"?(typeof checkoutPaymentSubmethod!=="undefined"?String(checkoutPaymentSubmethod||""):"transfermovil"):"";
   if(method==="Transferencia CUP"){
     if(!["transfermovil","enzona","mitransfer","hipone"].includes(cupSubmethod))return fail("Selecciona uno de los cuatro métodos de Transferencia CUP.","transferCupSubmethods");
+    if(typeof isTransferCupSubmethodReady==="function"&&!isTransferCupSubmethodReady(cupSubmethod))return fail(cupSubmethod==="mitransfer"?"MiTransfer permanece desactivado hasta validar la aplicación y la pantalla de confirmación. No realices el pago.":cupSubmethod==="hipone"?"iPhone permanece desactivado hasta validar la aplicación y la pantalla de confirmación. No realices el pago.":"Este método CUP no está configurado correctamente. No realices el pago.","transferCupSubmethods");
     const referenceRequired=["transfermovil","enzona"].includes(cupSubmethod);
     if(referenceRequired&&!/^[A-Z0-9]{8,32}$/.test(reference))return fail("El número de operación debe tener entre 8 y 32 letras o números, sin espacios.","reference");
     if(!referenceRequired&&reference&&(reference.length<3||reference.length>100))return fail("La referencia opcional debe tener entre 3 y 100 caracteres.","reference");
