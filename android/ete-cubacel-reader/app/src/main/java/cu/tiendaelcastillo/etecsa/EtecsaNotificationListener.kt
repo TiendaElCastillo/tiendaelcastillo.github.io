@@ -3,7 +3,6 @@ package cu.tiendaelcastillo.etecsa
 import android.app.Notification
 import android.content.Intent
 import android.os.Bundle
-import android.provider.Telephony
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import org.json.JSONArray
@@ -46,7 +45,7 @@ class EtecsaNotificationListener : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         if (sbn == null) return
 
-        val defaultSmsPackage = Telephony.Sms.getDefaultSmsPackage(this)
+        val defaultSmsPackage = SmsNotificationSourceResolver.resolve(this).packageName
         if (defaultSmsPackage.isNullOrBlank()) {
             diagnostics().edit()
                 .putString(KEY_LAST_STATUS, "aplicacion_sms_no_detectada")
