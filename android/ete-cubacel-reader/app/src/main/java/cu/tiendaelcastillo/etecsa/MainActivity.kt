@@ -1,0 +1,489 @@
+package cu.tiendaelcastillo.etecsa
+
+import android.app.Activity
+import android.content.BroadcastReceiver
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import android.provider.Telephony
+import android.text.InputType
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+class MainActivity : Activity() {
+    private lateinit var statusView: TextView
+    private lateinit var eventsView: TextView
+    private lateinit var detailView: TextView
+    private lateinit var pairingCodeInput: EditText
+    private lateinit var pairButton: Button
+    private lateinit var syncButton: Button
+
+    private val updateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            renderStatus()
+            renderEvents()
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(24), dp(20), dp(24))
+        }
+        val scroll = ScrollView(this)
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, 0, 0, dp(12))
+        }
+
+        content.addView(TextView(this).apply {
+            text = "Lector de pagos"
+            textSize = 26f
+            setTextColor(0xFF12345A.toInt())
+            setPadding(0, 0, 0, dp(8))
+        })
+        content.addView(TextView(this).apply {
+            text = "Mantén Mensajes como aplicación SMS predeterminada. No configures este lector como app SMS: solo debes concederle acceso a notificaciones. Detecta avisos entrantes de Cubacel y Transfermóvil y guarda avisos EnZona firmados. EnZona no confirma pagos ni autoriza recargas: requiere una comprobación independiente del abono a la cuenta de la tienda. Las consultas de Últimas Operaciones sirven para auditoría manual."
+            textSize = 15f
+            setTextColor(0xFF35465A.toInt())
+            setPadding(0, 0, 0, dp(16))
+        })
+
+        statusView = TextView(this).apply {
+            textSize = 14f
+            setTextColor(0xFF17324D.toInt())
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            setBackgroundColor(0xFFEAF2FA.toInt())
+        }
+        content.addView(statusView, marginParams(bottom = 12))
+
+        content.addView(Button(this).apply {
+            text = "Abrir acceso a notificaciones"
+            setOnClickListener {
+                startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            }
+        }, marginParams(bottom = 8))
+
+        content.addView(Button(this).apply {
+            text = "Elegir aplicación SMS predeterminada"
+            setOnClickListener {
+                try {
+                    startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
+                } catch (_: Exception) {
+                    startActivity(Intent(Settings.ACTION_SETTINGS))
+                }
+            }
+        }, marginParams(bottom = 16))
+
+        content.addView(TextView(this).apply {
+            text = "Conectar este teléfono"
+            textSize = 18f
+            setTextColor(0xFF12345A.toInt())
+            setPadding(0, dp(4), 0, dp(8))
+        })
+        pairingCodeInput = EditText(this).apply {
+            hint = "Código de emparejamiento del panel administrador"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+            setSingleLine(true)
+            textSize = 15f
+        }
+        content.addView(pairingCodeInput, marginParams(bottom = 8))
+
+        pairButton = Button(this).apply {
+            text = "Emparejar teléfono"
+            setOnClickListener { pairDevice() }
+        }
+        content.addView(pairButton, marginParams(bottom = 8))
+
+        syncButton = Button(this).apply {
+            text = "Sincronizar eventos pendientes"
+            setOnClickListener {
+                CubacelSyncScheduler.enqueue(this@MainActivity)
+                detailView.text = "Sincronización programada. Se ejecutará cuando Android tenga Internet."
+            }
+        }
+        content.addView(syncButton, marginParams(bottom = 16))
+
+        content.addView(TextView(this).apply {
+            text = "Estado de conexión y sincronización"
+            textSize = 18f
+            setTextColor(0xFF12345A.toInt())
+            setPadding(0, dp(4), 0, dp(8))
+        })
+        detailView = TextView(this).apply {
+            textSize = 14f
+            setTextColor(0xFF25364A.toInt())
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            setBackgroundColor(0xFFF4F7FA.toInt())
+        }
+        content.addView(detailView, marginParams(bottom = 16))
+
+        content.addView(TextView(this).apply {
+            text = "Avisos de pago guardados en este teléfono"
+            textSize = 18f
+            setTextColor(0xFF12345A.toInt())
+            setPadding(0, dp(4), 0, dp(8))
+        })
+        eventsView = TextView(this).apply {
+            textSize = 14f
+            setTextColor(0xFF25364A.toInt())
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            setBackgroundColor(0xFFF4F7FA.toInt())
+        }
+        content.addView(eventsView, marginParams(bottom = 16))
+
+        content.addView(TextView(this).apply {
+            text = "Seguridad: se guardan y sincronizan avisos validados de ETECSA y PAGOxMOVIL. Los avisos EnZona reconocidos se guardan como eventos normalizados, cifrados localmente y firmados por el dispositivo; se sincronizan por una ruta independiente y quedan pendientes. EnZona no confirma pagos ni autoriza recargas hasta disponer de una comprobación independiente del abono a la cuenta de la tienda. Las consultas de Últimas Operaciones PAGOxMOVIL se detectan solo para diagnóstico/auditoría y no se convierten en eventos de pago. El contenido completo del SMS y el número completo de la cuenta bancaria no se conservan ni se transmiten; la cuenta receptora PAGOxMOVIL se resume en un hash y sus últimos cuatro dígitos. Cada evento compatible se cifra y firma en el teléfono. PAGOxMOVIL confirma automáticamente solo cuando coinciden la cuenta receptora configurada, el importe, la referencia única y un pedido elegible con captura almacenada e ID de jugador validado."
+            textSize = 13f
+            setTextColor(0xFF526274.toInt())
+        })
+
+        scroll.addView(content)
+        root.addView(scroll, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        setContentView(root)
+
+        CubacelSyncScheduler.ensurePeriodic(this)
+        renderStatus()
+        renderEvents()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val filter = IntentFilter(EtecsaNotificationListener.ACTION_SMS_UPDATED)
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(updateReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(updateReceiver, filter)
+        }
+    }
+
+    override fun onStop() {
+        runCatching { unregisterReceiver(updateReceiver) }
+        super.onStop()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (isPaired()) CubacelSyncScheduler.enqueue(this)
+        renderStatus()
+        renderEvents()
+    }
+
+    private fun pairDevice() {
+        val code = pairingCodeInput.text?.toString()?.trim().orEmpty()
+        if (code.isBlank()) {
+            detailView.text = "Escribe el código de emparejamiento que se genera desde el panel administrador."
+            return
+        }
+
+        pairButton.isEnabled = false
+        detailView.text = "Comprobando el código y registrando la clave pública del teléfono…"
+
+        Thread {
+            val result = runCatching {
+                val identity = CubacelDeviceIdentity(this)
+                val payload = JSONObject()
+                    .put("action", "pair_device")
+                    .put("device_id", identity.deviceId())
+                    .put("pairing_code", code)
+                    .put("public_key_base64", identity.publicKeyBase64())
+                CubacelApiClient.post(this, payload)
+            }
+
+            runOnUiThread {
+                pairButton.isEnabled = true
+                result.onSuccess { response ->
+                    if (response.statusCode in 200..299 && response.body.optBoolean("ok")) {
+                        val fingerprint = response.body.optString("fingerprint")
+                        getSharedPreferences(
+                            CubacelSyncWorker.PREFS_NAME,
+                            MODE_PRIVATE
+                        ).edit()
+                            .putBoolean(CubacelSyncWorker.KEY_PAIRED, true)
+                            .putString(KEY_DEVICE_FINGERPRINT, fingerprint)
+                            .putString(CubacelSyncWorker.KEY_SYNC_STATUS, "dispositivo_emparejado")
+                            .apply()
+                        pairingCodeInput.setText("")
+                        detailView.text = "Teléfono emparejado correctamente. La clave privada permanece en Android Keystore. Se iniciará la sincronización de los avisos pendientes."
+                        CubacelSyncScheduler.enqueue(this)
+                        renderStatus()
+                        renderEvents()
+                    } else {
+                        detailView.text = response.body.optString(
+                            "message",
+                            "No se pudo emparejar el teléfono. Comprueba el código y su caducidad."
+                        )
+                    }
+                }.onFailure { error ->
+                    detailView.text = error.message ?: "No se pudo conectar con el servidor."
+                }
+            }
+        }.start()
+    }
+
+    private fun isPaired(): Boolean =
+        getSharedPreferences(CubacelSyncWorker.PREFS_NAME, MODE_PRIVATE)
+            .getBoolean(CubacelSyncWorker.KEY_PAIRED, false)
+
+    private fun renderStatus() {
+        val listenerSettings = Settings.Secure
+            .getString(contentResolver, "enabled_notification_listeners")
+            .orEmpty()
+        val enabled = listenerSettings.split(':').any { flat ->
+            ComponentName.unflattenFromString(flat)?.packageName == packageName
+        }
+
+        val smsSource = SmsNotificationSourceResolver.resolve(this)
+        val defaultSmsPackage = smsSource.packageName
+        val smsLabel = if (defaultSmsPackage.isNullOrBlank()) {
+            "No detectada"
+        } else {
+            val appLabel = try {
+                val appInfo = packageManager.getApplicationInfo(defaultSmsPackage, 0)
+                packageManager.getApplicationLabel(appInfo).toString()
+            } catch (_: PackageManager.NameNotFoundException) {
+                defaultSmsPackage
+            }
+            val detectionLabel = when (smsSource.detectionMethod) {
+                SmsNotificationSourceResolver.SOURCE_TELEPHONY -> "API SMS de Android"
+                SmsNotificationSourceResolver.SOURCE_SEND_TO -> "manejador predeterminado de SMS"
+                else -> "origen SMS"
+            }
+            "$appLabel ($defaultSmsPackage) · $detectionLabel"
+        }
+
+        val prefs = getSharedPreferences(EtecsaNotificationListener.PREFS_NAME, MODE_PRIVATE)
+        val serviceConnected = EtecsaNotificationListener.isConnected
+        val lastEventAt = prefs.getLong(EtecsaNotificationListener.KEY_LAST_EVENT_AT, 0L)
+        val lastReaderStatus = prefs.getString(EtecsaNotificationListener.KEY_LAST_STATUS, "sin_avisos")
+        val appVersion = try {
+            packageManager.getPackageInfo(packageName, 0).versionName ?: "desconocida"
+        } catch (_: Exception) {
+            "desconocida"
+        }
+        val identity = CubacelDeviceIdentity(this)
+        val identityStatus = runCatching { identity.publicKeyFingerprint().take(16) }
+            .getOrElse { "No disponible" }
+
+        val pairedPrefs = getSharedPreferences(CubacelSyncWorker.PREFS_NAME, MODE_PRIVATE)
+        val paired = pairedPrefs.getBoolean(CubacelSyncWorker.KEY_PAIRED, false)
+        val syncStatus = pairedPrefs.getString(CubacelSyncWorker.KEY_SYNC_STATUS, "sin_sincronizacion")
+        val lastSyncAt = pairedPrefs.getLong(CubacelSyncWorker.KEY_LAST_SYNC_AT, 0L)
+        val synced = pairedPrefs.getInt(CubacelSyncWorker.KEY_LAST_SYNC_ACCEPTED, 0)
+        val rejected = pairedPrefs.getInt(CubacelSyncWorker.KEY_LAST_SYNC_REJECTED, 0)
+
+        statusView.text = buildString {
+            append("Acceso a notificaciones: ")
+            append(if (enabled) "ACTIVADO" else "PENDIENTE")
+            append("\nServicio lector: ")
+            append(if (enabled && serviceConnected) "CONECTADO" else if (enabled) "ESPERANDO CONEXIÓN" else "NO ACTIVO")
+            append("\nAplicación SMS predeterminada: ")
+            append(smsLabel)
+            append("\nDispositivo emparejado: ")
+            append(if (paired) "SÍ" else "NO")
+            append("\nHuella de clave del teléfono: ")
+            append(identityStatus)
+            append("\nVersión instalada: ")
+            append(appVersion)
+            append("\nAndroid: ")
+            append(Build.VERSION.RELEASE)
+            if (lastEventAt > 0L) {
+                append("\nÚltimo aviso reconocido: ")
+                append(formatDate(lastEventAt))
+            }
+            append("\nÚltimo resultado del lector: ")
+            append(readerStatusLabel(lastReaderStatus))
+        }
+
+        pairingCodeInput.visibility = if (paired) View.GONE else View.VISIBLE
+        pairButton.visibility = if (paired) View.GONE else View.VISIBLE
+        val listenerReady = enabled && serviceConnected
+        pairButton.isEnabled = !paired && listenerReady && !defaultSmsPackage.isNullOrBlank()
+        syncButton.isEnabled = paired
+
+        detailView.text = when {
+            !enabled ->
+                "Paso 1: activa «Lector de pagos · Pruebas» en el acceso a notificaciones de Android. Mantén Mensajes como app SMS predeterminada; no selecciones este lector como app SMS. Sin el permiso de notificaciones no podemos recibir avisos de Mensajes."
+            !serviceConnected ->
+                "El permiso está concedido, pero Android aún no ha conectado el servicio. Deja esta app sin restricciones de batería y vuelve a abrirla. En Xiaomi también revisaremos el autoinicio si sigue desconectándose."
+            defaultSmsPackage.isNullOrBlank() ->
+                "Android no ha devuelto un manejador SMS predeterminado. En Ajustes > Aplicaciones > Apps predeterminadas > SMS, selecciona Mensajes. Este lector nunca debe ser la app SMS predeterminada. La app inspecciona notificaciones de Mensajes; no lee la bandeja SMS."
+            !paired ->
+                "El lector ya puede recibir notificaciones. En el panel administrador abre Pagos > Lector ETECSA, genera un código de un solo uso y escríbelo aquí para vincular este teléfono a staging."
+            rejected > 0 ->
+                "El servidor rechazó $rejected evento(s). Se conservaron en el teléfono para revisión; no se eliminaron."
+            lastSyncAt > 0L ->
+                "Última comunicación con el servidor: " + formatDate(lastSyncAt) +
+                    ".\nEventos aceptados en la última ejecución: " + synced +
+                    ".\nEstado: " + (syncStatus ?: "sin datos") + "."
+            else ->
+                "Teléfono emparejado. Los avisos pendientes se sincronizarán cuando exista conexión a Internet."
+        }
+    }
+
+    private fun renderEvents() {
+        val events = try {
+            CubacelLocalStore(this).readEvents()
+        } catch (_: Exception) {
+            eventsView.text = "No se pudo descifrar la cola local. No se borró ni se envió ningún registro."
+            return
+        }
+        if (events.length() == 0) {
+            eventsView.text = "Todavía no se ha guardado ningún aviso de pago ETECSA o Transfermóvil."
+            return
+        }
+
+        eventsView.text = buildString {
+            for (index in 0 until events.length()) {
+                val event = events.optJSONObject(index) ?: continue
+                if (index > 0) append("\n\n──────────────\n\n")
+                if (event.optString("eventType") == "transfer_cup") {
+                    append("Transferencia bancaria · PAGOxMOVIL\n")
+                    append("Importe: ")
+                    append(event.optString("amount"))
+                    append(" CUP\n")
+                    append("Nro. Transacción: ")
+                    append(event.optString("transactionReference"))
+                    append("\nCuenta receptora: •••• ")
+                    append(event.optString("recipientAccountLast4"))
+                    append("\nMóvil del remitente: ")
+                    append(event.optString("senderPhone").takeUnless { it == "null" || it.isBlank() }
+                        ?: "No incluido en el aviso")
+                    append("\nFecha de operación: ")
+                    append(event.optString("operationDate"))
+                    append("\nNotificación: ")
+                    append(event.optString("postedAtLabel"))
+                    append("\nEstado: ")
+                    append(transferCupStateLabel(event))
+                } else {
+                    append("Remitente: ETECSA\n")
+                    append("Importe recibido: ")
+                    append(event.optString("amount"))
+                    append(" CUP\n")
+                    append("Número remitente: ")
+                    append(event.optString("senderPhone"))
+                    append("\nNotificación: ")
+                    append(event.optString("postedAtLabel"))
+                    append("\nEstado local: ")
+                    append(localStateLabel(event.optString("localState")))
+                }
+                append("\nID: ")
+                append(event.optString("eventId").take(16))
+                append("…")
+            }
+        }
+    }
+
+    private fun readerStatusLabel(status: String?): String = when (status) {
+        "historial_págoxmovil_detectado_revision_muestra" ->
+            "Consulta «Últimas Operaciones» PAGOxMOVIL detectada; falta validar una muestra real."
+        "aviso_enzona_formato_referencia_detectado_revision_muestra" ->
+            "EnZona: formato de referencia detectado (importe y No.); falta validar el aviso real y la cuenta receptora. No acredita pedidos."
+        "aviso_enzona_detectado_revision_muestra" ->
+            "Aviso EnZona detectado, pero no coincide con el formato de referencia conocido; falta validar otra muestra real."
+        "aviso_transfermovil_recibido" ->
+            "Aviso Transfermóvil recibido."
+        "aviso_transfermovil_sin_movil_remitente_revision_manual" ->
+            "Aviso Transfermóvil recibido sin móvil remitente."
+        "evento_etecsa_reconocido" ->
+            "Aviso entrante ETECSA reconocido."
+        "aviso_sms_no_reconocido" ->
+            "Aviso no reconocido; el contenido no se guardó."
+        "servicio_conectado" ->
+            "Servicio lector conectado."
+        "servicio_desconectado" ->
+            "Servicio lector desconectado."
+        else -> status?.takeIf { it.isNotBlank() } ?: "Sin avisos recientes."
+    }
+
+    private fun transferCupStateLabel(event: JSONObject): String {
+        val hasSender = !event.isNull("senderPhone") && event.optString("senderPhone").isNotBlank()
+        val serverStatus = event.optString("serverStatus")
+        val serverReason = event.optString("serverReason")
+        if (event.optBoolean("creditVerified") || serverStatus == "matched") {
+            return "Pago confirmado por el servidor; el pedido pasó a la cola protegida de recarga."
+        }
+
+        if (event.optString("localState") == "accepted") {
+            return when (serverStatus) {
+                "manual_review_recipient_mismatch" ->
+                    "No coincide la tarjeta destinataria con la configurada en la web. No se acreditó el pago."
+                "manual_review_unknown_recipient" ->
+                    "La tarjeta destinataria todavía no está autorizada. No se acreditó el pago."
+                "ambiguous", "conflict" ->
+                    "Hay una coincidencia ambigua o un conflicto. No se autorizó ninguna recarga."
+                "pending" -> when (serverReason) {
+                    "no_exact_order_yet" ->
+                        "Aviso PAGOxMOVIL recibido y guardado; todavía no existe un pedido con la misma tarjeta destinataria, importe y referencia. Se volverá a conciliar automáticamente."
+                    "order_waiting_for_proof_or_player_validation" ->
+                        "Los datos del pago coinciden, pero el pedido aún necesita que la captura esté almacenada en el servidor y que el ID del jugador esté validado. No se enviará antes de cumplir ambos requisitos."
+                    "candidate_disappeared" ->
+                        "El pedido compatible cambió mientras se conciliaba. El servidor conservará el aviso y volverá a intentarlo."
+                    else -> if (hasSender) {
+                        "Aviso recibido; esperando un pedido con tarjeta, importe y referencia exactos. También se comprueba el móvil."
+                    } else {
+                        "Aviso sin móvil remitente; el servidor lo conciliará por tarjeta destinataria, importe y referencia únicos."
+                    }
+                }
+                else ->
+                    if (hasSender) {
+                        "Aviso recibido por el servidor; se están comprobando tarjeta, importe, referencia y móvil remitente."
+                    } else {
+                        "Aviso sin móvil remitente; se están comprobando tarjeta destinataria, importe y referencia única."
+                    }
+            }
+        }
+
+        return when (event.optString("localState")) {
+            "rejected" -> "Evento rechazado por el servidor; requiere revisión."
+            "local_only", "pending", "retry" -> "Pendiente de sincronización segura."
+            else -> if (hasSender) {
+                "Esperando sincronización y conciliación segura del pago."
+            } else {
+                "Esperando sincronización segura; la ausencia del móvil no impide por sí sola la conciliación."
+            }
+        }
+    }
+
+    private fun localStateLabel(state: String): String = when (state) {
+        "local_only" -> "Guardado cifrado; pendiente de envío"
+        "pending", "retry" -> "Pendiente de sincronización"
+        "accepted" -> "Recibido por el servidor; conciliación en curso"
+        "rejected" -> "Rechazado por el servidor; requiere revisión"
+        else -> "Estado no identificado"
+    }
+
+    private fun formatDate(timestamp: Long): String =
+        SimpleDateFormat("dd/MM/yyyy HH:mm:ss", Locale("es", "CU")).format(Date(timestamp))
+
+    private fun marginParams(bottom: Int = 0): LinearLayout.LayoutParams =
+        LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply {
+            bottomMargin = dp(bottom)
+        }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    companion object {
+        private const val KEY_DEVICE_FINGERPRINT = "device_fingerprint"
+    }
+}
