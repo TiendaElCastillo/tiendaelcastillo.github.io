@@ -6018,6 +6018,8 @@ function renderCustomerOrderDetailHtml(o, statusEvents) {
   }else if(["failed","cancelled"].includes(customerProviderStatus)){
    providerInfo='<p class="track-note">No pudimos completar la recarga. El equipo de Tienda El Castillo está revisando tu pedido y la solución correspondiente. No realices otro pago ni crees otro pedido.</p>';
   }
+ }else if(externalRefundReview?.required===true){
+  providerInfo='<p class="track-note"><strong>Devolución en revisión:</strong> el pedido fue cancelado antes de iniciar la recarga. Tienda El Castillo está coordinando la devolución por el método de pago original. No se acreditaron Coronas ni necesitas volver a pagar. Consulta «Mensajes» para las novedades.</p>';
  }else if(customerProviderError==="admin_cancelled_before_provider"){
   if(customerWalletRefund?.refunded===true){
    providerInfo='<p class="track-note"><strong>Coronas devueltas:</strong> se abonaron '+moneyUSD(customerWalletRefund.credited_amount||o.wallet_refund_amount||o.price)+' USD. Puedes usarlo en otra compra y consultar el movimiento en tu historial de Coronas.</p>';
@@ -7814,25 +7816,36 @@ async function cancelPreflightBlockedOrder(orderId,orderCode){
 async function refundWalletPreflightOrder(orderId,orderCode){
  if(currentProfile?.role!=="admin"||!currentUser||!orderId)return;
  const button=document.querySelector('[data-refund-wallet-preflight][data-order-id="'+CSS.escape(orderId)+'"]');
- const accepted=window.confirm(
-  "REVISAR Y ACREDITAR EN CARTERA\n\nPedido "+(orderCode||orderId)+
-  "\n\nAntes de aprobar, abre y verifica el comprobante de pago cuando sea un pago directo. La base de datos también comprobará que el débito de cartera o el pago confirmado corresponde al pedido y que Central One no creó ninguna orden.\n\nSi todo es correcto, se cancelará el pedido y se acreditará una sola vez el equivalente en USD a la cartera de Tienda El Castillo. No se permite para pedidos con resultado incierto ni para órdenes ya creadas en el proveedor.\n\n¿Confirmas la revisión y el abono?"
- );
+ const directPayment=String(button?.dataset.paymentSource||"")==="direct";
+ const accepted=window.confirm(directPayment
+  ?"REGISTRAR DEVOLUCIÓN EXTERNA PENDIENTE\n\nPedido "+(orderCode||orderId)+
+   "\n\nEl pago se hizo por un método externo. Esta acción cancelará el pedido y dejará constancia de que debes devolver el importe por el método original. No acreditará Coronas ni modificará el saldo del cliente.\n\n¿Quieres registrar la devolución externa pendiente?"
+  :"REVISAR Y DEVOLVER CORONAS\n\nPedido "+(orderCode||orderId)+
+   "\n\nLa base de datos comprobará que el débito original de Coronas pertenece al pedido y que Central One no creó ninguna orden. Si todo es correcto, cancelará el pedido y devolverá el mismo importe una sola vez a la cartera.\n\n¿Confirmas la revisión y el abono?");
  if(!accepted)return;
- if(button){button.disabled=true;button.textContent="Revisando y acreditando…";}
- $("orderadminmsg").textContent="Verificando el pago, la falta de stock y que no exista una orden del proveedor…";
+ if(button){button.disabled=true;button.textContent=directPayment?"Registrando devolución…":"Revisando y acreditando…";}
+ $("orderadminmsg").textContent=directPayment
+  ?"Cancelando el pedido y registrando la devolución externa pendiente…"
+  :"Verificando el débito original y que no exista una orden del proveedor…";
  try{
   const {data,error}=await db.rpc("admin_cancel_preflight_blocked_order",{p_order_id:orderId});
   if(error)throw error;
-  if(data?.automatic_refund!==true||data?.refunded!==true)throw new Error("Supabase no confirmó el abono a la cartera.");
-  $("orderadminmsg").textContent="Pedido "+(data?.order_code||orderCode||"")+" cancelado. Se acreditaron "+moneyUSD(data.credited_amount)+" USD a la cartera del cliente.";
+  if(directPayment){
+   if(data?.requires_manual_resolution!==true||data?.refunded!==false){
+    throw new Error("El servidor no confirmó el registro de devolución externa pendiente.");
+   }
+   $("orderadminmsg").textContent="Pedido "+(data?.order_code||orderCode||"")+" cancelado. No se acreditaron Coronas. Debes devolver el pago al cliente por "+(data?.original_payment_method||"el método original")+".";
+  }else{
+   if(data?.automatic_refund!==true||data?.refunded!==true)throw new Error("Supabase no confirmó el abono a la cartera.");
+   $("orderadminmsg").textContent="Pedido "+(data?.order_code||orderCode||"")+" cancelado. Se acreditaron "+moneyUSD(data.credited_amount)+" USD a la cartera del cliente.";
+  }
   await Promise.all([loadAllOrders(),loadMyOrders()]);
  }catch(error){
-  $("orderadminmsg").textContent="No se pudo completar la devolución: "+(error?.message||"error desconocido");
+  $("orderadminmsg").textContent="No se pudo completar la gestión de la devolución: "+(error?.message||"error desconocido");
   await loadAllOrders();
  }finally{
   const current=document.querySelector('[data-refund-wallet-preflight][data-order-id="'+CSS.escape(orderId)+'"]');
-  if(current){current.disabled=false;current.textContent="Revisar y devolver a cartera";}
+  if(current){current.disabled=false;current.textContent=directPayment?"Registrar devolución externa":"Revisar y devolver a cartera";}
  }
 }
 async function authorizeCentralOneOrder(orderId,orderCode){
@@ -8495,6 +8508,8 @@ async function loadAllOrders(options={}){
    }else if(o.payment_source==="wallet"&&["failed","cancelled"].includes(providerStatus)&&o.central_one_response?.wallet_refund?.refunded!==true){
     providerInfo+='<p class="track-note"><strong>Devolución de Coronas en revisión:</strong> el pedido falló o fue cancelado, pero la base de datos todavía no confirma que Central One haya devuelto los fondos. No se ha acreditado saldo al cliente para evitar una devolución duplicada. Comprueba el estado y vuelve a consultar al proveedor.</p>';
    }
+  }else if(o.central_one_response?.external_payment_refund_review?.required===true){
+   providerInfo='<p class="track-note"><strong>Devolución externa pendiente:</strong> el pedido fue cancelado antes de crear una orden en Central One. Debes devolver '+clean(o.payment_method||"el pago externo")+' por el método original. No se acreditó saldo de Coronas.</p>';
   }else if(providerErrorCode==="central_one_insufficient_balance"){
    providerInfo='<p class="track-note"><strong>SALDO INSUFICIENTE EN CENTRAL ONE.</strong> '+clean(o.central_one_error_message||"El proveedor rechazó el pedido por falta de saldo.")+
     (balanceCheck?.available!==undefined?' · Disponible: '+money(balanceCheck.available)+' '+clean(balanceCheck.currency||"USDT"):"")+
@@ -8530,7 +8545,7 @@ async function loadAllOrders(options={}){
   const canRefundDirectToWallet=o.status==="processing"&&directPaymentVerified&&!o.central_one_order_id&&!o.central_one_reference_code&&!o.central_one_request_id&&(directStockPreflightBlocked||directStockDisabledBySync);
   const refundWalletAmount=o.payment_source==="wallet"?Number(o.price||0):Number(o.wallet_refund_amount||0);
   const showWalletRefundAction=canRefundWalletNoProvider||canRefundDirectToWallet;
-  const walletRefundAction=showWalletRefundAction?'<div class="order-actions order-safe-cancel"><button type="button" data-refund-wallet-preflight data-payment-source="'+clean(o.payment_source)+'" data-order-id="'+clean(o.id)+'" data-order-code="'+clean(o.order_code)+'">Revisar y devolver a cartera</button><small>'+(canRefundDirectToWallet?'Pago directo confirmado. Abre y verifica el comprobante antes de aprobar el abono de '+moneyUSD(refundWalletAmount)+' USD a la cartera.':'No existe una orden del proveedor. Se devolverá '+moneyUSD(refundWalletAmount)+' USD a la cartera una sola vez.')+'</small></div>':"";
+  const walletRefundAction=showWalletRefundAction?'<div class="order-actions order-safe-cancel"><button type="button" data-refund-wallet-preflight data-payment-source="'+clean(o.payment_source)+'" data-order-id="'+clean(o.id)+'" data-order-code="'+clean(o.order_code)+'">'+(canRefundDirectToWallet?'Registrar devolución externa':'Revisar y devolver a cartera')+'</button><small>'+(canRefundDirectToWallet?'Pago externo confirmado. Esta acción cancelará el pedido y dejará la devolución pendiente por el método original; no acreditará Coronas.':'No existe una orden del proveedor. Se devolverán '+moneyUSD(refundWalletAmount)+' USD a la cartera una sola vez.')+'</small></div>':"";
   const providerAction=canAuthorize
    ?'<div class="order-actions"><button type="button" data-provider-submit data-order-id="'+clean(o.id)+'" data-order-code="'+clean(o.order_code)+'">'+(providerStatus==="not_submitted"?"Autorizar recarga (usa saldo real)":"Reintentar con la misma clave segura")+'</button></div>'
    :canRefresh
