@@ -90,6 +90,39 @@ jobs:
         run: gradle -p android/ete-cubacel-reader testStagingDebugUnitTest
       - name: Compilar APK de diagnóstico staging
         run: gradle -p android/ete-cubacel-reader assembleStagingDebug
+      - name: Verificar identificador del APK staging
+        run: |
+          APK="android/ete-cubacel-reader/app/build/outputs/apk/staging/debug/app-staging-debug.apk"
+          AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
+          test -f "$APK"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='cu.tiendaelcastillo.etecsa.staging'"
+          "$AAPT" dump badging "$APK" | grep -F "versionName='0.5.0-staging'"
+      - name: Confirmar que producción se bloquea sin publishable key
+        shell: bash
+        run: |
+          set +e
+          gradle -p android/ete-cubacel-reader assembleProductionDebug > "$RUNNER_TEMP/production-key-guard.log" 2>&1
+          STATUS=$?
+          set -e
+          if [ "$STATUS" -eq 0 ]; then
+            echo "ERROR: ProductionDebug se compiló sin publishable key."
+            exit 1
+          fi
+          grep -F "Production build blocked: provide a valid Supabase publishable key." "$RUNNER_TEMP/production-key-guard.log"
+      - name: Confirmar que ProductionRelease exige firma persistente
+        shell: bash
+        env:
+          CUBACEL_PRODUCTION_PUBLISHABLE_KEY: sb_publishable_ci_guard_only
+        run: |
+          set +e
+          gradle -p android/ete-cubacel-reader assembleProductionRelease > "$RUNNER_TEMP/production-signing-guard.log" 2>&1
+          STATUS=$?
+          set -e
+          if [ "$STATUS" -eq 0 ]; then
+            echo "ERROR: ProductionRelease se compiló sin firma persistente."
+            exit 1
+          fi
+          grep -F "Production release blocked: configure the persistent Android keystore and signing values." "$RUNNER_TEMP/production-signing-guard.log"
       - name: Guardar APK de diagnóstico staging
         uses: actions/upload-artifact@v4
         with:
