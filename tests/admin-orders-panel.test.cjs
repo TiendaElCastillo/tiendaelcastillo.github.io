@@ -10,6 +10,12 @@ const css = fs.readFileSync(path.join(root, "assets/admin-panel.css"), "utf8");
 const sw = fs.readFileSync(path.join(root, "sw.js"), "utf8");
 const adminJs = fs.readFileSync(path.join(root, "assets/admin-panel.js"), "utf8");
 const brandCss = fs.readFileSync(path.join(root, "assets/brand-identity.css"), "utf8");
+const readerManifest = fs.readFileSync(path.join(root, "android/ete-cubacel-reader/app/src/main/AndroidManifest.xml"), "utf8");
+const readerMain = fs.readFileSync(path.join(root, "android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/MainActivity.kt"), "utf8");
+const readerListener = fs.readFileSync(path.join(root, "android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/EtecsaNotificationListener.kt"), "utf8");
+const readerResolver = fs.readFileSync(path.join(root, "android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/SmsNotificationSourceResolver.kt"), "utf8");
+const readerGradle = fs.readFileSync(path.join(root, "android/ete-cubacel-reader/app/build.gradle.kts"), "utf8");
+const cubacelApi = fs.readFileSync(path.join(root, "supabase/functions/ete-cubacel-api/index.ts"), "utf8");
 const enzonaReceiverMigration = fs.readFileSync(path.join(root, "supabase/migrations/20261226140000_require_valid_enzona_receiver_details.sql"), "utf8");
 const iphonePaymentMigration = fs.readFileSync(path.join(root, "supabase/migrations/20261226160000_require_valid_iphone_payment_details.sql"), "utf8");
 const adminPaymentReviewMigration = fs.readFileSync(path.join(root, "supabase/migrations/20261226150000_secure_manual_payment_review_and_block_auto_override.sql"), "utf8");
@@ -388,4 +394,39 @@ test("la caché PWA entrega el panel de pairing con su versión nueva", () => {
   assert.ok(html.includes("./assets/admin-panel.js?v=29"));
   assert.ok(sw.includes("shell-v240"));
   assert.ok(sw.includes("./assets/admin-panel.js?v=29"));
+});
+
+
+test("el lector resuelve Mensajes con API Telephony y fallback smsto sin leer la bandeja SMS", () => {
+  assert.match(readerResolver, /Telephony\.Sms\.getDefaultSmsPackage\(context\)/);
+  assert.match(readerResolver, /Intent\.ACTION_SENDTO/);
+  assert.match(readerResolver, /Uri\.parse\("smsto:"\)/);
+  assert.match(readerResolver, /PackageManager\.MATCH_DEFAULT_ONLY/);
+  assert.match(readerResolver, /contains\("resolver"\)/);
+  assert.match(readerResolver, /contains\("chooser"\)/);
+  assert.match(readerMain, /SmsNotificationSourceResolver\.resolve\(this\)/);
+  assert.match(readerListener, /SmsNotificationSourceResolver\.resolve\(this\)/);
+  assert.doesNotMatch(readerManifest, /android\.permission\.(READ_SMS|RECEIVE_SMS)/);
+  assert.match(readerManifest, /android\.provider\.Telephony\.SMS_DELIVER/);
+  assert.match(readerManifest, /android\.intent\.action\.SENDTO[\s\S]*android:scheme="smsto"/);
+  assert.match(readerGradle, /versionCode = 6/);
+  assert.match(readerGradle, /versionName = "0\.5\.0"/);
+});
+
+test("la app no permite pairing antes de permiso, servicio conectado y origen SMS detectado", () => {
+  assert.match(readerMain, /pairButton\.isEnabled = !paired && listenerReady && !defaultSmsPackage\.isNullOrBlank\(\)/);
+  const start = readerMain.indexOf("detailView.text = when");
+  const permission = readerMain.indexOf("!enabled ->", start);
+  const service = readerMain.indexOf("!serviceConnected ->", start);
+  const sms = readerMain.indexOf("defaultSmsPackage.isNullOrBlank() ->", start);
+  assert.ok(start >= 0 && permission > start && service > permission && sms > service);
+});
+
+test("el backend protege pairing y gestión de dispositivos con rol administrador", () => {
+  assert.match(cubacelApi, /async function adminContext\(req: Request\)/);
+  assert.match(cubacelApi, /profiles\?\.\[0\]\?\.role !== "admin"/);
+  assert.match(cubacelApi, /case "create_pairing_code"[\s\S]*?adminContext\(req\)/);
+  assert.match(cubacelApi, /case "list_devices"[\s\S]*?adminContext\(req\)/);
+  assert.match(cubacelApi, /case "revoke_device"[\s\S]*?adminContext\(req\)/);
+  assert.match(cubacelApi, /interval '5 minutes'/);
 });
