@@ -727,7 +727,7 @@ test("solo Transfermóvil y EnZona pueden continuar; MiTransfer e iPhone se bloq
     assert.equal(await pending, "ok");
   }
 
-  for (const paymentSubmethod of ["mitransfer", "hipone"]) {
+  for (const paymentSubmethod of ["mitransfer", "banca_remota"]) {
     const fixture = makeReliableCheckoutFixture({
       game: "Free Fire",
       method: "Transferencia CUP",
