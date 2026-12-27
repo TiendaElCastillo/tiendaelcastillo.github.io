@@ -72,6 +72,24 @@ PAYMENT_METHODS = [
         "active": True,
     },
     {
+        "id": "00000000-0000-4000-8000-000000000013",
+        "name": "EnZona",
+        "instructions": "Tarjeta: 1234567890123464\nMóvil a confirmar: +5350000001",
+        "active": True,
+    },
+    {
+        "id": "00000000-0000-4000-8000-000000000014",
+        "name": "Bolsa MiTransfer",
+        "instructions": "Bolsa receptora: +5350000002",
+        "active": False,
+    },
+    {
+        "id": "00000000-0000-4000-8000-000000000015",
+        "name": "iPhone",
+        "instructions": "Aplicación: Banca Remota; Cuenta o tarjeta: 1234567890123472; Pantalla de confirmación: captura final de operación exitosa",
+        "active": False,
+    },
+    {
         "id": "00000000-0000-4000-8000-000000000011",
         "name": "Saldo móvil",
         "instructions": "Número: +5350000000",
@@ -215,8 +233,16 @@ class SyntheticBackend:
 
     def _create_fake_order(self, payload: dict[str, Any]) -> dict[str, Any]:
         method = str(payload.get("p_payment_method") or "Saldo móvil")
+        submethod = payload.get("p_payment_submethod")
         if method not in {"Transferencia CUP", "Saldo móvil", "USDT"}:
             raise ValueError("La auditoría solo puede crear pedidos directos sintéticos; Coronas está prohibido.")
+        if method == "Transferencia CUP":
+            if submethod not in {"transfermovil", "enzona", "mitransfer", "banca_remota"}:
+                raise ValueError("Todo pedido CUP sintético debe conservar un submétodo explícito.")
+            if submethod in {"mitransfer", "banca_remota"}:
+                raise ValueError("El auditor no puede crear pedidos con submétodos CUP que permanecen desactivados.")
+        elif submethod not in {None, ""}:
+            raise ValueError("Un pedido no CUP no puede llevar un submétodo CUP.")
         if self.order_create_count >= 1:
             raise ValueError("Solo se permite un pedido sintético por recorrido de prueba.")
         self.order_create_count += 1
@@ -237,6 +263,7 @@ class SyntheticBackend:
             "player_id": str(payload.get("p_player_id") or "123456789"),
             "player_name": str(payload.get("p_player_name") or "Jugador simulado"),
             "payment_method": method,
+            "payment_submethod": submethod if method == "Transferencia CUP" else None,
             "payment_source": "direct",
             "price": price,
             "status": "payment_review",
@@ -661,6 +688,9 @@ def _run_one_viewport(
         "synthetic_login_completed": False,
         "player_id_validations": 0,
         "payment_methods_previewed": [],
+        "cup_submethods_previewed": [],
+        "cup_submethod_states": {},
+        "enzona_manual_review_verified": False,
         "synthetic_order_created": False,
         "synthetic_order_status": None,
         "synthetic_proof_uploaded": False,
@@ -739,8 +769,122 @@ def _run_one_viewport(
         _capture_state(page, screenshot_dir, snapshot, viewport, *group_ff,
                        "Free Fire · selección de pago", capture_index, captures, diagnostics)
 
+        # CUP se prueba a nivel de submétodo. El pedido demo único se crea con
+        # Transfermóvil; EnZona solo se previsualiza como revisión manual.
+        _click_and_wait_payment(page, "Transferencia CUP", "Transferencia")
+        page.locator("#player").fill("123456789")
+        page.wait_for_function(
+            "() => document.querySelector('#playerNameWrap')?.classList.contains('is-valid')",
+            timeout=20000,
+        )
+        result["player_id_validations"] += 1
+        page.locator("#continueToPaymentBtn").click()
+        page.locator("#checkoutStagePayment").wait_for(state="visible", timeout=15000)
+        page.locator("#transferCupSubmethodWrap").wait_for(state="visible", timeout=10000)
+
+        expected_submethods = ["transfermovil", "enzona", "mitransfer", "banca_remota"]
+        for submethod in expected_submethods:
+            locator = page.locator(f'#transferCupSubmethods [data-transfer-cup-submethod="{submethod}"]')
+            locator.wait_for(state="visible", timeout=10000)
+            result["cup_submethods_previewed"].append(submethod)
+            result["cup_submethod_states"][submethod] = {"disabled": locator.is_disabled()}
+
+        if result["cup_submethod_states"] != {
+            "transfermovil": {"disabled": False},
+            "enzona": {"disabled": False},
+            "mitransfer": {"disabled": True},
+            "banca_remota": {"disabled": True},
+        }:
+            raise RuntimeError(f"Los estados habilitado/bloqueado de los cuatro submétodos CUP son incorrectos: {result['cup_submethod_states']}")
+
+        capture_index += 1
+        _capture_state(
+            page, screenshot_dir, snapshot, viewport, *group_pay,
+            "Checkout · selector CUP · cuatro submétodos y disponibilidad",
+            capture_index, captures, diagnostics,
+        )
+
+        # Transfermóvil: flujo apto para pedido sintético en revisión.
+        page.locator('#transferCupSubmethods [data-transfer-cup-submethod="transfermovil"]').click()
+        result["payment_methods_previewed"].append("Transfermóvil (CUP)")
+        capture_index += 1
+        _capture_state(
+            page, screenshot_dir, snapshot, viewport, *group_pay,
+            "Checkout · instrucciones Transfermóvil", capture_index, captures, diagnostics,
+        )
+        page.locator("#reference").fill("AUDITCUP123")
+        page.locator("#senderPhone").fill("55886764")
+        page.locator("#paymentProof").set_input_files(str(proof_path))
+        page.locator("#privacyConsent").check()
+        page.wait_for_function(
+            "() => { const button=document.querySelector('#placeOrderBtn'); return button && !button.disabled; }",
+            timeout=15000,
+        )
+        capture_index += 1
+        _capture_state(
+            page, screenshot_dir, snapshot, viewport, *group_pay,
+            "Checkout · formulario listo · Transfermóvil", capture_index, captures, diagnostics,
+        )
+        page.locator("#placeOrderBtn").click()
+        page.wait_for_function(
+            "() => document.querySelector('#ordersView') && !document.querySelector('#ordersView').classList.contains('hidden')",
+            timeout=25000,
+        )
+        page.locator("#myordersList .order-summary-item").wait_for(state="visible", timeout=15000)
+        result["synthetic_order_created"] = backend.order_create_count == 1
+        result["synthetic_order_status"] = backend.fake_order.get("status") if backend.fake_order else None
+        result["synthetic_order_payment_submethod"] = backend.fake_order.get("payment_submethod") if backend.fake_order else None
+        result["synthetic_proof_uploaded"] = backend.proof_upload_count == 1
+        capture_index += 1
+        _capture_state(
+            page, screenshot_dir, snapshot, viewport, *group_pay,
+            "Mis pedidos · Transfermóvil · pedido sintético en revisión",
+            capture_index, captures, diagnostics,
+        )
+
+        # EnZona debe quedar visualmente claro como revisión manual. No se introduce
+        # un SMS PAGOxMOVIL ni se confirma ni despacha su pedido.
+        _navigate_store_view(page, "games")
+        _click_and_wait_payment(page, "Transferencia CUP", "Transferencia")
+        page.locator("#player").fill("123456789")
+        page.wait_for_function(
+            "() => document.querySelector('#playerNameWrap')?.classList.contains('is-valid')",
+            timeout=20000,
+        )
+        result["player_id_validations"] += 1
+        page.locator("#continueToPaymentBtn").click()
+        page.locator("#checkoutStagePayment").wait_for(state="visible", timeout=15000)
+        page.locator('#transferCupSubmethods [data-transfer-cup-submethod="enzona"]').click()
+        result["payment_methods_previewed"].append("EnZona (CUP)")
+        page.locator("#reference").wait_for(state="visible", timeout=10000)
+        page.locator("#reference").fill("ENZONA123456")
+        if page.locator("#senderPhoneWrap").is_visible():
+            raise AssertionError("EnZona no debe pedir un móvil remitente de Transfermóvil.")
+        enzona_instructions = page.locator("#paymentInstructions").inner_text()
+        if "revisión manual" not in enzona_instructions.lower() or "abono real" not in enzona_instructions.lower():
+            raise AssertionError("EnZona no informa claramente que la tienda comprobará el abono real.")
+        result["enzona_manual_review_verified"] = True
+        capture_index += 1
+        _capture_state(
+            page, screenshot_dir, snapshot, viewport, *group_pay,
+            "Checkout · instrucciones EnZona · revisión manual", capture_index, captures, diagnostics,
+        )
+        page.locator("#paymentProof").set_input_files(str(proof_path))
+        page.locator("#privacyConsent").check()
+        page.wait_for_function(
+            "() => { const button=document.querySelector('#placeOrderBtn'); return button && !button.disabled; }",
+            timeout=15000,
+        )
+        capture_index += 1
+        _capture_state(
+            page, screenshot_dir, snapshot, viewport, *group_pay,
+            "Checkout · formulario listo · EnZona sin remitente PAGOxMOVIL",
+            capture_index, captures, diagnostics,
+        )
+        _navigate_store_view(page, "games")
+
+        # Los otros métodos directos conservan sus formularios habituales.
         methods = [
-            ("Transferencia CUP", "Transferencia"),
             ("USDT", "USDT"),
             ("Saldo móvil", "Saldo móvil"),
         ]
@@ -753,20 +897,22 @@ def _run_one_viewport(
             )
             result["player_id_validations"] += 1
             capture_index += 1
-            _capture_state(page, screenshot_dir, snapshot, viewport, *group_pay,
-                           f"Checkout · cuenta validada · {method}", capture_index, captures, diagnostics)
+            _capture_state(
+                page, screenshot_dir, snapshot, viewport, *group_pay,
+                f"Checkout · cuenta validada · {method}", capture_index, captures, diagnostics,
+            )
 
             page.locator("#continueToPaymentBtn").click()
             page.locator("#checkoutStagePayment").wait_for(state="visible", timeout=15000)
             result["payment_methods_previewed"].append(method)
             capture_index += 1
-            _capture_state(page, screenshot_dir, snapshot, viewport, *group_pay,
-                           f"Checkout · instrucciones de {method}", capture_index, captures, diagnostics)
+            _capture_state(
+                page, screenshot_dir, snapshot, viewport, *group_pay,
+                f"Checkout · instrucciones de {method}", capture_index, captures, diagnostics,
+            )
 
-            if method in {"Transferencia CUP", "Saldo móvil"}:
+            if method == "Saldo móvil":
                 page.locator("#senderPhone").fill("55886764")
-            if method == "Transferencia CUP":
-                page.locator("#reference").fill("AUDITCUP123")
             elif method == "USDT":
                 page.locator("#reference").fill("a" * 64)
 
@@ -777,25 +923,12 @@ def _run_one_viewport(
                 timeout=15000,
             )
             capture_index += 1
-            _capture_state(page, screenshot_dir, snapshot, viewport, *group_pay,
-                           f"Checkout · formulario listo · {method}", capture_index, captures, diagnostics)
-
-            if method == "Saldo móvil":
-                page.locator("#placeOrderBtn").click()
-                page.wait_for_function(
-                    "() => document.querySelector('#ordersView') && !document.querySelector('#ordersView').classList.contains('hidden')",
-                    timeout=25000,
-                )
-                page.locator("#myordersList .order-summary-item").wait_for(state="visible", timeout=15000)
-                result["synthetic_order_created"] = backend.order_create_count == 1
-                result["synthetic_order_status"] = backend.fake_order.get("status") if backend.fake_order else None
-                result["synthetic_proof_uploaded"] = backend.proof_upload_count == 1
-                capture_index += 1
-                _capture_state(page, screenshot_dir, snapshot, viewport, *group_pay,
-                               "Mis pedidos · pedido de prueba en revisión", capture_index, captures, diagnostics)
-            else:
-                page.locator("#checkoutView .section-head .text-link").click()
-                page.locator("#gamesView").wait_for(state="visible", timeout=10000)
+            _capture_state(
+                page, screenshot_dir, snapshot, viewport, *group_pay,
+                f"Checkout · formulario listo · {method}", capture_index, captures, diagnostics,
+            )
+            page.locator("#checkoutView .section-head .text-link").click()
+            page.locator("#gamesView").wait_for(state="visible", timeout=10000)
 
         # Recorrer las pantallas de cuenta mediante controles reales sin ejecutar acciones mutadoras.
         _navigate_store_view(page, "orders")
@@ -874,10 +1007,16 @@ def _run_one_viewport(
             raise RuntimeError(f"Se detectó navegación externa inesperada: {backend.external_navigation_attempts}")
         if not result["synthetic_order_created"] or result["synthetic_order_status"] != "payment_review":
             raise RuntimeError("El checkout no confirmó la creación del pedido de prueba aislado en estado payment_review.")
+        if result["synthetic_order_payment_submethod"] != "transfermovil":
+            raise RuntimeError("El pedido sintético CUP perdió su submétodo Transfermóvil.")
+        if result["cup_submethods_previewed"] != ["transfermovil", "enzona", "mitransfer", "banca_remota"]:
+            raise RuntimeError("No se inspeccionaron los cuatro submétodos CUP.")
+        if not result["enzona_manual_review_verified"]:
+            raise RuntimeError("EnZona no pasó la validación visual de revisión manual.")
         if not result["synthetic_proof_uploaded"]:
             raise RuntimeError("El comprobante ficticio no pasó por la ruta simulada de Storage.")
-        if len(result["payment_methods_previewed"]) != 3:
-            raise RuntimeError("No se pudieron inspeccionar los tres métodos de pago directos.")
+        if len(result["payment_methods_previewed"]) != 4:
+            raise RuntimeError("No se pudieron inspeccionar Transfermóvil, EnZona, USDT y Saldo móvil.")
         if diagnostics:
             severe = [item for item in diagnostics if item.get("type") == "page_error"]
             if severe:
@@ -1149,7 +1288,14 @@ def run_interactive_checkout_audit(
         "admin_unexpected_write_attempts": sum(len(item.get("unexpected_write_attempts", [])) for item in admin_viewport_results),
         "admin_per_snapshot": admin_viewport_results,
         "synthetic_proof_uploads": sum(1 for item in viewport_results if item.get("synthetic_proof_uploaded")),
-        "payment_methods_previewed": ["Transferencia CUP", "USDT", "Saldo móvil"],
+        "payment_methods_previewed": ["Transfermóvil (CUP)", "EnZona (CUP)", "USDT", "Saldo móvil"],
+        "cup_submethods_previewed": ["transfermovil", "enzona", "mitransfer", "banca_remota"],
+        "cup_submethod_policy": {
+            "transfermovil": "enabled; synthetic order remains payment_review",
+            "enzona": "enabled; manual bank-credit review; no PAGOxMOVIL auto-confirmation",
+            "mitransfer": "disabled; no synthetic order allowed",
+            "banca_remota": "disabled; no synthetic order allowed",
+        },
         "player_id_validation_requests_mocked": sum(int(item.get("player_id_validations", 0)) for item in viewport_results),
         "central_one_dispatch_attempts": total_central_attempts,
         "unexpected_supabase_write_attempts": total_unexpected_writes,
