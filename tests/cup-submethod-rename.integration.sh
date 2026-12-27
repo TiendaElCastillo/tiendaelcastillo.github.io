@@ -74,7 +74,7 @@ END;
 $function$;
 SQL
 
-psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261227150000_rename_hipone_submethod_to_banca_remota.sql
+psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261227135215_rename_hipone_submethod_to_banca_remota.sql
 
 psql -v ON_ERROR_STOP=1 <<'SQL'
 DO $test$
@@ -139,7 +139,7 @@ $test$;
 SQL
 
 # Running the migration a second time must be harmless and preserve the new data.
-psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261227150000_rename_hipone_submethod_to_banca_remota.sql
+psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261227135215_rename_hipone_submethod_to_banca_remota.sql
 
 psql -v ON_ERROR_STOP=1 <<'SQL'
 SELECT 'PASS: Banca Remota identifier, legacy data, payment configuration, constraints and routines' AS integration_test;
