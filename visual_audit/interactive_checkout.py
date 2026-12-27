@@ -686,7 +686,7 @@ def _run_one_viewport(
             dict(item) for item in PAYMENT_METHODS
             if item["name"] in {"Transferencia CUP", "Saldo móvil", "USDT"}
         ]
-    captures: list[dict[str, Any]] =
+    captures: list[dict[str, Any]] = []
     diagnostics: list[dict[str, Any]] = []
     result: dict[str, Any] = {
         "snapshot": snapshot,
