@@ -194,6 +194,7 @@ class SyntheticBackend:
 
     def __init__(self, profile: dict[str, Any] | None = None) -> None:
         self.profile = dict(profile or PROFILE)
+        self.payment_methods = [dict(item) for item in PAYMENT_METHODS]
         self.fake_order: dict[str, Any] | None = None
         self.fake_catalog_snapshot: dict[str, Any] | None = None
         self.order_create_count = 0
@@ -469,7 +470,7 @@ class SyntheticBackend:
             elif path == "/rest/v1/products":
                 data = [PRODUCT]
             elif path == "/rest/v1/payment_methods":
-                data = PAYMENT_METHODS
+                data = self.payment_methods
             elif path == "/rest/v1/orders":
                 data = [self.fake_order] if self.fake_order else []
                 query = parse_qs(parsed.query)
@@ -680,7 +681,12 @@ def _run_one_viewport(
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     server, thread, base_url = start_local_site(root)
     backend = SyntheticBackend()
-    captures: list[dict[str, Any]] = []
+    if snapshot != "DESPUÉS · candidato":
+        backend.payment_methods = [
+            dict(item) for item in PAYMENT_METHODS
+            if item["name"] in {"Transferencia CUP", "Saldo móvil", "USDT"}
+        ]
+    captures: list[dict[str, Any]] =
     diagnostics: list[dict[str, Any]] = []
     result: dict[str, Any] = {
         "snapshot": snapshot,
@@ -1108,12 +1114,16 @@ def _run_admin_viewport(
     """Inspect every admin tab with a synthetic admin identity and mocked read endpoints."""
     server, thread, base_url = start_local_site(root)
     backend = SyntheticBackend(profile=ADMIN_PROFILE)
-    # Seed one in-memory Transfermóvil order so the admin filter can be verified.
-    # This fixture is not submitted through the browser/API and does not count as an order write.
+    if snapshot != "DESPUÉS · candidato":
+        backend.payment_methods = [
+            dict(item) for item in PAYMENT_METHODS
+            if item["name"] in {"Transferencia CUP", "Saldo móvil", "USDT"}
+        ]
+    # Seed an in-memory order only; this is never submitted through the browser/API.
     backend._create_fake_order({
         "p_order_id": "00000000-0000-4000-8000-000000000098",
-        "p_payment_method": "Transferencia CUP",
-        "p_payment_submethod": "transfermovil",
+        "p_payment_method": "Transferencia CUP" if snapshot == "DESPUÉS · candidato" else "Saldo móvil",
+        "p_payment_submethod": "transfermovil" if snapshot == "DESPUÉS · candidato" else None,
         "p_player_id": "123456789",
         "p_player_name": "Pedido CUP de prueba",
     })
