@@ -711,7 +711,7 @@ test("todos los juegos publicados admiten los tres métodos con sus campos corre
   }
 });
 
-test("solo Transfermóvil y EnZona pueden continuar; MiTransfer e iPhone siguen bloqueados", async () => {
+test("solo Transfermóvil y EnZona pueden continuar; MiTransfer e iPhone se bloquean antes de crear el pedido", async () => {
   for (const details of [
     { paymentSubmethod: "transfermovil", reference: "ABC12345", senderPhone: "55886764" },
     { paymentSubmethod: "enzona", reference: "ENZONA12345", senderPhone: "" },
@@ -738,6 +738,10 @@ test("solo Transfermóvil y EnZona pueden continuar; MiTransfer e iPhone siguen 
     await fixture.window.placeOrder();
     assert.equal(fixture.placeOrderCalls, 0, paymentSubmethod + " no debe crear pedido antes de validar el flujo");
     assert.ok(fixture.elements.ordermsg.textContent, "Debe explicar por qué " + paymentSubmethod + " no está disponible");
+    assert.match(
+      fixture.elements.ordermsg.textContent,
+      paymentSubmethod === "mitransfer" ? /MiTransfer permanece desactivado/ : /iPhone permanece desactivado/
+    );
   }
 
   const missingReference = makeReliableCheckoutFixture({
