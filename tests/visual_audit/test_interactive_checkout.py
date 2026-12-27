@@ -146,6 +146,6 @@ def test_visual_journey_captures_manual_enzona_and_keeps_iphone_and_mitransfer_d
     assert '("hipone", "iPhone")' in text
     assert '("mitransfer", "MiTransfer")' in text
     assert 'result["cup_submethods_disabled"]' in text
-    assert 'result["cup_submethods_previewed"] != ["transfermovil", "enzona", "mitransfer"]' in text
-    assert 'result["cup_submethods_disabled"]' in text and '{"hipone"}' in text
+    assert 'result["cup_submethods_previewed"] != ["transfermovil", "enzona"]' in text
+    assert 'result["cup_submethods_disabled"]' in text and '{"hipone", "mitransfer"}' in text
     assert "central_one_dispatch_attempts" in text
