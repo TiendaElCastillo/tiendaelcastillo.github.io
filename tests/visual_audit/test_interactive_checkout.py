@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from visual_audit.interactive_checkout import (
     ADMIN_PROFILE,
     FORBIDDEN_DISPATCH_PATHS,
@@ -185,3 +187,12 @@ def test_synthetic_enzona_order_stays_in_manual_payment_review():
     assert backend.fake_order["payment_confirmed_at"] is None
     assert backend.fake_order["central_one_status"] == "not_submitted"
     assert backend.central_one_attempts == []
+
+
+def test_candidate_checkout_parent_payment_choice_uses_full_grid_width():
+    root = Path(__file__).resolve().parents[2]
+    html = (root / "index.html").read_text(encoding="utf-8")
+    service_worker = (root / "sw.js").read_text(encoding="utf-8")
+
+    assert '#checkoutView .checkout-method-choice.checkout-method-locked{grid-column:1 / -1}' in html
+    assert 'const CACHE_NAME = CACHE_PREFIX + "shell-v239"' in service_worker
