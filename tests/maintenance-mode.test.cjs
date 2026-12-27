@@ -23,6 +23,8 @@ test("every public sitemap page is covered by the maintenance screen", () => {
 test("storefront root only unlocks after Supabase confirms administrator role", () => {
   const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
   const script = fs.readFileSync(path.join(root, "assets", "maintenance-mode.js"), "utf8");
+  assert.match(html, /CASTLE_MAINTENANCE_ENABLED=true/);
+  assert.match(html, /if\\(window\\.CASTLE_MAINTENANCE_ENABLED===true\\)return/);
   assert.match(html, /maintenance-mode\.js\?v=1/);
   assert.match(script, /db\.from\("profiles"\)\.select\("role"\)/);
   assert.match(script, /profile\?\.role!=="admin"/);
@@ -36,7 +38,7 @@ test("storefront root only unlocks after Supabase confirms administrator role", 
 
 test("PWA cache is refreshed and includes the maintenance gate assets", () => {
   const sw = fs.readFileSync(path.join(root, "sw.js"), "utf8");
-  assert.match(sw, /shell-v232/);
+  assert.match(sw, /shell-v233/);
   assert.match(sw, /maintenance-mode\.css\?v=1/);
   assert.match(sw, /maintenance-mode\.js\?v=1/);
 });
