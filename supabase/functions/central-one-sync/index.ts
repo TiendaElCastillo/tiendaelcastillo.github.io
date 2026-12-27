@@ -2,6 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") || "";
+const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
 const CENTRAL_ONE_API_KEY = Deno.env.get("CENTRAL_ONE_API_KEY") || "";
 const CENTRAL_ONE_BASE = "https://portal.centraloneglobal.com/api/v1";
 
@@ -10,13 +11,13 @@ function reply(status: number, payload: unknown) {
   return new Response(JSON.stringify(payload), { status, headers });
 }
 
-async function rpc(name: string, body: Record<string, unknown>) {
+async function rpc(name: string, body: Record<string, unknown>, apiKey = SUPABASE_ANON_KEY) {
   const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "apikey": SUPABASE_ANON_KEY,
-      "Authorization": `Bearer ${SUPABASE_ANON_KEY}`,
+      "apikey": apiKey,
+      "Authorization": `Bearer ${apiKey}`, 
     },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(25000),
@@ -84,12 +85,12 @@ Deno.serve(async (req: Request) => {
 
   const token = req.headers.get("x-sync-token") || "";
   if (!token) return reply(401, { error: "sync_auth_required" });
-  if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !CENTRAL_ONE_API_KEY) {
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !SUPABASE_SERVICE_ROLE_KEY || !CENTRAL_ONE_API_KEY) {
     return reply(503, { error: "sync_not_configured" });
   }
 
   try {
-    const allowed = await rpc("authorize_central_one_sync", { p_token: token });
+    const allowed = await rpc("authorize_central_one_sync", { p_token: token }, SUPABASE_SERVICE_ROLE_KEY);
     if (allowed !== true) return reply(401, { error: "invalid_sync_auth" });
 
     const requestBody = await req.json().catch(() => ({}));
