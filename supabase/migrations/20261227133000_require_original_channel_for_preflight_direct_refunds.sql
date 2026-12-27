@@ -80,9 +80,7 @@ BEGIN
     E'                ''reason'', ''external_payment_refund_requires_manual_resolution'',\n' ||
     E'                ''original_payment_method'', v_order.payment_method\n' ||
     E'              )\n' ||
-    E'            ),\n' ||
-    E'          admin_notes = concat_ws(E''\\n'', nullif(admin_notes, ''''),\n' ||
-    E'            ''Paquete agotado antes de crear una orden del proveedor. Pago externo pendiente de devolución por su método original; no se acreditaron Coronas.'')\n' ||
+    E'            )\n' ||
     E'      WHERE id = p_order_id;\n' ||
     E'\n' ||
     E'      RETURN jsonb_build_object(\n' ||
