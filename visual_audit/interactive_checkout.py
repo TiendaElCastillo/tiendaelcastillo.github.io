@@ -1042,6 +1042,17 @@ def _run_admin_viewport(
     """Inspect every admin tab with a synthetic admin identity and mocked read endpoints."""
     server, thread, base_url = start_local_site(root)
     backend = SyntheticBackend(profile=ADMIN_PROFILE)
+    # Seed one in-memory Transfermóvil order so the admin filter can be verified.
+    # This fixture is not submitted through the browser/API and does not count as an order write.
+    backend._create_fake_order({
+        "p_order_id": "00000000-0000-4000-8000-000000000098",
+        "p_payment_method": "Transferencia CUP",
+        "p_payment_submethod": "transfermovil",
+        "p_player_id": "123456789",
+        "p_player_name": "Pedido CUP de prueba",
+    })
+    backend.order_create_count = 0
+    backend.synthetic_writes.clear()
     captures: list[dict[str, Any]] = []
     diagnostics: list[dict[str, Any]] = []
     result: dict[str, Any] = {
@@ -1056,6 +1067,8 @@ def _run_admin_viewport(
         "blocked_external_mutations": [],
         "external_navigation_attempts": [],
         "synthetic_order_count": 0,
+        "cup_order_filter_counts": {},
+        "cup_admin_filters_verified": False,
     }
     context = browser.new_context(
         viewport={"width": viewport["width"], "height": viewport["height"]},
@@ -1129,6 +1142,31 @@ def _run_admin_viewport(
             result["admin_sections_visited"].append(section)
             capture_admin_view(f"Admin · Apartado {section}")
 
+            if section == "orders":
+                page.locator("#adminPaymentSubmethodTabs").wait_for(state="visible", timeout=10000)
+                page.locator("#allorders > .order-card").first.wait_for(state="visible", timeout=15000)
+                for submethod, expected_count, label in [
+                    ("transfermovil", 1, "Transfermóvil"),
+                    ("enzona", 0, "EnZona"),
+                    ("mitransfer", 0, "MiTransfer"),
+                    ("banca_remota", 0, "iPhone · Banca Remota"),
+                    ("legacy", 0, "CUP antiguos"),
+                ]:
+                    button = page.locator(f'#adminPaymentSubmethodTabs [data-admin-payment-filter="{submethod}"]')
+                    button.click()
+                    page.wait_for_timeout(100)
+                    badge_text = button.locator(".admin-payment-filter-count").inner_text()
+                    count = int(badge_text)
+                    result["cup_order_filter_counts"][submethod] = count
+                    if count != expected_count:
+                        raise AssertionError(
+                            f"El filtro admin {label} debía contar {expected_count}, pero contó {count}."
+                        )
+                    capture_admin_view(f"Admin · Pedidos · filtro {label} ({count})")
+                page.locator('#adminPaymentSubmethodTabs [data-admin-payment-filter="all"]').click()
+                page.wait_for_timeout(100)
+                result["cup_admin_filters_verified"] = True
+
             if section == "wallet":
                 for subsection in ["deposits", "referrals", "purchases", "settings"]:
                     page.locator(f'#admin [data-wallet-admin-tab="{subsection}"]').click()
@@ -1168,6 +1206,12 @@ def _run_admin_viewport(
             raise RuntimeError("El panel administrativo intentó una navegación o mutación externa.")
         if backend.order_create_count:
             raise RuntimeError("La sesión administrativa no puede crear pedidos.")
+        if not result["cup_admin_filters_verified"]:
+            raise RuntimeError("No se pudieron validar los filtros administrativos por submétodo CUP.")
+        if result["cup_order_filter_counts"] != {
+            "transfermovil": 1, "enzona": 0, "mitransfer": 0, "banca_remota": 0, "legacy": 0
+        }:
+            raise RuntimeError(f"Los contadores/filtros CUP del admin son incorrectos: {result['cup_order_filter_counts']}")
         if backend.central_one_read_calls != ["ping", "catalog", "balance"]:
             raise RuntimeError(
                 f"No se completaron exactamente las tres lecturas simuladas: {backend.central_one_read_calls}"
