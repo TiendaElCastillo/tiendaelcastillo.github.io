@@ -50,7 +50,7 @@ El APK se genera en `app/build/outputs/apk/debug/app-debug.apk`.
 3. En Android abre Ajustes > Aplicaciones > Apps predeterminadas > SMS y selecciona **Mensajes**. Regresa al lector. Debe aparecer el nombre del paquete (puede indicar que se detectó mediante `smsto:`). Si sigue diciendo «No detectada», no continúes ni generes código: guarda una captura del diagnóstico.
 4. En la tienda, inicia sesión como administrador y abre **Admin > Pagos > Lector ETECSA y Transfermóvil**. Pulsa **Generar código de emparejamiento**. El código se usa una vez y caduca en cinco minutos.
 5. Escribe el código en la app del teléfono y pulsa **Emparejar teléfono**. Comprueba que la app diga «Dispositivo emparejado: SÍ» y que el mismo teléfono aparezca como **Activo** en el panel.
-6. Pulsa **Sincronizar eventos pendientes**. Como la cola está vacía, el resultado esperado es `sin_eventos_pendientes`. Esto prueba pairing, HTTPS y Edge Function sin crear pagos ni recargas.
+6. La confirmación del emparejamiento ya verifica la conexión HTTPS y la Edge Function. Después puedes pulsar **Sincronizar eventos pendientes**: con la cola vacía, el resultado esperado es `sin_eventos_pendientes`. Ese estado confirma que WorkManager pudo leer la cola local sin errores; no genera una llamada de red cuando no hay eventos.
 7. Después de comprobar lo anterior, deja que llegue un aviso ETECSA normal y verifica que se guarde localmente. No hagas una transferencia solo para probar y no autorices despachos de Central One durante esta primera validación.
 
 ## Transferencia CUP y PAGOxMOVIL
