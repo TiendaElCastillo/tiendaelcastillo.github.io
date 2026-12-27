@@ -60,13 +60,18 @@ test("el lector no borra eventos aceptados/rechazados ni exige que la aplicació
 test("la sincronización local espera conectividad y drena cada lote completo sin backoff exponencial entre lotes", () => {
   assert.match(scheduler, /setRequiredNetworkType\(NetworkType\.CONNECTED\)/);
   assert.match(scheduler, /fun enqueueContinuation/);
+  assert.match(scheduler, /setInitialDelay\(delaySeconds, TimeUnit\.SECONDS\)/);
+  assert.match(scheduler, /PeriodicWorkRequestBuilder<CubacelSyncTriggerWorker>\(15, TimeUnit\.MINUTES\)/);
   assert.match(scheduler, /ExistingWorkPolicy\.APPEND_OR_REPLACE/);
   const continuation = section(worker, "if (pending.length() == BATCH_SIZE)", "companion object");
+  assert.match(continuation, /store\.hasPendingEvents\(\)/);
   assert.match(continuation, /CubacelSyncScheduler\.enqueueContinuation/);
   assert.match(continuation, /Result\.success\(\)/);
   assert.doesNotMatch(continuation, /Result\.retry\(\)/);
   assert.match(worker, /BATCH_SIZE = 25/);
-  assert.match(worker, /Result\.retry\(\)/); // remains available for real transport/server failures
+  assert.match(worker, /enqueueContinuation\(applicationContext, 30\)/);
+  assert.match(worker, /enqueueContinuation\(applicationContext, 60\)/);
+  assert.doesNotMatch(worker, /Result\.retry\(\)/);
 });
 
 test("el servidor rota la prioridad de estados para que las nuevas órdenes no maten de hambre a los reintentos", () => {
