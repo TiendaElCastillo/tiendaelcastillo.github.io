@@ -46,6 +46,15 @@ BEGIN
   v_insert :=
     E'    -- External customer payments must not be converted into wallet credit without consent.\n' ||
     E'    IF v_order.payment_source = ''direct'' THEN\n' ||
+    E'      IF coalesce(v_order.central_one_response->''external_payment_refund_review''->>''required'',''false'') = ''true'' THEN\n' ||
+    E'        RETURN jsonb_build_object(\n' ||
+    E'          ''ok'',true,''order_id'',v_order.id,''order_code'',v_order.order_code,\n' ||
+    E'          ''status'',''cancelled'',''provider_order_created'',false,\n' ||
+    E'          ''automatic_refund'',false,''refunded'',false,\n' ||
+    E'          ''already_processed'',true,''requires_manual_resolution'',true,\n' ||
+    E'          ''reason'',''external_payment_refund_requires_manual_resolution''\n' ||
+    E'        );\n' ||
+    E'      END IF;\n' ||
     E'      UPDATE public.orders\n' ||
     E'      SET status = ''cancelled'',\n' ||
     E'          central_one_status = ''cancelled'',\n' ||
