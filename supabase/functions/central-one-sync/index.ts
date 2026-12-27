@@ -17,7 +17,7 @@ async function rpc(name: string, body: Record<string, unknown>, apiKey = SUPABAS
     headers: {
       "Content-Type": "application/json",
       "apikey": apiKey,
-      "Authorization": `Bearer ${apiKey}`, 
+      "Authorization": `Bearer ${apiKey}`,
     },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(25000),
