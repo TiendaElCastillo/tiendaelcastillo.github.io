@@ -8,6 +8,15 @@ set -euo pipefail
 : "${PGDATABASE:=postgres}"
 export PGHOST PGPORT PGUSER PGPASSWORD PGDATABASE
 
+# Use a dedicated database because CI runs the other PostgreSQL integration
+# scripts in the same service container.
+T_TEST_DATABASE="direct_payment_refund_policy_test"
+export PGDATABASE=postgres
+dropdb --if-exists "$T_TEST_DATABASE" >/dev/null 2>&1 || true
+createdb "$T_TEST_DATABASE"
+export PGDATABASE="$T_TEST_DATABASE"
+trap 'dropdb --if-exists "$T_TEST_DATABASE" >/dev/null 2>&1 || true' EXIT
+
 psql -v ON_ERROR_STOP=1 <<'SQL'
 CREATE SCHEMA IF NOT EXISTS public;
 CREATE SCHEMA IF NOT EXISTS storage;
