@@ -1216,11 +1216,33 @@ def _run_admin_viewport(
         )
         result["synthetic_admin_login_completed"] = True
         admin_nav = page.locator("#adminNav")
-        if admin_nav.is_visible():
-            admin_nav.click()
-        else:
-            page.evaluate("() => window.showView('admin')")
-        page.locator("#admin .admin-tabs").wait_for(state="visible", timeout=20000)
+        admin_nav.wait_for(state="visible", timeout=20000)
+        admin_nav.click()
+        page.locator("#admin").wait_for(state="visible", timeout=10000)
+        admin_state = page.evaluate("""() => {
+            const admin = document.getElementById("admin");
+            const nav = admin?.querySelector(".admin-tabs");
+            let directPanels = 0;
+            for (const child of admin?.children || []) {
+                if (child.matches?.(".panel")) directPanels += 1;
+            }
+            return {
+                adminHidden: !!admin?.classList.contains("hidden"),
+                organized: admin?.dataset.organized || null,
+                role: typeof currentProfile !== "undefined" ? currentProfile?.role || null : null,
+                directPanels,
+                navExists: !!nav,
+                navHidden: !!nav?.classList.contains("hidden"),
+                navDisplay: nav ? getComputedStyle(nav).display : null,
+                adminNavHidden: !!document.getElementById("adminNav")?.classList.contains("hidden")
+            };
+        }""")
+        page.wait_for_function(
+            "() => !!document.querySelector('#admin .admin-tabs') && !document.querySelector('#admin .admin-tabs').classList.contains('hidden')",
+            timeout=10000,
+        ) if admin_state["navExists"] and not admin_state["adminHidden"] else None
+        if not admin_state["navExists"] or admin_state["adminHidden"]:
+            raise RuntimeError(f"No se inicializó la navegación administrativa: {admin_state}")
         _wait_for_admin_section(page, "overview", timeout=10000)
         capture_admin_view("Admin · Resumen del negocio")
 
