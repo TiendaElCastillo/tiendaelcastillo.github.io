@@ -25,7 +25,7 @@ test("la migración crea un control privado de despacho sin cambiar el comportam
 
 test("las RPC privilegiadas limitan la ejecución a service_role y validan al administrador", () => {
   assert.match(migration, /FUNCTION public\.central_one_dispatch_control_get\(p_admin_id uuid\)/);
-  assert.match(migration, /FUNCTION public\.central_one_dispatch_control_set\(p_admin_id uuid, p_paused boolean, p_reason text\)/);
+  assert.match(migration, /FUNCTION public\\.central_one_dispatch_control_set\\(\\s*p_admin_id uuid,\\s*p_paused boolean,\\s*p_reason text\\s*\\)/);
   assert.match(migration, /FUNCTION public\.ete_cubacel_list_events\(p_admin_id uuid\)/);
   assert.ok((migration.match(/SECURITY DEFINER/g) || []).length >= 3);
   assert.ok((migration.match(/coalesce\(auth\.jwt\(\)->>'role', ''\) <> 'service_role'/g) || []).length >= 3);
