@@ -1423,7 +1423,7 @@ test("el servidor exige un submétodo CUP activo y con instrucciones", () => {
   assert.match(requireConfiguredCupSubmethodMigrationSource, /p_payment_submethod IS NULL OR p_payment_submethod NOT IN/);
   assert.match(requireConfiguredCupSubmethodMigrationSource, /pm\.active IS TRUE/);
   assert.match(requireConfiguredCupSubmethodMigrationSource, /length\(btrim\(coalesce\(pm\.instructions/);
-  for (const label of ["Transferencia CUP", "EnZona", "Bolsa MiTransfer", "iPhone"]) {
+  for (const label of ["Transferencia CUP", "EnZona", "Bolsa MiTransfer", "Hipone"]) {
     assert.ok(requireConfiguredCupSubmethodMigrationSource.includes(label));
   }
   assert.match(requireConfiguredCupSubmethodMigrationSource, /El método CUP elegido no está configurado/);
