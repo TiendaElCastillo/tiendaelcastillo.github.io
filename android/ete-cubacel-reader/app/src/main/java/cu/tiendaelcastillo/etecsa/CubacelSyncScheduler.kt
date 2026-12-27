@@ -1,7 +1,6 @@
 package cu.tiendaelcastillo.etecsa
 
 import android.content.Context
-import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
@@ -21,19 +20,21 @@ object CubacelSyncScheduler {
             .build()
         val request = OneTimeWorkRequestBuilder<CubacelSyncWorker>()
             .setConstraints(constraints)
-            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
             .build()
         WorkManager.getInstance(context.applicationContext)
             .enqueueUniqueWork(UNIQUE_WORK, ExistingWorkPolicy.KEEP, request)
     }
 
 
-    fun enqueueContinuation(context: Context) {
+    fun enqueueContinuation(context: Context, delaySeconds: Long = 0L) {
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()
         val request = OneTimeWorkRequestBuilder<CubacelSyncWorker>()
             .setConstraints(constraints)
+            .apply {
+                if (delaySeconds > 0L) setInitialDelay(delaySeconds, TimeUnit.SECONDS)
+            }
             .build()
         WorkManager.getInstance(context.applicationContext)
             .enqueueUniqueWork(UNIQUE_WORK, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
@@ -43,7 +44,7 @@ object CubacelSyncScheduler {
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()
-        val request = PeriodicWorkRequestBuilder<CubacelSyncWorker>(15, TimeUnit.MINUTES)
+        val request = PeriodicWorkRequestBuilder<CubacelSyncTriggerWorker>(15, TimeUnit.MINUTES)
             .setConstraints(constraints)
             .build()
         WorkManager.getInstance(context.applicationContext)
