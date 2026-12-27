@@ -1,10 +1,14 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { resolveCentralOneBase } from "../_shared/central-one-endpoint.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") || "";
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
 const CENTRAL_ONE_API_KEY = Deno.env.get("CENTRAL_ONE_API_KEY") || "";
-const CENTRAL_ONE_BASE = "https://portal.centraloneglobal.com/api/v1";
+const CENTRAL_ONE_BASE = resolveCentralOneBase(
+  SUPABASE_URL,
+  Deno.env.get("CENTRAL_ONE_BASE_URL"),
+);
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -93,7 +97,7 @@ Deno.serve(async (req: Request) => {
 
   const auth = (req.headers.get("Authorization") || "").match(/^Bearer\s+(.+)$/i);
   if (!auth) return reply(401, { error: "authentication_required" });
-  if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !SUPABASE_SERVICE_ROLE_KEY || !CENTRAL_ONE_API_KEY) {
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !SUPABASE_SERVICE_ROLE_KEY || !CENTRAL_ONE_API_KEY || !CENTRAL_ONE_BASE) {
     return reply(503, { error: "validation_not_configured" });
   }
 
