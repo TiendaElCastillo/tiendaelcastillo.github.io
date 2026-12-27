@@ -55,7 +55,7 @@ VALUES
 GRANT USAGE ON SCHEMA private TO authenticated;
 SQL
 
-psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261227141000_harden_referral_volume_rpc_execution.sql
+psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261227135808_harden_referral_volume_rpc_execution.sql
 
 psql -v ON_ERROR_STOP=1 <<'SQL'
 DO $test$
@@ -119,5 +119,5 @@ RESET ROLE;
 -- The migration is repeatable and keeps the wrapper invoker-secured.
 SQL
 
-psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261227141000_harden_referral_volume_rpc_execution.sql
+psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261227135808_harden_referral_volume_rpc_execution.sql
 psql -v ON_ERROR_STOP=1 -c "SELECT 'PASS: referral volume RPC is invoker-secured and returns only the authenticated caller volume' AS integration_test;"
