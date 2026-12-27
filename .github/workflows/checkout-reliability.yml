@@ -37,6 +37,8 @@ on:
       - ".github/workflows/**"
       - "index.html"
       - "sw.js"
+      - "assets/maintenance-mode.css"
+      - "assets/maintenance-mode.js"
       - "recargas-juegos-cuba.html"
       - "recargar-free-fire-cuba.html"
       - "pase-booyah-free-fire-cuba.html"
