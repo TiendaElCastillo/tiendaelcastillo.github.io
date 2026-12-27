@@ -116,4 +116,5 @@ jobs:
           bash tests/silent-signup-guard.integration.sh
           bash tests/payment-automation-policy.integration.sh
           bash tests/direct-payment-refund-policy.integration.sh
+          bash tests/direct-preflight-refund-policy.integration.sh
           bash tests/central-one-sync-auth.integration.sh
