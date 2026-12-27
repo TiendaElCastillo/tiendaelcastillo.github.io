@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/visual-audit-pdf
+      - feature/visual-audit-cup-methods
     paths:
       - ".github/workflows/visual-audit-pdf.yml"
       - "visual_audit/**"
