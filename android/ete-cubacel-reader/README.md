@@ -43,15 +43,15 @@ gradle assembleDebug
 
 El APK se genera en `app/build/outputs/apk/debug/app-debug.apk`.
 
-## Instalación para esta prueba
+## Instalación y emparejamiento de esta prueba
 
-1. Si está instalada una compilación de diagnóstico anterior procedente de GitHub Actions, desinstálala antes de instalar la nueva. Las claves de firma de los APK de diagnóstico generados en runners distintos no son las mismas; al desinstalar se borran los ejemplos locales y los permisos.
-2. Instala el APK 0.4.0.
-3. Abre la app y toca **Abrir acceso a notificaciones**. Activa **Lector de pagos · Pruebas** y vuelve a la app. Comprueba que indique **ACTIVADO** y **CONECTADO** antes de emparejar.
-4. En Android abre Ajustes > Aplicaciones > Apps predeterminadas > SMS y selecciona **Mensajes**. Vuelve al lector. Debe mostrar el nombre del paquete SMS (puede indicar que lo detectó por `smsto:`). Si sigue diciendo «No detectada», no generes código ni continúes: guarda una captura del diagnóstico.
-5. Espera el próximo mensaje ETECSA que llegue normalmente y comprueba si aparecen importe y número.
-
-No hagas una transferencia solo para probar. Usa el próximo aviso real que llegue por una operación normal.
+1. Instala el APK **0.5.0**. Si Android no permite actualizar 0.4.0 porque la firma de diagnóstico es distinta, desinstala primero la anterior. Esa operación borra sus datos y permisos; en el teléfono mostrado aún no había pairing ni avisos guardados.
+2. Abre la app y toca **Abrir acceso a notificaciones**. Activa **Lector de pagos · Pruebas**. Regresa al lector y espera hasta que muestre acceso **ACTIVADO** y servicio **CONECTADO**.
+3. En Android abre Ajustes > Aplicaciones > Apps predeterminadas > SMS y selecciona **Mensajes**. Regresa al lector. Debe aparecer el nombre del paquete (puede indicar que se detectó mediante `smsto:`). Si sigue diciendo «No detectada», no continúes ni generes código: guarda una captura del diagnóstico.
+4. En la tienda, inicia sesión como administrador y abre **Admin > Pagos > Lector ETECSA y Transfermóvil**. Pulsa **Generar código de emparejamiento**. El código se usa una vez y caduca en cinco minutos.
+5. Escribe el código en la app del teléfono y pulsa **Emparejar teléfono**. Comprueba que la app diga «Dispositivo emparejado: SÍ» y que el mismo teléfono aparezca como **Activo** en el panel.
+6. Pulsa **Sincronizar eventos pendientes**. Como la cola está vacía, el resultado esperado es `sin_eventos_pendientes`. Esto prueba pairing, HTTPS y Edge Function sin crear pagos ni recargas.
+7. Después de comprobar lo anterior, deja que llegue un aviso ETECSA normal y verifica que se guarde localmente. No hagas una transferencia solo para probar y no autorices despachos de Central One durante esta primera validación.
 
 ## Transferencia CUP y PAGOxMOVIL
 
