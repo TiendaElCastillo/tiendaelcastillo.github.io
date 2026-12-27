@@ -24,14 +24,16 @@ class CubacelSyncWorker(
             CubacelLocalStore(applicationContext)
         } catch (_: Exception) {
             preferences.edit().putString(KEY_SYNC_STATUS, "error_lectura_cola_cifrada").apply()
-            return Result.retry()
+            CubacelSyncScheduler.enqueueContinuation(applicationContext, 60)
+            return Result.success()
         }
 
         val pending = try {
             store.readPendingEvents(BATCH_SIZE)
         } catch (_: Exception) {
             preferences.edit().putString(KEY_SYNC_STATUS, "error_descifrado_eventos").apply()
-            return Result.retry()
+            CubacelSyncScheduler.enqueueContinuation(applicationContext, 60)
+            return Result.success()
         }
 
         if (pending.length() == 0) {
@@ -97,14 +99,16 @@ class CubacelSyncWorker(
                     preferences.edit()
                         .putString(KEY_SYNC_STATUS, "error_temporal_servidor")
                         .apply()
-                    return Result.retry()
+                    CubacelSyncScheduler.enqueueContinuation(applicationContext, 30)
+                    return Result.success()
                 }
             } catch (_: Exception) {
                 runCatching { store.markRetry(eventId) }
                 preferences.edit()
                     .putString(KEY_SYNC_STATUS, "error_temporal_conexion")
                     .apply()
-                return Result.retry()
+                CubacelSyncScheduler.enqueueContinuation(applicationContext, 30)
+                return Result.success()
             }
         }
 
@@ -122,10 +126,9 @@ class CubacelSyncWorker(
             .putLong(KEY_LAST_SYNC_AT, System.currentTimeMillis())
             .apply()
 
-        // A long outage can leave more than one batch. Append the next batch
-        // immediately instead of using Result.retry(), whose exponential backoff
-        // can grow to hours and leave old notices waiting unnecessarily.
-        if (pending.length() == BATCH_SIZE) {
+        // Check the queue again after processing: a notification may have arrived
+        // while this worker was sending its batch. Continue immediately until empty.
+        if (store.hasPendingEvents()) {
             CubacelSyncScheduler.enqueueContinuation(applicationContext)
         }
         return Result.success()
