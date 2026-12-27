@@ -59,7 +59,7 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, dp(8))
         })
         content.addView(TextView(this).apply {
-            text = "Detecta avisos entrantes de Cubacel y Transfermóvil y guarda avisos EnZona firmados. EnZona no confirma pagos ni autoriza recargas: requiere una comprobación independiente del abono a la cuenta de la tienda. Las consultas de Últimas Operaciones sirven para auditoría manual."
+            text = "Mantén Mensajes como aplicación SMS predeterminada. No configures este lector como app SMS: solo debes concederle acceso a notificaciones. Detecta avisos entrantes de Cubacel y Transfermóvil y guarda avisos EnZona firmados. EnZona no confirma pagos ni autoriza recargas: requiere una comprobación independiente del abono a la cuenta de la tienda. Las consultas de Últimas Operaciones sirven para auditoría manual."
             textSize = 15f
             setTextColor(0xFF35465A.toInt())
             setPadding(0, 0, 0, dp(16))
@@ -320,11 +320,11 @@ class MainActivity : Activity() {
 
         detailView.text = when {
             !enabled ->
-                "Paso 1: activa «Lector de pagos» en el acceso a notificaciones de Android. Sin ese permiso no podemos recibir avisos de Mensajes."
+                "Paso 1: activa «Lector de pagos · Pruebas» en el acceso a notificaciones de Android. Mantén Mensajes como app SMS predeterminada; no selecciones este lector como app SMS. Sin el permiso de notificaciones no podemos recibir avisos de Mensajes."
             !serviceConnected ->
                 "El permiso está concedido, pero Android aún no ha conectado el servicio. Deja esta app sin restricciones de batería y vuelve a abrirla. En Xiaomi también revisaremos el autoinicio si sigue desconectándose."
             defaultSmsPackage.isNullOrBlank() ->
-                "Android no ha devuelto un manejador SMS predeterminado. En Ajustes > Aplicaciones > Apps predeterminadas > SMS, vuelve a seleccionar Mensajes. La app solo inspecciona notificaciones de ese origen; no lee la bandeja SMS."
+                "Android no ha devuelto un manejador SMS predeterminado. En Ajustes > Aplicaciones > Apps predeterminadas > SMS, selecciona Mensajes. Este lector nunca debe ser la app SMS predeterminada. La app inspecciona notificaciones de Mensajes; no lee la bandeja SMS."
             !paired ->
                 "El lector ya puede recibir notificaciones. En el panel administrador abre Pagos > Lector ETECSA, genera un código de un solo uso y escríbelo aquí para vincular este teléfono a staging."
             rejected > 0 ->
