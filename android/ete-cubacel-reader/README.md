@@ -1,7 +1,7 @@
 # Lector de pagos — Cubacel y Transfermóvil en pruebas
 
 **Versión del prototipo:** 0.5.0  
-**Estado:** lector Android conectado al backend de pruebas. No confirma pagos por sí mismo y no contiene credenciales del proveedor ni service_role.
+**Estado:** lector Android con perfiles separados de staging y producción. El build staging es de diagnóstico; no confirma pagos por sí mismo y nunca contiene service_role ni credenciales Central One.
 
 La automatización de pagos solo puede activarse después de que el servidor valide la firma del dispositivo y encuentre una coincidencia única con un pedido elegible. La versión de pruebas apunta al proyecto Supabase de pruebas y no a producción.
 
@@ -38,18 +38,28 @@ La notificación de Android no constituye una firma criptográfica de ETECSA. El
 Requiere JDK 17 y Android SDK. Desde esta carpeta:
 
 ```bash
-gradle assembleDebug
+gradle testStagingDebugUnitTest
+gradle assembleStagingDebug
 ```
 
-El APK se genera en `app/build/outputs/apk/debug/app-debug.apk`.
+El APK staging se genera en `app/build/outputs/apk/staging/debug/app-staging-debug.apk`. El paquete es `cu.tiendaelcastillo.etecsa.staging` y se muestra como **Lector de pagos · Pruebas**; puede convivir con la app productiva, cuyo paquete se mantiene `cu.tiendaelcastillo.etecsa`.
+
+### Perfiles de entorno
+
+- `staging`: Supabase de pruebas `kmotmgpzmeooznyymcxl`, identificador Android terminado en `.staging`, etiqueta de pruebas.
+- `production`: proyecto Supabase productivo `kfllglkfncebpknnugnx`, identificador Android canónico y etiqueta normal. La clave usada es una publishable key pública; nunca se incorpora service_role.
+- La variante de producción permite sobreescribir la publishable key mediante `CUBACEL_PRODUCTION_PUBLISHABLE_KEY` o la propiedad Gradle `cubacelProductionPublishableKey`.
+- Para compilar `ProductionRelease` es obligatorio configurar `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` y `ANDROID_KEY_PASSWORD` (o sus propiedades Gradle equivalentes). Sin firma persistente, Gradle detiene esa compilación. No subir el keystore ni contraseñas al repo.
+- CI compila exclusivamente staging. No compila ni publica una versión productiva automáticamente.
 
 ## Instalación para esta prueba
 
-1. Si está instalada una compilación de diagnóstico anterior procedente de GitHub Actions, desinstálala antes de instalar la nueva. Las claves de firma de los APK de diagnóstico generados en runners distintos no son las mismas; al desinstalar se borran los ejemplos locales y los permisos.
-2. Instala el APK 0.4.0.
-3. Abre la app y toca **Abrir acceso a notificaciones**. Activa **Lector de pagos · Pruebas** y vuelve a la app. Comprueba que indique **ACTIVADO** y **CONECTADO** antes de emparejar.
-4. En Android abre Ajustes > Aplicaciones > Apps predeterminadas > SMS y selecciona **Mensajes**. Vuelve al lector. Debe mostrar el nombre del paquete SMS (puede indicar que lo detectó por `smsto:`). Si sigue diciendo «No detectada», no generes código ni continúes: guarda una captura del diagnóstico.
-5. Espera el próximo mensaje ETECSA que llegue normalmente y comprueba si aparecen importe y número.
+1. Instala el APK de la variante staging; utiliza el archivo `app-staging-debug.apk` del artefacto de Actions. El paquete `.staging` se instala separado y no sustituye la app de producción.
+2. Si ya existe otra instalación con el mismo paquete `.staging` firmada desde otro runner, desinstala solo esa app de pruebas antes de instalar la nueva; esto borra su cola local y permisos. No desinstales la app de paquete canónico.
+3. Abre la app y toca **Abrir acceso a notificaciones**. Activa **Lector de pagos · Pruebas** y vuelve. Comprueba **ACTIVADO** y **CONECTADO** antes de emparejar.
+4. En Android abre Ajustes > Aplicaciones > Apps predeterminadas > SMS y deja **Mensajes** como aplicación predeterminada. El lector no debe ser la app SMS predeterminada. Vuelve al lector y comprueba el nombre de Mensajes y el método de detección.
+5. Empareja únicamente con el panel administrador de staging. No uses el panel ni un código de producción.
+6. Espera el próximo aviso real que llegue por una operación normal; no hagas transferencias ni pedidos pagados solo para probar.
 
 No hagas una transferencia solo para probar. Usa el próximo aviso real que llegue por una operación normal.
 
@@ -73,7 +83,7 @@ Si el aviso no contiene el móvil del remitente, el servidor puede conciliarlo c
 
 ## Firma de la versión final
 
-Los APK de diagnóstico de CI son de desarrollo y no tienen una firma estable para actualizaciones. Antes de distribuir la versión final hay que configurar una clave privada de firma persistente mediante secretos de GitHub Actions. Esa clave no se almacenará en este repositorio ni dentro del APK. Así las futuras versiones podrán actualizarse sin desinstalar y sin perder permisos.
+Los APK de diagnóstico staging de CI usan la firma debug del runner y no tienen una firma estable para actualizaciones. La variante production release exige una clave privada persistente configurada por variables de entorno o secretos de GitHub Actions. Esa clave no se almacena en este repositorio ni dentro del APK. Una vez generada y resguardada por el propietario, futuras versiones con el mismo certificado podrán actualizarse sin desinstalar ni perder permisos.
 
 
 
