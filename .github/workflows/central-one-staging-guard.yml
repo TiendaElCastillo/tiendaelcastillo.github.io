@@ -33,4 +33,4 @@ jobs:
           deno check supabase/functions/central-one-player-validate/index.ts
           deno check supabase/functions/central-one-read/index.ts
       - name: Probar aislamiento por entorno
-        run: deno test --no-check supabase/functions/_shared/central-one-endpoint.test.ts
+        run: deno test supabase/functions/_shared/central-one-endpoint.test.ts
