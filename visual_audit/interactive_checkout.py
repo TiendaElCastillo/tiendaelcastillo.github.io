@@ -696,6 +696,7 @@ def _run_one_viewport(
         "payment_methods_previewed": [],
         "cup_submethods_previewed": [],
         "cup_submethod_states": {},
+        "cup_submethod_icons_loaded": {},
         "enzona_manual_review_verified": False,
         "synthetic_order_created": False,
         "synthetic_order_status": None,
@@ -795,6 +796,14 @@ def _run_one_viewport(
                 locator.wait_for(state="visible", timeout=10000)
                 result["cup_submethods_previewed"].append(submethod)
                 result["cup_submethod_states"][submethod] = {"disabled": locator.is_disabled()}
+                icon = locator.locator("img.payment-brand-logo")
+                if icon.count() != 1:
+                    raise RuntimeError(f"El submétodo {submethod} no tiene exactamente un icono de pago.")
+                icon.scroll_into_view_if_needed()
+                loaded = icon.evaluate("(img) => img.complete && img.naturalWidth > 0")
+                result["cup_submethod_icons_loaded"][submethod] = bool(loaded)
+                if not loaded:
+                    raise RuntimeError(f"El icono de pago de {submethod} no terminó de cargar.")
     
             if result["cup_submethod_states"] != {
                 "transfermovil": {"disabled": False},
@@ -1082,6 +1091,10 @@ def _run_one_viewport(
                 raise RuntimeError("El pedido sintético CUP perdió su submétodo Transfermóvil.")
             if result["cup_submethods_previewed"] != ["transfermovil", "enzona", "mitransfer", "banca_remota"]:
                 raise RuntimeError("No se inspeccionaron los cuatro submétodos CUP.")
+            if result["cup_submethod_icons_loaded"] != {
+                "transfermovil": True, "enzona": True, "mitransfer": True, "banca_remota": True
+            }:
+                raise RuntimeError(f"No se cargaron correctamente todos los iconos CUP: {result['cup_submethod_icons_loaded']}")
             if not result["enzona_manual_review_verified"]:
                 raise RuntimeError("EnZona no pasó la validación visual de revisión manual.")
         if not result["synthetic_proof_uploaded"]:
@@ -1411,6 +1424,7 @@ def run_interactive_checkout_audit(
         "synthetic_proof_uploads": sum(1 for item in viewport_results if item.get("synthetic_proof_uploaded")),
         "payment_methods_previewed": ["Transfermóvil (CUP)", "EnZona (CUP)", "USDT", "Saldo móvil"],
         "cup_submethods_previewed": ["transfermovil", "enzona", "mitransfer", "banca_remota"],
+        "cup_submethod_icons_required": True,
         "cup_submethod_policy": {
             "transfermovil": "enabled; synthetic order remains payment_review",
             "enzona": "enabled; manual bank-credit review; no PAGOxMOVIL auto-confirmation",
