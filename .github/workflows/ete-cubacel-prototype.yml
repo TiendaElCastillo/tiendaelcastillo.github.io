@@ -1,0 +1,131 @@
+name: Prototipo de lector ETECSA
+
+on:
+  push:
+    branches:
+      - feature/ete-cubacel-auto-confirm
+      - feature/ete-cubacel-backend-v1
+      - feature/transfermovil-cup-auto
+      - feature/transfer-cup-bandec-auto-confirm-v1
+      - feature/bandec-reference-amount-without-sender
+      - feature/enzona-mitransfer-diagnostic-v1
+    paths:
+      - "tools/cubacel-automation/**"
+      - "tests/cubacel-automation.test.mjs"
+      - "tests/checkout-reliability.test.cjs"
+      - "android/ete-cubacel-reader/**"
+      - ".github/workflows/checkout-reliability.yml"
+      - "supabase/functions/**"
+      - "supabase/migrations/**"
+      - "supabase/config.toml"
+      - "admin/ete-cubacel-pruebas.html"
+      - "como-pagar-recargas-juegos-cuba.html"
+      - "assets/checkout-reliability.js"
+      - "assets/checkout-reliability.css"
+      - "index.html"
+      - ".github/workflows/ete-cubacel-prototype.yml"
+  pull_request:
+    paths:
+      - "tools/cubacel-automation/**"
+      - "tests/cubacel-automation.test.mjs"
+      - "android/ete-cubacel-reader/**"
+      - "supabase/functions/**"
+      - "supabase/migrations/**"
+      - "supabase/config.toml"
+      - "admin/ete-cubacel-pruebas.html"
+      - ".github/workflows/ete-cubacel-prototype.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  domain-tests:
+    name: Probar lectura y conciliación
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Ejecutar pruebas de parser y conciliación
+        run: node --test tests/cubacel-automation.test.mjs tests/checkout-reliability.test.cjs
+
+  backend-check:
+    name: Validar APIs de pagos y Central One
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Comprobar tipos de las funciones Edge
+        run: deno check supabase/functions/ete-cubacel-api/index.ts supabase/functions/central-one-order/index.ts supabase/functions/central-one-sync/index.ts
+
+  android-diagnostic:
+    name: Compilar lector Android de diagnóstico
+    runs-on: ubuntu-latest
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Instalar paquetes actuales del SDK Android
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            echo "No encontramos sdkmanager en $SDKMANAGER"
+            find "$ANDROID_HOME/cmdline-tools" -maxdepth 3 -name sdkmanager -type f
+            exit 1
+          fi
+          yes | "$SDKMANAGER" --licenses
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.6.0"
+      - name: Ejecutar pruebas unitarias del lector staging
+        run: gradle -p android/ete-cubacel-reader testStagingDebugUnitTest
+      - name: Compilar APK de diagnóstico staging
+        run: gradle -p android/ete-cubacel-reader assembleStagingDebug
+      - name: Verificar identificador del APK staging
+        run: |
+          APK="android/ete-cubacel-reader/app/build/outputs/apk/staging/debug/app-staging-debug.apk"
+          AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
+          test -f "$APK"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='cu.tiendaelcastillo.etecsa.staging'"
+          "$AAPT" dump badging "$APK" | grep -F "versionName='0.5.0-staging'"
+      - name: Confirmar que producción se bloquea sin publishable key
+        shell: bash
+        run: |
+          set +e
+          gradle -p android/ete-cubacel-reader assembleProductionDebug > "$RUNNER_TEMP/production-key-guard.log" 2>&1
+          STATUS=$?
+          set -e
+          if [ "$STATUS" -eq 0 ]; then
+            echo "ERROR: ProductionDebug se compiló sin publishable key."
+            exit 1
+          fi
+          grep -F "Production build blocked: provide a valid Supabase publishable key." "$RUNNER_TEMP/production-key-guard.log"
+      - name: Confirmar que ProductionRelease exige firma persistente
+        shell: bash
+        env:
+          CUBACEL_PRODUCTION_PUBLISHABLE_KEY: sb_publishable_ci_guard_only
+        run: |
+          set +e
+          gradle -p android/ete-cubacel-reader assembleProductionRelease > "$RUNNER_TEMP/production-signing-guard.log" 2>&1
+          STATUS=$?
+          set -e
+          if [ "$STATUS" -eq 0 ]; then
+            echo "ERROR: ProductionRelease se compiló sin firma persistente."
+            exit 1
+          fi
+          grep -F "Production release blocked: configure the persistent Android keystore and signing values." "$RUNNER_TEMP/production-signing-guard.log"
+      - name: Guardar APK de diagnóstico staging
+        uses: actions/upload-artifact@v4
+        with:
+          name: lector-etecsa-staging
+          path: android/ete-cubacel-reader/app/build/outputs/apk/staging/debug/app-staging-debug.apk
+          if-no-files-found: error

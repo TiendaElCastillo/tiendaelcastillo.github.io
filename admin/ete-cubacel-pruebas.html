@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Lector ETECSA · Administración de pruebas</title>
+  <style>
+    :root{color-scheme:light;--ink:#17324d;--muted:#5e7084;--blue:#1769aa;--line:#dce5ee;--paper:#f5f8fb;--white:#fff;--danger:#a83232}
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+    main{width:min(900px,100% - 32px);margin:32px auto 64px}
+    header{margin-bottom:22px}
+    h1{margin:0 0 6px;font-size:26px;letter-spacing:-.4px}
+    h2{margin:0 0 12px;font-size:18px}
+    p{margin:6px 0;color:var(--muted)}
+    .environment{display:inline-block;margin-top:8px;padding:4px 9px;border:1px solid #b5d0e7;border-radius:7px;background:#edf5fc;color:#15558b;font-size:12px;font-weight:700}
+    .panel{background:var(--white);border:1px solid var(--line);border-radius:14px;padding:20px;margin:14px 0;box-shadow:0 4px 18px rgba(20,50,80,.04)}
+    .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    label{display:block;font-weight:600;margin:10px 0 5px}
+    input{width:100%;padding:12px;border:1px solid #c7d4e0;border-radius:9px;font:inherit;color:var(--ink);background:white}
+    button{border:0;border-radius:9px;padding:11px 15px;background:var(--blue);color:white;font:600 14px inherit;cursor:pointer;margin-top:12px}
+    button:disabled{opacity:.55;cursor:wait}
+    button.secondary{background:#eaf1f7;color:var(--ink);border:1px solid var(--line)}
+    button.danger{background:white;color:var(--danger);border:1px solid #e1b7b7}
+    .code{margin-top:14px;padding:16px;border:1px dashed #83aaca;border-radius:10px;background:#f2f8fd}
+    .code strong{display:block;font:700 25px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:1px;overflow-wrap:anywhere}
+    .message{padding:10px 12px;border-radius:9px;margin:12px 0;display:none}
+    .message.error{display:block;background:#fff0f0;color:#8b2525}
+    .message.ok{display:block;background:#edf8f1;color:#21623a}
+    .device{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}
+    .device:first-child{border-top:0}
+    .meta{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+    .status{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:3px 8px;background:#eaf1f7;color:#334f68}
+    .status.active{background:#e8f6ed;color:#21623a}
+    .status.revoked{background:#fff0f0;color:#8b2525}
+    .event-row{padding:12px 0;border-top:1px solid var(--line)}
+    .event-row:first-child{border-top:0}
+    .event-row strong{display:block}
+    .event-row .meta{margin:3px 0}
+    .status.pending{background:#fff6e5;color:#835616}
+    .status.manual{background:#fff0f0;color:#8b2525}
+    .status.verified{background:#e8f6ed;color:#21623a}
+    .transfer-account-row{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+    .transfer-account-row:first-child{border-top:0}
+    .hidden{display:none!important}
+    footer{font-size:12px;color:var(--muted);margin-top:18px}
+    @media(max-width:620px){.grid{grid-template-columns:1fr}.panel{padding:16px}.device{grid-template-columns:1fr}.device button{justify-self:start}}
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Lector ETECSA</h1>
+    <p>Emparejamiento y administración segura del teléfono que recibe los avisos de saldo móvil.</p>
+    <span class="environment">ENTORNO DE PRUEBAS · NO ES PRODUCCIÓN</span>
+  </header>
+
+  <div id="message" class="message" role="status" aria-live="polite"></div>
+
+  <section id="login-panel" class="panel">
+    <h2>Acceso de administrador</h2>
+    <p>Inicia sesión con la cuenta administradora del proyecto Supabase de pruebas.</p>
+    <form id="login-form">
+      <div class="grid">
+        <div>
+          <label for="email">Correo</label>
+          <input id="email" type="email" autocomplete="username" required>
+        </div>
+        <div>
+          <label for="password">Contraseña</label>
+          <input id="password" type="password" autocomplete="current-password" required>
+        </div>
+      </div>
+      <button id="login-button" type="submit">Entrar</button>
+    </form>
+  </section>
+
+  <section id="admin-panel" class="hidden">
+    <section class="panel">
+      <h2>Emparejar el teléfono receptor</h2>
+      <p>Genera un código de un solo uso, válido durante cinco minutos. Introdúcelo en la app Lector ETECSA del teléfono que recibe los avisos.</p>
+      <button id="generate-button" type="button">Generar código de emparejamiento</button>
+      <div id="code-panel" class="code hidden">
+        <span>Código de un solo uso</span>
+        <strong id="pairing-code"></strong>
+        <p id="expiry"></p>
+        <button id="copy-button" class="secondary" type="button">Copiar código</button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Teléfonos registrados</h2>
+      <p>Revoca un lector si se pierde, se sustituye o deja de estar bajo tu control. La revocación impide que envíe nuevos eventos.</p>
+      <button id="refresh-button" class="secondary" type="button">Actualizar lista</button>
+      <div id="devices"><p>No se ha cargado la lista.</p></div>
+    </section>
+    <section class="panel">
+      <h2>Tarjeta receptora BANDEC de Transferencia CUP</h2>
+      <p>Registra únicamente la tarjeta BANDEC que aparece como destino en las instrucciones activas de Transferencia CUP del checkout. El servidor compara la huella de esta tarjeta con la configuración vigente y rechaza cualquier aviso dirigido a otra tarjeta, aunque llegue al móvil de confirmación. El número completo no se guarda en esta lista; aquí solo se muestran la etiqueta y los últimos cuatro dígitos.</p>
+      <form id="transfer-account-form">
+        <label for="transfer-account-number">Número de tarjeta o cuenta receptora BANDEC</label>
+        <input id="transfer-account-number" type="password" inputmode="numeric" autocomplete="off" maxlength="20" required>
+        <label for="transfer-account-label">Nombre interno</label>
+        <input id="transfer-account-label" type="text" maxlength="80" placeholder="Ej. BANDEC principal" required>
+        <button id="transfer-account-add-button" type="submit">Registrar tarjeta BANDEC</button>
+      </form>
+      <div id="transfer-accounts"><p>No se han cargado las cuentas.</p></div>
+    </section>
+
+    <section class="panel">
+      <h2>Avisos BANDEC / PAGOxMOVIL</h2>
+      <p>Un aviso PAGOxMOVIL puede confirmar un pago cuando la tarjeta destinataria coincide exactamente con la tarjeta BANDEC configurada en el checkout y coinciden el importe y el número de transacción con un único pedido. El móvil del ordenante es opcional: si aparece en el aviso, también se verifica; si no aparece, no bloquea la conciliación.</p>
+      <button id="transfer-events-refresh" class="secondary" type="button">Actualizar avisos</button>
+      <div id="transfer-events"><p>No se han cargado los avisos.</p></div>
+    </section>
+
+    <section class="panel">
+      <button id="logout-button" class="secondary" type="button">Cerrar sesión</button>
+    </section>
+  </section>
+
+  <footer>
+    Esta página se conecta únicamente al proyecto de pruebas <code>kmotmgpzmeooznyymcxl</code>. No contiene claves secretas ni modifica la tienda en producción. El código de emparejamiento se muestra una sola vez y no se guarda en el navegador.
+  </footer>
+</main>
+
+<script type="module">
+  const SUPABASE_URL = "https://kmotmgpzmeooznyymcxl.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_HoBvYGVzKvsY29k9bSs6wQ_wFCgAHJC";
+  const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
+  const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storage: window.sessionStorage }
+  });
+
+  const byId = (id) => document.getElementById(id);
+  const message = byId("message");
+  function showMessage(text, kind = "ok") {
+    message.textContent = text;
+    message.className = "message " + kind;
+  }
+  function clearMessage() {
+    message.textContent = "";
+    message.className = "message";
+  }
+  function setBusy(button, busy, label) {
+    button.disabled = busy;
+    if (label) button.textContent = label;
+  }
+  function dateLabel(value) {
+    if (!value) return "Sin actividad";
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? "Fecha no disponible" : date.toLocaleString("es");
+  }
+  async function callApi(body) {
+    const { data, error } = await supabase.functions.invoke("ete-cubacel-api", { body });
+    if (error) throw error;
+    if (!data?.ok) throw new Error(data?.message || "La operación no se pudo completar.");
+    return data;
+  }
+  async function loadDevices() {
+    byId("devices").textContent = "Cargando…";
+    const data = await callApi({ action: "list_devices" });
+    const devices = Array.isArray(data.devices) ? data.devices : [];
+    const root = byId("devices");
+    root.replaceChildren();
+    if (devices.length === 0) {
+      const empty = document.createElement("p");
+      empty.textContent = "Todavía no hay teléfonos emparejados.";
+      root.append(empty);
+      return;
+    }
+    for (const device of devices) {
+      const row = document.createElement("div");
+      row.className = "device";
+      const info = document.createElement("div");
+      const title = document.createElement("div");
+      title.textContent = "Dispositivo " + String(device.device_id || "");
+      title.style.fontWeight = "700";
+      const fingerprint = document.createElement("div");
+      fingerprint.className = "meta";
+      fingerprint.textContent = "Huella: " + String(device.fingerprint || "");
+      const activity = document.createElement("div");
+      activity.className = "meta";
+      activity.textContent = "Emparejado: " + dateLabel(device.paired_at) + " · Último contacto: " + dateLabel(device.last_seen_at);
+      const state = document.createElement("span");
+      state.className = "status " + (device.status === "active" ? "active" : "revoked");
+      state.textContent = device.status === "active" ? "ACTIVO" : "REVOCADO";
+      info.append(title, fingerprint, activity, state);
+      row.append(info);
+      if (device.status === "active") {
+        const button = document.createElement("button");
+        button.className = "danger";
+        button.type = "button";
+        button.textContent = "Revocar teléfono";
+        button.addEventListener("click", async () => {
+          if (!confirm("¿Revocar este teléfono? Ya no podrá enviar nuevos avisos ETECSA.")) return;
+          button.disabled = true;
+          try {
+            await callApi({ action: "revoke_device", device_id: device.device_id });
+            showMessage("El teléfono fue revocado.");
+            await loadDevices();
+          } catch (error) {
+            showMessage(error.message || "No se pudo revocar el teléfono.", "error");
+            button.disabled = false;
+          }
+        });
+        row.append(button);
+      }
+      root.append(row);
+    }
+  }
+
+  byId("login-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    clearMessage();
+    const button = byId("login-button");
+    setBusy(button, true, "Verificando…");
+    const { error } = await supabase.auth.signInWithPassword({
+      email: byId("email").value.trim(),
+      password: byId("password").value
+    });
+    setBusy(button, false, "Entrar");
+    if (error) {
+      showMessage("No se pudo iniciar sesión: " + error.message, "error");
+      return;
+    }
+    await showAdmin();
+  });
+
+  function transferStatusLabel(status) {
+    const labels = {
+      pending: "Pendiente de conciliación",
+      awaiting_credit_verification: "Aviso recibido · Pendiente de conciliación",
+      matched: "Transferencia CUP confirmada · En cola de recarga",
+      manual_review_missing_sender_phone: "Aviso anterior · Pendiente de reintento",
+      manual_review_unknown_recipient: "Revisión manual · Cuenta no registrada",
+      manual_review_recipient_mismatch: "Revisión manual · Tarjeta distinta a la web",
+      ambiguous: "Revisión manual · Varios pedidos",
+      conflict: "Conflicto",
+      rejected: "Rechazado"
+    };
+    return labels[status] || status || "Sin estado";
+  }
+
+  async function loadTransferAccounts() {
+    const root = byId("transfer-accounts");
+    root.textContent = "Cargando cuentas…";
+    const data = await callApi({ action: "list_transfer_accounts" });
+    const accounts = Array.isArray(data.accounts) ? data.accounts : [];
+    root.replaceChildren();
+    if (accounts.length === 0) {
+      const empty = document.createElement("p");
+      empty.textContent = "Todavía no has registrado la tarjeta BANDEC actual del checkout. Hasta hacerlo, los avisos PAGOxMOVIL no podrán confirmarse automáticamente.";
+      root.append(empty);
+      return;
+    }
+    for (const account of accounts) {
+      const row = document.createElement("div");
+      row.className = "transfer-account-row";
+      const info = document.createElement("div");
+      const title = document.createElement("strong");
+      title.textContent = String(account.label || "Cuenta");
+      const meta = document.createElement("div");
+      meta.className = "meta";
+      meta.textContent = String(account.bank_code || "BANDEC") + " · Terminación •••• " + String(account.last_four || "????");
+      const status = document.createElement("span");
+      status.className = "status " + (account.status === "active" ? "active" : "revoked");
+      status.textContent = account.status === "active" ? "ACTIVA" : "REVOCADA";
+      info.append(title, meta, status);
+      row.append(info);
+      if (account.status === "active") {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "danger";
+        button.textContent = "Revocar";
+        button.addEventListener("click", async () => {
+          if (!confirm("¿Revocar esta cuenta? Los avisos nuevos dirigidos a ella no se vincularán automáticamente.")) return;
+          button.disabled = true;
+          try {
+            await callApi({ action: "revoke_transfer_account", account_hash: account.account_hash });
+            showMessage("Cuenta receptora revocada.");
+            await loadTransferAccounts();
+          } catch (error) {
+            showMessage(error.message || "No se pudo revocar la cuenta.", "error");
+            button.disabled = false;
+          }
+        });
+        row.append(button);
+      }
+      root.append(row);
+    }
+  }
+
+  async function loadTransferEvents() {
+    const root = byId("transfer-events");
+    root.textContent = "Cargando avisos…";
+    const data = await callApi({ action: "list_transfer_events" });
+    const events = Array.isArray(data.events) ? data.events : [];
+    root.replaceChildren();
+    if (events.length === 0) {
+      const empty = document.createElement("p");
+      empty.textContent = "Todavía no se ha recibido ningún aviso PAGOxMOVIL.";
+      root.append(empty);
+      return;
+    }
+    for (const item of events) {
+      const row = document.createElement("div");
+      row.className = "event-row";
+      const title = document.createElement("strong");
+      title.textContent = String(item.transaction_reference || "Sin referencia") + " · " +
+        Number(item.amount || 0).toLocaleString("es") + " CUP";
+      const meta = document.createElement("div");
+      meta.className = "meta";
+      meta.textContent = "Remitente: " + (item.sender_phone || "No incluido") +
+        " · Destino " + (item.recipient_bank || "BANDEC") + " •••• " + (item.recipient_last_four || "????") +
+        " · Fecha: " + dateLabel(item.operation_date);
+      const status = document.createElement("span");
+      const state = String(item.status || "");
+      status.className = "status " +
+        (state === "awaiting_credit_verification" ? "pending" :
+          state.startsWith("manual_review") || state === "ambiguous" ? "manual" :
+          item.credit_verified ? "verified" : "");
+      status.textContent = transferStatusLabel(state);
+      const reason = document.createElement("div");
+      reason.className = "meta";
+      const matchReason = String(item.match_reason || "");
+      reason.textContent = item.credit_verified
+        ? "Transferencia CUP confirmada desde PAGOxMOVIL: coinciden tarjeta destinataria, importe y referencia. El móvil del ordenante también se cotejó cuando el aviso lo incluía. El pedido puede pasar a la cola segura de Central One."
+        : state === "manual_review_recipient_mismatch"
+          ? "La tarjeta indicada en el aviso no es la tarjeta receptora configurada actualmente en la web. No se acreditó el pedido ni se enviará ninguna recarga."
+          : state === "manual_review_unknown_recipient"
+            ? "La cuenta destinataria todavía no está registrada como cuenta BANDEC autorizada."
+            : state === "pending" && matchReason === "order_waiting_for_proof_or_player_validation"
+              ? "Los datos de la transferencia coinciden, pero el pedido todavía necesita que su captura esté almacenada en el servidor y que el ID del jugador esté validado."
+              : state === "pending" && matchReason === "no_exact_order_yet"
+                ? "Aviso guardado. Todavía no existe un pedido con la misma tarjeta destinataria, importe y referencia; el servidor volverá a conciliarlo."
+                : state === "pending" && !item.sender_phone
+                  ? "El aviso no incluye móvil, pero puede conciliarse por tarjeta destinataria, importe y número de transacción cuando exista un único pedido compatible."
+                  : "Aviso guardado sin acreditar. Falta una coincidencia exacta y única con un pedido válido.";
+      row.append(title, meta, status, reason);
+      root.append(row);
+    }
+  }
+
+  async function showAdmin() {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) return;
+    byId("login-panel").classList.add("hidden");
+    byId("admin-panel").classList.remove("hidden");
+    try {
+      await Promise.all([loadDevices(), loadTransferAccounts(), loadTransferEvents()]);
+      clearMessage();
+    } catch (error) {
+      showMessage(error.message || "No se pudo cargar la administración.", "error");
+    }
+  }
+
+  byId("transfer-account-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    clearMessage();
+    const button = byId("transfer-account-add-button");
+    const accountInput = byId("transfer-account-number");
+    const labelInput = byId("transfer-account-label");
+    const account = accountInput.value.replace(/\D/g, "");
+    if (!/^\d{12,20}$/.test(account)) {
+      showMessage("La cuenta receptora debe tener entre 12 y 20 dígitos.", "error");
+      return;
+    }
+    setBusy(button, true, "Registrando…");
+    try {
+      const data = await callApi({
+        action: "add_transfer_account",
+        account_number: account,
+        label: labelInput.value.trim()
+      });
+      accountInput.value = "";
+      labelInput.value = "";
+      showMessage(data.message || "Tarjeta BANDEC registrada. La base solo guarda su huella y los últimos cuatro dígitos.");
+      await loadTransferAccounts();
+    } catch (error) {
+      showMessage(error.message || "No se pudo registrar la cuenta.", "error");
+    } finally {
+      setBusy(button, false, "Registrar cuenta receptora");
+    }
+  });
+
+  byId("transfer-events-refresh").addEventListener("click", async () => {
+    try {
+      await loadTransferEvents();
+      showMessage("Avisos actualizados.");
+    } catch (error) {
+      showMessage(error.message || "No se pudieron cargar los avisos.", "error");
+    }
+  });
+
+  byId("generate-button").addEventListener("click", async () => {
+    clearMessage();
+    const button = byId("generate-button");
+    setBusy(button, true, "Generando…");
+    try {
+      const data = await callApi({ action: "create_pairing_code" });
+      byId("pairing-code").textContent = data.code;
+      byId("expiry").textContent = "Caduca: " + dateLabel(data.expires_at);
+      byId("code-panel").classList.remove("hidden");
+      showMessage("Código generado. Úsalo una sola vez antes de que caduque.");
+    } catch (error) {
+      showMessage(error.message || "No se pudo generar el código.", "error");
+    } finally {
+      setBusy(button, false, "Generar código de emparejamiento");
+    }
+  });
+
+  byId("copy-button").addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(byId("pairing-code").textContent);
+      showMessage("Código copiado.");
+    } catch {
+      showMessage("No se pudo copiar automáticamente. Selecciona el código y cópialo manualmente.", "error");
+    }
+  });
+
+  byId("refresh-button").addEventListener("click", async () => {
+    try {
+      clearMessage();
+      await loadDevices();
+    } catch (error) {
+      showMessage(error.message || "No se pudo actualizar la lista.", "error");
+    }
+  });
+
+  byId("logout-button").addEventListener("click", async () => {
+    await supabase.auth.signOut();
+    byId("admin-panel").classList.add("hidden");
+    byId("login-panel").classList.remove("hidden");
+    byId("code-panel").classList.add("hidden");
+    showMessage("Sesión cerrada.");
+  });
+
+  await showAdmin();
+</script>
+</body>
+</html>

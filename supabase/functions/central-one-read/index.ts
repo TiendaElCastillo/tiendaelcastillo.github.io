@@ -1,8 +1,12 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { resolveCentralOneBase } from "../_shared/central-one-endpoint.ts";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
 const CENTRAL_ONE_API_KEY = Deno.env.get("CENTRAL_ONE_API_KEY") || "";
-const CENTRAL_ONE_BASE = "https://portal.centraloneglobal.com/api/v1";
+const CENTRAL_ONE_BASE = resolveCentralOneBase(
+  SUPABASE_URL,
+  Deno.env.get("CENTRAL_ONE_BASE_URL"),
+);
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
@@ -32,9 +36,11 @@ Deno.serve(async (req: Request) => {
     if (!profileResponse.ok) return reply(500, { error: "admin_check_failed" });
     const profiles = await profileResponse.json();
     if (profiles?.[0]?.role !== "admin") return reply(403, { error: "admin_only" });
-    if (!CENTRAL_ONE_API_KEY) return reply(503, {
-      error: "central_one_not_configured",
-      message: "Falta CENTRAL_ONE_API_KEY en los secretos de Supabase. No se ha enviado ninguna operación.",
+    if (!CENTRAL_ONE_API_KEY || !CENTRAL_ONE_BASE) return reply(503, {
+      error: !CENTRAL_ONE_API_KEY ? "central_one_not_configured" : "central_one_endpoint_not_configured",
+      message: !CENTRAL_ONE_API_KEY
+        ? "Falta CENTRAL_ONE_API_KEY en los secretos de Supabase. No se ha enviado ninguna operación."
+        : "Este entorno no tiene un endpoint aislado de Central One configurado. No se ha enviado ninguna operación.",
     });
     const body = await req.json();
     const action = body?.action;

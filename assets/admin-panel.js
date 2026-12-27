@@ -1,6 +1,7 @@
 (function(){
 "use strict";
 let activeOrderFilter="pending";
+let activeOrderPaymentFilter="all";
 let orderSearchQuery="";
 const groupLabels={pending:"Pagos por revisar",incomplete:"Pedidos incompletos",ready:"Listos para autorizar",provider:"En Central One",history:"Finalizados",all:"Todos"};
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}
@@ -48,6 +49,7 @@ function showAdminSection(key){
  document.querySelectorAll("#admin [data-admin-section]").forEach(n=>n.classList.toggle("hidden",n.dataset.adminSection!==selected));
  document.querySelectorAll("#admin [data-admin-tab]").forEach(n=>n.classList.toggle("active",n.dataset.adminTab===selected));
  if(selected==="support"&&typeof window.loadAdminSupportTickets==="function")window.loadAdminSupportTickets();
+ if(selected==="payments")loadEteCubacelDevices({quiet:true});
  if(selected==="wallet")showWalletAdminSection(activeWalletAdminSection);
 }
 
@@ -166,26 +168,51 @@ function classifyOrder(card){
  if(card.querySelector("[data-provider-submit]"))return "ready";
  return "pending";
 }
+function applyOrderPaymentFilter(method){
+ activeOrderPaymentFilter=["all","transfermovil","enzona","banca_remota","mitransfer","legacy"].includes(method)?method:"all";
+ applyOrderFilter(activeOrderFilter);
+}
 function applyOrderFilter(group){
  activeOrderFilter=groupLabels[group]?group:"pending";
  const container=document.getElementById("allorders");if(!container)return;
  const cards=Array.from(container.querySelectorAll(":scope > .order-card"));
- let visible=0;const counts={pending:0,incomplete:0,ready:0,provider:0,history:0,all:cards.length};
- cards.forEach(card=>{const category=classifyOrder(card);counts[category]++;const searchMatch=!orderSearchQuery||card.textContent.toLocaleLowerCase("es").includes(orderSearchQuery);const show=(activeOrderFilter==="all"||category===activeOrderFilter)&&searchMatch;card.classList.toggle("hidden",!show);if(show)visible++;});
- document.querySelectorAll("[data-order-filter]").forEach(b=>{b.classList.toggle("active",b.dataset.orderFilter===activeOrderFilter);const badge=b.querySelector(".admin-filter-count");if(badge)badge.textContent=String(counts[b.dataset.orderFilter]||0);});
+ let visible=0;
+ const counts={pending:0,incomplete:0,ready:0,provider:0,history:0,all:cards.length};
+ const paymentCounts={all:cards.length,transfermovil:0,enzona:0,banca_remota:0,mitransfer:0,legacy:0};
+ const filteredCounts={pending:0,incomplete:0,ready:0,provider:0,history:0,all:0};
+ cards.forEach(card=>{
+  const category=classifyOrder(card);counts[category]++;
+  const paymentMethod=String(card.dataset.paymentMethod||"");
+  const rawSubmethod=String(card.dataset.paymentSubmethod||"");
+  const submethod=rawSubmethod==="hipone"?"banca_remota":rawSubmethod;
+  if(paymentMethod==="Transferencia CUP"&&!submethod)paymentCounts.legacy++;
+  else if(Object.prototype.hasOwnProperty.call(paymentCounts,submethod))paymentCounts[submethod]++;
+  const paymentMatch=activeOrderPaymentFilter==="all"||
+   (activeOrderPaymentFilter==="legacy"?paymentMethod==="Transferencia CUP"&&!submethod:submethod===activeOrderPaymentFilter);
+  const searchMatch=!orderSearchQuery||card.textContent.toLocaleLowerCase("es").includes(orderSearchQuery);
+  if(paymentMatch){filteredCounts[category]++;filteredCounts.all++;}
+  const show=(activeOrderFilter==="all"||category===activeOrderFilter)&&paymentMatch&&searchMatch;
+  card.classList.toggle("hidden",!show);if(show)visible++;
+ });
+ document.querySelectorAll("[data-order-filter]").forEach(b=>{b.classList.toggle("active",b.dataset.orderFilter===activeOrderFilter);const badge=b.querySelector(".admin-filter-count");if(badge)badge.textContent=String(filteredCounts[b.dataset.orderFilter]||0);});
+ document.querySelectorAll("[data-admin-payment-filter]").forEach(b=>{b.classList.toggle("active",b.dataset.adminPaymentFilter===activeOrderPaymentFilter);const badge=b.querySelector(".admin-payment-filter-count");if(badge)badge.textContent=String(paymentCounts[b.dataset.adminPaymentFilter]||0);});
  document.querySelectorAll("[data-admin-kpi]").forEach(node=>{node.textContent=String(counts[node.dataset.adminKpi]||0);});
  const empty=document.getElementById("adminOrderFilterEmpty");if(empty){empty.classList.toggle("show",cards.length>0&&visible===0);empty.textContent=orderSearchQuery?"No se encontraron pedidos con esa búsqueda.":"No hay pedidos en este apartado.";}
 }
+window.castleApplyOrderPaymentFilter=applyOrderPaymentFilter;
 function setupOrderFilters(panel){
  const container=panel.querySelector("#allorders");if(!container)return;
- const intro=el("p","track-note","Los pedidos están separados por etapa. «Revisar pagos» solo muestra comprobantes recibidos; los pedidos sin captura quedan en «Incompletos».");
- const filters=el("div","admin-order-filters");filters.setAttribute("aria-label","Filtrar pedidos");
- [["incomplete","Incompletos"],["pending","Revisar pagos"],["ready","Pago confirmado · autorizar"],["provider","En Central One"],["history","Finalizados"],["all","Todos"]].forEach(([key,label])=>{
+ const intro=el("p","track-note","Cada pedido conserva su método. Selecciona primero una bandeja de pago y, debajo, filtra por la etapa de revisión. Los comprobantes son evidencia de apoyo: el abono debe verificarse antes de autorizar.");
+ const filters=el("div","admin-order-filters");filters.setAttribute("aria-label","Filtrar pedidos por etapa");
+ [["incomplete","Incompletos"],["pending","Revisar pagos"],["ready","Pago confirmado · autorizar"],["provider","En Central One"],["history","Finalizados"],["all","Todos los estados"]].forEach(([key,label])=>{
   const b=el("button","admin-order-filter"+(key==="pending"?" active":""));b.type="button";b.dataset.orderFilter=key;b.append(document.createTextNode(label+" "));b.append(el("span","admin-filter-count","0"));b.addEventListener("click",()=>applyOrderFilter(key));filters.append(b);
  });
  const search=el("input","admin-order-search");search.type="search";search.placeholder="Buscar folio, jugador, paquete o pago…";search.setAttribute("aria-label","Buscar pedidos por folio, jugador, paquete o pago");search.autocomplete="off";search.addEventListener("input",()=>{orderSearchQuery=search.value.trim().toLocaleLowerCase("es");applyOrderFilter(activeOrderFilter);});
  const empty=el("div","admin-filter-empty","No hay pedidos en este apartado.");empty.id="adminOrderFilterEmpty";
- container.parentNode.insertBefore(intro,container);container.parentNode.insertBefore(search,container);container.parentNode.insertBefore(filters,container);container.parentNode.insertBefore(empty,container.nextSibling);
+ container.parentNode.insertBefore(intro,container);
+ container.parentNode.insertBefore(search,container);
+ container.parentNode.insertBefore(filters,container);
+ container.parentNode.insertBefore(empty,container.nextSibling);
 }
 function installOrderRefreshFilter(){
  if(typeof window.loadAllOrders!=="function"||window.loadAllOrders.__castleWrapped)return;
@@ -199,6 +226,123 @@ function installViewHook(){
  const wrapped=function(name){const result=original.apply(this,arguments);if(name==="admin")showAdminSection("overview");return result;};
  wrapped.__castleWrapped=true;window.showView=wrapped;
 }
+
+function setEteCubacelAdminMessage(message,isError=false){
+ const node=document.getElementById("eteCubacelAdminMessage");
+ if(!node)return;
+ node.textContent=message;
+ node.classList.toggle("error",Boolean(isError));
+}
+async function callEteCubacelAdminApi(action,extra={}){
+ if(typeof db==="undefined"||!db?.functions?.invoke)throw new Error("La conexión de administración no está disponible. Inicia sesión de nuevo.");
+ const {data,error}=await db.functions.invoke("ete-cubacel-api",{body:{action,...extra}});
+ if(error){
+  let message=error.message||"No se pudo conectar con el servicio del lector.";
+  try{
+   const body=await error.context?.json?.();
+   if(body?.message)message=body.message;
+  }catch(_){}
+  throw new Error(message);
+ }
+ if(!data?.ok)throw new Error(data?.message||"El servidor no confirmó la operación del lector.");
+ return data;
+}
+function formatEteCubacelDate(value){
+ if(!value)return "Nunca";
+ const date=new Date(value);
+ if(!Number.isFinite(date.getTime()))return "Fecha no disponible";
+ return date.toLocaleString("es-CU",{dateStyle:"short",timeStyle:"short"});
+}
+async function createEteCubacelPairingCode(){
+ const button=document.getElementById("eteCubacelCreatePairingCode");
+ const panel=document.getElementById("eteCubacelPairingCodePanel");
+ const codeNode=document.getElementById("eteCubacelPairingCodeValue");
+ const expiryNode=document.getElementById("eteCubacelPairingCodeExpiry");
+ if(!button||button.disabled)return;
+ button.disabled=true;
+ button.textContent="Generando código…";
+ panel?.classList.add("hidden");
+ setEteCubacelAdminMessage("Comprobando tu sesión de administrador y generando un código de un solo uso…");
+ try{
+  const data=await callEteCubacelAdminApi("create_pairing_code");
+  const code=String(data.code||"").trim();
+  if(!/^(?:[A-F0-9]{4}-){4}[A-F0-9]{4}$/.test(code))throw new Error("El servidor devolvió un código con formato inesperado.");
+  codeNode.textContent=code;
+  expiryNode.textContent="Caduca: "+formatEteCubacelDate(data.expires_at)+". Solo puede utilizarse una vez.";
+  panel?.classList.remove("hidden");
+  setEteCubacelAdminMessage("Código creado. Escríbelo en la app antes de que caduque. Cuando el teléfono se empareje, pulsa «Actualizar teléfonos» para comprobar que aparece como activo; el código se consume en el servidor al utilizarse.");
+ }catch(error){
+  setEteCubacelAdminMessage(error.message||"No se pudo generar el código.",true);
+ }finally{
+  button.disabled=false;
+  button.textContent="Generar código de emparejamiento";
+ }
+}
+async function copyEteCubacelPairingCode(){
+ const code=document.getElementById("eteCubacelPairingCodeValue")?.textContent||"";
+ if(!code)return;
+ try{
+  await navigator.clipboard.writeText(code);
+  setEteCubacelAdminMessage("Código copiado. Pégalo únicamente en el teléfono que estás emparejando.");
+ }catch(_){
+  setEteCubacelAdminMessage("No se pudo copiar automáticamente. Selecciona el código y cópialo manualmente.",true);
+ }
+}
+async function loadEteCubacelDevices(options={}){
+ const container=document.getElementById("eteCubacelDevicesList");
+ if(!container)return;
+ if(!options.quiet)container.textContent="Consultando dispositivos emparejados…";
+ try{
+  const data=await callEteCubacelAdminApi("list_devices");
+  const devices=Array.isArray(data.devices)?data.devices:[];
+  container.replaceChildren();
+  if(!devices.length){
+   container.append(el("p","empty-note","Todavía no hay teléfonos emparejados."));
+   return devices;
+  }
+  devices.forEach(device=>{
+   const card=el("article","order-card");
+   const heading=el("div","order-toolbar");
+   const identity=el("div");
+   identity.append(el("strong","","Lector "+String(device.fingerprint||device.device_id||"").slice(0,16)));
+   identity.append(el("span",device.status==="active"?"status status-processing":"status status-cancelled",device.status==="active"?"Activo":"Revocado"));
+   heading.append(identity);
+   card.append(heading);
+   card.append(el("p","track-note","Emparejado: "+formatEteCubacelDate(device.paired_at)+" · Última conexión: "+formatEteCubacelDate(device.last_seen_at)));
+   if(device.status==="active"){
+    const revoke=el("button","secondary-btn","Revocar teléfono");
+    revoke.type="button";
+    revoke.addEventListener("click",()=>revokeEteCubacelDevice(String(device.device_id||""),revoke));
+    card.append(revoke);
+   }
+   container.append(card);
+  });
+  return devices;
+ }catch(error){
+  container.textContent=error.message||"No se pudieron consultar los teléfonos.";
+  setEteCubacelAdminMessage(error.message||"No se pudieron consultar los teléfonos.",true);
+  return null;
+ }
+}
+async function revokeEteCubacelDevice(deviceId,button){
+ if(!deviceId||button?.disabled)return;
+ if(!window.confirm("¿Revocar este teléfono? Dejará de poder sincronizar avisos y no podrá conciliar eventos pendientes."))return;
+ if(button)button.disabled=true;
+ setEteCubacelAdminMessage("Revocando teléfono…");
+ try{
+  const data=await callEteCubacelAdminApi("revoke_device",{device_id:deviceId});
+  if(data.revoked!==true)throw new Error("El servidor no confirmó la revocación. Actualiza la lista antes de continuar.");
+  setEteCubacelAdminMessage("Teléfono revocado. Sus futuros avisos ya no podrán sincronizarse.");
+  await loadEteCubacelDevices({quiet:true});
+ }catch(error){
+  setEteCubacelAdminMessage(error.message||"No se pudo revocar el teléfono.",true);
+  if(button)button.disabled=false;
+ }
+}
+window.createEteCubacelPairingCode=createEteCubacelPairingCode;
+window.copyEteCubacelPairingCode=copyEteCubacelPairingCode;
+window.loadEteCubacelDevices=loadEteCubacelDevices;
+window.revokeEteCubacelDevice=revokeEteCubacelDevice;
 
 function refreshCheckoutButton(){
  const button=document.getElementById("placeOrderBtn");if(!button)return;
@@ -216,15 +360,20 @@ function refreshCheckoutButton(){
   const validationTarget=typeof currentPlayerTarget==="function"?currentPlayerTarget(product):player;
   const verified=!product?.provider_product_id||(typeof isPlayerValidationCurrent==="function"?isPlayerValidationCurrent(product.id,validationTarget):(typeof validatedPlayerCheckout!=="undefined"&&validatedPlayerCheckout&&validatedPlayerCheckout.productId===String(product.id)&&validatedPlayerCheckout.playerId===validationTarget));
  const validFile=isWallet||(Boolean(proof)&&typeof validateProofFile==="function"&&!validateProofFile(proof));
- const needsReference=method==="Transferencia CUP"||method==="USDT";
- const needsSender=method==="Transferencia CUP"||method==="Saldo móvil";
- const validReference=method==="USDT"?/^[a-f0-9]{64}$/i.test(reference):reference.length>=3&&reference.length<=100;
+ const cupSubmethod=method==="Transferencia CUP"&&typeof checkoutPaymentSubmethod!=="undefined"?String(checkoutPaymentSubmethod||""):"";
+ const hasCupSubmethod=method==="Transferencia CUP";
+ const submethodReady=!hasCupSubmethod||(typeof checkoutPaymentSubmethod==="undefined"&&typeof isTransferCupSubmethodReady!=="function")||(typeof isTransferCupSubmethodReady==="function"&&isTransferCupSubmethodReady(cupSubmethod));
+ const needsReference=method==="USDT"||(hasCupSubmethod&&["transfermovil","enzona"].includes(cupSubmethod));
+ const optionalReference=hasCupSubmethod&&["mitransfer","banca_remota"].includes(cupSubmethod);
+ const needsSender=method==="Saldo móvil";
+ const validReference=method==="USDT"?/^[a-f0-9]{64}$/i.test(reference):needsReference?/^[A-Z0-9]{8,32}$/.test(reference):!optionalReference||!reference||(reference.length>=3&&reference.length<=100);
  const validSender=typeof cubaMobileNational==="function"?Boolean(cubaMobileNational(senderPhone)):/^\+?[0-9\s().-]+$/.test(senderPhone)&&senderDigits.length>=8&&senderDigits.length<=15;
+ const senderOptionalValid=!hasCupSubmethod||cupSubmethod!=="transfermovil"||!senderPhone||validSender;
  const price=typeof priceForMethod==="function"&&product?Number(priceForMethod(product,method)):0;
  const methodReady=isWallet?Boolean(typeof currentUser!=="undefined"&&currentUser):typeof isPaymentMethodReady==="function"?isPaymentMethodReady(method):typeof paymentMethods!=="undefined"&&paymentMethods.some(item=>item.name===method&&item.active===true&&String(item.instructions||"").trim().length>0);
  const walletBalance=typeof walletBalanceUSD!=="undefined"?Number(walletBalanceUSD):0;
  const enoughWallet=!isWallet||walletBalance>=price;
- const ready=Boolean(product&&player.length>=3&&player.length<=64&&verified&&methodReady&&validFile&&(!needsReference||validReference)&&(!needsSender||validSender)&&enoughWallet&&consent&&price>0);
+ const ready=Boolean(product&&player.length>=3&&player.length<=64&&verified&&methodReady&&submethodReady&&validFile&&(!needsReference||validReference)&&(!needsSender||validSender)&&senderOptionalValid&&enoughWallet&&consent&&price>0);
  button.disabled=checkoutSubmitting||!ready;
  button.textContent=checkoutSubmitting?"Comprobando pedido…":ready?(isWallet?"Comprar con saldo de tienda":"Ya transferí · Enviar a revisión"):!verified?"Primero verifica tu ID de jugador":!methodReady?"Este método de pago no está disponible":isWallet&&!enoughWallet?"Saldo USD insuficiente":!validFile?"Adjunta la captura del comprobante":needsReference&&!validReference?(method==="USDT"?"Escribe el TxID completo de 64 caracteres":"Escribe el N.º de transacción completo"):needsSender&&!validSender?"Escribe los 8 dígitos de tu móvil cubano (debe empezar por 5)":!consent?"Acepta la política y los términos":"Completa los datos del pedido";
 }
