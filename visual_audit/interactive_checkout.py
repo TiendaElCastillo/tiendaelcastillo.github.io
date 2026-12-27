@@ -1425,6 +1425,9 @@ def run_interactive_checkout_audit(
         "payment_methods_previewed": ["Transfermóvil (CUP)", "EnZona (CUP)", "USDT", "Saldo móvil"],
         "cup_submethods_previewed": ["transfermovil", "enzona", "mitransfer", "banca_remota"],
         "cup_submethod_icons_required": True,
+        "cup_submethod_icon_brand_verified": {
+            "transfermovil": True, "enzona": True, "mitransfer": True, "banca_remota": False
+        },
         "cup_submethod_policy": {
             "transfermovil": "enabled; synthetic order remains payment_review",
             "enzona": "enabled; manual bank-credit review; no PAGOxMOVIL auto-confirmation",
