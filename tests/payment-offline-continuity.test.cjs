@@ -74,7 +74,7 @@ test("la sincronización local espera conectividad y drena cada lote completo si
   assert.match(continuation, /CubacelSyncScheduler\.enqueueContinuation/);
   assert.match(continuation, /Result\.success\(\)/);
   assert.doesNotMatch(continuation, /Result\.retry\(\)/);
-  assert.match(worker, /BATCH_SIZE = 25/);
+  assert.match(worker, /BATCH_SIZE = 10/);
   assert.match(worker, /enqueueContinuation\(applicationContext, 30\)/);
   assert.match(worker, /enqueueContinuation\(applicationContext, 60\)/);
   assert.doesNotMatch(worker, /Result\.retry\(\)/);
