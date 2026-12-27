@@ -117,6 +117,12 @@ test("los pedidos CUP antiguos no reciben un submétodo inventado", () => {
   assert.doesNotMatch(html, /payment_source==="direct"\?"transfermovil"/);
   assert.match(html, /Pedido anterior · método específico no registrado/);
   assert.match(loader, /data-payment-submethod=.*o\.payment_submethod\|\|""/);
+  const submethodMigration = fs.readFileSync(
+    path.join(root, "supabase/migrations/20261225123000_create_cup_submethods_and_enzona_event_ledger.sql"),
+    "utf8"
+  );
+  assert.doesNotMatch(submethodMigration, /UPDATE\s+public\.orders\s+SET\s+payment_submethod\s*=\s*'transfermovil'/i);
+  assert.match(submethodMigration, /Preserve legacy CUP orders with payment_submethod NULL/);
 });
 
 

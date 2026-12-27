@@ -44,10 +44,9 @@ ALTER TABLE public.orders
   ADD COLUMN IF NOT EXISTS payment_submethod text,
   ADD COLUMN IF NOT EXISTS payment_confirmation_enzona_event_id uuid;
 
-UPDATE public.orders SET payment_submethod='transfermovil'
-WHERE payment_method='Transferencia CUP'
-  AND payment_source='direct'
-  AND payment_submethod IS NULL;
+-- Preserve legacy CUP orders with payment_submethod NULL. Runtime matching may
+-- interpret NULL as the historical Transfermovil flow, but records remain
+-- visibly legacy and are not retroactively assigned a new submethod.
 
 ALTER TABLE public.orders
   DROP CONSTRAINT IF EXISTS orders_payment_submethod_check,
