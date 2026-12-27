@@ -140,3 +140,25 @@ No basta con que CI esté verde. Se requiere simultáneamente:
 - aprobación explícita del propietario para el despliegue.
 
 **Resultado al corte:** CI y compilación Android pasan; la detección alternativa de Mensajes está cubierta por pruebas unitarias; la verificación física, el proveedor simulado integral, los perfiles/firma release y la restauración siguen pendientes. No declarar «100 % libre de fallos»: la meta es que los fallos conocidos tengan pruebas, límites, alertas y recuperación antes de abrir el flujo real.
+
+
+## Actualización de validación — 27-12-2026 (PR #157 y #159)
+
+### Lector Android staging
+- PR #157 separa los flavors Android: staging usa package cu.tiendaelcastillo.etecsa.staging y production conserva el package canónico. CI #434 validó el paquete con aapt, versionName 0.5.0-staging y las guardas de compilación de producción.
+- APK staging debug del artifact 17985523427; SHA-256 4c72c36316cbbb4088d58ea5eaf4440492753da6c8ad3616d383f9a498de67a0. El paquete de pruebas no sustituye ni desinstala la app canónica.
+- Se creó un panel local mínimo de pairing para staging. Usa autenticación admin contra staging, persistSession=false y únicamente create_pairing_code. El código no se guarda y se limpia de pantalla a los cinco minutos. Su prueba en Chrome Android sigue pendiente.
+- La app Mensajes permanece como SMS predeterminada. Al lector solo se le concede acceso a notificaciones; son controles separados.
+
+### Barrera de Central One staging
+- PR #159 añade resolver de endpoint por proyecto y protege order, sync, player-validate y read.
+- Staging no tiene endpoint del proveedor por defecto y rechaza el dominio real centraloneglobal.com aunque se copie por error en CENTRAL_ONE_BASE_URL. Solo acepta un endpoint HTTPS distinto y explícito para mock/sandbox.
+- El proyecto de producción conserva el endpoint oficial por defecto.
+- CI #3 validó cuatro funciones Deno y 6/6 tests del resolver; CI de tienda #797 y lector #435 SUCCESS.
+- Esta PR aún no está fusionada ni desplegada. No se ha probado aún el mock integral ni se ha llamado al proveedor real.
+
+### Estado actualizado
+- PR #157: Android flavors y firma protegida (Draft).
+- PR #158: esta checklist (Draft).
+- PR #159: aislamiento del proveedor (Draft).
+- Producción sin cambios. La prueba física del Redmi, pairing staging, simulador E2E, restore y piloto controlado siguen pendientes.
