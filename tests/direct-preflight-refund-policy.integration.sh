@@ -114,7 +114,7 @@ VALUES
 
 -- Direct CUP payment: cancel and queue original-channel repayment, never credit Coronas.
 DO $test$
-DECLARE v_result jsonb; v_count integer; v_response jsonb; v_notes text;
+DECLARE v_result jsonb; v_count integer; v_response jsonb;
 BEGIN
   v_result := public.admin_cancel_preflight_blocked_order('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1');
   IF v_result->>'refunded' <> 'false'
@@ -130,11 +130,13 @@ BEGIN
     RAISE EXCEPTION 'Direct preflight payment was credited to Coronas without consent';
   END IF;
 
-  SELECT central_one_response,admin_notes INTO v_response,v_notes
+  SELECT central_one_response INTO v_response
   FROM public.orders WHERE id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1';
   IF v_response->'external_payment_refund_review'->>'required' <> 'true'
-     OR v_response->'wallet_refund'->>'refunded' <> 'false'
-     OR v_notes NOT LIKE '%devolución por su método original%' THEN
+     OR v_response->'external_payment_refund_review'->>'provider_refunded' <> 'false'
+     OR v_response->'external_payment_refund_review'->>'status' <> 'pending'
+     OR v_response->'external_payment_refund_review'->>'original_payment_method' <> 'Transferencia CUP'
+     OR v_response->'wallet_refund'->>'refunded' <> 'false' THEN
     RAISE EXCEPTION 'Direct preflight repayment state was not saved';
   END IF;
 
