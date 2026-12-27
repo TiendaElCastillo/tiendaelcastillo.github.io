@@ -1511,43 +1511,42 @@ async function syncOpenOrders(req: Request, body: any) {
     checked:0, attempted:0, submitted:0, in_progress:0, refunded:0,
     retryable:0, skipped:0, errors:0,
   };
+  let eteCubacelAutoDispatch = {
+    checked:0, attempted:0, submitted:0, in_progress:0,
+    retryable:0, skipped:0, errors:0,
+  };
+  let transferCupAutoDispatch = {
+    checked:0, attempted:0, submitted:0, in_progress:0,
+    retryable:0, skipped:0, errors:0,
+  };
   if (dispatchPaused) {
     walletAutoDispatch.skipped = 1;
     eteCubacelAutoDispatch.skipped = 1;
     transferCupAutoDispatch.skipped = 1;
   } else {
-  try {
-    walletAutoDispatch = await dispatchPendingWalletOrders(Math.min(3, limit));
-  } catch (walletQueueError) {
-    walletAutoDispatch.errors++;
-    console.error("Wallet auto-dispatch queue lookup failed:",
-      walletQueueError instanceof Error ? walletQueueError.message : "unknown error");
-  }
+    try {
+      walletAutoDispatch = await dispatchPendingWalletOrders(Math.min(3, limit));
+    } catch (walletQueueError) {
+      walletAutoDispatch.errors++;
+      console.error("Wallet auto-dispatch queue lookup failed:",
+        walletQueueError instanceof Error ? walletQueueError.message : "unknown error");
+    }
 
-  let eteCubacelAutoDispatch = {
-    checked:0, attempted:0, submitted:0, in_progress:0,
-    retryable:0, skipped:0, errors:0,
-  };
-  try {
-    eteCubacelAutoDispatch = await dispatchPendingEtecsaOrders(Math.min(3, limit));
-  } catch (eteQueueError) {
-    eteCubacelAutoDispatch.errors++;
-    console.error("Cubacel auto-dispatch queue lookup failed:",
-      eteQueueError instanceof Error ? eteQueueError.message : "unknown error");
-  }
+    try {
+      eteCubacelAutoDispatch = await dispatchPendingEtecsaOrders(Math.min(3, limit));
+    } catch (eteQueueError) {
+      eteCubacelAutoDispatch.errors++;
+      console.error("Cubacel auto-dispatch queue lookup failed:",
+        eteQueueError instanceof Error ? eteQueueError.message : "unknown error");
+    }
 
-  let transferCupAutoDispatch = {
-    checked:0, attempted:0, submitted:0, in_progress:0,
-    retryable:0, skipped:0, errors:0,
-  };
-  try {
-    transferCupAutoDispatch = await dispatchPendingTransferCupOrders(Math.min(3, limit));
-  } catch (transferQueueError) {
-    transferCupAutoDispatch.errors++;
-    console.error("BANDEC transfer auto-dispatch queue lookup failed:",
-      transferQueueError instanceof Error ? transferQueueError.message : "unknown error");
-  }
-
+    try {
+      transferCupAutoDispatch = await dispatchPendingTransferCupOrders(Math.min(3, limit));
+    } catch (transferQueueError) {
+      transferCupAutoDispatch.errors++;
+      console.error("BANDEC transfer auto-dispatch queue lookup failed:",
+        transferQueueError instanceof Error ? transferQueueError.message : "unknown error");
+    }
   }
 
   // EnZona is intentionally held: its notice does not identify the beneficiary
