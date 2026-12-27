@@ -16,6 +16,7 @@ const readerListener = fs.readFileSync(path.join(root, "android/ete-cubacel-read
 const readerResolver = fs.readFileSync(path.join(root, "android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/SmsNotificationSourceResolver.kt"), "utf8");
 const readerGradle = fs.readFileSync(path.join(root, "android/ete-cubacel-reader/app/build.gradle.kts"), "utf8");
 const cubacelApi = fs.readFileSync(path.join(root, "supabase/functions/ete-cubacel-api/index.ts"), "utf8");
+const readerPairingMigration = fs.readFileSync(path.join(root, "supabase/migrations/20261224205622_ete_cubacel_secure_automatic_payments.sql"), "utf8");
 const enzonaReceiverMigration = fs.readFileSync(path.join(root, "supabase/migrations/20261226140000_require_valid_enzona_receiver_details.sql"), "utf8");
 const iphonePaymentMigration = fs.readFileSync(path.join(root, "supabase/migrations/20261226160000_require_valid_iphone_payment_details.sql"), "utf8");
 const adminPaymentReviewMigration = fs.readFileSync(path.join(root, "supabase/migrations/20261226150000_secure_manual_payment_review_and_block_auto_override.sql"), "utf8");
@@ -428,5 +429,5 @@ test("el backend protege pairing y gestión de dispositivos con rol administrado
   assert.match(cubacelApi, /case "create_pairing_code"[\s\S]*?adminContext\(req\)/);
   assert.match(cubacelApi, /case "list_devices"[\s\S]*?adminContext\(req\)/);
   assert.match(cubacelApi, /case "revoke_device"[\s\S]*?adminContext\(req\)/);
-  assert.match(cubacelApi, /interval '5 minutes'/);
+  assert.match(readerPairingMigration, /interval '5 minutes'/);
 });
