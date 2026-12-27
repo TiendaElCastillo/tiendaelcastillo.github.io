@@ -958,8 +958,9 @@ test("la función de proveedor conserva rechazos y solo devuelve Coronas cuando 
 
 test("el checkout usa el proyecto Supabase adecuado para la rama de trabajo", () => {
   const checkoutBranch = process.env.GITHUB_HEAD_REF || process.env.GITHUB_REF_NAME || "";
-  const shouldUseStaging = checkoutBranch === "feature/cup-submethods-enzona-hipone" ||
-    indexHtml.includes("https://kmotmgpzmeooznyymcxl.supabase.co");
+  // El entorno esperado se determina por la rama, nunca por una mención
+  // defensiva al identificador staging que pueda existir en el código productivo.
+  const shouldUseStaging = checkoutBranch === "feature/cup-submethods-enzona-hipone";
   if (shouldUseStaging) {
     assert.match(indexHtml, /const STORE_SUPABASE_URL="https:\/\/kmotmgpzmeooznyymcxl\.supabase\.co"/);
     assert.doesNotMatch(indexHtml, /kfllglkfncebpknnugnx/);
@@ -968,6 +969,10 @@ test("el checkout usa el proyecto Supabase adecuado para la rama de trabajo", ()
   }
   assert.ok(indexHtml.includes("function storeFunctionUrl(name){"));
   assert.ok(indexHtml.includes('"central-one-order"'));
+  if (!shouldUseStaging) {
+    assert.doesNotMatch(indexHtml, /const STORE_SUPABASE_URL="https:\/\/kmotmgpzmeooznyymcxl\.supabase\.co"/);
+    assert.doesNotMatch(indexHtml, /(?:dns-prefetch|preconnect)[^>]*kmotmgpzmeooznyymcxl\.supabase\.co/);
+  }
   assert.ok(!indexHtml.includes("coronas-staging-"));
   assert.match(indexHtml, /Coronas/i);
   assert.ok(indexHtml.includes("coronas-promotions.js?v=2"));
