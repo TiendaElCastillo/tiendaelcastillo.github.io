@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 
 from visual_audit.interactive_checkout import (
     ADMIN_PROFILE,
