@@ -81,7 +81,7 @@ jobs:
         with:
           node-version: 22
       - name: Ejecutar pruebas automatizadas
-        run: node --test tests/checkout-reliability.test.cjs tests/ai-visibility-id-cuba.test.cjs tests/turnstile-mobile-performance.test.cjs tests/coronas-independent-rates.test.cjs tests/pricing-equivalence.test.cjs tests/admin-orders-panel.test.cjs tests/seo-cuba-pages.test.cjs tests/direct-proof-staging.test.cjs tests/maintenance-mode.test.cjs
+        run: node --test tests/checkout-reliability.test.cjs tests/ai-visibility-id-cuba.test.cjs tests/turnstile-mobile-performance.test.cjs tests/coronas-independent-rates.test.cjs tests/pricing-equivalence.test.cjs tests/admin-orders-panel.test.cjs tests/payment-operations-controls.test.cjs tests/seo-cuba-pages.test.cjs tests/direct-proof-staging.test.cjs tests/maintenance-mode.test.cjs
       - name: Comprobar sintaxis del acceso de mantenimiento
         run: node --check assets/maintenance-mode.js
       - name: Comprobar sintaxis de scripts incrustados
@@ -124,3 +124,4 @@ jobs:
           bash tests/central-one-sync-auth.integration.sh
           bash tests/cup-submethod-rename.integration.sh
           bash tests/referral-volume-rpc-security.integration.sh
+          bash tests/payment-operations-controls.integration.sh
