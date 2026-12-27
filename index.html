@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="es-CU"><head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta charset="UTF-8">
+<script>window.CASTLE_MAINTENANCE_ENABLED=true;</script><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f3f6fb">
 <meta name="description" content="Recarga juegos desde Cuba por ID y cómo recargar Free Fire desde Cuba. Entrega habitual en menos de 10 minutos, hasta 30 en alta demanda. Sin contraseña.">
 <meta name="keywords" content="Tienda El Castillo, recargar Free Fire desde Cuba, recargas de juegos por ID en Cuba, recargas por UID, tienda cubana de recargas, Coronas saldo interno, Blood Strike, Mobile Legends, PUBG Mobile, Arena Breakout">
@@ -2213,7 +2214,7 @@ body{min-width:0}
  <div class="castle-maintenance-card">
   <img class="castle-maintenance-logo" src="./assets/el-castillo-logo.webp" alt="Tienda El Castillo" width="112" height="80">
   <span class="castle-maintenance-kicker">MANTENIMIENTO EN CURSO</span>
-  <h1 id="castleMaintenanceTitle">Estamos mejorando Tienda El Castillo</h1>
+  <h2 id="castleMaintenanceTitle">Estamos mejorando Tienda El Castillo</h2>
   <p>Estamos trabajando en la automatización de los pagos y en mejoras para ofrecerte una experiencia más rápida y confiable.</p>
   <div class="castle-maintenance-note"><strong>Pedidos durante el mantenimiento</strong>Por ahora, los pedidos se atenderán exclusivamente por nuestro WhatsApp de atención habitual.</div>
   <a class="castle-maintenance-channel" href="https://whatsapp.com/channel/0029Vb8tq5vGufJ4yLhEcS0X" target="_blank" rel="noopener noreferrer">Seguir el canal oficial de WhatsApp</a>
@@ -8358,11 +8359,12 @@ async function logout(){
 }
 captureWalletReferralFromUrl();
 const launchCastleStore=()=>{
- // Mostrar la interfaz de inmediato: la descarga de Supabase ocurre en segundo plano.
+ // En mantenimiento no iniciar Auth, catálogo, pedidos ni ninguna vista de cliente.
  $("brandLoader")?.classList.add("done");
- $("auth").classList.remove("hidden");
  if("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(()=>{});
-bootstrapCastleStore().catch(error=>{
+ if(window.CASTLE_MAINTENANCE_ENABLED===true)return;
+ $("auth").classList.remove("hidden");
+ bootstrapCastleStore().catch(error=>{
   console.error("No se pudo iniciar Tienda El Castillo:",error);
   $("authmsg").textContent="La conexión está tardando. Comprueba Internet y pulsa «Reintentar conexión».";
   const button=$("authSubmit");
@@ -8381,6 +8383,6 @@ if(document.readyState==="loading"){
 <script src="./assets/customer-center.js?v=6" defer></script>
 <script src="./assets/checkout-reliability.js?v=4" defer></script>
 <script src="./assets/coronas-promotions.js?v=2" defer></script>
-<script src="./assets/maintenance-mode.js?v=1" defer></script>
+<script src="./assets/maintenance-mode.js?v=2" defer></script>
 </body>
 </html>
