@@ -124,3 +124,6 @@ python -m visual_audit.run_audit \
   --baseline /tmp/visual-audit-baseline \
   --output visual-audit-output
 ```
+
+
+La auditoría también exige que los cuatro recursos de icono carguen en el navegador. La marca de verificación de origen oficial (`brandVerified`) se registra por separado: Transfermóvil, EnZona y MiTransfer están verificados; el recurso `iphone-device.svg` de iPhone/Banca Remota todavía figura como provisional (`brandVerified: false`) y no se presenta como logotipo oficial.
