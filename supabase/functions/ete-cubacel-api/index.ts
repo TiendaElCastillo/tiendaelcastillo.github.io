@@ -551,6 +551,18 @@ Deno.serve(async (req: Request) => {
         });
         return reply(200, { ok: true, revoked });
       }
+      case "list_payment_events": {
+        const admin = await adminContext(req);
+        const [eteEvents, transferEvents] = await Promise.all([
+          rpc("ete_cubacel_list_events", { p_admin_id: admin.userId }),
+          rpc("transfer_cup_list_events", { p_admin_id: admin.userId }),
+        ]);
+        return reply(200, {
+          ok: true,
+          ete_events: Array.isArray(eteEvents) ? eteEvents : [],
+          transfer_events: Array.isArray(transferEvents) ? transferEvents : [],
+        });
+      }
       case "list_transfer_events": {
         const admin = await adminContext(req);
         const events = await rpc("transfer_cup_list_events", { p_admin_id: admin.userId });
@@ -574,7 +586,7 @@ Deno.serve(async (req: Request) => {
       default:
         return reply(400, {
           error: "unsupported_action",
-          allowed_actions: ["create_pairing_code", "pair_device", "sync_event", "sync_transfer_event", "sync_enzona_event", "list_devices", "revoke_device", "add_transfer_account", "list_transfer_accounts", "revoke_transfer_account", "list_transfer_events"],
+          allowed_actions: ["create_pairing_code", "pair_device", "sync_event", "sync_transfer_event", "sync_enzona_event", "list_devices", "revoke_device", "add_transfer_account", "list_transfer_accounts", "revoke_transfer_account", "list_transfer_events", "list_payment_events"],
         });
     }
   } catch (error) {
