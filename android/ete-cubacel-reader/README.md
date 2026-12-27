@@ -1,13 +1,13 @@
 # Lector de pagos — Cubacel y Transfermóvil en pruebas
 
-**Versión del prototipo:** 0.4.0  
+**Versión del prototipo:** 0.5.0  
 **Estado:** lector Android conectado al backend de pruebas. No confirma pagos por sí mismo y no contiene credenciales del proveedor ni service_role.
 
 La automatización de pagos solo puede activarse después de que el servidor valide la firma del dispositivo y encuentre una coincidencia única con un pedido elegible. La versión de pruebas apunta al proyecto Supabase de pruebas y no a producción.
 
 ## Qué comprueba
 
-- Identifica la aplicación SMS predeterminada mediante `Telephony.Sms.getDefaultSmsPackage()`. El manifiesto declara la visibilidad `SMS_DELIVER` necesaria desde Android 11.
+- Identifica la aplicación SMS predeterminada primero mediante `Telephony.Sms.getDefaultSmsPackage()` y, si Android/OEM no devuelve el paquete, prueba el manejador predeterminado `smsto:` con `MATCH_DEFAULT_ONLY`. No acepta el selector del sistema ni una aplicación arbitraria. El manifiesto declara la visibilidad `SMS_DELIVER` y `smsto:`.
 - Solo inspecciona notificaciones publicadas por esa aplicación SMS.
 - Extrae título y texto desde los formatos comunes de notificación: texto ampliado, texto normal, líneas y mensajes de `MessagingStyle`.
 - Acepta únicamente el título `ETECSA` y el patrón conocido `Usted ha recibido ... CUP del numero ...`.
@@ -46,12 +46,26 @@ El APK se genera en `app/build/outputs/apk/debug/app-debug.apk`.
 ## Instalación para esta prueba
 
 1. Si está instalada una compilación de diagnóstico anterior procedente de GitHub Actions, desinstálala antes de instalar la nueva. Las claves de firma de los APK de diagnóstico generados en runners distintos no son las mismas; al desinstalar se borran los ejemplos locales y los permisos.
-2. Instala el APK 0.4.0.
+2. Instala el APK 0.5.0 de diagnóstico generado desde la rama de pruebas.
 3. Abre la app y toca **Abrir acceso a notificaciones**. Activa **Lector de pagos · Pruebas**.
 4. Vuelve y verifica: acceso **ACTIVADO**, servicio **CONECTADO** y nombre de la aplicación SMS predeterminada (no debe decir «No detectada»).
 5. Espera el próximo mensaje ETECSA que llegue normalmente y comprueba si aparecen importe y número.
 
 No hagas una transferencia solo para probar. Usa el próximo aviso real que llegue por una operación normal.
+
+
+
+### Diferencia entre aplicación SMS y acceso a notificaciones
+
+Son dos ajustes independientes y ambos deben estar correctos:
+
+- **Aplicación SMS predeterminada:** debe seguir siendo **Mensajes** (Google Messages o la app Mensajes que utiliza el teléfono). No selecciones «Lector de pagos» como aplicación SMS predeterminada; el lector no es una app para enviar ni recibir SMS.
+- **Acceso a notificaciones:** activa **Lector de pagos · Pruebas** en los ajustes de acceso a notificaciones de Android. Es el permiso que permite al servicio recibir los avisos que publica Mensajes.
+- **Servicio lector:** después de conceder el acceso, vuelve a la app y espera a que Android conecte el servicio. Si queda en «Esperando conexión», revisa batería/autoinicio en Xiaomi, pero no confundas ese estado con la detección de la app SMS.
+
+La versión 0.5.0 añade una vía de detección alternativa del manejador SMS predeterminado para los dispositivos donde la API principal devuelve null. La captura de la versión 0.4.0 no verifica esta corrección; la comprobación definitiva requiere instalar 0.5.0 en el Redmi y validar el estado allí.
+
+**No emparejes todavía con producción.** El APK 0.5.0 de diagnóstico apunta a Supabase staging. Su prueba física debe hacerse únicamente con el panel de pruebas y con avisos que lleguen por operaciones normales; no hagas transferencias de prueba ni pedidos reales para validar el lector.
 
 ## Transferencia CUP y PAGOxMOVIL
 
