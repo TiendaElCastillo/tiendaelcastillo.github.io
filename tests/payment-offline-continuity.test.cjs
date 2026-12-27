@@ -103,7 +103,7 @@ test("el cron del servidor sigue independiente del estado en línea del teléfon
 
 test("el retraso de sincronización no altera la ventana de conciliación: se usa la hora original de la notificación", () => {
   const ete = section(eteMigration, "private.ete_cubacel_reconcile_event(p_event_id uuid)", "$function$;");
-  assert.match(ete, /o\.created_at BETWEEN v_event\.posted_at - interval '6 minutes'[\s\S]*?v_event\.posted_at \+ interval '6 minutes'/);
+  assert.match(ete, /o\.created_at BETWEEN v_event\.posted_at - interval '60 minutes'[\s\S]*?v_event\.posted_at \+ interval '60 minutes'/);
   assert.doesNotMatch(ete, /received_at\s*[<>]=?\s*now\(\)\s*-\s*interval/);
   const transfer = section(transferMigration, "private.transfer_cup_reconcile_event(p_event_id uuid)", "$function$;");
   assert.match(transfer, /o\.created_at BETWEEN v_event\.posted_at - interval '60 minutes'[\s\S]*?v_event\.posted_at \+ interval '60 minutes'/);
