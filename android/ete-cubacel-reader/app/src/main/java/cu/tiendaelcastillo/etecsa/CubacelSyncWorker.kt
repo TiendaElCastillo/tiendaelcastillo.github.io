@@ -141,6 +141,6 @@ class CubacelSyncWorker(
         const val KEY_LAST_SYNC_AT = "last_sync_at"
         const val KEY_LAST_SYNC_ACCEPTED = "last_sync_accepted"
         const val KEY_LAST_SYNC_REJECTED = "last_sync_rejected"
-        const val BATCH_SIZE = 25
+        const val BATCH_SIZE = 10
     }
 }
