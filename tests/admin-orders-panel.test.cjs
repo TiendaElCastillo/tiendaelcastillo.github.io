@@ -64,7 +64,7 @@ test("las clases visuales del resumen tienen ajustes móviles", () => {
 
 test("la versión de estilos y caché se renueva junto con la página", () => {
   assert.match(html, /admin-panel\.css\?v=37/);
-  assert.match(sw, /shell-v239/);
+  assert.match(sw, /shell-v240/);
   assert.match(sw, /admin-panel\.css\?v=37/);
 });
 
@@ -172,7 +172,7 @@ test("el servidor exige los datos receptores mínimos de Transfermóvil y MiTran
 test("los iconos del método CUP quedan alineados en checkout e historial y se precargan offline", () => {
   assert.match(html, /brand-identity\.css\?v=5/);
   assert.match(sw, /brand-identity\.css\?v=5/);
-  assert.match(sw, /shell-v239/);
+  assert.match(sw, /shell-v240/);
   assert.match(brandCss, /\.checkout-method-icon\{[\s\S]*?width:42px;[\s\S]*?height:42px/);
   assert.match(brandCss, /\.checkout-method-icon \.payment-brand-logo/);
   assert.match(brandCss, /\.customer-order-payment-brand\{[\s\S]*?display:inline-flex/);
@@ -343,7 +343,7 @@ test("el selector inicial informa automatización y plazo manual antes de que el
   assert.match(html, /checkout-method-locked[\s\S]*?paymentMethodGuidance\(method\)/);
   assert.match(brandCss, /\.game-method-copy[\s\S]*?text-align:left/);
   assert.match(brandCss, /\.payment-method-guidance[\s\S]*?overflow-wrap:anywhere/);
-  assert.match(sw, /shell-v239/);
+  assert.match(sw, /shell-v240/);
   assert.match(sw, /brand-identity\.css\?v=5/);
 });
 
@@ -368,4 +368,24 @@ test("la migración permite acreditar manualmente EnZona pero bloquea un salto d
   assert.ok(adminPaymentReviewMigration.includes("AND v_order.payment_submethod NOT IN ('enzona', 'mitransfer', 'hipone')"));
   assert.match(adminPaymentReviewMigration, /Una compra directa solo puede completarse después de su autorización y respuesta de Central One/);
   assert.ok(adminPaymentReviewMigration.includes("payment_confirmation_source = 'admin_manual'"));
+});
+
+
+test("el panel admin permite generar el código y revocar el lector ETECSA", () => {
+  assert.match(html, /id="eteCubacelAdminPanel"/);
+  assert.match(html, /id="eteCubacelCreatePairingCode"/);
+  assert.match(html, /id="eteCubacelDevicesList"/);
+  assert.match(adminJs, /db\.functions\.invoke\("ete-cubacel-api"/);
+  assert.match(adminJs, /create_pairing_code/);
+  assert.match(adminJs, /list_devices/);
+  assert.match(adminJs, /revoke_device/);
+  assert.match(adminJs, /Caduca: /);
+  assert.match(adminJs, /window\.createEteCubacelPairingCode/);
+  assert.doesNotMatch(adminJs, /service_role/i);
+});
+
+test("la caché PWA entrega el panel de pairing con su versión nueva", () => {
+  assert.ok(html.includes("./assets/admin-panel.js?v=29"));
+  assert.ok(sw.includes("shell-v240"));
+  assert.ok(sw.includes("./assets/admin-panel.js?v=29"));
 });
