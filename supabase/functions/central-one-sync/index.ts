@@ -1,10 +1,14 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { resolveCentralOneBase } from "../_shared/central-one-endpoint.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") || "";
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
 const CENTRAL_ONE_API_KEY = Deno.env.get("CENTRAL_ONE_API_KEY") || "";
-const CENTRAL_ONE_BASE = "https://portal.centraloneglobal.com/api/v1";
+const CENTRAL_ONE_BASE = resolveCentralOneBase(
+  SUPABASE_URL,
+  Deno.env.get("CENTRAL_ONE_BASE_URL"),
+);
 
 const headers = { "Content-Type": "application/json; charset=utf-8" };
 function reply(status: number, payload: unknown) {
@@ -85,7 +89,7 @@ Deno.serve(async (req: Request) => {
 
   const token = req.headers.get("x-sync-token") || "";
   if (!token) return reply(401, { error: "sync_auth_required" });
-  if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !SUPABASE_SERVICE_ROLE_KEY || !CENTRAL_ONE_API_KEY) {
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !SUPABASE_SERVICE_ROLE_KEY || !CENTRAL_ONE_API_KEY || !CENTRAL_ONE_BASE) {
     return reply(503, { error: "sync_not_configured" });
   }
 
