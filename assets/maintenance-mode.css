@@ -3,7 +3,7 @@
 .castle-maintenance-card{width:min(100%,540px);padding:clamp(24px,5vw,42px);border:1px solid #e2e9f4;border-radius:28px;background:rgba(255,255,255,.97);box-shadow:0 24px 70px rgba(20,45,90,.12);text-align:center}
 .castle-maintenance-logo{display:block;width:112px;height:auto;max-height:92px;object-fit:contain;margin:0 auto 18px}
 .castle-maintenance-kicker{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border:1px solid #dce8ff;border-radius:30px;background:#eff5ff;color:#2456a9;font-size:10px;font-weight:900;letter-spacing:.12em}
-.castle-maintenance-card h1{margin:18px 0 10px;font-size:clamp(27px,6vw,38px);line-height:1.08;letter-spacing:-.04em;color:#17233c}
+.castle-maintenance-card h1,.castle-maintenance-card h2{margin:18px 0 10px;font-size:clamp(27px,6vw,38px);line-height:1.08;letter-spacing:-.04em;color:#17233c}
 .castle-maintenance-card p{margin:0 auto;color:#64728b;font-size:14px;line-height:1.65;max-width:430px}
 .castle-maintenance-note{margin:20px 0 15px;padding:15px 16px;border:1px solid #dce8ff;border-radius:16px;background:#f4f8ff;color:#254d8c;font-size:13px;line-height:1.55}
 .castle-maintenance-note strong{display:block;margin-bottom:4px;color:#1b4488}
