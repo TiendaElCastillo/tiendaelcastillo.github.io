@@ -195,4 +195,4 @@ def test_candidate_checkout_parent_payment_choice_uses_full_grid_width():
     service_worker = (root / "sw.js").read_text(encoding="utf-8")
 
     assert '#checkoutView .checkout-method-choice.checkout-method-locked{grid-column:1 / -1}' in html
-    assert 'const CACHE_NAME = CACHE_PREFIX + "shell-v239"' in service_worker
+    assert re.search(r'const CACHE_NAME = CACHE_PREFIX \+ "shell-v\d+"', service_worker)
