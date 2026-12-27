@@ -1055,7 +1055,7 @@ test("PAGOxMOVIL solo considera pedidos marcados explícitamente como Transferm�
   const orders = [
     transferCupOrder({ id: "enzona-order", payment_submethod: "enzona" }),
     transferCupOrder({ id: "mitransfer-order", payment_submethod: "mitransfer" }),
-    transferCupOrder({ id: "iphone-order", payment_submethod: "hipone" }),
+    transferCupOrder({ id: "iphone-order", payment_submethod: "banca_remota" }),
     transferCupOrder({ id: "legacy-null-order", payment_submethod: null }),
     transferCupOrder({ id: "transfermovil-order", payment_submethod: "transfermovil" }),
   ];
@@ -1070,8 +1070,8 @@ test("PAGOxMOVIL solo considera pedidos marcados explícitamente como Transferm�
   assert.equal(result.order.id, "transfermovil-order");
 });
 
-test("un aviso PAGOxMOVIL nunca concilia pedidos EnZona, MiTransfer o Hipone", () => {
-  for (const payment_submethod of ["enzona", "mitransfer", "hipone"]) {
+test("un aviso PAGOxMOVIL nunca concilia pedidos EnZona, MiTransfer o iPhone", () => {
+  for (const payment_submethod of ["enzona", "mitransfer", "banca_remota"]) {
     const result = findUniqueTransferCupOrderMatch({
       event: transferCupEvent(),
       orders: [transferCupOrder({ payment_submethod })],
@@ -1423,7 +1423,7 @@ test("el servidor exige un submétodo CUP activo y con instrucciones", () => {
   assert.match(requireConfiguredCupSubmethodMigrationSource, /p_payment_submethod IS NULL OR p_payment_submethod NOT IN/);
   assert.match(requireConfiguredCupSubmethodMigrationSource, /pm\.active IS TRUE/);
   assert.match(requireConfiguredCupSubmethodMigrationSource, /length\(btrim\(coalesce\(pm\.instructions/);
-  for (const label of ["Transferencia CUP", "EnZona", "Bolsa MiTransfer", "Hipone"]) {
+  for (const label of ["Transferencia CUP", "EnZona", "Bolsa MiTransfer", "iPhone"]) {
     assert.ok(requireConfiguredCupSubmethodMigrationSource.includes(label));
   }
   assert.match(requireConfiguredCupSubmethodMigrationSource, /El método CUP elegido no está configurado/);
