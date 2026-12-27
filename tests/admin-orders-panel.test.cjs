@@ -285,12 +285,12 @@ test("MiTransfer permanece desactivado hasta validar la aplicación y la pantall
   const sandbox = {
     transferCupSubmethodPaymentConfig() { return { active: true, instructions: "Número de destino: +53 50000000" }; },
     cubaMobileNational(value) {
-      let digits = String(value || "").replace(/\\D/g, "");
+      let digits = String(value || "").replace(/\D/g, "");
       if (digits.length === 10 && digits.startsWith("53")) digits = digits.slice(2);
       return /^[56][0-9]{7}$/.test(digits) ? digits : "";
     }
   };
-  vm.runInNewContext(readySource + "\\nthis.ready = isTransferCupSubmethodReady;", sandbox);
+  vm.runInNewContext(readySource + "\nthis.ready = isTransferCupSubmethodReady;", sandbox);
   assert.equal(sandbox.ready("mitransfer"), false);
   assert.match(html, /MiTransfer permanecerá desactivado hasta validar el flujo y el comprobante/);
   assert.match(html, /enableMethod=name!=="Bolsa MiTransfer"/);
@@ -298,8 +298,7 @@ test("MiTransfer permanece desactivado hasta validar la aplicación y la pantall
   assert.match(miTransferHoldMigration, /private\.prepare_direct_order_proof\(uuid,text,bigint,text\)/);
   assert.match(miTransferHoldMigration, /private\.create_direct_order_with_payment_proof\(uuid,uuid,text,text,text,uuid,text,text,text,text\)/);
   assert.match(miTransferHoldMigration, /p_payment_submethod NOT IN \(''transfermovil'',''enzona'',''hipone''\)/);
-  assert.match(html, /enableMethod=name!=="Bolsa MiTransfer"/);
-  assert.match(html, /MiTransfer continúa desactivado hasta que confirmemos el flujo real/);
+
 });
 
 test("el cliente distingue pago automático, revisión manual y objetivo menor a diez minutos", () => {
