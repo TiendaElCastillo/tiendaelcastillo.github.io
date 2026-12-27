@@ -27,6 +27,18 @@ object CubacelSyncScheduler {
             .enqueueUniqueWork(UNIQUE_WORK, ExistingWorkPolicy.KEEP, request)
     }
 
+
+    fun enqueueContinuation(context: Context) {
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build()
+        val request = OneTimeWorkRequestBuilder<CubacelSyncWorker>()
+            .setConstraints(constraints)
+            .build()
+        WorkManager.getInstance(context.applicationContext)
+            .enqueueUniqueWork(UNIQUE_WORK, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
+    }
+
     fun ensurePeriodic(context: Context) {
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
