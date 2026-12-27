@@ -78,15 +78,15 @@ test("cada submétodo CUP tiene un recurso de marca local y conserva el estado s
     ["transfermovil", "transfermovil.svg"],
     ["enzona", "enzona.svg"],
     ["mitransfer", "mitransfer.svg"],
-    ["hipone", "iphone-device.svg"]
+    ["banca_remota", "iphone-device.svg"]
   ]) {
     assert.match(choices, new RegExp('id:"' + id + '".*?iconFile:"' + file + '"'));
     const svgPath = path.join(root, "assets", "payment-logos", file);
     assert.ok(fs.existsSync(svgPath), "Falta el icono local " + file);
     assert.match(fs.readFileSync(svgPath, "utf8"), /<svg[\s>]/);
   }
-  assert.match(choices, /id:"hipone".*?label:"iPhone".*?brandVerified:false/);
-  assert.match(html, /<option value="Hipone">iPhone<\/option>/);
+  assert.match(choices, /id:"banca_remota".*?label:"iPhone".*?brandVerified:false/);
+  assert.match(html, /<option value="iPhone">iPhone<\/option>/);
   assert.match(html, /clean\(m\.name==="Hipone"\?"iPhone":m\.name\)/);
   assert.match(choices, /id:"transfermovil".*?brandVerified:true/);
   assert.match(choices, /id:"enzona".*?brandVerified:true/);
@@ -122,7 +122,7 @@ test("solo habilita submétodos CUP con datos receptores válidos", () => {
     transfermovil: { active: true, instructions: "Tarjeta de prueba: 1234567890123456 Móvil a confirmar: +53 51234567" },
     enzona: { active: true, instructions: "EnZona · Cuenta o tarjeta receptora: 1234567890123456 · Móvil a confirmar: +53 51234567" },
     mitransfer: { active: true, instructions: "Número de destino: +53 51234567" },
-    hipone: { active: true, instructions: "Instrucciones de pago iPhone y comprobante" }
+    banca_remota: { active: true, instructions: "Instrucciones de pago iPhone y comprobante" }
   };
   const sandbox = {
     transferCupSubmethodPaymentConfig(value) { return configs[value] || null; },
@@ -143,7 +143,7 @@ test("solo habilita submétodos CUP con datos receptores válidos", () => {
   assert.equal(sandbox.ready("enzona"), false, "EnZona necesita cuenta o tarjeta receptora");
   configs.enzona.instructions = "EnZona · Cuenta o tarjeta receptora: 1234567890123456 · Móvil a confirmar: +53 51234567";
   assert.equal(sandbox.ready("enzona"), true, "EnZona se habilita solo con destinatario y móvil válidos");
-  assert.equal(sandbox.ready("hipone"), false, "iPhone debe permanecer bloqueado hasta validar la app y su comprobante");
+  assert.equal(sandbox.ready("banca_remota"), false, "iPhone debe permanecer bloqueado hasta validar la app y su comprobante");
 
   configs.transfermovil.instructions = "Tarjeta de prueba: 1234567890123456";
   assert.equal(sandbox.ready("transfermovil"), false, "Transfermóvil necesita móvil de confirmación");
@@ -202,12 +202,12 @@ test("las cuatro vías CUP tienen guías visuales y todos los pagos externos exi
 test("el panel de administración mantiene cuatro bandejas CUP separadas, con contadores y filtros de estado coordinados", () => {
   assert.match(html, /data-admin-payment-filter="transfermovil"/);
   assert.match(html, /data-admin-payment-filter="enzona"/);
-  assert.match(html, /data-admin-payment-filter="hipone">iPhone/);
+  assert.match(html, /data-admin-payment-filter="banca_remota">iPhone/);
   assert.match(html, /data-admin-payment-filter="mitransfer">MiTransfer/);
   assert.match(html, /data-admin-payment-filter="legacy">CUP antiguos/);
   assert.equal((html.match(/admin-payment-filter-count/g) || []).length >= 6, true);
   assert.match(html, /data-payment-method=/);
-  assert.match(adminJs, /activeOrderPaymentFilter=\["all","transfermovil","enzona","hipone","mitransfer","legacy"\]/);
+  assert.match(adminJs, /activeOrderPaymentFilter=\["all","transfermovil","enzona","banca_remota","mitransfer","legacy"\]/);
   assert.match(adminJs, /paymentCounts/);
   assert.match(adminJs, /filteredCounts/);
   assert.match(adminJs, /data-admin-payment-filter/);
@@ -263,13 +263,13 @@ test("iPhone solo se habilita con aplicación, destino y pantalla final de confi
     }
   };
   vm.runInNewContext(readySource + "\nthis.ready = isTransferCupSubmethodReady;", sandbox);
-  assert.equal(sandbox.ready("hipone"), true);
-  configs.hipone.instructions = "Cuenta o tarjeta receptora: 1234567890123456; Pantalla de confirmación: operación realizada; captura.";
-  assert.equal(sandbox.ready("hipone"), false, "iPhone necesita identificar la aplicación");
-  configs.hipone.instructions = "Aplicación: App bancaria ficticia; Pantalla de confirmación: operación realizada; captura.";
-  assert.equal(sandbox.ready("hipone"), false, "iPhone necesita el destino receptor");
-  configs.hipone.instructions = "Aplicación: App bancaria ficticia; Cuenta o tarjeta receptora: 1234567890123456; captura.";
-  assert.equal(sandbox.ready("hipone"), false, "iPhone necesita definir la pantalla de confirmación");
+  assert.equal(sandbox.ready("banca_remota"), true);
+  configs.banca_remota.instructions = "Cuenta o tarjeta receptora: 1234567890123456; Pantalla de confirmación: operación realizada; captura.";
+  assert.equal(sandbox.ready("banca_remota"), false, "iPhone necesita identificar la aplicación");
+  configs.banca_remota.instructions = "Aplicación: App bancaria ficticia; Pantalla de confirmación: operación realizada; captura.";
+  assert.equal(sandbox.ready("banca_remota"), false, "iPhone necesita el destino receptor");
+  configs.banca_remota.instructions = "Aplicación: App bancaria ficticia; Cuenta o tarjeta receptora: 1234567890123456; captura.";
+  assert.equal(sandbox.ready("banca_remota"), false, "iPhone necesita definir la pantalla de confirmación");
   assert.match(html, /Aplicación para pagar desde iPhone/);
   assert.match(html, /Pantalla que debes capturar/);
   assert.match(html, /Captura de confirmación desde iPhone \(obligatoria\)/);
