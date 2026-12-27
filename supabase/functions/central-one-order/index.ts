@@ -1,10 +1,14 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { resolveCentralOneBase } from "../_shared/central-one-endpoint.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") || "";
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
 const CENTRAL_ONE_API_KEY = Deno.env.get("CENTRAL_ONE_API_KEY") || "";
-const CENTRAL_ONE_BASE = "https://portal.centraloneglobal.com/api/v1";
+const CENTRAL_ONE_BASE = resolveCentralOneBase(
+  SUPABASE_URL,
+  Deno.env.get("CENTRAL_ONE_BASE_URL"),
+);
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -516,17 +520,21 @@ async function submitOrder(orderId: string, adminId: string, walletUserId: strin
       wallet_refund:walletRefund,
     });
   }
-  if (!CENTRAL_ONE_API_KEY) {
+  if (!CENTRAL_ONE_API_KEY || !CENTRAL_ONE_BASE) {
+    const missingCode = !CENTRAL_ONE_API_KEY ? "api_key_missing" : "provider_endpoint_missing";
+    const missingMessage = !CENTRAL_ONE_API_KEY
+      ? "Falta CENTRAL_ONE_API_KEY en los secretos de Supabase."
+      : "Este entorno no tiene un endpoint aislado de Central One configurado. No se realizó ninguna solicitud al proveedor.";
     await finishOrder({
       orderId,status:"rejected",
-      errorCode:"api_key_missing",
-      errorMessage:"Falta CENTRAL_ONE_API_KEY en los secretos de Supabase.",
-      response:{preflight:"blocked",no_provider_order_created:true,blocked_reason:"api_key_missing"},
+      errorCode:missingCode,
+      errorMessage:missingMessage,
+      response:{preflight:"blocked",no_provider_order_created:true,blocked_reason:missingCode},
     });
     const walletRefund = await refundBlockedWallet();
     return reply(503, {
-      error:"central_one_not_configured",
-      message:"No se encontró la conexión necesaria para iniciar la recarga. No se creó una orden del proveedor.",
+      error:!CENTRAL_ONE_API_KEY ? "central_one_not_configured" : "central_one_endpoint_not_configured",
+      message:missingMessage + " No se creó una orden del proveedor.",
       wallet_refund:walletRefund,
     });
   }
@@ -725,7 +733,12 @@ async function submitOrder(orderId: string, adminId: string, walletUserId: strin
   }
 }
 async function refreshOrder(orderId: string) {
-  if (!CENTRAL_ONE_API_KEY) return reply(503,{error:"central_one_not_configured",message:"Falta la clave de Central One."});
+  if (!CENTRAL_ONE_API_KEY || !CENTRAL_ONE_BASE) return reply(503,{
+    error:!CENTRAL_ONE_API_KEY ? "central_one_not_configured" : "central_one_endpoint_not_configured",
+    message:!CENTRAL_ONE_API_KEY
+      ? "Falta la clave de Central One."
+      : "Este entorno no tiene un endpoint aislado de Central One configurado. No se consultó al proveedor.",
+  });
   const lookup = new URL(SUPABASE_URL + "/rest/v1/orders");
   lookup.searchParams.set("id","eq." + orderId);
   lookup.searchParams.set("select","id,central_one_order_id,central_one_reference_code,central_one_status,status,central_one_response,payment_source");
@@ -1405,7 +1418,12 @@ async function dispatchPendingEnzonaOrders(requestedLimit: number) {
 }
 
 async function syncOpenOrders(req: Request, body: any) {
-  if (!CENTRAL_ONE_API_KEY) return reply(503,{error:"central_one_not_configured",message:"Falta la clave de Central One."});
+  if (!CENTRAL_ONE_API_KEY || !CENTRAL_ONE_BASE) return reply(503,{
+    error:!CENTRAL_ONE_API_KEY ? "central_one_not_configured" : "central_one_endpoint_not_configured",
+    message:!CENTRAL_ONE_API_KEY
+      ? "Falta la clave de Central One."
+      : "Este entorno no tiene un endpoint aislado de Central One configurado. No se consultó al proveedor.",
+  });
   if (!(await authorizeScheduledOrderSync(req))) {
     return reply(401,{error:"sync_auth_required",message:"La autorización de sincronización no es válida."});
   }

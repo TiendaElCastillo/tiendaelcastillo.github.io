@@ -1,0 +1,36 @@
+name: Aislamiento de Central One por entorno
+
+on:
+  pull_request:
+    paths:
+      - "supabase/functions/central-one-*/**"
+      - "supabase/functions/_shared/central-one-endpoint.*"
+      - ".github/workflows/central-one-staging-guard.yml"
+  push:
+    branches:
+      - feature/central-one-staging-endpoint-guard
+    paths:
+      - "supabase/functions/central-one-*/**"
+      - "supabase/functions/_shared/central-one-endpoint.*"
+      - ".github/workflows/central-one-staging-guard.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  provider-isolation:
+    name: Verificar aislamiento del proveedor
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Validar funciones Central One
+        run: |
+          deno check supabase/functions/central-one-order/index.ts
+          deno check supabase/functions/central-one-sync/index.ts
+          deno check supabase/functions/central-one-player-validate/index.ts
+          deno check supabase/functions/central-one-read/index.ts
+      - name: Probar aislamiento por entorno
+        run: deno test supabase/functions/_shared/central-one-endpoint.test.ts
