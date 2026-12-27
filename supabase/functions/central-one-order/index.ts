@@ -273,6 +273,13 @@ async function serviceRpc(name: string, body: Record<string, unknown>) {
   }
   return data;
 }
+async function readCentralOneDispatchControl() {
+  const control = await serviceRpc("central_one_dispatch_control_get", { p_admin_id: null });
+  if (!control || typeof control.paused !== "boolean") {
+    throw new Error("El control global de despacho no devolvió un estado válido.");
+  }
+  return control as { paused: boolean; reason?: string | null; updated_by?: string | null; updated_at?: string | null };
+}
 async function finishOrder(args: {
   orderId: string; status: string; providerOrderId?: string | null;
   referenceCode?: string | null; requestId?: string | null;
@@ -463,6 +470,23 @@ async function submitOrder(orderId: string, adminId: string, walletUserId: strin
       };
     }
   };
+  let dispatchControl: { paused: boolean; reason?: string | null; updated_by?: string | null; updated_at?: string | null };
+  try {
+    dispatchControl = await readCentralOneDispatchControl();
+  } catch (_) {
+    return reply(503, {
+      error: "central_one_dispatch_control_unavailable",
+      message: "No se pudo comprobar el control de seguridad del despacho. El pedido no se enviará; inténtalo de nuevo cuando vuelva la conexión.",
+    });
+  }
+  if (dispatchControl.paused) {
+    return reply(423, {
+      error: "central_one_dispatch_paused",
+      dispatch_paused: true,
+      message: "Las recargas automáticas están temporalmente pausadas por el administrador. El pedido no se ha enviado al proveedor.",
+    });
+  }
+
   let claim: any;
   try {
     claim = eteCubacelEventId
@@ -616,6 +640,45 @@ async function submitOrder(orderId: string, adminId: string, walletUserId: strin
     }],
     note: "Tienda El Castillo " + String(claim.order_code || orderId),
   };
+  let dispatchControlBeforePost: { paused: boolean; reason?: string | null; updated_by?: string | null; updated_at?: string | null };
+  try {
+    dispatchControlBeforePost = await readCentralOneDispatchControl();
+  } catch (_) {
+    try {
+      await finishOrder({
+        orderId,
+        status: "retryable",
+        errorCode: "central_one_dispatch_control_unavailable",
+        errorMessage: "No se pudo comprobar el control de seguridad justo antes del envío. El pedido quedó pendiente para reintento.",
+        response: { dispatch: "blocked", provider_request_created: false, reason: "control_unavailable" },
+      });
+    } catch (finishError) {
+      console.error("Could not persist retryable state after dispatch-control read failure:", finishError);
+    }
+    return reply(503, {
+      error: "central_one_dispatch_control_unavailable",
+      message: "No se pudo volver a comprobar la seguridad del despacho. No se envió la recarga; el pedido queda pendiente de reintento.",
+    });
+  }
+  if (dispatchControlBeforePost.paused) {
+    try {
+      await finishOrder({
+        orderId,
+        status: "retryable",
+        errorCode: "central_one_dispatch_paused",
+        errorMessage: "El despacho se pausó antes de enviar la solicitud al proveedor. El pedido conserva su clave de idempotencia para reintentar sin duplicarse.",
+        response: { dispatch: "blocked", provider_request_created: false, reason: "global_pause" },
+      });
+    } catch (finishError) {
+      console.error("Could not persist retryable state after dispatch pause:", finishError);
+    }
+    return reply(409, {
+      error: "central_one_dispatch_paused",
+      dispatch_paused: true,
+      message: "El despacho se pausó antes de enviar la recarga. El pedido queda pendiente y no se ha enviado al proveedor.",
+    });
+  }
+
   try {
     const upstream = await fetch(CENTRAL_ONE_BASE + "/orders", {
       method: "POST",
@@ -1428,6 +1491,16 @@ async function syncOpenOrders(req: Request, body: any) {
     return reply(401,{error:"sync_auth_required",message:"La autorización de sincronización no es válida."});
   }
 
+  let dispatchControl: { paused: boolean; reason?: string | null; updated_by?: string | null; updated_at?: string | null } | null = null;
+  let dispatchControlReadFailed = false;
+  try {
+    dispatchControl = await readCentralOneDispatchControl();
+  } catch (error) {
+    dispatchControlReadFailed = true;
+    console.error("Central One dispatch-control read failed; outbound queues will remain stopped:", error);
+  }
+  const dispatchPaused = dispatchControl?.paused === true || dispatchControlReadFailed;
+
   const requestedLimit = Math.floor(Number(body?.limit) || 6);
   const limit = Math.max(1,Math.min(6,requestedLimit));
 
@@ -1438,6 +1511,11 @@ async function syncOpenOrders(req: Request, body: any) {
     checked:0, attempted:0, submitted:0, in_progress:0, refunded:0,
     retryable:0, skipped:0, errors:0,
   };
+  if (dispatchPaused) {
+    walletAutoDispatch.skipped = 1;
+    eteCubacelAutoDispatch.skipped = 1;
+    transferCupAutoDispatch.skipped = 1;
+  } else {
   try {
     walletAutoDispatch = await dispatchPendingWalletOrders(Math.min(3, limit));
   } catch (walletQueueError) {
@@ -1468,6 +1546,8 @@ async function syncOpenOrders(req: Request, body: any) {
     transferCupAutoDispatch.errors++;
     console.error("BANDEC transfer auto-dispatch queue lookup failed:",
       transferQueueError instanceof Error ? transferQueueError.message : "unknown error");
+  }
+
   }
 
   // EnZona is intentionally held: its notice does not identify the beneficiary
@@ -1533,8 +1613,16 @@ async function syncOpenOrders(req: Request, body: any) {
   };
 
   await Promise.all(Array.from({length:Math.min(3,orderIds.length)},()=>worker()));
-  return reply(200,{
-    ok:true,
+  return reply(dispatchControlReadFailed ? 503 : 200,{
+    ok:!dispatchControlReadFailed,
+    dispatch_paused: dispatchPaused,
+    dispatch_pause_reason: dispatchControl?.reason ?? null,
+    dispatch_control_unavailable: dispatchControlReadFailed,
+    message: dispatchControlReadFailed
+      ? "Se actualizaron los pedidos ya enviados, pero no se iniciaron nuevas recargas porque no se pudo comprobar la pausa de seguridad."
+      : dispatchPaused
+        ? "El despacho de nuevas recargas está pausado. Los pedidos ya enviados siguen consultándose."
+        : undefined,
     checked:orderIds.length,
     delivered:completed,
     rejected,
@@ -1556,6 +1644,27 @@ Deno.serve(async (req: Request) => {
     const body=await req.json().catch(() => ({}));
     const action=body?.action;
     if(action==="sync_open_orders") return await syncOpenOrders(req,body);
+    if(action==="dispatch_control_get"){
+      const admin=await adminContext(req);
+      const control=await serviceRpc("central_one_dispatch_control_get",{p_admin_id:admin.userId});
+      if(!control||typeof control.paused!=="boolean") return reply(503,{error:"dispatch_control_unavailable"});
+      return reply(200,{ok:true,...control});
+    }
+    if(action==="dispatch_control_set"){
+      const admin=await adminContext(req);
+      if(typeof body?.paused!=="boolean") return reply(400,{error:"invalid_pause_state",message:"Selecciona si deseas pausar o reanudar el despacho."});
+      const reason=typeof body?.reason==="string"?body.reason.trim():"";
+      if(body.paused && (reason.length<5 || reason.length>300)){
+        return reply(400,{error:"invalid_pause_reason",message:"Explica el motivo de la pausa (entre 5 y 300 caracteres)."});
+      }
+      const control=await serviceRpc("central_one_dispatch_control_set",{
+        p_admin_id:admin.userId,
+        p_paused:body.paused,
+        p_reason:body.paused?reason:null,
+      });
+      if(!control||typeof control.paused!=="boolean") return reply(503,{error:"dispatch_control_update_unconfirmed",message:"No se pudo confirmar el cambio del control de despacho."});
+      return reply(200,{ok:true,...control});
+    }
     const orderId=typeof body?.order_id==="string"?body.order_id:"";
     if(!/^[0-9a-f-]{36}$/i.test(orderId)) return reply(400,{error:"invalid_order_id",message:"El identificador del pedido no es válido."});
     if(action==="submit_wallet"){
@@ -1565,7 +1674,7 @@ Deno.serve(async (req: Request) => {
     const admin=await adminContext(req);
     if(action==="submit") return await submitOrder(orderId,admin.userId);
     if(action==="refresh") return await refreshOrder(orderId);
-    return reply(400,{error:"unsupported_action",allowed_actions:["submit","submit_wallet","refresh","sync_open_orders"]});
+    return reply(400,{error:"unsupported_action",allowed_actions:["submit","submit_wallet","refresh","sync_open_orders","dispatch_control_get","dispatch_control_set"]});
   }catch(error){
     const status=Number((error as any)?.status)||400;
     return reply(status,{error:"central_one_order_failed",message:error instanceof Error?error.message:"No se pudo procesar la solicitud."});
