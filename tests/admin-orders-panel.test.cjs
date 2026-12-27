@@ -335,8 +335,8 @@ test("el contador del método manual empieza al recibir comprobante y su objetiv
 test("el selector inicial informa automatización y plazo manual antes de que el cliente elija", () => {
   assert.match(html, /function paymentMethodGuidance\(name\)/);
   assert.match(html, /Automático · confirmación por SMS de ETECSA/);
-  assert.match(html, /Transfermóvil automático · EnZona manual \\(<10 min\\) · MiTransfer e iPhone en preparación/);
-  assert.match(html, /EnZona manual \\(<10 min\\) · MiTransfer e iPhone en preparación/);
+  assert.match(html, /Transfermóvil automático · EnZona manual \(<10 min\) · MiTransfer e iPhone en preparación/);
+  assert.match(html, /EnZona manual \(<10 min\) · MiTransfer e iPhone en preparación/);
   assert.match(html, /gamePaymentButton\(method,rows\)[\s\S]*?paymentMethodGuidance\(method\.name\)/);
   assert.match(html, /productCard\(p\)[\s\S]*?class="payment-method-guidance"/);
   assert.match(html, /checkout-method-locked[\s\S]*?paymentMethodGuidance\(method\)/);
