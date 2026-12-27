@@ -1,7 +1,7 @@
 # Lector de pagos — Cubacel y Transfermóvil en pruebas
 
 **Versión del prototipo:** 0.5.0  
-**Estado:** lector Android conectado al backend de pruebas. No confirma pagos por sí mismo y no contiene credenciales del proveedor ni service_role.
+**Estado:** lector Android con perfiles separados de staging y producción. El build staging es de diagnóstico; no confirma pagos por sí mismo y nunca contiene service_role ni credenciales Central One.
 
 La automatización de pagos solo puede activarse después de que el servidor valide la firma del dispositivo y encuentre una coincidencia única con un pedido elegible. La versión de pruebas apunta al proyecto Supabase de pruebas y no a producción.
 
@@ -38,19 +38,28 @@ La notificación de Android no constituye una firma criptográfica de ETECSA. El
 Requiere JDK 17 y Android SDK. Desde esta carpeta:
 
 ```bash
-gradle assembleDebug
+gradle testStagingDebugUnitTest
+gradle assembleStagingDebug
 ```
 
-El APK se genera en `app/build/outputs/apk/debug/app-debug.apk`.
+El APK staging se genera en `app/build/outputs/apk/staging/debug/app-staging-debug.apk`. El paquete es `cu.tiendaelcastillo.etecsa.staging` y se muestra como **Lector de pagos · Pruebas**; puede convivir con la app productiva, cuyo paquete canónico se mantiene como `cu.tiendaelcastillo.etecsa`.
+
+### Perfiles de entorno
+
+- `staging`: Supabase de pruebas `kmotmgpzmeooznyymcxl`, identificador Android terminado en `.staging`, etiqueta de pruebas.
+- `production`: proyecto Supabase productivo `kfllglkfncebpknnugnx`, identificador Android canónico y etiqueta normal.
+- La publishable key de producción debe proporcionarse explícitamente mediante `CUBACEL_PRODUCTION_PUBLISHABLE_KEY` o la propiedad Gradle `cubacelProductionPublishableKey`. Sin ella, las tareas de producción fallan. La clave es pública para aplicaciones cliente; nunca se incorpora `service_role`.
+- Para compilar `ProductionRelease` también es obligatorio configurar `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` y `ANDROID_KEY_PASSWORD` (o sus propiedades Gradle equivalentes). Sin firma persistente, Gradle detiene esa compilación. No subir el keystore ni contraseñas al repo.
+- CI compila exclusivamente staging. No compila ni publica una versión productiva automáticamente.
 
 ## Instalación y emparejamiento de esta prueba
 
-1. Instala el APK **0.5.0**. Si Android no permite actualizar 0.4.0 porque la firma de diagnóstico es distinta, desinstala primero la anterior. Esa operación borra sus datos y permisos; en el teléfono mostrado aún no había pairing ni avisos guardados.
-2. Abre la app y toca **Abrir acceso a notificaciones**. Activa **Lector de pagos · Pruebas**. Regresa al lector y espera hasta que muestre acceso **ACTIVADO** y servicio **CONECTADO**.
-3. En Android abre Ajustes > Aplicaciones > Apps predeterminadas > SMS y selecciona **Mensajes**. Regresa al lector. Debe aparecer el nombre del paquete (puede indicar que se detectó mediante `smsto:`). Si sigue diciendo «No detectada», no continúes ni generes código: guarda una captura del diagnóstico.
-4. En la tienda, inicia sesión como administrador y abre **Admin > Pagos > Lector ETECSA y Transfermóvil**. Pulsa **Generar código de emparejamiento**. El código se usa una vez y caduca en cinco minutos.
-5. Escribe el código en la app del teléfono y pulsa **Emparejar teléfono**. Comprueba que la app diga «Dispositivo emparejado: SÍ» y que el mismo teléfono aparezca como **Activo** en el panel.
-6. La confirmación del emparejamiento ya verifica la conexión HTTPS y la Edge Function. Después puedes pulsar **Sincronizar eventos pendientes**: con la cola vacía, el resultado esperado es `sin_eventos_pendientes`. Ese estado confirma que WorkManager pudo leer la cola local sin errores; no genera una llamada de red cuando no hay eventos.
+1. Instala el APK de la variante staging; utiliza el archivo `app-staging-debug.apk` del artefacto de GitHub Actions. El paquete `.staging` se instala separado y no sustituye la app de paquete canónico.
+2. Si ya existe otra instalación con el mismo paquete `.staging` firmada desde otro runner, desinstala solo esa app de pruebas antes de instalar la nueva; esto borra su cola local y permisos. No desinstales la app de paquete canónico.
+3. Abre la app y toca **Abrir acceso a notificaciones**. Activa **Lector de pagos · Pruebas** y vuelve. Comprueba **ACTIVADO** y **CONECTADO** antes de emparejar.
+4. En Android abre Ajustes > Aplicaciones > Apps predeterminadas > SMS y deja **Mensajes** como aplicación predeterminada. El lector no debe ser la app SMS predeterminada. Vuelve al lector y comprueba el nombre de Mensajes y el método de detección.
+5. Empareja únicamente con el panel administrador del proyecto de pruebas. No uses el panel ni un código de producción.
+6. La confirmación del emparejamiento verifica conexión HTTPS y la Edge Function. Usa **Sincronizar eventos pendientes** solo después de emparejar; con la cola vacía, el resultado esperado es `sin_eventos_pendientes`.
 7. Después de comprobar lo anterior, deja que llegue un aviso ETECSA normal y verifica que se guarde localmente. No hagas una transferencia solo para probar y no autorices despachos de Central One durante esta primera validación.
 
 ## Transferencia CUP y PAGOxMOVIL
