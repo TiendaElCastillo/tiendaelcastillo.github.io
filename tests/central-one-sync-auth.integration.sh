@@ -42,7 +42,7 @@ GRANT EXECUTE ON FUNCTION public.authorize_central_one_sync(text)
   TO PUBLIC, anon, authenticated, service_role;
 SQL
 
-psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261227134500_restrict_central_one_sync_authorization_to_service_role.sql
+psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261227124524_restrict_central_one_sync_authorization_to_service_role.sql
 
 psql -v ON_ERROR_STOP=1 <<'SQL'
 DO $test$
@@ -61,8 +61,13 @@ BEGIN
   IF NOT has_function_privilege('postgres', v_oid, 'EXECUTE') THEN
     RAISE EXCEPTION 'postgres must retain ownership access to the Central One sync token gate';
   END IF;
-  IF NOT (SELECT prosecdef FROM pg_proc WHERE oid = v_oid) THEN
-    RAISE EXCEPTION 'The private Vault token validator must remain behind SECURITY DEFINER';
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_proc
+    WHERE oid = v_oid
+      AND prosecdef
+      AND proconfig @> ARRAY['search_path=""']
+  ) THEN
+    RAISE EXCEPTION 'The RPC must remain SECURITY DEFINER with an empty search_path';
   END IF;
 END;
 $test$;
