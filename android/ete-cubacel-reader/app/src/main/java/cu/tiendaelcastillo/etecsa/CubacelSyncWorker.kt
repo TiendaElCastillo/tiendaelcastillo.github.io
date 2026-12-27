@@ -122,8 +122,13 @@ class CubacelSyncWorker(
             .putLong(KEY_LAST_SYNC_AT, System.currentTimeMillis())
             .apply()
 
-        // More than one batch may be waiting after a long offline period.
-        return if (pending.length() == BATCH_SIZE) Result.retry() else Result.success()
+        // A long outage can leave more than one batch. Append the next batch
+        // immediately instead of using Result.retry(), whose exponential backoff
+        // can grow to hours and leave old notices waiting unnecessarily.
+        if (pending.length() == BATCH_SIZE) {
+            CubacelSyncScheduler.enqueueContinuation(applicationContext)
+        }
+        return Result.success()
     }
 
     companion object {
