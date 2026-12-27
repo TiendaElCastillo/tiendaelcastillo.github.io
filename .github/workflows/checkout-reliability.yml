@@ -118,3 +118,4 @@ jobs:
           bash tests/direct-payment-refund-policy.integration.sh
           bash tests/direct-preflight-refund-policy.integration.sh
           bash tests/central-one-sync-auth.integration.sh
+          bash tests/cup-submethod-rename.integration.sh
