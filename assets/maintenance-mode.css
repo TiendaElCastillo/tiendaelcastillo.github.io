@@ -1,0 +1,15 @@
+:root{--castle-maint-bg:#f3f6fc;--castle-maint-ink:#15233d;--castle-maint-muted:#66758f;--castle-maint-blue:#2468f2}
+.castle-maintenance-screen{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;overflow:auto;overscroll-behavior:contain;padding:calc(22px + env(safe-area-inset-top)) 18px calc(22px + env(safe-area-inset-bottom));background:radial-gradient(circle at 12% 8%,rgba(48,112,242,.10),transparent 34%),radial-gradient(circle at 88% 90%,rgba(230,185,87,.12),transparent 30%),var(--castle-maint-bg);color:var(--castle-maint-ink);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+.castle-maintenance-card{width:min(100%,540px);padding:clamp(24px,5vw,42px);border:1px solid #e2e9f4;border-radius:28px;background:rgba(255,255,255,.97);box-shadow:0 24px 70px rgba(20,45,90,.12);text-align:center}
+.castle-maintenance-logo{display:block;width:112px;height:auto;max-height:92px;object-fit:contain;margin:0 auto 18px}
+.castle-maintenance-kicker{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border:1px solid #dce8ff;border-radius:30px;background:#eff5ff;color:#2456a9;font-size:10px;font-weight:900;letter-spacing:.12em}
+.castle-maintenance-card h1{margin:18px 0 10px;font-size:clamp(27px,6vw,38px);line-height:1.08;letter-spacing:-.04em;color:#17233c}
+.castle-maintenance-card p{margin:0 auto;color:#64728b;font-size:14px;line-height:1.65;max-width:430px}
+.castle-maintenance-note{margin:20px 0 15px;padding:15px 16px;border:1px solid #dce8ff;border-radius:16px;background:#f4f8ff;color:#254d8c;font-size:13px;line-height:1.55}
+.castle-maintenance-note strong{display:block;margin-bottom:4px;color:#1b4488}
+.castle-maintenance-channel{display:flex;justify-content:center;align-items:center;gap:8px;width:100%;margin-top:14px;padding:13px 16px;border:1px solid #d8e1ee;border-radius:13px;background:#fff;color:#285dbd;text-decoration:none;font-size:13px;font-weight:800}
+.castle-maintenance-admin{display:inline-flex;justify-content:center;align-items:center;width:100%;min-height:46px;margin-top:10px;padding:12px 16px;border:0;border-radius:13px;background:linear-gradient(135deg,#347cff,#185bdf);box-shadow:0 7px 18px rgba(36,104,242,.18);color:#fff;text-decoration:none;font-size:13px;font-weight:850}
+.castle-maintenance-foot{display:block;margin-top:18px;color:#8793a7;font-size:11px}
+.castle-maintenance-status{min-height:18px;margin-top:12px;color:#8a4a14;font-size:12px;font-weight:700}
+html.castle-maintenance-open,html.castle-maintenance-open body{overflow:hidden!important}
+@media(max-width:480px){.castle-maintenance-card{border-radius:22px;padding:25px 20px}.castle-maintenance-logo{width:96px}.castle-maintenance-card p{font-size:13px}}
