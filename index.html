@@ -8368,7 +8368,8 @@ function applyAdminPaymentSubmethodFilter(filter){
  const cards=Array.from(container.querySelectorAll(":scope > .admin-order-card"));
  const counts={all:cards.length,transfermovil:0,enzona:0,banca_remota:0,mitransfer:0,legacy:0};
  cards.forEach(card=>{
-  const subtype=String(card.dataset.paymentSubmethod||"").toLowerCase();
+  const rawSubtype=String(card.dataset.paymentSubmethod||"").toLowerCase();
+  const subtype=rawSubtype==="hipone"?"banca_remota":rawSubtype;
   const paymentMethod=String(card.dataset.paymentMethod||"");
   if(paymentMethod==="Transferencia CUP"&&!subtype)counts.legacy++;
   else if(Object.prototype.hasOwnProperty.call(counts,subtype))counts[subtype]++;
