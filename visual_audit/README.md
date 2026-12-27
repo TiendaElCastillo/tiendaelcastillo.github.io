@@ -11,11 +11,11 @@ El resultado es **un solo PDF consolidado** con capítulos temáticos, capturas 
 - En una ejecución de PR se esperan 13 rutas × 2 viewports × 2 snapshots = 52 vistas públicas, además de los recorridos interactivos de cliente y administración.
 - Inicio de sesión con una cuenta cliente ficticia y navegación por el catálogo.
 - Free Fire, selección de paquete, validación de jugador simulada y checkout.
-- Formularios de Transferencia CUP, USDT y Saldo móvil, incluyendo instrucciones, referencia, teléfono, captura y consentimiento.
+- Checkout de Transferencia CUP con los cuatro submétodos: Transfermóvil y EnZona se habilitan con configuración sintética; MiTransfer e iPhone/Banca Remota permanecen bloqueados. Se comprueban referencias, campo de teléfono remitente, instrucciones manuales de EnZona, captura y consentimiento.
 - Subida ficticia del comprobante, creación de un pedido temporal en memoria y la vista «Mis pedidos» con estado `payment_review`.
 - Cartera Coronas, perfil, notificaciones, centro de ayuda, guías, preguntas frecuentes, soporte (sin enviar el formulario), información legal, términos y privacidad.
 - Inicio de sesión con una cuenta administrativa ficticia.
-- Los ocho apartados administrativos: resumen, pedidos, wallet, productos, pagos, precios, Central One y soporte.
+- Los ocho apartados administrativos: resumen, pedidos, wallet, productos, pagos, precios, Central One y soporte. En pedidos, la auditoría aplica filtros separados para Transfermóvil, EnZona, MiTransfer, iPhone/Banca Remota y CUP históricos; verifica conteos sin despachar pedidos.
 - Las subsecciones de wallet: depósitos, invitaciones, compras y configuración, solo para observar su estado visual.
 - Los controles de lectura de Central One (ping, catálogo y balance) con respuestas de prueba locales, nunca con conexión al proveedor.
 - Comparación de los mismos pasos en el snapshot de `main` y la versión candidata, en escritorio y móvil.
@@ -97,7 +97,7 @@ No se necesitan capturas ni vídeos manuales del propietario para los recorridos
 ## Límites de la prueba
 
 - Cuentas, perfil, productos demo, ID de jugador, instrucciones de pago, referencias, comprobante, validación, pedido y datos de administrador son ficticios; no prueban que un pago real o la entrega real funcionen.
-- Se crea un pedido por sesión de cliente sintética, pero solo en memoria y en estado `payment_review`; no se confirma el pago ni se entrega el contenido.
+- Se crea un único pedido CUP de Transfermóvil por sesión de cliente sintética, solo en memoria y en estado `payment_review`. EnZona se recorre como revisión manual y no se confirma; MiTransfer e iPhone/Banca Remota se muestran bloqueados. No se confirma ningún pago ni se entrega contenido.
 - Las acciones administrativas de cambio y autorización se fotografían como controles, pero no se pulsan. Las tres lecturas Central One (ping, catálogo, balance) reciben respuestas sintéticas.
 - No se compra con Coronas ni se inicia ninguna operación que pueda despachar al proveedor.
 - El snapshot ANTES es una copia del código de `main`; el DESPUÉS es la revisión candidata. Ambos usan el mismo navegador, datos ficticios y secuencia de acciones.
