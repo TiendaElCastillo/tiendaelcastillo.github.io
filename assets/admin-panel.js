@@ -379,7 +379,7 @@ function renderPaymentEventList(container,events,kind){
   const amount=Number(event.amount);
   const amountText=Number.isFinite(amount)?amount.toLocaleString("es-CU",{maximumFractionDigits:2})+" "+String(event.currency||""):"Importe no disponible";
   const reference=kind==="transfer"?String(event.transaction_reference||"").trim():"";
-  const sender=kind==="ete"?(event.sender_last4?"•••• "+String(event.sender_last4):"No disponible"):maskPaymentSender(event.sender_phone);
+  const sender=event.sender_last4?"•••• "+String(event.sender_last4):"No disponible";
   const date=paymentEventDate(event.posted_at||event.operation_date||event.received_at);
   const status=String(event.status||"Estado no disponible");
   const match=String(event.match_reason||"");
