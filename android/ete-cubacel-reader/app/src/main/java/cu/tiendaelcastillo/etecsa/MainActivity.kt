@@ -250,16 +250,23 @@ class MainActivity : Activity() {
             ComponentName.unflattenFromString(flat)?.packageName == packageName
         }
 
-        val defaultSmsPackage = Telephony.Sms.getDefaultSmsPackage(this)
+        val smsSource = SmsNotificationSourceResolver.resolve(this)
+        val defaultSmsPackage = smsSource.packageName
         val smsLabel = if (defaultSmsPackage.isNullOrBlank()) {
             "No detectada"
         } else {
-            try {
+            val appLabel = try {
                 val appInfo = packageManager.getApplicationInfo(defaultSmsPackage, 0)
-                packageManager.getApplicationLabel(appInfo).toString() + " (" + defaultSmsPackage + ")"
+                packageManager.getApplicationLabel(appInfo).toString()
             } catch (_: PackageManager.NameNotFoundException) {
                 defaultSmsPackage
             }
+            val detectionLabel = when (smsSource.detectionMethod) {
+                SmsNotificationSourceResolver.SOURCE_TELEPHONY -> "API SMS de Android"
+                SmsNotificationSourceResolver.SOURCE_SEND_TO -> "manejador predeterminado de SMS"
+                else -> "origen SMS"
+            }
+            "$appLabel ($defaultSmsPackage) · $detectionLabel"
         }
 
         val prefs = getSharedPreferences(EtecsaNotificationListener.PREFS_NAME, MODE_PRIVATE)
@@ -301,23 +308,25 @@ class MainActivity : Activity() {
                 append("\nÚltimo aviso reconocido: ")
                 append(formatDate(lastEventAt))
             }
-            append("\\nÚltimo resultado del lector: ")
+            append("\nÚltimo resultado del lector: ")
             append(readerStatusLabel(lastReaderStatus))
         }
 
         pairingCodeInput.visibility = if (paired) View.GONE else View.VISIBLE
         pairButton.visibility = if (paired) View.GONE else View.VISIBLE
+        val listenerReady = enabled && serviceConnected
+        pairButton.isEnabled = !paired && listenerReady && !defaultSmsPackage.isNullOrBlank()
         syncButton.isEnabled = paired
 
         detailView.text = when {
-            defaultSmsPackage.isNullOrBlank() ->
-                "Android aún no identifica la aplicación SMS. Comprueba que la aplicación Mensajes esté configurada como predeterminada."
             !enabled ->
-                "Falta activar el acceso a notificaciones para Lector ETECSA."
+                "Paso 1: activa «Lector de pagos» en el acceso a notificaciones de Android. Sin ese permiso no podemos recibir avisos de Mensajes."
             !serviceConnected ->
-                "El permiso está activado, pero Android todavía no ha conectado el lector. Si continúa así, revisaremos los ajustes de batería y autoinicio de Xiaomi."
+                "El permiso está concedido, pero Android aún no ha conectado el servicio. Deja esta app sin restricciones de batería y vuelve a abrirla. En Xiaomi también revisaremos el autoinicio si sigue desconectándose."
+            defaultSmsPackage.isNullOrBlank() ->
+                "Android no ha devuelto un manejador SMS predeterminado. En Ajustes > Aplicaciones > Apps predeterminadas > SMS, vuelve a seleccionar Mensajes. La app solo inspecciona notificaciones de ese origen; no lee la bandeja SMS."
             !paired ->
-                "El lector ya puede detectar y guardar avisos, pero todavía no enviará datos al servidor. Genera un código de un solo uso en el panel administrador y escríbelo arriba."
+                "El lector ya puede recibir notificaciones. En el panel administrador abre Pagos > Lector ETECSA, genera un código de un solo uso y escríbelo aquí para vincular este teléfono a staging."
             rejected > 0 ->
                 "El servidor rechazó $rejected evento(s). Se conservaron en el teléfono para revisión; no se eliminaron."
             lastSyncAt > 0L ->
