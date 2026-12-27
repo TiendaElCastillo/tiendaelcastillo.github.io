@@ -54,15 +54,15 @@ test("the Central One function exposes admin-only read and write controls", () =
 test("all new dispatches are gated, but status refresh remains outside the pause", () => {
   const syncStart = order.indexOf("async function syncOpenOrders");
   const queueStart = order.indexOf("walletAutoDispatch = await dispatchPendingWalletOrders", syncStart);
-  const pauseRead = order.indexOf("central_one_dispatch_control_get", syncStart);
+  const pauseRead = order.indexOf("readCentralOneDispatchControl()", syncStart);
   assert.ok(syncStart >= 0 && pauseRead > syncStart && pauseRead < queueStart,
     "La pausa debe consultarse antes de iniciar las colas automáticas");
   const submitStart = order.indexOf("async function submitOrder");
   const claimStart = order.indexOf("claim = eteCubacelEventId", submitStart);
-  assert.ok(submitStart >= 0 && order.indexOf("central_one_dispatch_control_get", submitStart) < claimStart,
+  assert.ok(submitStart >= 0 && order.indexOf("readCentralOneDispatchControl()", submitStart) < claimStart,
     "La pausa debe bloquear el pedido antes de reclamarlo");
   const providerPost = order.indexOf('fetch(CENTRAL_ONE_BASE + "/orders"');
-  const secondCheck = order.lastIndexOf("central_one_dispatch_control_get", providerPost);
+  const secondCheck = order.lastIndexOf("readCentralOneDispatchControl()", providerPost);
   assert.ok(secondCheck > submitStart && secondCheck < providerPost,
     "Debe revalidarse la pausa inmediatamente antes de POST /orders");
   assert.match(order, /central_one_dispatch_paused/);
