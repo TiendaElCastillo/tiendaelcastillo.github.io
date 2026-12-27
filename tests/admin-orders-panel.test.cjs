@@ -388,6 +388,7 @@ test("el panel admin permite generar el código y revocar el lector ETECSA", () 
   assert.match(adminJs, /list_devices/);
   assert.match(adminJs, /revoke_device/);
   assert.match(adminJs, /Caduca: /);
+  assert.match(adminJs, /pulsa «Actualizar teléfonos» para comprobar que aparece como activo/);
   assert.match(adminJs, /window\.createEteCubacelPairingCode/);
   assert.doesNotMatch(adminJs, /service_role/i);
 });
