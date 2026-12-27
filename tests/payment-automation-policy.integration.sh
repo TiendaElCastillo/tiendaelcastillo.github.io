@@ -429,7 +429,7 @@ BEGIN
   SET instructions='Cuenta o tarjeta receptora: 1234567890123456; Pantalla de confirmación: operación realizada; adjunta captura.'
   WHERE name='Hipone';
   SELECT private.create_direct_order_with_payment_proof(
-    v_order_id,v_product_id,'123456789','Jugador','Hipone',NULL,'2026-11-06-v1',NULL,NULL,'hipone'
+    v_order_id,v_product_id,'123456789','Jugador','Transferencia CUP',NULL,'2026-11-06-v1',NULL,NULL,'hipone'
   ) INTO v_ok;
   IF v_ok IS DISTINCT FROM false THEN
     RAISE EXCEPTION 'iPhone accepted an order without the application name';
@@ -439,7 +439,7 @@ BEGIN
   SET instructions='Aplicación: App bancaria ficticia; Cuenta o tarjeta receptora: 1234567890123456; adjunta captura.'
   WHERE name='Hipone';
   SELECT private.create_direct_order_with_payment_proof(
-    v_order_id,v_product_id,'123456789','Jugador','Hipone',NULL,'2026-11-06-v1',NULL,NULL,'hipone'
+    v_order_id,v_product_id,'123456789','Jugador','Transferencia CUP',NULL,'2026-11-06-v1',NULL,NULL,'hipone'
   ) INTO v_ok;
   IF v_ok IS DISTINCT FROM false THEN
     RAISE EXCEPTION 'iPhone accepted an order without the confirmation-screen instructions';
@@ -449,7 +449,7 @@ BEGIN
   SET instructions='Aplicación: App bancaria ficticia; Cuenta o tarjeta receptora: 1234567890123456; Pantalla de confirmación: operación exitosa con importe, destino y fecha; adjunta captura.'
   WHERE name='Hipone';
   SELECT private.create_direct_order_with_payment_proof(
-    v_order_id,v_product_id,'123456789','Jugador','Hipone',NULL,'2026-11-06-v1',NULL,NULL,'hipone'
+    v_order_id,v_product_id,'123456789','Jugador','Transferencia CUP',NULL,'2026-11-06-v1',NULL,NULL,'hipone'
   ) INTO v_ok;
   IF v_ok IS DISTINCT FROM true THEN
     RAISE EXCEPTION 'iPhone rejected a complete application/receiver/confirmation-screen configuration';
