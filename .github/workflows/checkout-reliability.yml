@@ -28,6 +28,7 @@ on:
       - "assets/coronas-promotions.css"
       - "supabase/functions/central-one-order/**"
       - "supabase/functions/central-one-player-validate/**"
+      - "supabase/functions/central-one-sync/**"
       - "supabase/migrations/**"
   push:
     branches:
@@ -60,6 +61,7 @@ on:
       - "assets/coronas-promotions.css"
       - "supabase/functions/central-one-order/**"
       - "supabase/functions/central-one-player-validate/**"
+      - "supabase/functions/central-one-sync/**"
       - "supabase/migrations/**"
 
 permissions:
@@ -113,3 +115,4 @@ jobs:
         run: |
           bash tests/silent-signup-guard.integration.sh
           bash tests/payment-automation-policy.integration.sh
+          bash tests/central-one-sync-auth.integration.sh
