@@ -270,7 +270,7 @@ async function createEteCubacelPairingCode(){
   codeNode.textContent=code;
   expiryNode.textContent="Caduca: "+formatEteCubacelDate(data.expires_at)+". Solo puede utilizarse una vez.";
   panel?.classList.remove("hidden");
-  setEteCubacelAdminMessage("Código creado. Escríbelo en la app del teléfono antes de que caduque; al emparejarse desaparecerá del panel.");
+  setEteCubacelAdminMessage("Código creado. Escríbelo en la app antes de que caduque. Cuando el teléfono se empareje, pulsa «Actualizar teléfonos» para comprobar que aparece como activo; el código se consume en el servidor al utilizarse.");
  }catch(error){
   setEteCubacelAdminMessage(error.message||"No se pudo generar el código.",true);
  }finally{
