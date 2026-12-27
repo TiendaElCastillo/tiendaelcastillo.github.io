@@ -379,6 +379,7 @@ test("la migración permite acreditar manualmente EnZona pero bloquea un salto d
 
 
 test("el panel admin permite generar el código y revocar el lector ETECSA", () => {
+  assert.doesNotThrow(() => new vm.Script(adminJs));
   assert.match(html, /id="eteCubacelAdminPanel"/);
   assert.match(html, /id="eteCubacelCreatePairingCode"/);
   assert.match(html, /id="eteCubacelDevicesList"/);
