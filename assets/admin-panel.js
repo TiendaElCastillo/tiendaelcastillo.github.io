@@ -168,7 +168,7 @@ function classifyOrder(card){
  return "pending";
 }
 function applyOrderPaymentFilter(method){
- activeOrderPaymentFilter=["all","transfermovil","enzona","hipone","mitransfer","legacy"].includes(method)?method:"all";
+ activeOrderPaymentFilter=["all","transfermovil","enzona","banca_remota","mitransfer","legacy"].includes(method)?method:"all";
  applyOrderFilter(activeOrderFilter);
 }
 function applyOrderFilter(group){
@@ -177,12 +177,13 @@ function applyOrderFilter(group){
  const cards=Array.from(container.querySelectorAll(":scope > .order-card"));
  let visible=0;
  const counts={pending:0,incomplete:0,ready:0,provider:0,history:0,all:cards.length};
- const paymentCounts={all:cards.length,transfermovil:0,enzona:0,hipone:0,mitransfer:0,legacy:0};
+ const paymentCounts={all:cards.length,transfermovil:0,enzona:0,banca_remota:0,mitransfer:0,legacy:0};
  const filteredCounts={pending:0,incomplete:0,ready:0,provider:0,history:0,all:0};
  cards.forEach(card=>{
   const category=classifyOrder(card);counts[category]++;
   const paymentMethod=String(card.dataset.paymentMethod||"");
-  const submethod=String(card.dataset.paymentSubmethod||"");
+  const rawSubmethod=String(card.dataset.paymentSubmethod||"");
+  const submethod=rawSubmethod==="hipone"?"banca_remota":rawSubmethod;
   if(paymentMethod==="Transferencia CUP"&&!submethod)paymentCounts.legacy++;
   else if(Object.prototype.hasOwnProperty.call(paymentCounts,submethod))paymentCounts[submethod]++;
   const paymentMatch=activeOrderPaymentFilter==="all"||
@@ -245,7 +246,7 @@ function refreshCheckoutButton(){
  const hasCupSubmethod=method==="Transferencia CUP";
  const submethodReady=!hasCupSubmethod||(typeof checkoutPaymentSubmethod==="undefined"&&typeof isTransferCupSubmethodReady!=="function")||(typeof isTransferCupSubmethodReady==="function"&&isTransferCupSubmethodReady(cupSubmethod));
  const needsReference=method==="USDT"||(hasCupSubmethod&&["transfermovil","enzona"].includes(cupSubmethod));
- const optionalReference=hasCupSubmethod&&["mitransfer","hipone"].includes(cupSubmethod);
+ const optionalReference=hasCupSubmethod&&["mitransfer","banca_remota"].includes(cupSubmethod);
  const needsSender=method==="Saldo móvil";
  const validReference=method==="USDT"?/^[a-f0-9]{64}$/i.test(reference):needsReference?/^[A-Z0-9]{8,32}$/.test(reference):!optionalReference||!reference||(reference.length>=3&&reference.length<=100);
  const validSender=typeof cubaMobileNational==="function"?Boolean(cubaMobileNational(senderPhone)):/^\+?[0-9\s().-]+$/.test(senderPhone)&&senderDigits.length>=8&&senderDigits.length<=15;
