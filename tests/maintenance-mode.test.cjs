@@ -20,12 +20,15 @@ test("every public sitemap page is covered by the maintenance screen", () => {
   }
 });
 
-test("storefront root only unlocks after Supabase confirms administrator role", () => {
+test("storefront root does not initialize the customer app before maintenance access is granted", () => {
   const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
-  const script = fs.readFileSync(path.join(root, "assets", "maintenance-mode.js"), "utf8");
   assert.match(html, /CASTLE_MAINTENANCE_ENABLED=true/);
-  assert.match(html, /if\\(window\\.CASTLE_MAINTENANCE_ENABLED===true\\)return/);
-  assert.match(html, /maintenance-mode\.js\?v=1/);
+  assert.match(html, /if\(window\.CASTLE_MAINTENANCE_ENABLED===true\)return/);
+  assert.match(html, /maintenance-mode\.js\?v=2/);
+});
+
+test("storefront root only unlocks after Supabase confirms administrator role", () => {
+  const script = fs.readFileSync(path.join(root, "assets", "maintenance-mode.js"), "utf8");
   assert.match(script, /db\.from\("profiles"\)\.select\("role"\)/);
   assert.match(script, /profile\?\.role!=="admin"/);
   assert.match(script, /await originalOpenStore\.call\(window,user\)/);
@@ -36,9 +39,16 @@ test("storefront root only unlocks after Supabase confirms administrator role", 
   );
 });
 
+test("maintenance gate reappears when the browser restores the page from history", () => {
+  const script = fs.readFileSync(path.join(root, "assets", "maintenance-mode.js"), "utf8");
+  assert.match(script, /window\.addEventListener\("pageshow"/);
+  assert.match(script, /document\.addEventListener\("visibilitychange"/);
+  assert.match(script, /window\.castleMaintenanceUnlockedForAdmin/);
+});
+
 test("PWA cache is refreshed and includes the maintenance gate assets", () => {
   const sw = fs.readFileSync(path.join(root, "sw.js"), "utf8");
   assert.match(sw, /shell-v233/);
   assert.match(sw, /maintenance-mode\.css\?v=1/);
-  assert.match(sw, /maintenance-mode\.js\?v=1/);
+  assert.match(sw, /maintenance-mode\.js\?v=2/);
 });
