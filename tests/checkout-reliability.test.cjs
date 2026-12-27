@@ -1724,3 +1724,17 @@ test("the locked checkout payment choice spans the full grid", () => {
   assert.ok(indexHtml.includes("#checkoutView .checkout-method-choice.checkout-method-locked{grid-column:1 / -1}"));
   assert.ok(serviceWorker.includes("shell-v241"));
 });
+
+
+test("la validación de jugador conserva el límite por usuario y falla cerrada antes de consultar Central One", () => {
+  assert.match(playerValidationEdgeSource, /async function consumePlayerValidationLimit\(userId: string\)/);
+  assert.match(playerValidationEdgeSource, /rpc\/consume_player_validation_rate_limit/);
+  assert.match(playerValidationEdgeSource, /validation_rate_limiter_unavailable/);
+  assert.match(playerValidationEdgeSource, /validation_rate_limited/);
+  assert.match(playerValidationEdgeSource, /"Retry-After": "60"/);
+  const rateLimitAt = playerValidationEdgeSource.indexOf("consumePlayerValidationLimit(user.id)");
+  const providerAt = playerValidationEdgeSource.indexOf("${CENTRAL_ONE_BASE}/player/validate");
+  assert.ok(rateLimitAt > 0 && providerAt > rateLimitAt,
+    "El límite debe ejecutarse antes de consultar Central One");
+  assert.match(playerValidationEdgeSource, /resolveCentralOneBase\(/);
+});
