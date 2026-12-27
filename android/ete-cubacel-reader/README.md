@@ -1,13 +1,13 @@
 # Lector de pagos — Cubacel y Transfermóvil en pruebas
 
-**Versión del prototipo:** 0.4.0  
+**Versión del prototipo:** 0.5.0  
 **Estado:** lector Android conectado al backend de pruebas. No confirma pagos por sí mismo y no contiene credenciales del proveedor ni service_role.
 
 La automatización de pagos solo puede activarse después de que el servidor valide la firma del dispositivo y encuentre una coincidencia única con un pedido elegible. La versión de pruebas apunta al proyecto Supabase de pruebas y no a producción.
 
 ## Qué comprueba
 
-- Identifica la aplicación SMS predeterminada mediante `Telephony.Sms.getDefaultSmsPackage()`. El manifiesto declara la visibilidad `SMS_DELIVER` necesaria desde Android 11.
+- Identifica primero la app SMS predeterminada mediante `Telephony.Sms.getDefaultSmsPackage()`. Si el fabricante no devuelve el paquete, consulta el manejador predeterminado de `smsto:` con `MATCH_DEFAULT_ONLY`; ignora el selector del sistema y no acepta la propia app como origen. El manifiesto declara la visibilidad `SMS_DELIVER` y `ACTION_SENDTO` con esquema `smsto`.
 - Solo inspecciona notificaciones publicadas por esa aplicación SMS.
 - Extrae título y texto desde los formatos comunes de notificación: texto ampliado, texto normal, líneas y mensajes de `MessagingStyle`.
 - Acepta únicamente el título `ETECSA` y el patrón conocido `Usted ha recibido ... CUP del numero ...`.
@@ -47,8 +47,8 @@ El APK se genera en `app/build/outputs/apk/debug/app-debug.apk`.
 
 1. Si está instalada una compilación de diagnóstico anterior procedente de GitHub Actions, desinstálala antes de instalar la nueva. Las claves de firma de los APK de diagnóstico generados en runners distintos no son las mismas; al desinstalar se borran los ejemplos locales y los permisos.
 2. Instala el APK 0.4.0.
-3. Abre la app y toca **Abrir acceso a notificaciones**. Activa **Lector de pagos · Pruebas**.
-4. Vuelve y verifica: acceso **ACTIVADO**, servicio **CONECTADO** y nombre de la aplicación SMS predeterminada (no debe decir «No detectada»).
+3. Abre la app y toca **Abrir acceso a notificaciones**. Activa **Lector de pagos · Pruebas** y vuelve a la app. Comprueba que indique **ACTIVADO** y **CONECTADO** antes de emparejar.
+4. En Android abre Ajustes > Aplicaciones > Apps predeterminadas > SMS y selecciona **Mensajes**. Vuelve al lector. Debe mostrar el nombre del paquete SMS (puede indicar que lo detectó por `smsto:`). Si sigue diciendo «No detectada», no generes código ni continúes: guarda una captura del diagnóstico.
 5. Espera el próximo mensaje ETECSA que llegue normalmente y comprueba si aparecen importe y número.
 
 No hagas una transferencia solo para probar. Usa el próximo aviso real que llegue por una operación normal.
@@ -107,3 +107,21 @@ La auditoría manual de «Últimas Operaciones» para PAGOxMOVIL sigue siendo pe
 ## Reintentos seguros del lector
 
 La cola conserva los avisos si el backend responde con errores temporales. Los HTTP 408 (timeout), 425 (reintento temprano), 429 (límite de solicitudes) y 5xx se marcan para reintento mediante WorkManager; no se descartan como avisos inválidos. Los errores 4xx permanentes de autenticación, validación o conflicto sí pasan a revisión y no se reintentan indefinidamente.
+
+
+## Diagnóstico de origen SMS — versión 0.5.0
+
+La pantalla usa un resolver común en la actividad y en el servicio de notificaciones:
+1. API oficial `Telephony.Sms.getDefaultSmsPackage()`.
+2. Si el fabricante no devuelve el paquete, resolución del manejador SMS predeterminado mediante `ACTION_SENDTO` y `smsto:` con `MATCH_DEFAULT_ONLY`. Se descartan el selector del sistema, Android y la propia app.
+
+El acceso a notificaciones se muestra como primer bloqueo. El botón de emparejar permanece desactivado mientras el permiso no esté concedido, el servicio no esté conectado o no haya origen SMS detectado. El permiso de notificaciones sigue siendo el único acceso a mensajes; no se añaden `READ_SMS` ni `RECEIVE_SMS`.
+
+## Panel principal de administración
+
+La gestión del lector queda integrada en **Admin > Pagos > Lector ETECSA y Transfermóvil**:
+- Generar un código de un solo uso (5 minutos), mostrarlo y copiarlo.
+- Consultar teléfonos vinculados, huella corta, fecha de pairing y último contacto.
+- Revocar un teléfono perdido o sustituido.
+
+El endpoint valida la sesión del administrador y el rol en el servidor; el navegador no usa service_role ni conoce claves secretas.
