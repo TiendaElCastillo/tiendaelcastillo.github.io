@@ -38,7 +38,7 @@ test("la cola local cifra eventos, conserva los pendientes sin caducidad y los l
   assert.match(localStore, /AndroidKeyStore/);
   const pending = section(localStore, "fun readPendingEvents", "fun markAccepted");
   assert.match(pending, /STATE_LOCAL_ONLY, STATE_PENDING, STATE_RETRY/);
-  assert.match(pending, /posted_at ASC,.*created_at ASC/);
+  assert.match(pending, /COLUMN_POSTED_AT ASC,.*COLUMN_CREATED_AT ASC/);
   assert.doesNotMatch(pending, /created_at\s*[<>]=?|posted_at\s*[<>]=?|interval|expire|retention/i);
   assert.match(localStore, /SQLiteOpenHelper/);
   assert.doesNotMatch(pending, /DELETE FROM|database\.delete/);
@@ -54,7 +54,7 @@ test("el lector no borra eventos aceptados/rechazados ni exige que la aplicació
   assert.doesNotMatch(listener, /store\.clear\(/);
   assert.doesNotMatch(activity, /store\.clear\(/);
   assert.match(scheduler, /enqueueUniquePeriodicWork/);
-  assert.match(scheduler, /PeriodicWorkRequestBuilder<CubacelSyncWorker>\(15, TimeUnit.MINUTES\)/);
+  assert.match(scheduler, /PeriodicWorkRequestBuilder<CubacelSyncTriggerWorker>\(15, TimeUnit.MINUTES\)/);
 });
 
 test("la sincronización local espera conectividad y drena cada lote completo sin backoff exponencial entre lotes", () => {
