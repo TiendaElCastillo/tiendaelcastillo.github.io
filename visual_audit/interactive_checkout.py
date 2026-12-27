@@ -890,14 +890,14 @@ def _run_one_viewport(
                         else:
                             result["cup_submethods_disabled"].append(submethod)
 
-                    if result["cup_submethods_previewed"] != ["transfermovil", "enzona", "mitransfer"]:
+                    if result["cup_submethods_previewed"] != ["transfermovil", "enzona"]:
                         raise RuntimeError(
-                            "La auditoría esperaba Transfermóvil automático y EnZona/MiTransfer manuales activos, "
+                            "La auditoría espera Transfermóvil automático y EnZona manual; MiTransfer e iPhone deben seguir desactivados, "
                             f"y solo iPhone bloqueado: {result['cup_submethods_previewed']}, "
                             f"{result['cup_submethods_disabled']}"
                         )
-                    if set(result["cup_submethods_disabled"]) != {"hipone"}:
-                        raise RuntimeError("iPhone debe permanecer desactivado hasta validar su app y pantalla final.")
+                    if set(result["cup_submethods_disabled"]) != {"hipone", "mitransfer"}:
+                        raise RuntimeError("iPhone y MiTransfer deben permanecer desactivados hasta validar sus aplicaciones y pantallas finales.")
                     page.locator('#transferCupSubmethods [data-transfer-cup-submethod="transfermovil"]').click()
                     page.wait_for_function(
                         "() => document.querySelector('#paymentInstructions') && !document.querySelector('#paymentInstructions').classList.contains('hidden')",
@@ -1031,10 +1031,10 @@ def _run_one_viewport(
         if len(result["payment_methods_previewed"]) != 3:
             raise RuntimeError("No se pudieron inspeccionar los tres métodos de pago directos.")
         if snapshot.startswith("DESPUÉS"):
-            if result["cup_submethods_previewed"] != ["transfermovil", "enzona", "mitransfer"]:
+            if result["cup_submethods_previewed"] != ["transfermovil", "enzona"]:
                 raise RuntimeError("No se completó la inspección de los tres métodos CUP configurados.")
-            if set(result["cup_submethods_disabled"]) != {"hipone"}:
-                raise RuntimeError("No se verificó el bloqueo preventivo de iPhone.")
+            if set(result["cup_submethods_disabled"]) != {"hipone", "mitransfer"}:
+                raise RuntimeError("No se verificó el bloqueo preventivo de iPhone y MiTransfer.")
         if diagnostics:
             severe = [item for item in diagnostics if item.get("type") == "page_error"]
             if severe:
