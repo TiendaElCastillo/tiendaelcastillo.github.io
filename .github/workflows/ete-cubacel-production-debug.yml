@@ -1,0 +1,77 @@
+name: Compilar lector de pagos para prueba interna de producción
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "android/ete-cubacel-reader/**"
+      - ".github/workflows/ete-cubacel-production-debug.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "android/ete-cubacel-reader/**"
+      - ".github/workflows/ete-cubacel-production-debug.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  production-debug-apk:
+    name: Compilar APK interno conectado a Supabase de producción
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Supabase publishable key: public client key, not a service-role secret.
+      CUBACEL_PRODUCTION_PUBLISHABLE_KEY: sb_publishable_pDt0-wcwx7CBljuafRCwAw_j-GJYh3U
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v4
+
+      - name: Preparar Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Instalar paquetes Android
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            echo "No encontramos sdkmanager en $SDKMANAGER"
+            find "$ANDROID_HOME/cmdline-tools" -maxdepth 3 -name sdkmanager -type f
+            exit 1
+          fi
+          yes | "$SDKMANAGER" --licenses
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Preparar Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.6.0"
+
+      - name: Ejecutar pruebas de la variante de producción
+        run: gradle -p android/ete-cubacel-reader testProductionDebugUnitTest
+
+      - name: Compilar APK de producción para prueba interna
+        run: gradle -p android/ete-cubacel-reader assembleProductionDebug
+
+      - name: Verificar paquete y entorno del APK
+        run: |
+          APK="android/ete-cubacel-reader/app/build/outputs/apk/production/debug/app-production-debug.apk"
+          AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
+          test -f "$APK"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='cu.tiendaelcastillo.etecsa'"
+          "$AAPT" dump badging "$APK" | grep -F "versionName='0.5.0'"
+          sha256sum "$APK"
+
+      - name: Publicar APK interno por tiempo limitado
+        uses: actions/upload-artifact@v4
+        with:
+          name: lector-pagos-production-debug-interno
+          path: android/ete-cubacel-reader/app/build/outputs/apk/production/debug/app-production-debug.apk
+          if-no-files-found: error
+          retention-days: 14
