@@ -59,7 +59,8 @@ test("the trusted message time is enforced during ETECSA reconciliation, while m
 
 test("Transfermóvil matching uses operation date plus the unique bank reference, not notification delivery time", () => {
   assert.match(migration, /private\.transfer_cup_order_date_matches/);
-  assert.match(migration, /p_operation_date - 1 AND p_operation_date \+ 1/);
+  assert.match(migration, /p_operation_date::timestamp - interval '6 hours'/);
+  assert.match(migration, /p_operation_date::timestamp \+ interval '1 day'/);
   assert.match(migration, /America\/Havana/);
   assert.doesNotMatch(migration, /v_event\.posted_at - interval '60 minutes'/);
   assert.doesNotMatch(migration, /abs\(extract\(epoch FROM \(v_order\.created_at - v_event\.posted_at\)\)\) > 3600/);
