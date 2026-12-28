@@ -73,6 +73,16 @@ class CubacelLocalStore(context: Context) {
         result
     }
 
+    /** Counts unsent local records without decrypting or exposing their payloads. */
+    fun countPendingEvents(): Int = synchronized(PROCESS_LOCK) {
+        database.readableDatabase.rawQuery(
+            "SELECT COUNT(*) FROM $TABLE_EVENTS WHERE $COLUMN_SYNC_STATE IN (?, ?, ?)",
+            arrayOf(STATE_LOCAL_ONLY, STATE_PENDING, STATE_RETRY)
+        ).use { cursor ->
+            if (cursor.moveToFirst()) cursor.getInt(0) else 0
+        }
+    }
+
     /** Reads only encrypted events still awaiting server acknowledgement. */
     fun readPendingEvents(limit: Int = SYNC_BATCH_LIMIT): JSONArray = synchronized(PROCESS_LOCK) {
         val safeLimit = limit.coerceIn(1, MAX_SYNC_BATCH_LIMIT)
