@@ -143,7 +143,7 @@
     if(shortReference&&!/^[A-Z0-9]{8,32}$/.test(reference))return fail("El número de transferencia debe tener entre 8 y 32 letras o números, sin espacios.","reference");
     if(cupSubmethod==="mitransfer"&&(reference.length<3||reference.length>100))return fail("El número de transferencia de MiTransfer es obligatorio.","reference");
     if(cupSubmethod==="banca_remota"&&reference)return fail("iPhone no solicita número de transferencia. Deja ese campo vacío.","reference");
-    if(cupSubmethod==="transfermovil"&&phone&&!national)return fail("Si indicas el móvil de origen, escribe sus 8 dígitos cubanos válidos.","senderPhone");
+    if(cupSubmethod==="transfermovil"&&!national)return fail("Escribe obligatoriamente los 8 dígitos cubanos del móvil desde el que realizaste la transferencia.","senderPhone");
     if(cupSubmethod!=="transfermovil"&&phone)return fail("Este método no solicita teléfono de origen. Deja ese campo vacío.","senderPhone");
    }else if(method==="Saldo móvil"){
    if(reference)return fail("Saldo móvil no utiliza número de transacción. Deja ese campo vacío y adjunta el SMS de confirmación.","reference");
