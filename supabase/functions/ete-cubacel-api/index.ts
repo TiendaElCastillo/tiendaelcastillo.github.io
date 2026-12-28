@@ -553,9 +553,10 @@ Deno.serve(async (req: Request) => {
       }
       case "list_payment_events": {
         const admin = await adminContext(req);
-        const [eteEvents, transferEvents] = await Promise.all([
+        const [eteEvents, transferEvents, duplicateCases] = await Promise.all([
           rpc("ete_cubacel_list_events", { p_admin_id: admin.userId }),
           rpc("transfer_cup_list_events", { p_admin_id: admin.userId }),
+          rpc("payment_duplicate_cases_list", { p_admin_id: admin.userId }),
         ]);
         const safeTransferEvents = Array.isArray(transferEvents) ? transferEvents.slice(0, 100).map((event: any) => ({
           event_id: event?.event_id ?? null,
@@ -576,7 +577,22 @@ Deno.serve(async (req: Request) => {
           ok: true,
           ete_events: Array.isArray(eteEvents) ? eteEvents.slice(0, 100) : [],
           transfer_events: safeTransferEvents,
+          duplicate_cases: Array.isArray(duplicateCases) ? duplicateCases.slice(0, 100) : [],
         });
+      }
+      case "resolve_duplicate_case": {
+        const admin = await adminContext(req);
+        const caseId = String(body?.case_id ?? "");
+        const resolution = String(body?.resolution ?? "reviewed");
+        if (!isUuid(caseId) || !["reviewed", "dismissed"].includes(resolution)) {
+          return reply(400, { error: "invalid_duplicate_case_resolution" });
+        }
+        const resolved = await rpc("payment_duplicate_case_resolve", {
+          p_case_id: caseId,
+          p_admin_id: admin.userId,
+          p_resolution: resolution,
+        });
+        return reply(200, { ok: true, result: resolved });
       }
       case "list_transfer_events": {
         const admin = await adminContext(req);
@@ -601,7 +617,7 @@ Deno.serve(async (req: Request) => {
       default:
         return reply(400, {
           error: "unsupported_action",
-          allowed_actions: ["create_pairing_code", "pair_device", "sync_event", "sync_transfer_event", "sync_enzona_event", "list_devices", "revoke_device", "add_transfer_account", "list_transfer_accounts", "revoke_transfer_account", "list_transfer_events", "list_payment_events"],
+          allowed_actions: ["create_pairing_code", "pair_device", "sync_event", "sync_transfer_event", "sync_enzona_event", "list_devices", "revoke_device", "add_transfer_account", "list_transfer_accounts", "revoke_transfer_account", "list_transfer_events", "list_payment_events", "resolve_duplicate_case"],
         });
     }
   } catch (error) {
