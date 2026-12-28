@@ -127,6 +127,11 @@
    if(!Number.isFinite(balance)||balance<price)return fail("Tu saldo de Tienda El Castillo no cubre este paquete.","payment");
    return null;
   }
+  const cupSubmethod=method==="Transferencia CUP"?(typeof checkoutPaymentSubmethod!=="undefined"?String(checkoutPaymentSubmethod||""):"transfermovil"):"";
+  if(method==="Transferencia CUP"){
+    if(!["transfermovil","enzona","mitransfer","banca_remota"].includes(cupSubmethod))return fail("Selecciona uno de los cuatro métodos de Transferencia CUP.","transferCupSubmethods");
+    if(typeof isTransferCupSubmethodReady==="function"&&!isTransferCupSubmethodReady(cupSubmethod))return fail("Este método CUP no está configurado correctamente. No realices el pago.","transferCupSubmethods");
+  }
   const file=$("paymentProof")?.files?.[0]||null;
   if(!file||!Number(file.size)||file.size<=0)return fail("Adjunta una captura válida del comprobante antes de enviar.","paymentProof");
   const fileError=typeof validateProofFile==="function"?validateProofFile(file):"No se pudo validar la captura.";
@@ -134,10 +139,7 @@
   const phone=String($("senderPhone")?.value||"").trim();
   const national=typeof cubaMobileNational==="function"?cubaMobileNational(phone):"";
   const reference=String($("reference")?.value||"").trim().toUpperCase().replace(/\\s+/g,"");
-  const cupSubmethod=method==="Transferencia CUP"?(typeof checkoutPaymentSubmethod!=="undefined"?String(checkoutPaymentSubmethod||""):"transfermovil"):"";
   if(method==="Transferencia CUP"){
-    if(!["transfermovil","enzona","mitransfer","banca_remota"].includes(cupSubmethod))return fail("Selecciona uno de los cuatro métodos de Transferencia CUP.","transferCupSubmethods");
-    if(typeof isTransferCupSubmethodReady==="function"&&!isTransferCupSubmethodReady(cupSubmethod))return fail("Este método CUP no está configurado correctamente. No realices el pago.","transferCupSubmethods");
     const shortReference=["transfermovil","enzona"].includes(cupSubmethod);
     const referenceRequired=shortReference||cupSubmethod==="mitransfer";
     if(shortReference&&!/^[A-Z0-9]{8,32}$/.test(reference))return fail("El número de transferencia debe tener entre 8 y 32 letras o números, sin espacios.","reference");

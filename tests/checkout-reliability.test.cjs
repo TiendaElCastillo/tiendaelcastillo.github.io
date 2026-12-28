@@ -245,16 +245,16 @@ test("los juegos que usan un solo ID conservan la validación sin Zone ID", () =
 test("la actualización de los bloqueos se descarga también en teléfonos con caché anterior", () => {
   assert.ok(indexHtml.includes("./assets/offline-guard.js?v=3"));
   assert.ok(indexHtml.includes("./assets/admin-panel.js?v=31"));
-  assert.ok(serviceWorker.includes("shell-v244"));
+  assert.ok(serviceWorker.includes("shell-v245"));
   assert.ok(serviceWorker.includes('./assets/coronas-promotions.css?v=6'));
   assert.ok(serviceWorker.includes("./assets/offline-guard.js?v=3"));
   assert.ok(serviceWorker.includes("./assets/admin-panel.js?v=31"));
   assert.match(serviceWorker, /keys\.filter\(key =>[\s\S]*key !== CACHE_NAME[\s\S]*key.startsWith\(CACHE_PREFIX\)/);
-  assert.ok(indexHtml.includes("./assets/checkout-reliability.js?v=6"));
+  assert.ok(indexHtml.includes("./assets/checkout-reliability.js?v=7"));
   assert.ok(indexHtml.includes("./assets/customer-orders-view.js?v=4"));
   assert.ok(serviceWorker.includes("./assets/customer-orders-view.js?v=4"));
   assert.ok(indexHtml.includes('id="proofUploadCircuit"'));
-  assert.ok(serviceWorker.includes("./assets/checkout-reliability.js?v=6"));
+  assert.ok(serviceWorker.includes("./assets/checkout-reliability.js?v=7"));
   assert.ok(serviceWorker.includes("./assets/checkout-reliability.css?v=2"));
 });
 
@@ -1262,10 +1262,10 @@ test("las miniaturas conservan el escudo pequeño y la cartera muestra una sola 
   assert.match(indexHtml, /Tu solicitud quedará pendiente mientras la tienda verifica que el pago se haya recibido correctamente/);
   assert.match(indexHtml, /Cuando confirmemos la recepción del dinero, acreditaremos las Coronas en tu cartera/);
   assert.doesNotMatch(indexHtml, /cuando tú lo apruebes|hasta que revises y apruebes la recepción real del pago/i);
-  assert.ok(serviceWorker.includes("shell-v244"));
+  assert.ok(serviceWorker.includes("shell-v245"));
   assert.match(storefrontPolishSource, /\.coronas-referral-share/);
   assert.ok(indexHtml.includes("./assets/storefront-polish.css?v=31"));
-  assert.ok(serviceWorker.includes("shell-v244"));
+  assert.ok(serviceWorker.includes("shell-v245"));
   assert.ok(serviceWorker.includes("./assets/storefront-polish.css?v=31"));
   assert.ok(serviceWorker.includes("./assets/el-castillo-icon.webp"));
 });
@@ -1292,7 +1292,7 @@ test("Gestión de Coronas se separa en apartados y solo carga la pestaña abiert
   assert.match(adminPanelSource, /if\(loadData&&activeWalletAdminSection==="deposits"/);
   assert.match(adminPanelSource, /if\(loadData&&activeWalletAdminSection==="referrals"/);
   assert.match(adminPanelSource, /if\(loadData&&activeWalletAdminSection==="purchases"/);
-  assert.ok(serviceWorker.includes("shell-v244"));
+  assert.ok(serviceWorker.includes("shell-v245"));
   assert.ok(indexHtml.includes("./assets/admin-panel.css?v=37"));
   assert.ok(indexHtml.includes("./assets/admin-panel.js?v=31"));
 });
@@ -1367,7 +1367,7 @@ test("el historial de recargas del cliente usa tarjetas desplegables ligeras", (
   assert.match(coronasPromoCssSource, /\.wallet-customer-deposit-list/);
   assert.match(coronasPromoCssSource, /\.wallet-customer-deposit-card\[open\]/);
   assert.ok(indexHtml.includes("./assets/coronas-promotions.css?v=6"));
-  assert.ok(serviceWorker.includes("shell-v244"));
+  assert.ok(serviceWorker.includes("shell-v245"));
   assert.ok(serviceWorker.includes("./assets/coronas-promotions.css?v=6"));
 });
 
@@ -1512,8 +1512,8 @@ test("los avisos de pedidos se entregan por Realtime y se recuperan al volver a 
   assert.ok(indexHtml.includes('table:"user_notifications",filter:"user_id=eq."+userId'));
   assert.ok(indexHtml.includes('event:"INSERT"'));
   assert.ok(indexHtml.includes('Promise.resolve(loadNotifications())'));
-  assert.ok(indexHtml.includes("shell-v244") || serviceWorker.includes("shell-v244"));
-  assert.ok(serviceWorker.includes("shell-v244"));
+  assert.ok(indexHtml.includes("shell-v245") || serviceWorker.includes("shell-v245"));
+  assert.ok(serviceWorker.includes("shell-v245"));
 });
 
 
@@ -1600,9 +1600,9 @@ test("la defensa de registros limita por dispositivo sin bloquear una IP compart
 });
 
 test("la caché de la tienda se renueva para distribuir el acceso sin CAPTCHA", () => {
-  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v244"'));
+  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v245"'));
   assert.ok(serviceWorker.includes("./index.html"));
-  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v244"'));
+  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v245"'));
 });
 
 test("el cambio entre secciones es fluido, ligero y respeta movimiento reducido", () => {
@@ -1734,7 +1734,7 @@ test("cambiar de Transferencia CUP a USDT no deja minLength mayor que maxLength"
 
 test("the locked checkout payment choice spans the full grid", () => {
   assert.ok(indexHtml.includes("#checkoutView .checkout-method-choice.checkout-method-locked{grid-column:1 / -1}"));
-  assert.ok(serviceWorker.includes("shell-v244"));
+  assert.ok(serviceWorker.includes("shell-v245"));
 });
 
 
@@ -1749,4 +1749,37 @@ test("la validación de jugador conserva el límite por usuario y falla cerrada 
   assert.ok(rateLimitAt > 0 && providerAt > rateLimitAt,
     "El límite debe ejecutarse antes de consultar Central One");
   assert.match(playerValidationEdgeSource, /resolveCentralOneBase\(/);
+});
+
+
+test("Transferencia CUP oculta captura y botón hasta elegir un submétodo válido", () => {
+  const selectorIndex = indexHtml.indexOf('id="transferCupSubmethodWrap"');
+  const detailsIndex = indexHtml.indexOf('<div id="checkoutPaymentDetails" class="checkout-payment-details hidden">');
+  const proofIndex = indexHtml.indexOf('id="proofWrap"', detailsIndex);
+  const buttonIndex = indexHtml.indexOf('id="placeOrderBtn"', detailsIndex);
+  const messageIndex = indexHtml.indexOf('id="ordermsg"', detailsIndex);
+
+  assert.ok(selectorIndex >= 0 && detailsIndex > selectorIndex,
+    "El bloque de detalles debe ir después del selector de los cuatro métodos CUP");
+  assert.ok(proofIndex > detailsIndex && buttonIndex > proofIndex && messageIndex > buttonIndex,
+    "Captura, botón y mensaje deben quedar dentro del bloque de detalles que empieza oculto");
+
+  const gateStart = indexHtml.indexOf("function updateCheckoutPaymentDetailsVisibility()");
+  const gateEnd = indexHtml.indexOf("function renderTransferCupSubmethods()", gateStart);
+  assert.ok(gateStart >= 0 && gateEnd > gateStart, "Debe existir la compuerta visual del checkout");
+  const gate = indexHtml.slice(gateStart, gateEnd);
+  assert.match(gate, /method!=="Transferencia CUP"\|\|Boolean\(selected&&isTransferCupSubmethodReady\(selected\.id\)\)/);
+  assert.match(gate, /classList\.toggle\("hidden",!canShow\)/);
+
+  const fieldsStart = indexHtml.indexOf("function updatePaymentFields()");
+  const fieldsEnd = indexHtml.indexOf("\nasync function placeOrder()", fieldsStart);
+  assert.ok(fieldsStart >= 0 && fieldsEnd > fieldsStart, "Debe existir la actualización de campos de pago");
+  const fields = indexHtml.slice(fieldsStart, fieldsEnd);
+  assert.match(fields, /proofWrap.*isWallet\|\|\(isTransfer&&!hasCupSubmethod\)/);
+  assert.match(fields, /paymentProof"\)\.required=!isWallet&&\(!isTransfer\|\|hasCupSubmethod\)/);
+
+  const submethodGuard = checkoutReliabilitySource.indexOf("Selecciona uno de los cuatro métodos de Transferencia CUP.");
+  const proofGuard = checkoutReliabilitySource.indexOf('const file=$("paymentProof")');
+  assert.ok(submethodGuard >= 0 && proofGuard > submethodGuard,
+    "El servidor de checkout debe validar el submétodo CUP antes de exigir una captura");
 });

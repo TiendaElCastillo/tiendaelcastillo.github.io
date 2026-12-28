@@ -2432,8 +2432,9 @@ body{min-width:0}
   <p id="checkoutPlayerMsg" class="msg" role="status" aria-live="polite"></p>
  </div>
  <div id="checkoutStagePayment" class="checkout-stage-panel hidden">
-  <div class="checkout-stage-title"><strong>Completa los datos de pago</strong><small>Envía la cantidad exacta y conserva el comprobante original.</small></div>
+  <div class="checkout-stage-title"><strong>Elige tu método de pago</strong><small>Primero selecciona cómo pagarás. Después verás los datos, instrucciones y comprobante.</small></div>
   <div class="field"><label>Selecciona el método de pago</label><div id="checkoutPaymentMethods" class="checkout-payment-methods" role="group" aria-label="Método de pago"></div><select id="payment" class="hidden" aria-hidden="true" tabindex="-1" onchange="updateCheckoutSummary()"><option value="Transferencia CUP">Transferencia CUP</option><option value="Saldo móvil">Saldo móvil</option><option value="USDT">USDT</option><option value="Saldo de Tienda El Castillo">Coronas</option></select></div><section id="transferCupSubmethodWrap" class="field hidden" aria-labelledby="transferCupSubmethodTitle"><label id="transferCupSubmethodTitle">¿Con qué aplicación vas a pagar la Transferencia CUP?</label><div id="transferCupSubmethods" class="checkout-payment-methods" role="group" aria-label="Selecciona uno de los cuatro métodos de transferencia CUP"></div><small id="transferCupSubmethodNote" class="field-hint">Elige exactamente el método que utilizarás. El pedido quedará identificado con esa selección.</small></section>
+  <div id="checkoutPaymentDetails" class="checkout-payment-details hidden">
   <div id="checkoutSummary" class="checkout-summary" aria-live="polite"></div><p id="walletCheckoutNote" class="track-note" aria-live="polite"></p>
   <div class="field hidden" id="senderPhoneWrap"><label id="senderPhoneLabel" for="senderPhone">¿Desde qué número haces el pago? (obligatorio)</label><div class="cuba-phone-control"><span class="cuba-phone-prefix">🇨🇺 +53</span><input id="senderPhone" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="xxxxxxxx" maxlength="20" aria-label="Ocho dígitos del móvil cubano desde el que pagaste"></div><small class="field-hint" id="senderPhoneHelp">Escribe los 8 dígitos de la línea desde la que realizaste el pago.</small></div>
   <div id="paymentInstructions" class="payment-data-panel" role="status" aria-live="polite"></div>
@@ -2453,6 +2454,7 @@ body{min-width:0}
   <div class="notice checkout-safety-note"><strong>Importante:</strong> no tenemos conexión automática con los SMS de tu banco. La captura y los datos son obligatorios; revisaremos el pago manualmente antes de autorizar la recarga. Adjuntar una imagen no confirma que el dinero haya llegado.</div>
   <div class="checkout-stage-actions"><button class="secondary-btn" type="button" onclick="updateCheckoutStage('player')">← Volver a datos</button><button id="placeOrderBtn" class="primary-btn" type="button" onclick="placeOrder()" disabled>Completa los datos de pago</button></div>
   <p id="ordermsg" class="msg" role="status" aria-live="polite"></p>
+  </div>
  </div>
  <div id="checkoutStageDone" class="checkout-stage-panel hidden">
   <div class="checkout-done-panel">
@@ -4844,6 +4846,13 @@ function isTransferCupSubmethodReady(value){
  }
  return false;
 }
+function updateCheckoutPaymentDetailsVisibility(){
+ const method=String(checkoutLockedPaymentMethod||$("payment")?.value||"");
+ const selected=transferCupSubmethodChoices.find(item=>item.id===String(checkoutPaymentSubmethod||""));
+ const canShow=Boolean(method)&&(method!=="Transferencia CUP"||Boolean(selected&&isTransferCupSubmethodReady(selected.id)));
+ $("checkoutPaymentDetails")?.classList.toggle("hidden",!canShow);
+ return canShow;
+}
 function renderTransferCupSubmethods(){
  const wrap=$("transferCupSubmethodWrap"),box=$("transferCupSubmethods"),parent=$("payment")?.value||"";
  if(!wrap||!box)return;
@@ -4873,6 +4882,7 @@ function chooseTransferCupSubmethod(value){
 }
 function updateCheckoutSummary(){
  const p=products.find(item=>String(item.id)===$("product").value);if(!p)return;
+ updateCheckoutPaymentDetailsVisibility();
  const select=$("payment"),method=String(checkoutLockedPaymentMethod||"");
  if(!select||!method){
   $("checkoutSummary").innerHTML='<span class="empty-note">Vuelve al catálogo y selecciona primero una forma de pago.</span>';
@@ -5072,7 +5082,7 @@ function updatePaymentFields(){
  $("referenceWrap")?.classList.toggle("hidden",isWallet||(!isTransfer&&!isUsdt)||(isTransfer&&(!hasCupSubmethod||submethod==="banca_remota")));
  $("senderPhoneWrap")?.classList.toggle("hidden",isWallet||(!isMobile&&!(isTransfer&&submethod==="transfermovil")));
  $("reportedAmountWrap")?.classList.add("hidden");
- $("proofWrap")?.classList.toggle("hidden",isWallet);
+ $("proofWrap")?.classList.toggle("hidden",isWallet||(isTransfer&&!hasCupSubmethod));
  $("reference").required=!isWallet&&(isUsdt||cupShortReference||cupRequiredReference);
  const referenceField=$("reference");
  referenceField.minLength=0;
@@ -5082,7 +5092,7 @@ function updatePaymentFields(){
  $("reportedAmount").required=false;
  $("reportedAmount").value="";
  $("reportedAmount").min=isUsdt?"0.000001":"1";$("reportedAmount").step=isUsdt?"0.000001":"0.01";
- $("paymentProof").required=!isWallet;
+ $("paymentProof").required=!isWallet&&(!isTransfer||hasCupSubmethod);
  $("referenceLabel").textContent=isUsdt?"Hash de transacción USDT (64 caracteres)":submethod==="enzona"?"N.º de operación EnZona (obligatorio)":submethod==="transfermovil"?"N.º de transferencia Transfermóvil (obligatorio)":cupRequiredReference?"N.º de transferencia MiTransfer (obligatorio)":isTransfer?"Referencia no utilizada en iPhone":"N.º de transacción bancaria (obligatorio)";
  $("referenceHelp").textContent=isUsdt?"Copia el hash/TxID de la operación en BNB Smart Chain. Debe tener 64 caracteres hexadecimales.":submethod==="enzona"?"Copia el número de transferencia del mensaje de confirmación EnZona. Es obligatorio.":submethod==="transfermovil"?"Copia el N.º de transferencia del comprobante bancario. Debe ser único para esta operación.":cupRequiredReference?"Copia el número de transferencia de MiTransfer. Es obligatorio para identificar el pedido.":isTransfer?"iPhone no pide número de transferencia ni referencia.":"Copia el código que aparece junto a «Nro. Transacción» en el comprobante del banco.";
  $("senderPhoneLabel").textContent=isMobile?"Tu número móvil desde el que enviaste el saldo (obligatorio)":isTransfer&&submethod==="transfermovil"?"Tu móvil desde el que realizaste la transferencia (obligatorio)":"Este método no solicita tu móvil de origen";
@@ -8720,7 +8730,7 @@ if(document.readyState==="loading"){
 <script src="./assets/offline-guard.js?v=3"></script>
 <script src="./assets/admin-panel.js?v=31" defer></script>
 <script src="./assets/customer-center.js?v=6" defer></script>
-<script src="./assets/checkout-reliability.js?v=6" defer></script>
+<script src="./assets/checkout-reliability.js?v=7" defer></script>
 <script src="./assets/coronas-promotions.js?v=2" defer></script>
 <script src="./assets/maintenance-mode.js?v=2" defer></script>
 </body>
