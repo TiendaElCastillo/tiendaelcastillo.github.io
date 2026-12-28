@@ -88,7 +88,8 @@ test("the timestamp source is bound to the device signature and the API verifies
 test("offline queue remains encrypted, persistent, drains four batches and preserves legacy events", () => {
   assert.match(worker, /readPendingEvents\(BATCH_SIZE\)/);
   assert.match(worker, /store\.markAccepted\(/);
-  assert.match(worker, /while \(batchesProcessed < MAX_BATCHES_PER_RUN\)/);
+  assert.ok(worker.includes("batchesProcessed < MAX_BATCHES_PER_RUN"));
+  assert.ok(worker.includes("SystemClock.elapsedRealtime() - runStartedAt < MAX_RUN_TIME_MS"));
   assert.match(worker, /MAX_BATCHES_PER_RUN = 4/);
   assert.match(worker, /store\.readPendingEvents\(1\)\.length\(\) > 0/);
   assert.match(worker, /if \(morePending\) Result\.retry\(\) else Result\.success\(\)/);
