@@ -579,31 +579,31 @@ test("Free Fire bloquea un comprobante incompleto y acepta Transferencia CUP com
 
 
 
-test("Transferencia CUP permite el pedido sin teléfono remitente ni casilla de consentimiento", async () => {
+test("Transfermóvil no crea el pedido sin móvil remitente, aunque el número de transferencia esté completo", async () => {
   const fixture = makeReliableCheckoutFixture({
     game: "Free Fire",
     method: "Transferencia CUP",
+    paymentSubmethod: "transfermovil",
     reference: "ABC12345",
     senderPhone: "",
   });
-  const promise = fixture.window.placeOrder();
-  assert.equal(fixture.placeOrderCalls, 1);
-  fixture.finish();
-  assert.equal(await promise, "ok");
+  await fixture.window.placeOrder();
+  assert.equal(fixture.placeOrderCalls, 0);
+  assert.match(fixture.elements.ordermsg.textContent, /móvil desde el que realizaste la transferencia/i);
 });
 
-test("Transferencia CUP valida el móvil solo cuando el cliente decide facilitarlo", async () => {
+test("Transfermóvil exige un móvil remitente cubano válido", async () => {
   const invalid = makeReliableCheckoutFixture({
     game: "Free Fire", method: "Transferencia CUP",
-    reference: "ABC12345", senderPhone: "1234",
+    paymentSubmethod: "transfermovil", reference: "ABC12345", senderPhone: "1234",
   });
   await invalid.window.placeOrder();
   assert.equal(invalid.placeOrderCalls, 0);
-  assert.match(invalid.elements.ordermsg.textContent, /móvil de origen/i);
+  assert.match(invalid.elements.ordermsg.textContent, /móvil desde el que realizaste la transferencia/i);
 
   const valid = makeReliableCheckoutFixture({
     game: "Free Fire", method: "Transferencia CUP",
-    reference: "ABC12345", senderPhone: "55886764",
+    paymentSubmethod: "transfermovil", reference: "ABC12345", senderPhone: "55886764",
   });
   const promise = valid.window.placeOrder();
   assert.equal(valid.placeOrderCalls, 1);
