@@ -1248,7 +1248,8 @@ $function$;
 -- A PAGOxMOVIL transaction number is recorded with its operation date. We do
 -- not assume it is globally unique forever. Same-reference/same-date notices
 -- with a different signed identity are kept as conflicts for manual review.
-DROP INDEX IF EXISTS private.transfer_cup_events_recipient_account_hash_transaction_refe_key;
+ALTER TABLE private.transfer_cup_events
+  DROP CONSTRAINT IF EXISTS transfer_cup_events_recipient_account_hash_transaction_refe_key;
 CREATE INDEX IF NOT EXISTS transfer_cup_events_reference_day_idx
   ON private.transfer_cup_events(recipient_account_hash, operation_date, transaction_reference, received_at);
 
