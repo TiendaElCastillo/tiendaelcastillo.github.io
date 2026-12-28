@@ -77,7 +77,11 @@ class EtecsaNotificationListener : NotificationListenerService() {
             val eventId = TransfermovilSmsParser.fingerprint(
                 sbn.packageName,
                 transferMovil.recipientAccountHash,
-                transferMovil.transactionReference
+                transferMovil.transactionReference,
+                transferMovil.amount,
+                transferMovil.senderPhone,
+                transferMovil.operationDate,
+                messageTime
             )
             val record = JSONObject().apply {
                 put("eventType", "transfer_cup")
