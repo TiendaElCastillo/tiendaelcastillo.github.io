@@ -333,7 +333,8 @@ class MainActivity : Activity() {
             lastSyncAt > 0L ->
                 "Última comunicación con el servidor: " + formatDate(lastSyncAt) +
                     ".\nEventos aceptados en la última ejecución: " + synced +
-                    ".\nEventos que aún esperan sincronización: " + if (pendingLocal >= 0) pendingLocal else "No disponible" +
+                    ".\nEventos que aún esperan sincronización: " +
+                    (if (pendingLocal >= 0) pendingLocal.toString() else "No disponible") +
                     ".\nEstado: " + syncStatusLabel(syncStatus) + "."
             else ->
                 "Teléfono emparejado. Los avisos pendientes se sincronizarán cuando exista conexión a Internet."
