@@ -156,7 +156,7 @@ test("the owner can force a retry after moving from a weak 2G/3G connection to b
 test("the reader exposes remaining queue size and separates received, verified and manual-review states", () => {
   assert.match(localStore, /fun countPendingEvents\(\): Int/);
   assert.match(activity, /Eventos que aún esperan sincronización/);
-  assert.match(activity, /cola local vacía/);
+  assert.match(activity, /[Cc]ola local vacía/);
   assert.match(activity, /Quedan más avisos en cola/);
   assert.match(activity, /private fun etecsaStateLabel/);
   assert.match(activity, /Pago verificado por el servidor/);
