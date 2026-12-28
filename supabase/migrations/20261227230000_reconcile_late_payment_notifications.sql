@@ -382,12 +382,6 @@ BEGIN
     RETURN jsonb_build_object('status', 'rejected', 'reason', 'device_revoked_before_match');
   END IF;
 
-  v_payment_at := private.ete_cubacel_reliable_message_at(
-    v_event.message_time_ms,
-    v_event.message_time_source,
-    v_event.posted_at
-  );
-
   IF v_payment_at IS NULL THEN
     UPDATE private.ete_cubacel_events
     SET status = 'manual_review_untrusted_message_timestamp',
@@ -700,7 +694,6 @@ DECLARE
   v_event private.ete_cubacel_events%rowtype;
   v_key text;
   v_target_schema_supported boolean := false;
-  v_payment_at timestamptz;
 BEGIN
   IF coalesce(auth.jwt()->>'role','') <> 'service_role' THEN
     RAISE EXCEPTION 'Operación interna no autorizada.';
@@ -731,6 +724,8 @@ BEGIN
     v_event.posted_at
   );
 
+  -- status='matched' and matched_order_id mean the event passed reconciliation already.
+  -- Do not re-evaluate its timestamp here: historical matches predate message_time_source.
   IF NOT FOUND
      OR v_order.payment_confirmation_source IS DISTINCT FROM 'ete_cubacel'
      OR v_order.payment_confirmation_event_id IS DISTINCT FROM p_event_id
@@ -764,13 +759,6 @@ BEGIN
          ELSE regexp_replace(coalesce(v_order.payment_sender_phone,''), '[^0-9]', '', 'g')
        END
      ) <> v_event.sender_phone
-     OR (
-       v_event.credit_verified_at IS NULL
-       AND (
-         v_payment_at IS NULL
-         OR abs(extract(epoch FROM (v_order.created_at - v_payment_at))) > 3600
-       )
-     )
      OR v_order.central_one_status NOT IN ('not_submitted','submitting','retryable','unknown') THEN
     RAISE EXCEPTION 'Los datos del pago o del pedido cambiaron. Se bloqueó el envío.';
   END IF;
