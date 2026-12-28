@@ -5,33 +5,33 @@ import org.junit.Test
 
 class NotificationMessageTimeResolverTest {
     @Test
-    fun prefersOriginalMessagingStyleTimestampWhenNotificationArrivesFiveHoursLate() {
-        val messageTime = 1_798_467_000_000L
+    fun preservesMessagingStyleArrivalTimestampWhenSyncOccursFiveHoursLater() {
+        val messageArrivalTime = 1_798_467_000_000L
         val notificationPostedAt = messageTime + 5 * 60 * 60 * 1000L
 
         val resolved = NotificationMessageTimeResolver.resolve(
-            messageTimestamps = listOf(messageTime),
+            messageTimestamps = listOf(messageArrivalTime),
             notificationWhen = notificationPostedAt,
             notificationPostedAt = notificationPostedAt
         )
 
-        assertEquals(messageTime, resolved.timestampMillis)
-        assertEquals(NotificationMessageTimeResolver.SOURCE_MESSAGING_STYLE, resolved.source)
+        assertEquals(messageArrivalTime, resolved.timestampMillis)
+        assertEquals(NotificationMessageTimeResolver.SOURCE_MESSAGING_STYLE_ARRIVAL, resolved.source)
     }
 
     @Test
-    fun preservesOriginalTimestampWhenNotificationArrivesTwelveHoursLate() {
+    fun preservesMessagingStyleArrivalTimestampWhenSyncOccursTwelveHoursLater() {
         val messageTime = 1_798_467_000_000L
         val notificationPostedAt = messageTime + 12 * 60 * 60 * 1000L
 
         val resolved = NotificationMessageTimeResolver.resolve(
-            messageTimestamps = listOf(messageTime),
+            messageTimestamps = listOf(messageArrivalTime),
             notificationWhen = notificationPostedAt,
             notificationPostedAt = notificationPostedAt
         )
 
-        assertEquals(messageTime, resolved.timestampMillis)
-        assertEquals(NotificationMessageTimeResolver.SOURCE_MESSAGING_STYLE, resolved.source)
+        assertEquals(messageArrivalTime, resolved.timestampMillis)
+        assertEquals(NotificationMessageTimeResolver.SOURCE_MESSAGING_STYLE_ARRIVAL, resolved.source)
     }
 
     @Test
