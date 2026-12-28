@@ -11,6 +11,7 @@ const listener = read("android/ete-cubacel-reader/app/src/main/java/cu/tiendaelc
 const timestampResolver = read("android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/NotificationMessageTimeResolver.kt");
 const identity = read("android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/CubacelDeviceIdentity.kt");
 const edge = read("supabase/functions/ete-cubacel-api/index.ts");
+const html = read("index.html");
 const worker = read("android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/CubacelSyncWorker.kt");
 
 test("the event schema preserves the timestamp source and marks old events as legacy", () => {
@@ -126,4 +127,14 @@ test("the five-hour and twelve-hour offline scenarios are explicit regression ca
   assert.match(androidTest, /SOURCE_MESSAGING_STYLE/);
   assert.match(androidTest, /SOURCE_NOTIFICATION_WHEN/);
   assert.match(androidTest, /SOURCE_NOTIFICATION_POSTED/);
+});
+
+test("checkout keeps automatic payment methods available when the owner reader is offline", () => {
+  const checkoutNotice = html.match(/<div class="notice checkout-safety-note">[\\s\\S]*?<\\/div>/)?.[0] || "";
+  assert.match(checkoutNotice, /Saldo móvil y Transfermóvil pueden confirmarse automáticamente/);
+  assert.match(checkoutNotice, /la tienda seguirá aceptando pedidos/);
+  assert.match(checkoutNotice, /no repitas el pago ni crees otro pedido/);
+  assert.doesNotMatch(checkoutNotice, /no tenemos conexión automática con los SMS/);
+  assert.match(html, /Automático · confirmación por SMS de ETECSA/);
+  assert.match(html, /Transfermóvil automático/);
 });
