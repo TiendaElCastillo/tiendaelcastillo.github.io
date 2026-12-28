@@ -22,7 +22,7 @@ object NotificationMessageTimeResolver {
     ): NotificationMessageTime {
         val messageTime = messageTimestamps.filter { it > 0L }.maxOrNull()
         if (messageTime != null) {
-            return NotificationMessageTime(messageTime, SOURCE_MESSAGING_STYLE)
+            return NotificationMessageTime(messageTime, SOURCE_MESSAGING_STYLE_ARRIVAL)
         }
         if (notificationWhen > 0L) {
             return NotificationMessageTime(notificationWhen, SOURCE_NOTIFICATION_WHEN)
