@@ -141,6 +141,7 @@ BEGIN
     AND o.payment_method IS NOT DISTINCT FROM NEW.payment_method
     AND coalesce(o.payment_submethod,'') = coalesce(NEW.payment_submethod,'')
     AND round(o.price,2) = round(NEW.price,2)
+    AND upper(regexp_replace(btrim(coalesce(o.payment_reference,'')), '[[:space:]]+', '', 'g')) = v_reference
     AND o.status IN ('pending','payment_review')
     AND o.payment_confirmation_source IS NULL
     AND o.payment_confirmation_event_id IS NULL
