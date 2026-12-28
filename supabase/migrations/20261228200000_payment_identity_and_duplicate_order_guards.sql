@@ -591,6 +591,20 @@ $new$;
   END IF;
   v_def := replace(v_def, v_old, v_new);
 
+  EXECUTE v_def;
+END
+$migration$;
+
+DO $migration$
+DECLARE
+  v_def text;
+  v_old text;
+  v_new text;
+BEGIN
+  SELECT pg_get_functiondef(
+    'public.claim_central_one_transfer_cup_order(uuid,uuid)'::regprocedure
+  ) INTO v_def;
+
   v_old := $old$
      OR v_order.payment_confirmation_source IS DISTINCT FROM 'transfermovil'
 $old$;
@@ -602,7 +616,6 @@ $new$;
     RAISE EXCEPTION 'No se encontró el control de claim Transfermóvil.';
   END IF;
   v_def := replace(v_def, v_old, v_new);
-
   EXECUTE v_def;
 END
 $migration$;
