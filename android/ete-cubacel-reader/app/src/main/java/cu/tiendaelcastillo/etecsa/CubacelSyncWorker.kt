@@ -123,7 +123,7 @@ class CubacelSyncWorker(
         // A bounded run never holds the Android worker indefinitely. When there
         // is still a backlog, append a fresh connected worker behind this one so
         // normal queue draining does not inherit exponential error backoff.
-        morePending = timeBudgetReached || batchesProcessed == MAX_BATCHES_PER_RUN
+        morePending = timeBudgetReached
         if (!morePending) {
             morePending = try {
                 store.readPendingEvents(1).length() > 0
