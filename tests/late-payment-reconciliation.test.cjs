@@ -92,7 +92,9 @@ test("offline queue remains encrypted, persistent, drains four batches and prese
   assert.ok(worker.includes("SystemClock.elapsedRealtime() - runStartedAt < MAX_RUN_TIME_MS"));
   assert.match(worker, /MAX_BATCHES_PER_RUN = 4/);
   assert.match(worker, /store\.readPendingEvents\(1\)\.length\(\) > 0/);
-  assert.match(worker, /if \(morePending\) Result\.retry\(\) else Result\.success\(\)/);
+  assert.match(worker, /if \(morePending\) \{/);
+  assert.match(worker, /CubacelSyncScheduler\.enqueueContinuation\(applicationContext\)/);
+  assert.match(worker, /Result\.retry\(\)/);
   assert.match(worker, /morePending -> "cola_pendiente_reintento"/);
   assert.match(worker, /Result\.retry\(\)/);
   assert.match(worker, /HttpRetryPolicy\.shouldRetry/);
