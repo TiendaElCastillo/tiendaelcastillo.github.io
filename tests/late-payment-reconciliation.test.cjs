@@ -164,3 +164,31 @@ test("the reader exposes remaining queue size and separates received, verified a
   assert.match(activity, /manual_review_untrusted_message_timestamp/);
   assert.match(activity, /Requiere revisión/);
 });
+
+test("pending local events never expire or auto-delete before a server acknowledgement", () => {
+  const clearStart = localStore.indexOf("fun clear()");
+  assert.ok(clearStart > 0);
+  const automaticPath = localStore.slice(0, clearStart);
+  assert.doesNotMatch(automaticPath, /delete\\(TABLE_EVENTS/);
+  assert.doesNotMatch(automaticPath, /DELETE FROM \\$TABLE_EVENTS/i);
+  assert.match(localStore, /fun markAccepted\\(/);
+  assert.match(localStore, /fun markRetry\\(/);
+  assert.match(localStore, /fun markRejected\\(/);
+  assert.match(localStore, /fun readPendingEvents/);
+});
+
+test("resending after WorkManager replacement is idempotent and returns accepted existing events", () => {
+  const eteStart = migration.indexOf("CREATE OR REPLACE FUNCTION public.ete_cubacel_ingest_event");
+  const eteEnd = migration.indexOf("CREATE OR REPLACE FUNCTION public.transfer_cup_ingest_event", eteStart);
+  const eteIngest = migration.slice(eteStart, eteEnd);
+  const transferStart = migration.indexOf("CREATE OR REPLACE FUNCTION public.transfer_cup_ingest_event");
+  const transferEnd = migration.indexOf("CREATE OR REPLACE FUNCTION private.ete_cubacel_reconcile_event", transferStart);
+  const transferIngest = migration.slice(transferStart, transferEnd);
+  assert.match(eteIngest, /ON CONFLICT \\(fingerprint\\) DO NOTHING/);
+  assert.match(eteIngest, /'accepted', true/);
+  assert.match(eteIngest, /'duplicate', true/);
+  assert.match(transferIngest, /'accepted', true/);
+  assert.match(transferIngest, /'duplicate', true/);
+  assert.match(transferIngest, /'credit_verified', false/);
+  assert.match(scheduler, /ExistingWorkPolicy\\.REPLACE/);
+});
