@@ -166,12 +166,22 @@ test("checkout keeps automatic payment methods available when the owner reader i
   assert.ok(html.includes("Transfermóvil automático"));
 });
 
-test("the owner can force a retry after moving from a weak 2G/3G connection to better signal", () => {
-  assert.match(scheduler, /fun enqueueNow/);
-  assert.match(scheduler, /ExistingWorkPolicy\.REPLACE/);
-  assert.match(scheduler, /ExistingWorkPolicy\.KEEP/);
-  assert.match(activity, /CubacelSyncScheduler\.enqueueNow\(this@MainActivity\)/);
-  assert.match(activity, /priorizado la sincronización/);
+test("new SMS, backlog continuation and the manual signal-recovery action all schedule safely", () => {
+  const automaticStart = scheduler.indexOf("fun enqueue(context: Context)");
+  const automaticEnd = scheduler.indexOf("fun enqueueContinuation", automaticStart);
+  const automaticEnqueue = scheduler.slice(automaticStart, automaticEnd);
+  const continuationStart = automaticEnd;
+  const continuationEnd = scheduler.indexOf("fun enqueueNow", continuationStart);
+  const continuationEnqueue = scheduler.slice(continuationStart, continuationEnd);
+  const manualStart = continuationEnd;
+  const manualEnd = scheduler.indexOf("fun ensurePeriodic", manualStart);
+  const manualEnqueue = scheduler.slice(manualStart, manualEnd);
+  assert.ok(automaticEnqueue.includes("ExistingWorkPolicy.APPEND_OR_REPLACE"));
+  assert.ok(continuationEnqueue.includes("ExistingWorkPolicy.APPEND_OR_REPLACE"));
+  assert.ok(manualEnqueue.includes("ExistingWorkPolicy.REPLACE"));
+  assert.ok(scheduler.includes("ExistingPeriodicWorkPolicy.KEEP"));
+  assert.ok(activity.includes("CubacelSyncScheduler.enqueueNow(this@MainActivity)"));
+  assert.ok(activity.includes("priorizado la sincronización"));
 });
 
 test("the reader exposes remaining queue size and separates received, verified and manual-review states", () => {
