@@ -668,7 +668,7 @@ $new$;
         ELSE regexp_replace(coalesce(o.payment_sender_phone,''), '[^0-9]', '', 'g')
       END
     ) = v_event.sender_phone
-$new$;
+$old$;
   v_new := $new$
     AND o.payment_reported_amount IS NULL
     AND coalesce(o.payment_reference_reuse_blocked,false) IS FALSE
