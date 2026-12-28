@@ -51,6 +51,7 @@ AS $function$
   SELECT coalesce(
     p_order_created_at IS NOT NULL
     AND p_operation_date IS NOT NULL
+    AND p_operation_date <= (now() AT TIME ZONE 'America/Havana')::date
     AND (p_order_created_at AT TIME ZONE 'America/Havana')::date
       BETWEEN p_operation_date - 1 AND p_operation_date + 1,
     false
