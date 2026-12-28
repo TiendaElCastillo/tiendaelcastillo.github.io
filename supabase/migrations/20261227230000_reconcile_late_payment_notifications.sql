@@ -718,12 +718,6 @@ BEGIN
     AND matched_order_id = p_order_id
   FOR UPDATE;
 
-  v_payment_at := private.ete_cubacel_reliable_message_at(
-    v_event.message_time_ms,
-    v_event.message_time_source,
-    v_event.posted_at
-  );
-
   -- status='matched' and matched_order_id mean the event passed reconciliation already.
   -- Do not re-evaluate its timestamp here: historical matches predate message_time_source.
   IF NOT FOUND
