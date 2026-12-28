@@ -1,5 +1,7 @@
 BEGIN;
 
+-- The reservation RPC may already have the expanded list in staging while
+-- production still has the older list.
 DO $migration$
 DECLARE
   v_def text;
@@ -16,17 +18,29 @@ BEGIN
 END
 $migration$;
 
+-- Keep Transfermóvil's automatic branch exactly as it is. Replace only the
+-- manual CASE branches in the two payment-configuration guards, regardless of
+-- whether this schema currently contains EnZona/iPhone CASE branches or not.
 DO $migration$
 DECLARE
   v_def text;
   v_allowed_old text := 'p_payment_submethod NOT IN (''transfermovil'',''enzona'',''banca_remota'')';
   v_allowed_new text := 'p_payment_submethod NOT IN (''transfermovil'',''enzona'',''mitransfer'',''banca_remota'')';
-  v_anchor text := 'WHEN ''mitransfer'' THEN' || chr(10) || '          regexp_replace';
+  v_case_search integer := 1;
+  v_case_rel integer;
+  v_case_pos integer;
+  v_transfer_rel integer;
+  v_after_transfer integer;
+  v_enzo_rel integer;
+  v_mi_rel integer;
+  v_branch_rel integer;
+  v_branch_pos integer;
+  v_else_rel integer;
+  v_manual text;
+  v_cases_seen integer := 0;
   v_enzo text;
   v_iphone text;
   v_mi text;
-  v_enzo_old text;
-  v_iphone_old text;
 BEGIN
   SELECT pg_get_functiondef(
     'private.create_direct_order_with_payment_proof(uuid,uuid,text,text,text,uuid,text,text,text,text)'::regprocedure
@@ -38,7 +52,7 @@ BEGIN
     RAISE EXCEPTION 'La lista de submétodos de create_direct_order_with_payment_proof no coincide con una versión conocida.';
   END IF;
 
-  v_enzo := $new$
+  v_enzo := $branch$
 WHEN 'enzona' THEN
           pm.instructions ~* 'enzona'
           AND pm.instructions ~* '(cuenta|tarjeta)([[:space:]]+(bancaria|receptora|de[[:space:]]+destino|de[[:space:]]+prueba))?[[:space:]]*:?[[:space:]]*[0-9][0-9[:space:]-]{8,}'
@@ -46,60 +60,57 @@ WHEN 'enzona' THEN
           AND pm.instructions ~* 'n[uú]mero de transferencia'
           AND pm.instructions ~* 'captura'
           AND pm.instructions ~* 'sin recortar'
-$new$;
-
-  v_iphone := $new$
+$branch$;
+  v_iphone := $branch$
 WHEN 'banca_remota' THEN
           pm.instructions ~* '(cuenta|tarjeta)([[:space:]]+(bancaria|receptora|de[[:space:]]+destino))?[[:space:]]*:?[[:space:]]*[0-9][0-9[:space:]-]{8,}'
           AND pm.instructions ~* 'captura'
-$new$;
-
-  v_mi := $new$
+$branch$;
+  v_mi := $branch$
 WHEN 'mitransfer' THEN
           regexp_replace(coalesce((regexp_match(pm.instructions, '(?i)(n[uú]mero|telefono|teléfono)([[:space:]]+de destino)?[[:space:]]*:?[[:space:]]*([+]?[0-9][0-9[:space:]-]{7,})'))[3], ''), '[^0-9]', '', 'g') ~ '^(53)?[56][0-9]{7}$'
           AND pm.instructions ~* 'n[uú]mero de transferencia'
           AND pm.instructions ~* 'captura'
-$new$;
+$branch$;
+  v_manual := v_enzo || chr(10) || '        ' || v_iphone || chr(10) || '        ' || v_mi || chr(10) || '        ';
 
-  IF position('pm.instructions ~* ''enzona''' IN v_def) > 0 THEN
-    -- Production already has both branches; update them without inserting duplicates.
-    v_enzo_old := $old$
-WHEN 'enzona' THEN
-          pm.instructions ~* 'enzona'
-          AND pm.instructions ~* '(cuenta|tarjeta)([[:space:]]+(bancaria|receptora|de[[:space:]]+destino|de[[:space:]]+prueba))?[[:space:]]*:?[[:space:]]*[0-9][0-9[:space:]-]{8,}'
-          AND regexp_replace(coalesce((regexp_match(pm.instructions, '(?i)m[oó]vil a confirmar[^+0-9]*([+]?[0-9][0-9[:space:]-]{7,})'))[1], ''), '[^0-9]', '', 'g') ~ '^(53)?[56][0-9]{7}$'
-$old$;
-    v_iphone_old := $old$
-WHEN 'banca_remota' THEN
-          pm.instructions ~* '(aplicación|app)([[:space:]]+de pago)?[[:space:]]*:?[[:space:]]*[^.;]+'
-          AND (
-            pm.instructions ~* '(cuenta|tarjeta)([[:space:]]+(bancaria|receptora|de[[:space:]]+destino))?[[:space:]]*:?[[:space:]]*[0-9][0-9[:space:]-]{8,}'
-            OR regexp_replace(coalesce((regexp_match(pm.instructions, '(?i)(n[uú]mero|telefono|teléfono)([[:space:]]+de destino)?[[:space:]]*:?[[:space:]]*([+]?[0-9][0-9[:space:]-]{7,})'))[3], ''), '[^0-9]', '', 'g') ~ '^(53)?[56][0-9]{7}$'
-          )
-          AND pm.instructions ~* 'pantalla de confirmación'
-          AND pm.instructions ~* 'captura'
-$old$;
-    IF position(v_enzo_old IN v_def) > 0 THEN
-      v_def := replace(v_def,v_enzo_old,v_enzo);
-    ELSIF position('sin recortar' IN v_def) = 0 THEN
-      RAISE EXCEPTION 'No se reconoció el validador anterior de EnZona.';
+  LOOP
+    v_case_rel := strpos(substring(v_def from v_case_search),'AND CASE p_payment_submethod');
+    EXIT WHEN v_case_rel = 0;
+    v_case_pos := v_case_search + v_case_rel - 1;
+
+    v_transfer_rel := strpos(substring(v_def from v_case_pos),'WHEN ''transfermovil'' THEN');
+    IF v_transfer_rel = 0 THEN
+      RAISE EXCEPTION 'No se encontró la rama Transfermóvil dentro de la validación de configuración.';
     END IF;
-    IF position(v_iphone_old IN v_def) > 0 THEN
-      v_def := replace(v_def,v_iphone_old,v_iphone);
-    ELSIF position('WHEN ''banca_remota'' THEN' IN v_def) = 0 THEN
-      RAISE EXCEPTION 'No se reconoció el validador anterior de iPhone.';
+    v_after_transfer := v_case_pos + v_transfer_rel - 1 + length('WHEN ''transfermovil'' THEN');
+
+    v_enzo_rel := strpos(substring(v_def from v_after_transfer),'WHEN ''enzona'' THEN');
+    v_mi_rel := strpos(substring(v_def from v_after_transfer),'WHEN ''mitransfer'' THEN');
+
+    IF v_enzo_rel = 0 AND v_mi_rel = 0 THEN
+      RAISE EXCEPTION 'No se encontró el inicio de las validaciones manuales después de Transfermóvil.';
+    ELSIF v_enzo_rel = 0 THEN
+      v_branch_rel := v_mi_rel;
+    ELSIF v_mi_rel = 0 THEN
+      v_branch_rel := v_enzo_rel;
+    ELSE
+      v_branch_rel := least(v_enzo_rel,v_mi_rel);
     END IF;
-    IF position(v_anchor IN v_def) > 0 THEN
-      v_def := replace(v_def,v_anchor,v_mi);
-    ELSIF position('n[uú]mero de transferencia' IN v_def) = 0 THEN
-      RAISE EXCEPTION 'No se reconoció el validador anterior de MiTransfer.';
+
+    v_branch_pos := v_after_transfer + v_branch_rel - 1;
+    v_else_rel := strpos(substring(v_def from v_branch_pos),'ELSE TRUE');
+    IF v_else_rel = 0 THEN
+      RAISE EXCEPTION 'No se encontró el cierre de la validación de configuración CUP.';
     END IF;
-  ELSE
-    -- Staging has only the MiTransfer CASE block; prepend EnZona and iPhone.
-    IF position(v_anchor IN v_def) = 0 THEN
-      RAISE EXCEPTION 'No se encontró el bloque MiTransfer para ampliar la configuración CUP.';
-    END IF;
-    v_def := replace(v_def,v_anchor,v_enzo || chr(10) || '        ' || v_iphone || chr(10) || '        ' || v_mi);
+
+    v_def := overlay(v_def placing v_manual from v_branch_pos for v_else_rel - 1);
+    v_cases_seen := v_cases_seen + 1;
+    v_case_search := v_branch_pos + length(v_manual) + 1;
+  END LOOP;
+
+  IF v_cases_seen = 0 THEN
+    RAISE EXCEPTION 'No se encontraron validaciones CASE de submétodos CUP en el RPC de creación.';
   END IF;
 
   IF position(v_allowed_new IN v_def) = 0
@@ -108,10 +119,12 @@ $old$;
      OR position('WHEN ''banca_remota'' THEN' IN v_def) = 0 THEN
     RAISE EXCEPTION 'La validación de métodos CUP no coincide con los requisitos confirmados.';
   END IF;
+
   EXECUTE v_def;
 END
 $migration$;
 
+-- EnZona and MiTransfer require a transfer code; iPhone deliberately does not.
 DO $migration$
 DECLARE
   v_def text;
@@ -145,6 +158,8 @@ $new$;
 END
 $migration$;
 
+-- Final status guard: enforce the same reference requirements on the database.
+-- The existing manual administrator confirmation policy is not changed.
 DO $migration$
 DECLARE
   v_def text;
@@ -169,6 +184,7 @@ $new$;
 END
 $migration$;
 
+-- Configure the owner-confirmed destinations and customer instructions.
 UPDATE public.payment_methods
 SET instructions = 'EnZona. Tarjeta receptora: 9234-0699-9730-2710. Móvil a confirmar: 51884050. Después de realizar el pago, copia el número de transferencia y pégalo en el formulario. Adjunta una captura completa y sin recortar del mensaje de confirmación, donde se vean la tarjeta a la que transferiste, el importe y el número de transferencia. Revisión manual en menos de 10 minutos.',
     active = true
