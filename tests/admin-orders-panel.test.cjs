@@ -154,10 +154,12 @@ test("solo habilita submétodos CUP con los datos mínimos del propietario", () 
   assert.equal(sandbox.ready("enzona"), false, "EnZona necesita móvil a confirmar");
   configs.enzona.instructions = "EnZona. Móvil a confirmar: 51884050. Número de transferencia. Captura completa sin recortar.";
   assert.equal(sandbox.ready("enzona"), false, "EnZona necesita tarjeta receptora");
-  configs.enzona.instructions = "EnZona. Tarjeta receptora: 9234-0699-9730-2710. Móvil a confirmar: 51884050. Captura completa sin recortar.";
+  configs.enzona.instructions = "EnZona. Tarjeta receptora: 9234-0699-9730-2710. Móvil a confirmar: 51884050. Captura completa.";
   assert.equal(sandbox.ready("enzona"), false, "EnZona necesita instrucción de número de transferencia");
   configs.enzona.instructions += " Número de transferencia obligatorio.";
   assert.equal(sandbox.ready("enzona"), false, "EnZona exige captura completa sin recortar");
+  configs.enzona.instructions += " Sin recortar.";
+  assert.equal(sandbox.ready("enzona"), true, "EnZona queda habilitado con captura completa sin recortar");
 
   configs.iphone = configs.banca_remota;
   configs.banca_remota.instructions = "Tarjeta receptora: 9234-0699-9730-2710";
@@ -258,7 +260,7 @@ test("EnZona solo se habilita con tarjeta, móvil a confirmar, transferencia y c
   assert.equal(sandbox.ready("enzona"), false);
   assert.match(html, /N\.º de operación EnZona \(obligatorio\)/);
   assert.match(html, /Captura completa del mensaje de confirmación EnZona \(obligatoria\)/);
-  assert.match(html, /Captura completa y sin recortar del mensaje de confirmación/);
+  assert.match(html, /captura completa y sin recortar del mensaje de confirmación/i);
 });
 
 test("iPhone solo requiere tarjeta receptora y una captura que pruebe el pago", () => {
@@ -287,7 +289,7 @@ test("iPhone solo requiere tarjeta receptora y una captura que pruebe el pago", 
   assert.match(html, /Importe exacto a pagar/);
   assert.match(html, /Captura que demuestre que realizaste el pago \(obligatoria\)/);
   assert.doesNotMatch(html, /Aplicación para pagar desde iPhone|Pantalla que debes capturar/);
-  assert.match(html, /No se solicita número de operación ni móvil remitente/);
+  assert.match(html, /no tienes que introducir número de operación ni móvil remitente/i);
 });
 
 test("MiTransfer se habilita con móvil receptor, número de transferencia y captura", () => {
@@ -313,11 +315,11 @@ test("MiTransfer se habilita con móvil receptor, número de transferencia y cap
   assert.equal(sandbox.ready("mitransfer"), false, "MiTransfer exige número de transferencia");
   assert.match(html, /Número de teléfono de la Bolsa MiTransfer/);
   assert.match(html, /N\.º de transferencia MiTransfer \(obligatorio\)/);
-  assert.match(html, /Captura completa y sin recortar/);
+  assert.match(html, /captura completa y sin recortar/i);
 });
 
 test("el cliente distingue confirmación automática de métodos manuales y muestra el plazo de revisión", () => {
-  assert.match(html, /Saldo móvil[\\s\\S]{0,120}automático/);
+  assert.match(html, /Verificación automática · Saldo móvil/);
   assert.match(html, /Automático · confirmación con aviso PAGOxMOVIL/);
   assert.match(html, /Revisión manual · menos de 10 minutos/);
   assert.match(html, /Revisión en menos de 10 minutos/);
@@ -398,9 +400,9 @@ test("el panel admin permite generar el código y revocar el lector ETECSA", () 
 });
 
 test("la caché PWA entrega el panel de pairing con su versión nueva", () => {
-  assert.ok(html.includes("./assets/admin-panel.js?v=30"));
+  assert.ok(html.includes("./assets/admin-panel.js?v=31"));
   assert.ok(sw.includes("shell-v244"));
-  assert.ok(sw.includes("./assets/admin-panel.js?v=30"));
+  assert.ok(sw.includes("./assets/admin-panel.js?v=31"));
 });
 
 
