@@ -13,6 +13,8 @@ const identity = read("android/ete-cubacel-reader/app/src/main/java/cu/tiendaelc
 const edge = read("supabase/functions/ete-cubacel-api/index.ts");
 const html = read("index.html");
 const worker = read("android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/CubacelSyncWorker.kt");
+const scheduler = read("android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/CubacelSyncScheduler.kt");
+const activity = read("android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/MainActivity.kt");
 
 test("the event schema preserves the timestamp source and marks old events as legacy", () => {
   assert.match(migration, /ADD COLUMN IF NOT EXISTS message_time_source text NOT NULL DEFAULT 'legacy_unknown'/);
@@ -140,4 +142,12 @@ test("checkout keeps automatic payment methods available when the owner reader i
   assert.ok(!checkoutNotice.includes("no tenemos conexión automática con los SMS"));
   assert.ok(html.includes("Automático · confirmación por SMS de ETECSA"));
   assert.ok(html.includes("Transfermóvil automático"));
+});
+
+test("the owner can force a retry after moving from a weak 2G/3G connection to better signal", () => {
+  assert.match(scheduler, /fun enqueueNow/);
+  assert.match(scheduler, /ExistingWorkPolicy\.REPLACE/);
+  assert.match(scheduler, /ExistingWorkPolicy\.KEEP/);
+  assert.match(activity, /CubacelSyncScheduler\.enqueueNow\(this@MainActivity\)/);
+  assert.match(activity, /priorizado la sincronización/);
 });
