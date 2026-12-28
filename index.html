@@ -4832,7 +4832,7 @@ function isTransferCupSubmethodReady(value){
  if(value==="enzona"){
   const account=instructions.match(/(?:cuenta(?:\s+o\s+tarjeta)?|tarjeta)(?:\s+(?:bancaria|receptora|de\s+destino|de\s+prueba))?\s*:?\s*([0-9][0-9\s-]{8,})/i)?.[1]||"";
   const confirm=instructions.match(/m[oó]vil\s+a\s+confirmar[^+0-9]*([+]?[0-9][0-9\s-]{7,})/i)?.[1]?.trim().replace(/[.\s]+$/,"")||"";
-  return Boolean(account&&cubaMobileNational(confirm)&&/n[uú]mero de transferencia/i.test(instructions)&&/captura/i.test(instructions));
+  return Boolean(account&&cubaMobileNational(confirm)&&/n[uú]mero de transferencia/i.test(instructions)&&/captura/i.test(instructions)&&/sin recortar/i.test(instructions));
  }
  if(value==="mitransfer"){
   const receiver=instructions.match(/(?:n[uú]mero(?:\s+de\s+tel[eé]fono)?|tel[eé]fono)(?:\s+(?:de\s+destino|receptora?))?\s*:?\s*([+]?[0-9][0-9\s-]{7,})/i)?.[1]?.trim().replace(/[.\s]+$/,"")||"";
@@ -5120,7 +5120,7 @@ async function savePaymentMethod(){
  if(name==="EnZona"){
   const account=instructions.match(/(?:cuenta(?:\s+o\s+tarjeta)?|tarjeta)(?:\s+(?:bancaria|receptora|de\s+destino|de\s+prueba))?\s*:?\s*([0-9][0-9\s-]{8,})/i)?.[1]||"";
   const confirm=instructions.match(/m[oó]vil\s+a\s+confirmar[^+0-9]*([+]?[0-9][0-9\s-]{7,})/i)?.[1]?.trim().replace(/[.\s]+$/,"")||"";
-  if(!/enzona/i.test(instructions)||!account||!cubaMobileNational(confirm)||!/n[uú]mero de transferencia/i.test(instructions)||!/captura/i.test(instructions)){
+  if(!/enzona/i.test(instructions)||!account||!cubaMobileNational(confirm)||!/n[uú]mero de transferencia/i.test(instructions)||!/captura/i.test(instructions)||!/sin recortar/i.test(instructions)){
    $("paymentAdminMsg").textContent="EnZona requiere nuestra tarjeta, el móvil obligatorio «Móvil a confirmar», la indicación del número de transferencia y la captura completa del mensaje.";
    return;
   }
