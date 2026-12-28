@@ -5078,15 +5078,15 @@ function updatePaymentFields(){
  referenceField.minLength=0;
  referenceField.maxLength=isUsdt?64:cupShortReference?32:100;
  referenceField.minLength=isUsdt?64:cupShortReference?8:cupRequiredReference?3:cupOptionalReference?0:0;
- $("senderPhone").required=!isWallet&&isMobile;
+ $("senderPhone").required=!isWallet&&(isMobile||(isTransfer&&submethod==="transfermovil"));
  $("reportedAmount").required=false;
  $("reportedAmount").value="";
  $("reportedAmount").min=isUsdt?"0.000001":"1";$("reportedAmount").step=isUsdt?"0.000001":"0.01";
  $("paymentProof").required=!isWallet;
  $("referenceLabel").textContent=isUsdt?"Hash de transacción USDT (64 caracteres)":submethod==="enzona"?"N.º de operación EnZona (obligatorio)":submethod==="transfermovil"?"N.º de transferencia Transfermóvil (obligatorio)":cupRequiredReference?"N.º de transferencia MiTransfer (obligatorio)":isTransfer?"Referencia no utilizada en iPhone":"N.º de transacción bancaria (obligatorio)";
  $("referenceHelp").textContent=isUsdt?"Copia el hash/TxID de la operación en BNB Smart Chain. Debe tener 64 caracteres hexadecimales.":submethod==="enzona"?"Copia el número de transferencia del mensaje de confirmación EnZona. Es obligatorio.":submethod==="transfermovil"?"Copia el N.º de transferencia del comprobante bancario. Debe ser único para esta operación.":cupRequiredReference?"Copia el número de transferencia de MiTransfer. Es obligatorio para identificar el pedido.":isTransfer?"iPhone no pide número de transferencia ni referencia.":"Copia el código que aparece junto a «Nro. Transacción» en el comprobante del banco.";
- $("senderPhoneLabel").textContent=isMobile?"Tu número móvil desde el que enviaste el saldo (obligatorio)":"Tu móvil de origen (opcional)";
- $("senderPhoneHelp").textContent=isMobile?"Escribe los 8 dígitos de la línea desde la que enviaste el saldo. La tienda comparará este número con el SMS que recibe al cobrar. Ejemplo: 55886764.":"Solo para Transfermóvil: si el aviso incluye el móvil del ordenante, el servidor lo cotejará como comprobación adicional. Puedes dejarlo vacío.";
+ $("senderPhoneLabel").textContent=isMobile?"Tu número móvil desde el que enviaste el saldo (obligatorio)":isTransfer&&submethod==="transfermovil"?"Tu móvil desde el que realizaste la transferencia (obligatorio)":"Este método no solicita tu móvil de origen";
+ $("senderPhoneHelp").textContent=isMobile?"Escribe los 8 dígitos de la línea desde la que enviaste el saldo. La tienda comparará este número con el SMS que recibe al cobrar. Ejemplo: 55886764.":"Para Transfermóvil, escribe obligatoriamente los 8 dígitos de la línea desde la que realizaste la transferencia.";
  $("senderPhone").placeholder="xxxxxxxx";
  if($("reportedAmount").previousElementSibling)$("reportedAmount").previousElementSibling.textContent="El precio del paquete ya muestra el importe que debes enviar.";
  $("proofLabel").textContent=isUsdt?"Captura del envío USDT (obligatoria)":isMobile?"Captura de la confirmación del envío (obligatoria)":submethod==="banca_remota"?"Captura que demuestre que realizaste el pago (obligatoria)":submethod==="mitransfer"?"Captura de confirmación de MiTransfer (obligatoria)":submethod==="enzona"?"Captura completa del mensaje de confirmación EnZona (obligatoria)":"Captura completa de Transfermóvil (obligatoria)";
@@ -5329,7 +5329,7 @@ async function uploadAndCreateDirectOrderWithProof(args){
  if(method==="USDT"&&!/^[A-F0-9]{64}$/i.test(tx))throw new Error("Escribe el hash/TxID válido de 64 caracteres hexadecimales.");
  const nationalPhone=cubaMobileNational(senderPhone),phone=nationalPhone?"+53"+nationalPhone:"";
  if(method==="Saldo móvil"&&!nationalPhone)throw new Error("Escribe los 8 dígitos válidos del móvil remitente.");
-  if(method==="Transferencia CUP"&&paymentSubmethod==="transfermovil"&&String(senderPhone||"").trim()&&!nationalPhone)throw new Error("Si indicas un móvil de origen, escribe sus 8 dígitos cubanos válidos.");
+  if(method==="Transferencia CUP"&&paymentSubmethod==="transfermovil"&&!nationalPhone)throw new Error("Escribe obligatoriamente los 8 dígitos cubanos del móvil desde el que realizaste la transferencia.");
  if(method==="Transferencia CUP"&&paymentSubmethod!=="transfermovil"&&String(senderPhone||"").trim())throw new Error("Este método no utiliza teléfono de origen.");
  window.castleSetProofUploadProgress?.("prepare",0,"Preparando y comprimiendo la captura…");
  const uploadFile=await convertProofToWebP(file);
@@ -5523,7 +5523,7 @@ async function placeOrder(){
  if(method==="USDT"&&!/^[A-F0-9]{64}$/i.test(reference)){$("ordermsg").textContent="Escribe el hash/TxID de 64 caracteres hexadecimales de la red indicada.";return;}
  const senderPhoneNational=cubaMobileNational($("senderPhone").value);
  if(method==="Saldo móvil"&&!senderPhoneNational){$("ordermsg").textContent="Escribe los 8 dígitos válidos de tu móvil cubano (empieza por 5).";return;}
-  if(method==="Transferencia CUP"&&paymentSubmethod==="transfermovil"&&$("senderPhone").value.trim()&&!senderPhoneNational){$("ordermsg").textContent="Si indicas un móvil de origen, escribe sus 8 dígitos cubanos válidos.";return;}
+  if(method==="Transferencia CUP"&&paymentSubmethod==="transfermovil"&&!senderPhoneNational){$("ordermsg").textContent="Escribe obligatoriamente los 8 dígitos cubanos del móvil desde el que realizaste la transferencia.";return;}
  if(method==="Transferencia CUP"&&paymentSubmethod!=="transfermovil"&&$("senderPhone").value.trim()){$("ordermsg").textContent="Este método no solicita teléfono de origen. Deja ese campo vacío.";return;}
  const senderPhone=senderPhoneNational?"+53"+senderPhoneNational:"";
  if(button){button.disabled=true;button.textContent="Comprobando datos…";}
