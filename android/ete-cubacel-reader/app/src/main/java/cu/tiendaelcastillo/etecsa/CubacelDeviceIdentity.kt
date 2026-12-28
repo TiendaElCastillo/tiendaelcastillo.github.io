@@ -189,6 +189,7 @@ class CubacelDeviceIdentity(context: Context) {
             put("createdAt", createdAt)
             put("event", event)
             put("signatureAlgorithm", SIGNATURE_ALGORITHM)
+            put("signatureVersion", 2)
             put("signature", Base64.encodeToString(signature, Base64.NO_WRAP))
         }
     }
