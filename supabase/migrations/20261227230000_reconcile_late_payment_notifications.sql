@@ -7,14 +7,17 @@ ALTER TABLE private.transfer_cup_events
 
 ALTER TABLE private.ete_cubacel_events
   ADD CONSTRAINT ete_cubacel_message_time_source_check
-  CHECK (message_time_source IN ('messaging_style','notification_when','notification_posted','legacy_unknown'));
+  CHECK (message_time_source IN ('messaging_style_arrival','notification_when','notification_posted','legacy_unknown'));
 ALTER TABLE private.transfer_cup_events
   ADD CONSTRAINT transfer_cup_message_time_source_check
-  CHECK (message_time_source IN ('messaging_style','notification_when','notification_posted','legacy_unknown'));
+  CHECK (message_time_source IN ('messaging_style_arrival','notification_when','notification_posted','legacy_unknown'));
 
 
 
-CREATE OR REPLACE FUNCTION private.ete_cubacel_reliable_message_at(
+-- This function returns an Android message ARRIVAL time, not an SMSC sent time.
+-- It is safe only for matching a notification delivered close to an order; a
+-- delayed carrier delivery must be caught by the older-order ambiguity guard.
+CREATE OR REPLACE FUNCTION private.ete_cubacel_arrival_match_at(
   p_message_time_ms bigint,
   p_message_time_source text,
   p_notification_posted_at timestamptz
@@ -26,7 +29,7 @@ SECURITY DEFINER
 SET search_path TO ''
 AS $function$
   SELECT CASE
-    WHEN p_message_time_source = 'messaging_style'
+    WHEN p_message_time_source = 'messaging_style_arrival'
       AND p_message_time_ms > 0
       AND p_notification_posted_at IS NOT NULL
       AND to_timestamp(p_message_time_ms::double precision / 1000.0)
@@ -62,7 +65,7 @@ AS $function$
   );
 $function$;
 
-REVOKE ALL ON FUNCTION private.ete_cubacel_reliable_message_at(bigint,text,timestamptz)
+REVOKE ALL ON FUNCTION private.ete_cubacel_arrival_match_at(bigint,text,timestamptz)
   FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION private.transfer_cup_order_date_matches(timestamptz,date)
   FROM PUBLIC, anon, authenticated;
@@ -94,7 +97,7 @@ BEGIN
      OR p_package_name !~ '^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+$'
      OR p_message_time_ms IS NULL OR p_message_time_ms <= 0
      OR p_message_time_source IS NULL
-     OR p_message_time_source NOT IN ('messaging_style','notification_when','notification_posted','legacy_unknown')
+     OR p_message_time_source NOT IN ('messaging_style_arrival','notification_when','notification_posted','legacy_unknown')
      OR p_posted_at IS NULL THEN
     RAISE EXCEPTION 'El evento ETECSA contiene campos no válidos.';
   END IF;
@@ -194,7 +197,7 @@ BEGIN
      OR p_package_name !~ '^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+$'
      OR p_message_time_ms IS NULL OR p_message_time_ms <= 0
      OR p_message_time_source IS NULL
-     OR p_message_time_source NOT IN ('messaging_style','notification_when','notification_posted','legacy_unknown')
+     OR p_message_time_source NOT IN ('messaging_style_arrival','notification_when','notification_posted','legacy_unknown')
      OR p_posted_at IS NULL THEN
     RAISE EXCEPTION 'El evento PAGOxMOVIL contiene campos no válidos.';
   END IF;
@@ -388,7 +391,7 @@ BEGIN
     RETURN jsonb_build_object('status', 'rejected', 'reason', 'device_revoked_before_match');
   END IF;
 
-  v_payment_at := private.ete_cubacel_reliable_message_at(
+  v_payment_at := private.ete_cubacel_arrival_match_at(
     v_event.message_time_ms,
     v_event.message_time_source,
     v_event.posted_at
@@ -397,12 +400,12 @@ BEGIN
   IF v_payment_at IS NULL THEN
     UPDATE private.ete_cubacel_events
     SET status = 'manual_review_untrusted_message_timestamp',
-        match_reason = 'original_sms_timestamp_not_reliable'
+        match_reason = 'messaging_app_arrival_time_not_smsc_sent_time'
     WHERE id = p_event_id AND status = 'pending';
     INSERT INTO private.ete_cubacel_audit(event_id, device_id, action, reason, details)
     VALUES (
       p_event_id, v_event.device_id, 'event_manual_review',
-      'original_sms_timestamp_not_reliable',
+      'messaging_app_arrival_time_not_smsc_sent_time',
       jsonb_build_object(
         'message_time_source', v_event.message_time_source,
         'notification_posted_at', v_event.posted_at
@@ -410,7 +413,62 @@ BEGIN
     );
     RETURN jsonb_build_object(
       'status', 'manual_review_untrusted_message_timestamp',
-      'reason', 'original_sms_timestamp_not_reliable',
+      'reason', 'messaging_app_arrival_time_not_smsc_sent_time',
+      'credit_verified', false
+    );
+  END IF;
+
+  -- MessagingStyle carries the time the SMS arrived at the messaging app,
+  -- not the SMSC sent time. If delivery was delayed by missing cellular coverage,
+  -- the arrival time may be hours after the transfer. Never let that old payment
+  -- be silently assigned to a newer order with the same phone and amount.
+  IF EXISTS (
+    SELECT 1
+    FROM public.orders older
+    WHERE older.payment_method = 'Saldo móvil'
+      AND older.payment_source = 'direct'
+      AND older.status IN ('pending', 'payment_review')
+      AND older.payment_confirmation_source IS NULL
+      AND older.payment_confirmation_event_id IS NULL
+      AND older.payment_confirmed_at IS NULL
+      AND older.payment_confirmed_by IS NULL
+      AND older.paid_at IS NULL
+      AND older.central_one_order_id IS NULL
+      AND older.central_one_submitted_at IS NULL
+      AND older.central_one_idempotency_key IS NULL
+      AND older.central_one_status = 'not_submitted'
+      AND round(older.price, 2) = v_event.amount
+      AND older.payment_reported_amount IS NULL
+      AND (
+        CASE
+          WHEN length(regexp_replace(coalesce(older.payment_sender_phone,''), '[^0-9]', '', 'g')) = 10
+            AND left(regexp_replace(coalesce(older.payment_sender_phone,''), '[^0-9]', '', 'g'), 2) = '53'
+          THEN substring(regexp_replace(coalesce(older.payment_sender_phone,''), '[^0-9]', '', 'g') FROM 3)
+          ELSE regexp_replace(coalesce(older.payment_sender_phone,''), '[^0-9]', '', 'g')
+        END
+      ) = v_event.sender_phone
+      AND older.created_at >= v_payment_at - interval '48 hours'
+      AND older.created_at < v_payment_at - interval '60 minutes'
+  ) THEN
+    UPDATE private.ete_cubacel_events
+    SET status = 'manual_review_possible_delayed_delivery',
+        match_reason = 'older_unresolved_order_same_sender_and_amount'
+    WHERE id = p_event_id;
+    INSERT INTO private.ete_cubacel_audit(event_id, device_id, action, reason, details)
+    VALUES (
+      p_event_id,
+      v_event.device_id,
+      'event_manual_review',
+      'older_unresolved_order_same_sender_and_amount',
+      jsonb_build_object(
+        'message_arrival_at', v_payment_at,
+        'notification_posted_at', v_event.posted_at,
+        'lookback_hours', 48
+      )
+    );
+    RETURN jsonb_build_object(
+      'status', 'manual_review_possible_delayed_delivery',
+      'reason', 'older_unresolved_order_same_sender_and_amount',
       'credit_verified', false
     );
   END IF;
@@ -669,7 +727,7 @@ BEGIN
     SELECT e.id
     FROM private.ete_cubacel_events e
     WHERE e.status = 'pending'
-      AND private.ete_cubacel_reliable_message_at(
+      AND private.ete_cubacel_arrival_match_at(
         e.message_time_ms, e.message_time_source, e.posted_at
       ) BETWEEN NEW.created_at - interval '60 minutes'
             AND NEW.created_at + interval '60 minutes'
