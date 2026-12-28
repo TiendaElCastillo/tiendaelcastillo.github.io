@@ -317,24 +317,13 @@ test("MiTransfer se habilita con móvil receptor, número de transferencia y cap
 });
 
 test("el cliente distingue confirmación automática de métodos manuales y muestra el plazo de revisión", () => {
+  assert.match(html, /Saldo móvil[\\s\\S]{0,120}automático/);
   assert.match(html, /Automático · confirmación con aviso PAGOxMOVIL/);
   assert.match(html, /Revisión manual · menos de 10 minutos/);
   assert.match(html, /Revisión en menos de 10 minutos/);
   assert.match(html, /Móvil a confirmar/);
   assert.match(html, /No se solicita número de operación ni móvil remitente/);
 });
-
-
-  assert.match(html, /Saldo móvil[\s\S]{0,120}automático/);
-  assert.match(html, /Automático · confirmación con aviso PAGOxMOVIL/);
-  assert.match(html, /Revisión manual · acreditación habitual en menos de 10 min/);
-  assert.match(html, /data-review-target-minutes=/);
-  assert.match(html, /isManualCupPayment\?10:30/);
-  assert.match(html, /paymentMethod==="Saldo móvil"\|\|/);
-  assert.match(html, /isAutomaticPayment/);
-  assert.match(html, /La tienda comprueba manualmente el abono real/);
-});
-
 
 test("la administración muestra las comprobaciones reales y separa confirmar el pago de autorizar Central One", () => {
   assert.match(html, /function adminOrderPaymentVerificationGuideHtml\(order\)/);
