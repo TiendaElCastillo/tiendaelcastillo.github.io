@@ -96,20 +96,36 @@ class TransfermovilSmsParserTest {
     }
 
     @Test
-    fun stableFingerprintDoesNotDependOnNotificationTimestamp() {
+    fun stableFingerprintDeduplicatesTheSameOriginalMessage() {
         val parsed = TransfermovilSmsParser.parse("PAGOxMOVIL", withPhone)!!
         val first = TransfermovilSmsParser.fingerprint(
-            "com.android.messaging",
-            parsed.recipientAccountHash,
-            parsed.transactionReference
+            "com.android.messaging", parsed.recipientAccountHash, parsed.transactionReference,
+            parsed.amount, parsed.senderPhone, parsed.operationDate, 1797962400000L
         )
-        val second = TransfermovilSmsParser.fingerprint(
-            "com.android.messaging",
-            parsed.recipientAccountHash,
-            parsed.transactionReference
+        val repost = TransfermovilSmsParser.fingerprint(
+            "com.android.messaging", parsed.recipientAccountHash, parsed.transactionReference,
+            parsed.amount, parsed.senderPhone, parsed.operationDate, 1797962400000L
         )
-
-        assertEquals(first, second)
+        assertEquals(first, repost)
         assertEquals(64, first.length)
+    }
+
+    @Test
+    fun fingerprintSeparatesReferenceReuseOnAnotherDateOrMessage() {
+        val parsed = TransfermovilSmsParser.parse("PAGOxMOVIL", withPhone)!!
+        val original = TransfermovilSmsParser.fingerprint(
+            "com.android.messaging", parsed.recipientAccountHash, parsed.transactionReference,
+            parsed.amount, parsed.senderPhone, parsed.operationDate, 1797962400000L
+        )
+        val nextDay = TransfermovilSmsParser.fingerprint(
+            "com.android.messaging", parsed.recipientAccountHash, parsed.transactionReference,
+            parsed.amount, parsed.senderPhone, "2026-12-23", 1798048800000L
+        )
+        val anotherMessage = TransfermovilSmsParser.fingerprint(
+            "com.android.messaging", parsed.recipientAccountHash, parsed.transactionReference,
+            parsed.amount, parsed.senderPhone, parsed.operationDate, 1797962460000L
+        )
+        assertTrue(original != nextDay)
+        assertTrue(original != anotherMessage)
     }
 }
