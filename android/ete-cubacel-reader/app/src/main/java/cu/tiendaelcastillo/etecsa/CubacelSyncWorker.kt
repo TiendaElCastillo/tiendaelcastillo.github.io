@@ -1,6 +1,7 @@
 package cu.tiendaelcastillo.etecsa
 
 import android.content.Context
+import android.os.SystemClock
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import org.json.JSONObject
@@ -31,8 +32,13 @@ class CubacelSyncWorker(
         var rejected = 0
         var batchesProcessed = 0
         var morePending = false
+        var timeBudgetReached = false
+        val runStartedAt = SystemClock.elapsedRealtime()
 
-        while (batchesProcessed < MAX_BATCHES_PER_RUN) {
+        while (
+            batchesProcessed < MAX_BATCHES_PER_RUN &&
+            SystemClock.elapsedRealtime() - runStartedAt < MAX_RUN_TIME_MS
+        ) {
             val pending = try {
                 store.readPendingEvents(BATCH_SIZE)
             } catch (_: Exception) {
@@ -43,6 +49,11 @@ class CubacelSyncWorker(
             if (pending.length() == 0) break
 
             for (index in 0 until pending.length()) {
+                if (isStopped) return Result.success()
+                if (SystemClock.elapsedRealtime() - runStartedAt >= MAX_RUN_TIME_MS) {
+                    timeBudgetReached = true
+                    break
+                }
                 val event = pending.optJSONObject(index) ?: continue
                 val eventId = event.optString("eventId")
                 if (eventId.isBlank()) continue
@@ -106,18 +117,21 @@ class CubacelSyncWorker(
             }
 
             batchesProcessed++
-            if (pending.length() < BATCH_SIZE) break
+            if (timeBudgetReached || pending.length() < BATCH_SIZE) break
         }
 
-        // If the bounded run handled eight full batches, check whether another
-        // batch remains before asking WorkManager to retry with backoff.
-        if (batchesProcessed == MAX_BATCHES_PER_RUN) {
+        // A bounded run never holds the Android worker indefinitely. When there
+        // is still a backlog, append a fresh connected worker behind this one so
+        // normal queue draining does not inherit exponential error backoff.
+        morePending = timeBudgetReached || batchesProcessed == MAX_BATCHES_PER_RUN
+        if (!morePending) {
             morePending = try {
                 store.readPendingEvents(1).length() > 0
             } catch (_: Exception) {
                 true
             }
         }
+        if (isStopped) return Result.success()
 
         preferences.edit()
             .putString(
@@ -134,7 +148,15 @@ class CubacelSyncWorker(
             .putLong(KEY_LAST_SYNC_AT, System.currentTimeMillis())
             .apply()
 
-        return if (morePending) Result.retry() else Result.success()
+        if (morePending) {
+            return try {
+                CubacelSyncScheduler.enqueueContinuation(applicationContext)
+                Result.success()
+            } catch (_: Exception) {
+                Result.retry()
+            }
+        }
+        return Result.success()
     }
 
     companion object {
@@ -146,5 +168,6 @@ class CubacelSyncWorker(
         const val KEY_LAST_SYNC_REJECTED = "last_sync_rejected"
         const val BATCH_SIZE = 25
         const val MAX_BATCHES_PER_RUN = 4
+        const val MAX_RUN_TIME_MS = 7 * 60 * 1000L
     }
 }
