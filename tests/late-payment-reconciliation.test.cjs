@@ -76,9 +76,13 @@ test("both Android payment signers declare and sign the timestamp source", () =>
   const transferStart = signer.indexOf("fun signTransferEvent");
   const transferEnd = signer.indexOf("fun signEnzonaEvent", transferStart);
   const transferSigner = signer.slice(transferStart, transferEnd);
-  assert.match(signer, /fun signEvent[\\s\\S]*?messageTimeSource = event\\.optString\\("messageTimeSource"/);
-  assert.match(signer, /fun signTransferEvent[\\s\\S]*?messageTimeSource = event\\.optString\\("messageTimeSource"/);
-  assert.match(transferSigner, /messageTimeSource,/);
+  const eteStart = signer.indexOf("fun signEvent");
+  const eteEnd = signer.indexOf("fun signTransferEvent", eteStart);
+  const eteSigner = signer.slice(eteStart, eteEnd);
+  assert.ok(eteSigner.includes('messageTimeSource = event.optString("messageTimeSource"'));
+  assert.ok(transferSigner.includes('messageTimeSource = event.optString("messageTimeSource"'));
+  assert.ok(eteSigner.includes("messageTimeSource,"));
+  assert.ok(transferSigner.includes("messageTimeSource,"));
   assert.match(signer, /ETE_CUBACEL_EVENT_V2/);
   assert.match(signer, /TRANSFER_CUP_EVENT_V2/);
   assert.equal((signer.match(/put\\("signatureVersion", 2\\)/g) || []).length, 2);
