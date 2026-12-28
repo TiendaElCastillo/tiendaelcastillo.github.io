@@ -1772,7 +1772,7 @@ test("Transferencia CUP oculta captura y botón hasta elegir un submétodo váli
   assert.match(gate, /classList\.toggle\("hidden",!canShow\)/);
 
   const fieldsStart = indexHtml.indexOf("function updatePaymentFields()");
-  const fieldsEnd = indexHtml.indexOf("\\nasync function placeOrder()", fieldsStart);
+  const fieldsEnd = indexHtml.indexOf("\nasync function placeOrder()", fieldsStart);
   assert.ok(fieldsStart >= 0 && fieldsEnd > fieldsStart, "Debe existir la actualización de campos de pago");
   const fields = indexHtml.slice(fieldsStart, fieldsEnd);
   assert.match(fields, /proofWrap.*isWallet\|\|\(isTransfer&&!hasCupSubmethod\)/);
