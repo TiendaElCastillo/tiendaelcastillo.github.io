@@ -123,6 +123,7 @@ class CubacelSyncWorker(
             .putString(
                 KEY_SYNC_STATUS,
                 when {
+                    morePending -> "cola_pendiente_reintento"
                     rejected > 0 -> "eventos_rechazados_revisar"
                     accepted > 0 -> "eventos_enviados"
                     else -> "sin_eventos_pendientes"
