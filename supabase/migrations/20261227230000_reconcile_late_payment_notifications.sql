@@ -438,7 +438,6 @@ BEGIN
       AND older.central_one_idempotency_key IS NULL
       AND older.central_one_status = 'not_submitted'
       AND round(older.price, 2) = v_event.amount
-      AND older.payment_reported_amount IS NULL
       AND (
         CASE
           WHEN length(regexp_replace(coalesce(older.payment_sender_phone,''), '[^0-9]', '', 'g')) = 10
@@ -557,7 +556,7 @@ BEGIN
       END
     ) = v_event.sender_phone
     AND o.created_at BETWEEN v_payment_at - interval '60 minutes'
-                         AND v_payment_at + interval '60 minutes'
+                         AND v_payment_at + interval '10 minutes'
 ;
 
   v_phone_digits := v_event.sender_phone;
@@ -729,7 +728,7 @@ BEGIN
     WHERE e.status = 'pending'
       AND private.ete_cubacel_arrival_match_at(
         e.message_time_ms, e.message_time_source, e.posted_at
-      ) BETWEEN NEW.created_at - interval '60 minutes'
+      ) BETWEEN NEW.created_at - interval '10 minutes'
             AND NEW.created_at + interval '60 minutes'
       AND e.amount = round(NEW.price, 2)
       AND NEW.payment_reported_amount IS NULL
