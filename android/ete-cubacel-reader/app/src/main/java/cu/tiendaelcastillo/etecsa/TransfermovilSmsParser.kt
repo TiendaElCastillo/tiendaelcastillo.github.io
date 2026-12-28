@@ -11,9 +11,9 @@ import java.util.Locale
 /**
  * Strict parser for inbound Transfermóvil recipient notices delivered by PAGOxMOVIL.
  *
- * It accepts only the two observed recipient formats. The sender phone is optional.
- * When absent, the server can still match the exact recipient card, amount and unique
- * transaction reference. When present, the sender phone is an additional check.
+ * It accepts only the two observed recipient formats. The sender phone is required
+ * by the checkout and therefore must also be present in the incoming bank notice
+ * for automatic confirmation. A notice without it is retained for manual review.
  *
  * The full recipient account is hashed immediately and is never returned or stored.
  */
@@ -107,7 +107,7 @@ object TransfermovilSmsParser {
             recipientAccountLast4 = accountDigits.takeLast(4),
             transactionReference = reference,
             operationDate = operationDate,
-            autoEligible = true
+            autoEligible = senderPhone != null
         )
     }
 
