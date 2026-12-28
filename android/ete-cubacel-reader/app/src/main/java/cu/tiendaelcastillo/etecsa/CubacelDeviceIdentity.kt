@@ -128,6 +128,7 @@ class CubacelDeviceIdentity(context: Context) {
         val operationDate = event.optString("operationDate")
         val packageName = event.optString("packageName")
         val messageTime = event.optLong("messageTime", -1L).toString()
+        val messageTimeSource = event.optString("messageTimeSource", "legacy_unknown")
         val postedAt = event.optLong("postedAt", -1L).toString()
 
         require(event.optString("eventType") == "transfer_cup") { "El evento no es una transferencia CUP." }
