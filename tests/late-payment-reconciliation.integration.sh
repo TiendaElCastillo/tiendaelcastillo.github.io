@@ -103,6 +103,13 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'A Transfermóvil order outside the ±1-day operation window was accepted';
   END IF;
+
+  IF private.transfer_cup_order_date_matches(
+    (now() AT TIME ZONE 'America/Havana') + interval '1 day',
+    (now() AT TIME ZONE 'America/Havana')::date + 1
+  ) THEN
+    RAISE EXCEPTION 'A future Transfermóvil operation date must not be accepted';
+  END IF;
 END;
 $test$;
 
