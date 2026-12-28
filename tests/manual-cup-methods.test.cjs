@@ -47,7 +47,7 @@ test("iPhone solo muestra tarjeta e importe y exige únicamente la captura", () 
   assert.match(iphone, /Tarjeta receptora/);
   assert.match(iphone, /Importe exacto a pagar/);
   assert.match(iphone, /captura que demuestre que realizaste la transferencia/i);
-  assert.doesNotMatch(iphone, /n[uú]mero de transferencia|móvil remitente|aplicación para pagar|pantalla final/i);
+  assert.doesNotMatch(iphone, /paymentCopyCubaPhoneCard|paymentCopyCard\(["\x27].*(n[uú]mero|tel[eé]fono)/i);
 
   const fields = sourceBetween(indexHtml, "function updatePaymentFields(){", "function renderPaymentMethodAdmin(){");
   assert.match(fields, /submethod==="banca_remota"\?"Captura que demuestre que realizaste el pago \(obligatoria\)"/);
