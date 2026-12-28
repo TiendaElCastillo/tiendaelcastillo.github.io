@@ -63,10 +63,12 @@ test("the timestamp source is bound to the device signature and the API verifies
   assert.match(edge, /"legacy_unknown"/);
 });
 
-test("offline queue remains encrypted, persistent and acknowledges the server before marking accepted", () => {
+test("offline queue remains encrypted, persistent, drains four batches and preserves legacy events", () => {
   assert.match(worker, /readPendingEvents\(BATCH_SIZE\)/);
   assert.match(worker, /store\.markAccepted\(/);
-  assert.match(worker, /pending\.length\(\) == BATCH_SIZE\)/);
+  assert.match(worker, /while \(batchesProcessed < MAX_BATCHES_PER_RUN\)/);
+  assert.match(worker, /MAX_BATCHES_PER_RUN = 4/);
+  assert.match(worker, /morePending = store\.readPendingEvents\(1\)\.length\(\) > 0/);
   assert.match(worker, /Result\.retry\(\)/);
   assert.match(worker, /HttpRetryPolicy\.shouldRetry/);
 });
@@ -86,7 +88,11 @@ test("both Android payment signers declare and sign the timestamp source", () =>
   assert.ok(transferSigner.includes("messageTimeSource,"));
   assert.match(signer, /ETE_CUBACEL_EVENT_V2/);
   assert.match(signer, /TRANSFER_CUP_EVENT_V2/);
-  assert.equal(signer.split('put("signatureVersion", 2)').length - 1, 2);
+  assert.match(signer, /ETE_CUBACEL_EVENT_V1/);
+  assert.match(signer, /TRANSFER_CUP_EVENT_V1/);
+  assert.match(signer, /val signatureVersion = if \(isLegacyEvent\) 1 else 2/);
+  assert.match(signer, /put\("signatureVersion", signatureVersion\)/);
+  assert.match(signer, /if \(isLegacyEvent\)/);
 });
 
 test("the API keeps V1 compatibility but maps legacy timestamps to manual review", () => {
