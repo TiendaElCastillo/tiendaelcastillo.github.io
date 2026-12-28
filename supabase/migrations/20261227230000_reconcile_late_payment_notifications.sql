@@ -764,8 +764,13 @@ BEGIN
          ELSE regexp_replace(coalesce(v_order.payment_sender_phone,''), '[^0-9]', '', 'g')
        END
      ) <> v_event.sender_phone
-     OR v_payment_at IS NULL
-     OR abs(extract(epoch FROM (v_order.created_at - v_payment_at))) > 3600
+     OR (
+       v_event.credit_verified_at IS NULL
+       AND (
+         v_payment_at IS NULL
+         OR abs(extract(epoch FROM (v_order.created_at - v_payment_at))) > 3600
+       )
+     )
      OR v_order.central_one_status NOT IN ('not_submitted','submitting','retryable','unknown') THEN
     RAISE EXCEPTION 'Los datos del pago o del pedido cambiaron. Se bloqueó el envío.';
   END IF;
