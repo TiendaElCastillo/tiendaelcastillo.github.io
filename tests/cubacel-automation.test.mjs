@@ -1388,15 +1388,15 @@ test("las conciliaciones Cubacel y PAGOxMOVIL fallan de forma segura si hay vari
   assert.match(paymentEventOldestMigration, /abs\(extract\(epoch FROM \(v_order\.created_at - v_event\.posted_at\)\)\) > 3600/);
 });
 
-test("detecta Últimas Operaciones de PAGOxMOVIL solo para diagnóstico", () => {
+test("detecta Últimas Operaciones de PAGOxMOVIL solo para diagnóstico, sin ingerir historial bancario", () => {
   assert.match(androidNotificationListenerSource, /historial_págoxmovil_detectado_revision_muestra/);
   const historyStart = androidNotificationListenerSource.indexOf("val bankHistoryNotice");
-  const historyEnd = androidNotificationListenerSource.indexOf("// EnZona has its own signed queue", historyStart);
+  const historyEnd = androidNotificationListenerSource.indexOf("val status = when", historyStart);
   const historyBlock = androidNotificationListenerSource.slice(historyStart, historyEnd);
   assert.ok(historyStart >= 0 && historyEnd > historyStart);
   assert.match(historyBlock, /Número de Transacción/);
   assert.match(historyBlock, /Últimas Operaciones/);
-  assert.doesNotMatch(historyBlock, /CubacelLocalStore|enqueue|transfer_cup_ingest_event|payment_confirmed/);
+  assert.doesNotMatch(historyBlock, /CubacelLocalStore|append\(|transfer_cup_ingest_event|payment_confirmed/);
 });
 
 test("EnZona deduplica reenvíos aunque Android cambie la hora de publicación", () => {
@@ -1442,7 +1442,7 @@ test("la sincronización de pedidos exige el token privado del sincronizador", (
 test("EnZona se guarda firmado, pero no confirma ni despacha sin evidencia independiente del abono bancario", () => {
   assert.match(androidNotificationListenerSource, /equals\("EnZona", ignoreCase = true\)/);
   assert.match(androidNotificationListenerSource, /eventType", "enzona_cup"/);
-  assert.match(androidNotificationListenerSource, /CubacelLocalStore\(this\)\.append\(record\)/);
+  assert.match(androidNotificationListenerSource, /store\.append\(record\)/);
   assert.match(androidNotificationListenerSource, /CubacelSyncScheduler\.enqueue\(this\)/);
   assert.match(androidEnzonaParserSource, /data class IncomingPayment/);
   assert.match(androidEnzonaParserSource, /transactionReference/);
@@ -1570,4 +1570,18 @@ test("las únicas colas de acreditación automática son ETECSA para Saldo móvi
   assert.doesNotMatch(sync, /dispatchPendingEnzonaOrders\(/);
   assert.match(enzonaBankCreditHoldMigrationSource, /awaiting_independent_bank_credit_confirmation/);
   assert.ok(enzonaBankCreditHoldMigrationSource.includes("'credit_verified', false"));
+});
+
+test("una notificación agrupada procesa todos los SMS individuales con su timestamp y deduplica referencias", () => {
+  assert.match(androidNotificationListenerSource, /NotificationMessageCandidate/);
+  assert.match(androidNotificationListenerSource, /notificationMessageCandidates\(/);
+  assert.match(androidNotificationListenerSource, /EXTRA_MESSAGES/);
+  assert.match(androidNotificationListenerSource, /bundle\.getLong\("time", 0L\)/);
+  assert.match(androidNotificationListenerSource, /individualMessages = messageBundles\.mapNotNull/);
+  assert.match(androidNotificationListenerSource, /transferEvents\.forEach/);
+  assert.match(androidNotificationListenerSource, /enZonaMessages\.forEach/);
+  assert.match(androidNotificationListenerSource, /etecsaEvents\.forEach/);
+  assert.match(androidNotificationListenerSource, /distinctBy/);
+  assert.match(androidNotificationListenerSource, /insertedCount > 0/);
+  assert.match(androidNotificationListenerSource, /messageTimeSource/);
 });
