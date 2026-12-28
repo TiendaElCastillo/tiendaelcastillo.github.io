@@ -71,7 +71,7 @@ test("las clases visuales del resumen tienen ajustes móviles", () => {
 
 test("la versión de estilos y caché se renueva junto con la página", () => {
   assert.match(html, /admin-panel\.css\?v=37/);
-  assert.match(sw, /shell-v243/);
+  assert.match(sw, /shell-v244/);
   assert.match(sw, /admin-panel\.css\?v=37/);
 });
 
@@ -126,16 +126,16 @@ test("los pedidos CUP antiguos no reciben un submétodo inventado", () => {
 });
 
 
-test("solo habilita submétodos CUP con datos receptores válidos", () => {
+test("solo habilita submétodos CUP con los datos mínimos del propietario", () => {
   const start = html.indexOf("function isTransferCupSubmethodReady(value){");
   const end = html.indexOf("\nfunction renderTransferCupSubmethods(){", start);
   assert.ok(start >= 0 && end > start, "Debe existir la validación de preparación del submétodo");
   const readySource = html.slice(start, end);
   const configs = {
-    transfermovil: { active: true, instructions: "Tarjeta de prueba: 1234567890123456 Móvil a confirmar: +53 51234567" },
-    enzona: { active: true, instructions: "EnZona · Cuenta o tarjeta receptora: 1234567890123456 · Móvil a confirmar: +53 51234567" },
-    mitransfer: { active: true, instructions: "Número de destino: +53 51234567" },
-    banca_remota: { active: true, instructions: "Instrucciones de pago iPhone y comprobante" }
+    transfermovil: { active: true, instructions: "Tarjeta receptora: 1234567890123456. Móvil a confirmar: +53 51234567" },
+    enzona: { active: true, instructions: "EnZona. Tarjeta receptora: 9234-0699-9730-2710. Móvil a confirmar: 51884050. Número de transferencia obligatorio. Captura completa sin recortar." },
+    mitransfer: { active: true, instructions: "Número de teléfono de destino: +53 56923122. Número de transferencia obligatorio. Captura completa del pago." },
+    banca_remota: { active: true, instructions: "Tarjeta receptora: 9234-0699-9730-2710. Captura que demuestra que realizó el pago." }
   };
   const sandbox = {
     transferCupSubmethodPaymentConfig(value) { return configs[value] || null; },
@@ -146,24 +146,31 @@ test("solo habilita submétodos CUP con datos receptores válidos", () => {
     }
   };
   vm.runInNewContext(readySource + "\nthis.ready = isTransferCupSubmethodReady;", sandbox);
-  for (const method of ["transfermovil", "enzona"]) {
-    assert.equal(sandbox.ready(method), true, method + " debe habilitarse con instrucciones válidas");
+  for (const method of ["transfermovil","enzona","mitransfer","banca_remota"]) {
+    assert.equal(sandbox.ready(method), true, method + " debe habilitarse con sus instrucciones válidas");
   }
-  assert.equal(sandbox.ready("mitransfer"), false, "MiTransfer permanece bloqueado hasta validar su flujo y pantalla final");
-  configs.enzona.instructions = "EnZona · Cuenta o tarjeta receptora: 1234567890123456";
-  assert.equal(sandbox.ready("enzona"), false, "EnZona necesita móvil de confirmación");
-  configs.enzona.instructions = "EnZona · Móvil a confirmar: +53 51234567";
-  assert.equal(sandbox.ready("enzona"), false, "EnZona necesita cuenta o tarjeta receptora");
-  configs.enzona.instructions = "EnZona · Cuenta o tarjeta receptora: 1234567890123456 · Móvil a confirmar: +53 51234567";
-  assert.equal(sandbox.ready("enzona"), true, "EnZona se habilita solo con destinatario y móvil válidos");
-  assert.equal(sandbox.ready("banca_remota"), false, "iPhone debe permanecer bloqueado hasta validar la app y su comprobante");
 
-  configs.transfermovil.instructions = "Tarjeta de prueba: 1234567890123456";
-  assert.equal(sandbox.ready("transfermovil"), false, "Transfermóvil necesita móvil de confirmación");
-  configs.transfermovil.instructions = "Móvil a confirmar: +53 51234567";
-  assert.equal(sandbox.ready("transfermovil"), false, "Transfermóvil necesita tarjeta o cuenta receptora");
-  configs.mitransfer.instructions = "Número de destino: 12345678";
+  configs.enzona.instructions = "EnZona. Tarjeta receptora: 9234-0699-9730-2710. Número de transferencia. Captura completa sin recortar.";
+  assert.equal(sandbox.ready("enzona"), false, "EnZona necesita móvil a confirmar");
+  configs.enzona.instructions = "EnZona. Móvil a confirmar: 51884050. Número de transferencia. Captura completa sin recortar.";
+  assert.equal(sandbox.ready("enzona"), false, "EnZona necesita tarjeta receptora");
+  configs.enzona.instructions = "EnZona. Tarjeta receptora: 9234-0699-9730-2710. Móvil a confirmar: 51884050. Captura completa.";
+  assert.equal(sandbox.ready("enzona"), false, "EnZona necesita instrucción de número de transferencia");
+  configs.enzona.instructions += " Número de transferencia obligatorio.";
+  assert.equal(sandbox.ready("enzona"), false, "EnZona exige captura completa sin recortar");
+  configs.enzona.instructions += " Sin recortar.";
+  assert.equal(sandbox.ready("enzona"), true, "EnZona queda habilitado con captura completa sin recortar");
+
+  configs.iphone = configs.banca_remota;
+  configs.banca_remota.instructions = "Tarjeta receptora: 9234-0699-9730-2710";
+  assert.equal(sandbox.ready("banca_remota"), false, "iPhone necesita indicar que se adjunte captura");
+  configs.banca_remota.instructions = "Tarjeta receptora: 9234-0699-9730-2710. Captura que demuestra que realizó el pago.";
+  assert.equal(sandbox.ready("banca_remota"), true, "iPhone no requiere app ni pantalla bancaria concreta");
+
+  configs.mitransfer.instructions = "Número de teléfono de destino: 12345678. Número de transferencia. Captura completa.";
   assert.equal(sandbox.ready("mitransfer"), false, "MiTransfer necesita un móvil cubano válido");
+  configs.mitransfer.instructions = "Número de teléfono de destino: +53 56923122. Captura completa.";
+  assert.equal(sandbox.ready("mitransfer"), false, "MiTransfer necesita número de transferencia");
   configs.enzona.active = false;
   assert.equal(sandbox.ready("enzona"), false, "Un método desactivado no debe habilitarse");
 });
@@ -185,7 +192,7 @@ test("el servidor exige los datos receptores mínimos de Transfermóvil y MiTran
 test("los iconos del método CUP quedan alineados en checkout e historial y se precargan offline", () => {
   assert.match(html, /brand-identity\.css\?v=5/);
   assert.match(sw, /brand-identity\.css\?v=5/);
-  assert.match(sw, /shell-v243/);
+  assert.match(sw, /shell-v244/);
   assert.match(brandCss, /\.checkout-method-icon\{[\s\S]*?width:42px;[\s\S]*?height:42px/);
   assert.match(brandCss, /\.checkout-method-icon \.payment-brand-logo/);
   assert.match(brandCss, /\.customer-order-payment-brand\{[\s\S]*?display:inline-flex/);
@@ -193,12 +200,11 @@ test("los iconos del método CUP quedan alineados en checkout e historial y se p
 });
 
 
-test("las cuatro vías CUP tienen guías visuales y todos los pagos externos exigen captura", () => {
+test("los métodos CUP muestran las guías disponibles y todos los pagos externos exigen captura", () => {
   for (const asset of [
     "assets/payment-guides/transfermovil-guide.svg",
     "assets/payment-guides/enzona-guide.svg",
-    "assets/payment-guides/mitransfer-guide.svg",
-    "assets/payment-guides/iphone-guide.svg"
+    "assets/payment-guides/mitransfer-guide.svg"
   ]) {
     assert.ok(fs.existsSync(path.join(root, asset)), "Falta la guía visual " + asset);
   }
@@ -206,10 +212,10 @@ test("las cuatro vías CUP tienen guías visuales y todos los pagos externos exi
   assert.match(html, /paymentGuideHtml\(submethod\)/);
   assert.match(html, /\$\("paymentProof"\)\.required=!isWallet/);
   assert.match(html, /Captura completa de Transfermóvil \(obligatoria\)/);
-  assert.match(html, /Captura de confirmación de EnZona \(obligatoria\)/);
-  assert.match(html, /Captura de confirmación desde iPhone \(obligatoria\)/);
+  assert.match(html, /Captura completa del mensaje de confirmación EnZona \(obligatoria\)/);
+  assert.match(html, /Captura que demuestre que realizaste el pago \(obligatoria\)/);
   assert.match(html, /Captura de confirmación de MiTransfer \(obligatoria\)/);
-  assert.match(html, /El SMS o la captura no prueban por sí solos que el dinero llegó a la cuenta de la tienda/);
+  assert.match(html, /Revisión en menos de 10 minutos/);
 });
 
 test("el panel de administración mantiene cuatro bandejas CUP separadas, con contadores y filtros de estado coordinados", () => {
@@ -229,12 +235,12 @@ test("el panel de administración mantiene cuatro bandejas CUP separadas, con co
 });
 
 
-test("EnZona solo se habilita con cuenta receptora, móvil de confirmación, operación y captura", () => {
+test("EnZona solo se habilita con tarjeta, móvil a confirmar, transferencia y captura completa", () => {
   const start = html.indexOf("function isTransferCupSubmethodReady(value){");
   const end = html.indexOf("\nfunction renderTransferCupSubmethods(){", start);
   const readySource = html.slice(start, end);
   const configs = {
-    enzona: { active: true, instructions: "EnZona · Cuenta o tarjeta receptora: 1234567890123456 · Móvil a confirmar: +53 51234567" }
+    enzona: { active: true, instructions: "EnZona. Tarjeta receptora: 9234-0699-9730-2710. Móvil a confirmar: 51884050. Número de transferencia obligatorio. Captura completa sin recortar." }
   };
   const sandbox = {
     transferCupSubmethodPaymentConfig(value) { return configs[value] || null; },
@@ -246,27 +252,23 @@ test("EnZona solo se habilita con cuenta receptora, móvil de confirmación, ope
   };
   vm.runInNewContext(readySource + "\nthis.ready = isTransferCupSubmethodReady;", sandbox);
   assert.equal(sandbox.ready("enzona"), true);
-  configs.enzona.instructions = "EnZona · Cuenta o tarjeta receptora: 1234567890123456";
+  configs.enzona.instructions = "EnZona. Tarjeta receptora: 9234-0699-9730-2710. Número de transferencia obligatorio. Captura completa sin recortar.";
   assert.equal(sandbox.ready("enzona"), false);
-  configs.enzona.instructions = "EnZona · Móvil a confirmar: +53 51234567";
+  configs.enzona.instructions = "EnZona. Móvil a confirmar: 51884050. Número de transferencia obligatorio. Captura completa sin recortar.";
   assert.equal(sandbox.ready("enzona"), false);
-  assert.match(html, /N.º de operación EnZona \(obligatorio\)/);
-  assert.match(html, /Captura de confirmación de EnZona \(obligatoria\)/);
-  assert.match(enzonaReceiverMigration, /WHEN ''enzona'' THEN/);
-  assert.match(enzonaReceiverMigration, /pm\.instructions ~\* ''enzona''/);
-  assert.match(enzonaReceiverMigration, /m\[oó\]vil a confirmar/);
-  assert.match(enzonaReceiverMigration, /\^\(53\)\?\[56\]\[0-9\]\{7\}\$/);
+  configs.enzona.instructions = "EnZona. Tarjeta receptora: 9234-0699-9730-2710. Móvil a confirmar: 51884050. Captura completa sin recortar.";
+  assert.equal(sandbox.ready("enzona"), false);
+  assert.match(html, /N\.º de operación EnZona \(obligatorio\)/);
+  assert.match(html, /Captura completa del mensaje de confirmación EnZona \(obligatoria\)/);
+  assert.match(html, /captura completa y sin recortar del mensaje de confirmación/i);
 });
 
-test("iPhone solo se habilita con aplicación, destino y pantalla final de confirmación", () => {
+test("iPhone solo requiere tarjeta receptora y una captura que pruebe el pago", () => {
   const start = html.indexOf("function isTransferCupSubmethodReady(value){");
   const end = html.indexOf("\nfunction renderTransferCupSubmethods(){", start);
   const readySource = html.slice(start, end);
   const configs = {
-    banca_remota: {
-      active: true,
-      instructions: "Aplicación: App bancaria ficticia; Cuenta o tarjeta receptora: 1234567890123456; Pantalla de confirmación: operación exitosa con importe, destino y fecha; adjunta captura."
-    }
+    banca_remota: { active: true, instructions: "Tarjeta receptora: 9234-0699-9730-2710. Captura que demuestra que realizó el pago." }
   };
   const sandbox = {
     transferCupSubmethodPaymentConfig(value) { return configs[value] || null; },
@@ -278,26 +280,27 @@ test("iPhone solo se habilita con aplicación, destino y pantalla final de confi
   };
   vm.runInNewContext(readySource + "\nthis.ready = isTransferCupSubmethodReady;", sandbox);
   assert.equal(sandbox.ready("banca_remota"), true);
-  configs.banca_remota.instructions = "Cuenta o tarjeta receptora: 1234567890123456; Pantalla de confirmación: operación realizada; captura.";
-  assert.equal(sandbox.ready("banca_remota"), false, "iPhone necesita identificar la aplicación");
-  configs.banca_remota.instructions = "Aplicación: App bancaria ficticia; Pantalla de confirmación: operación realizada; captura.";
-  assert.equal(sandbox.ready("banca_remota"), false, "iPhone necesita el destino receptor");
-  configs.banca_remota.instructions = "Aplicación: App bancaria ficticia; Cuenta o tarjeta receptora: 1234567890123456; captura.";
-  assert.equal(sandbox.ready("banca_remota"), false, "iPhone necesita definir la pantalla de confirmación");
-  assert.match(html, /Aplicación para pagar desde iPhone/);
-  assert.match(html, /Pantalla que debes capturar/);
-  assert.match(html, /Captura de confirmación desde iPhone \(obligatoria\)/);
-  assert.match(iphonePaymentMigration, /WHEN ''hipone'' THEN/);
-  assert.match(iphonePaymentMigration, /pantalla de confirmación/);
-  assert.match(iphonePaymentMigration, /pm\.instructions ~\* ''captura''/);
+  configs.banca_remota.instructions = "Tarjeta receptora: 9234-0699-9730-2710";
+  assert.equal(sandbox.ready("banca_remota"), false, "iPhone requiere instrucción para adjuntar captura");
+  configs.banca_remota.instructions = "Tarjeta receptora: 9234-0699-9730-2710. Captura que demuestra que realizó el pago.";
+  assert.equal(sandbox.ready("banca_remota"), true, "No se requiere identificar aplicación ni pantalla");
+
+  assert.match(html, /Tarjeta receptora/);
+  assert.match(html, /Importe exacto a pagar/);
+  assert.match(html, /Captura que demuestre que realizaste el pago \(obligatoria\)/);
+  assert.doesNotMatch(html, /Aplicación para pagar desde iPhone|Pantalla que debes capturar/);
+  assert.match(html, /No se solicita número de operación ni móvil remitente/);
 });
 
-test("MiTransfer permanece desactivado hasta validar la aplicación y la pantalla final", () => {
+test("MiTransfer se habilita con móvil receptor, número de transferencia y captura", () => {
   const start = html.indexOf("function isTransferCupSubmethodReady(value){");
   const end = html.indexOf("\nfunction renderTransferCupSubmethods(){", start);
   const readySource = html.slice(start, end);
+  const configs = {
+    mitransfer: { active: true, instructions: "Número de teléfono de destino: +53 56923122. Número de transferencia obligatorio. Captura completa del pago." }
+  };
   const sandbox = {
-    transferCupSubmethodPaymentConfig() { return { active: true, instructions: "Número de destino: +53 50000000" }; },
+    transferCupSubmethodPaymentConfig(value) { return configs[value] || null; },
     cubaMobileNational(value) {
       let digits = String(value || "").replace(/\D/g, "");
       if (digits.length === 10 && digits.startsWith("53")) digits = digits.slice(2);
@@ -305,27 +308,24 @@ test("MiTransfer permanece desactivado hasta validar la aplicación y la pantall
     }
   };
   vm.runInNewContext(readySource + "\nthis.ready = isTransferCupSubmethodReady;", sandbox);
-  assert.equal(sandbox.ready("mitransfer"), false);
-  assert.match(html, /MiTransfer permanecerá desactivado hasta validar el flujo y el comprobante/);
-  assert.match(html, /enableMethod=name!=="Bolsa MiTransfer"/);
-  assert.match(html, /MiTransfer continúa desactivado hasta que confirmemos el flujo real/);
-  assert.match(miTransferHoldMigration, /private\.prepare_direct_order_proof\(uuid,text,bigint,text\)/);
-  assert.match(miTransferHoldMigration, /private\.create_direct_order_with_payment_proof\(uuid,uuid,text,text,text,uuid,text,text,text,text\)/);
-  assert.match(miTransferHoldMigration, /p_payment_submethod NOT IN \(''transfermovil'',''enzona'',''hipone''\)/);
-
+  assert.equal(sandbox.ready("mitransfer"), true);
+  configs.mitransfer.instructions = "Número de teléfono de destino: 12345678. Número de transferencia. Captura.";
+  assert.equal(sandbox.ready("mitransfer"), false, "MiTransfer exige móvil cubano válido");
+  configs.mitransfer.instructions = "Número de teléfono de destino: +53 56923122. Captura.";
+  assert.equal(sandbox.ready("mitransfer"), false, "MiTransfer exige número de transferencia");
+  assert.match(html, /Número de teléfono de la Bolsa MiTransfer/);
+  assert.match(html, /N\.º de transferencia MiTransfer \(obligatorio\)/);
+  assert.match(html, /captura completa y sin recortar/i);
 });
 
-test("el cliente distingue pago automático, revisión manual y objetivo menor a diez minutos", () => {
-  assert.match(html, /Saldo móvil[\s\S]{0,120}automático/);
+test("el cliente distingue confirmación automática de métodos manuales y muestra el plazo de revisión", () => {
+  assert.match(html, /Verificación automática · Saldo móvil/);
   assert.match(html, /Automático · confirmación con aviso PAGOxMOVIL/);
-  assert.match(html, /Revisión manual · acreditación habitual en menos de 10 min/);
-  assert.match(html, /data-review-target-minutes=/);
-  assert.match(html, /isManualCupPayment\?10:30/);
-  assert.match(html, /paymentMethod==="Saldo móvil"\|\|/);
-  assert.match(html, /isAutomaticPayment/);
-  assert.match(html, /La tienda comprueba manualmente el abono real/);
+  assert.match(html, /Revisión manual · menos de 10 minutos/);
+  assert.match(html, /Revisión en menos de 10 minutos/);
+  assert.match(html, /Móvil a confirmar/);
+  assert.match(html, /No se solicita número de operación ni móvil remitente/);
 });
-
 
 test("la administración muestra las comprobaciones reales y separa confirmar el pago de autorizar Central One", () => {
   assert.match(html, /function adminOrderPaymentVerificationGuideHtml\(order\)/);
@@ -341,7 +341,7 @@ test("la administración muestra las comprobaciones reales y separa confirmar el
 test("el contador del método manual empieza al recibir comprobante y su objetivo es menor a diez minutos", () => {
   assert.match(html, /statusEventDate\("payment_review"\)\|\|orderData\.updated_at\|\|orderData\.created_at/);
   assert.match(html, /const reviewTargetMinutes=isManualCupPayment\?10:30/);
-  assert.match(html, /Acreditación habitual: menos de 10 min/);
+  assert.match(html, /Revisión en menos de 10 min/);
   assert.match(html, /Más de "\+targetMinutes\+" min/);
 });
 
@@ -349,14 +349,14 @@ test("el contador del método manual empieza al recibir comprobante y su objetiv
 test("el selector inicial informa automatización y plazo manual antes de que el cliente elija", () => {
   assert.match(html, /function paymentMethodGuidance\(name\)/);
   assert.match(html, /Automático · confirmación por SMS de ETECSA/);
-  assert.match(html, /Transfermóvil automático · EnZona manual \(<10 min\) · MiTransfer e iPhone en preparación/);
-  assert.match(html, /EnZona manual \(<10 min\) · MiTransfer e iPhone en preparación/);
+  assert.match(html, /Transfermóvil automático · EnZona, MiTransfer e iPhone con revisión manual en menos de 10 minutos/);
+  assert.match(html, /EnZona, MiTransfer e iPhone con revisión manual en menos de 10 minutos/);
   assert.match(html, /gamePaymentButton\(method,rows\)[\s\S]*?paymentMethodGuidance\(method\.name\)/);
   assert.match(html, /productCard\(p\)[\s\S]*?class="payment-method-guidance"/);
   assert.match(html, /checkout-method-locked[\s\S]*?paymentMethodGuidance\(method\)/);
   assert.match(brandCss, /\.game-method-copy[\s\S]*?text-align:left/);
   assert.match(brandCss, /\.payment-method-guidance[\s\S]*?overflow-wrap:anywhere/);
-  assert.match(sw, /shell-v243/);
+  assert.match(sw, /shell-v244/);
   assert.match(sw, /brand-identity\.css\?v=5/);
 });
 
@@ -400,9 +400,9 @@ test("el panel admin permite generar el código y revocar el lector ETECSA", () 
 });
 
 test("la caché PWA entrega el panel de pairing con su versión nueva", () => {
-  assert.ok(html.includes("./assets/admin-panel.js?v=30"));
-  assert.ok(sw.includes("shell-v243"));
-  assert.ok(sw.includes("./assets/admin-panel.js?v=30"));
+  assert.ok(html.includes("./assets/admin-panel.js?v=31"));
+  assert.ok(sw.includes("shell-v244"));
+  assert.ok(sw.includes("./assets/admin-panel.js?v=31"));
 });
 
 

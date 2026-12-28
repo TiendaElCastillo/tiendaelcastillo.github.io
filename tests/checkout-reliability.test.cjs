@@ -244,17 +244,17 @@ test("los juegos que usan un solo ID conservan la validación sin Zone ID", () =
 
 test("la actualización de los bloqueos se descarga también en teléfonos con caché anterior", () => {
   assert.ok(indexHtml.includes("./assets/offline-guard.js?v=3"));
-  assert.ok(indexHtml.includes("./assets/admin-panel.js?v=30"));
-  assert.ok(serviceWorker.includes("shell-v243"));
+  assert.ok(indexHtml.includes("./assets/admin-panel.js?v=31"));
+  assert.ok(serviceWorker.includes("shell-v244"));
   assert.ok(serviceWorker.includes('./assets/coronas-promotions.css?v=6'));
   assert.ok(serviceWorker.includes("./assets/offline-guard.js?v=3"));
-  assert.ok(serviceWorker.includes("./assets/admin-panel.js?v=30"));
+  assert.ok(serviceWorker.includes("./assets/admin-panel.js?v=31"));
   assert.match(serviceWorker, /keys\.filter\(key =>[\s\S]*key !== CACHE_NAME[\s\S]*key.startsWith\(CACHE_PREFIX\)/);
-  assert.ok(indexHtml.includes("./assets/checkout-reliability.js?v=5"));
+  assert.ok(indexHtml.includes("./assets/checkout-reliability.js?v=6"));
   assert.ok(indexHtml.includes("./assets/customer-orders-view.js?v=4"));
   assert.ok(serviceWorker.includes("./assets/customer-orders-view.js?v=4"));
   assert.ok(indexHtml.includes('id="proofUploadCircuit"'));
-  assert.ok(serviceWorker.includes("./assets/checkout-reliability.js?v=5"));
+  assert.ok(serviceWorker.includes("./assets/checkout-reliability.js?v=6"));
   assert.ok(serviceWorker.includes("./assets/checkout-reliability.css?v=2"));
 });
 
@@ -545,7 +545,7 @@ function makeReliableCheckoutFixture({ game, method, amount, reference, senderPh
     checkoutLockedPaymentMethod: method,
     checkoutPaymentSubmethod: paymentSubmethod,
     paymentMethods: [{ name: method, active: true, instructions: "Instrucciones" }],
-    isTransferCupSubmethodReady(value) { return ["transfermovil","enzona"].includes(value); },
+    isTransferCupSubmethodReady(value) { return ["transfermovil","enzona","mitransfer","banca_remota"].includes(value); },
     walletBalanceUSD: 10,
     currentPlayerTarget(p) { return p.game === "Mobile Legends: Bang Bang" ? elements.player.value + "::" + elements.playerZone.value : elements.player.value; },
     providerPlayerTargetConfig(p) { return p.game === "Mobile Legends: Bang Bang" ? { ok: true, zoneKey: "zone_id" } : { ok: true, zoneKey: null }; },
@@ -564,46 +564,50 @@ function makeReliableCheckoutFixture({ game, method, amount, reference, senderPh
   return { elements, window, get placeOrderCalls() { return placeOrderCalls; }, finish() { resolveOrder?.("ok"); } };
 }
 
-test("Free Fire bloquea un comprobante incompleto y acepta Transferencia CUP completa", async () => {
-  const incomplete = makeReliableCheckoutFixture({ game: "Free Fire", method: "Transferencia CUP", reference: "", senderPhone: "55886764" });
+test("Free Fire bloquea una referencia CUP incompleta y acepta Transfermóvil completo", async () => {
+  const incomplete = makeReliableCheckoutFixture({
+    game: "Free Fire", method: "Transferencia CUP",
+    paymentSubmethod: "transfermovil", reference: "", senderPhone: "55886764"
+  });
   await incomplete.window.placeOrder();
   assert.equal(incomplete.placeOrderCalls, 0);
-  assert.match(incomplete.elements.ordermsg.textContent, /número de operación/i);
+  assert.match(incomplete.elements.ordermsg.textContent, /número de transferencia/i);
 
-  const valid = makeReliableCheckoutFixture({ game: "Free Fire", method: "Transferencia CUP", reference: "ABC12345", senderPhone: "55886764" });
+  const valid = makeReliableCheckoutFixture({
+    game: "Free Fire", method: "Transferencia CUP",
+    paymentSubmethod: "transfermovil", reference: "ABC12345", senderPhone: "55886764"
+  });
   const promise = valid.window.placeOrder();
   assert.equal(valid.placeOrderCalls, 1);
   valid.finish();
   assert.equal(await promise, "ok");
 });
 
-
-
-test("Transferencia CUP permite el pedido sin teléfono remitente ni casilla de consentimiento", async () => {
+test("Transfermóvil no crea el pedido sin móvil remitente, aunque el número de transferencia esté completo", async () => {
   const fixture = makeReliableCheckoutFixture({
     game: "Free Fire",
     method: "Transferencia CUP",
+    paymentSubmethod: "transfermovil",
     reference: "ABC12345",
     senderPhone: "",
   });
-  const promise = fixture.window.placeOrder();
-  assert.equal(fixture.placeOrderCalls, 1);
-  fixture.finish();
-  assert.equal(await promise, "ok");
+  await fixture.window.placeOrder();
+  assert.equal(fixture.placeOrderCalls, 0);
+  assert.match(fixture.elements.ordermsg.textContent, /móvil desde el que realizaste la transferencia/i);
 });
 
-test("Transferencia CUP valida el móvil solo cuando el cliente decide facilitarlo", async () => {
+test("Transfermóvil exige un móvil remitente cubano válido", async () => {
   const invalid = makeReliableCheckoutFixture({
     game: "Free Fire", method: "Transferencia CUP",
-    reference: "ABC12345", senderPhone: "1234",
+    paymentSubmethod: "transfermovil", reference: "ABC12345", senderPhone: "1234",
   });
   await invalid.window.placeOrder();
   assert.equal(invalid.placeOrderCalls, 0);
-  assert.match(invalid.elements.ordermsg.textContent, /móvil de origen/i);
+  assert.match(invalid.elements.ordermsg.textContent, /móvil desde el que realizaste la transferencia/i);
 
   const valid = makeReliableCheckoutFixture({
     game: "Free Fire", method: "Transferencia CUP",
-    reference: "ABC12345", senderPhone: "55886764",
+    paymentSubmethod: "transfermovil", reference: "ABC12345", senderPhone: "55886764",
   });
   const promise = valid.window.placeOrder();
   assert.equal(valid.placeOrderCalls, 1);
@@ -711,10 +715,12 @@ test("todos los juegos publicados admiten los tres métodos con sus campos corre
   }
 });
 
-test("solo Transfermóvil y EnZona pueden continuar; MiTransfer e iPhone se bloquean antes de crear el pedido", async () => {
+test("los cuatro submétodos CUP validan los campos exactos y mantienen aprobación manual fuera del checkout", async () => {
   for (const details of [
     { paymentSubmethod: "transfermovil", reference: "ABC12345", senderPhone: "55886764" },
     { paymentSubmethod: "enzona", reference: "ENZONA12345", senderPhone: "" },
+    { paymentSubmethod: "mitransfer", reference: "MITRANSFER123", senderPhone: "" },
+    { paymentSubmethod: "banca_remota", reference: "", senderPhone: "" },
   ]) {
     const fixture = makeReliableCheckoutFixture({
       game: "Free Fire",
@@ -722,37 +728,42 @@ test("solo Transfermóvil y EnZona pueden continuar; MiTransfer e iPhone se bloq
       ...details,
     });
     const pending = fixture.window.placeOrder();
-    assert.equal(fixture.placeOrderCalls, 1, "El checkout debe admitir " + details.paymentSubmethod);
+    assert.equal(fixture.placeOrderCalls, 1, "El checkout debe admitir " + details.paymentSubmethod + " con sus datos requeridos");
     fixture.finish();
     assert.equal(await pending, "ok");
   }
 
-  for (const paymentSubmethod of ["mitransfer", "banca_remota"]) {
-    const fixture = makeReliableCheckoutFixture({
-      game: "Free Fire",
-      method: "Transferencia CUP",
-      paymentSubmethod,
-      reference: "",
-      senderPhone: "",
-    });
-    await fixture.window.placeOrder();
-    assert.equal(fixture.placeOrderCalls, 0, paymentSubmethod + " no debe crear pedido antes de validar el flujo");
-    assert.ok(fixture.elements.ordermsg.textContent, "Debe explicar por qué " + paymentSubmethod + " no está disponible");
-    assert.match(
-      fixture.elements.ordermsg.textContent,
-      paymentSubmethod === "mitransfer" ? /MiTransfer permanece desactivado/ : /iPhone permanece desactivado/
-    );
-  }
+  const missingMiTransferReference = makeReliableCheckoutFixture({
+    game: "Free Fire",
+    method: "Transferencia CUP",
+    paymentSubmethod: "mitransfer",
+    reference: "",
+    senderPhone: "",
+  });
+  await missingMiTransferReference.window.placeOrder();
+  assert.equal(missingMiTransferReference.placeOrderCalls, 0);
+  assert.match(missingMiTransferReference.elements.ordermsg.textContent, /número de transferencia de MiTransfer es obligatorio/i);
 
-  const missingReference = makeReliableCheckoutFixture({
+  const iPhoneWithReference = makeReliableCheckoutFixture({
+    game: "Free Fire",
+    method: "Transferencia CUP",
+    paymentSubmethod: "banca_remota",
+    reference: "EXTRA123",
+    senderPhone: "",
+  });
+  await iPhoneWithReference.window.placeOrder();
+  assert.equal(iPhoneWithReference.placeOrderCalls, 0);
+  assert.match(iPhoneWithReference.elements.ordermsg.textContent, /iPhone no solicita número de transferencia/i);
+
+  const missingEnZonaReference = makeReliableCheckoutFixture({
     game: "Free Fire",
     method: "Transferencia CUP",
     paymentSubmethod: "enzona",
     reference: "ABC123",
     senderPhone: "",
   });
-  await missingReference.window.placeOrder();
-  assert.equal(missingReference.placeOrderCalls, 0);
+  await missingEnZonaReference.window.placeOrder();
+  assert.equal(missingEnZonaReference.placeOrderCalls, 0);
 });
 
 test("la captura es obligatoria en los métodos de pago externos", async () => {
@@ -1251,10 +1262,10 @@ test("las miniaturas conservan el escudo pequeño y la cartera muestra una sola 
   assert.match(indexHtml, /Tu solicitud quedará pendiente mientras la tienda verifica que el pago se haya recibido correctamente/);
   assert.match(indexHtml, /Cuando confirmemos la recepción del dinero, acreditaremos las Coronas en tu cartera/);
   assert.doesNotMatch(indexHtml, /cuando tú lo apruebes|hasta que revises y apruebes la recepción real del pago/i);
-  assert.ok(serviceWorker.includes("shell-v243"));
+  assert.ok(serviceWorker.includes("shell-v244"));
   assert.match(storefrontPolishSource, /\.coronas-referral-share/);
   assert.ok(indexHtml.includes("./assets/storefront-polish.css?v=31"));
-  assert.ok(serviceWorker.includes("shell-v243"));
+  assert.ok(serviceWorker.includes("shell-v244"));
   assert.ok(serviceWorker.includes("./assets/storefront-polish.css?v=31"));
   assert.ok(serviceWorker.includes("./assets/el-castillo-icon.webp"));
 });
@@ -1281,9 +1292,9 @@ test("Gestión de Coronas se separa en apartados y solo carga la pestaña abiert
   assert.match(adminPanelSource, /if\(loadData&&activeWalletAdminSection==="deposits"/);
   assert.match(adminPanelSource, /if\(loadData&&activeWalletAdminSection==="referrals"/);
   assert.match(adminPanelSource, /if\(loadData&&activeWalletAdminSection==="purchases"/);
-  assert.ok(serviceWorker.includes("shell-v243"));
+  assert.ok(serviceWorker.includes("shell-v244"));
   assert.ok(indexHtml.includes("./assets/admin-panel.css?v=37"));
-  assert.ok(indexHtml.includes("./assets/admin-panel.js?v=30"));
+  assert.ok(indexHtml.includes("./assets/admin-panel.js?v=31"));
 });
 
 test("las recargas de Coronas se muestran resumidas y permiten abrir cada captura en el visor ampliado", () => {
@@ -1356,7 +1367,7 @@ test("el historial de recargas del cliente usa tarjetas desplegables ligeras", (
   assert.match(coronasPromoCssSource, /\.wallet-customer-deposit-list/);
   assert.match(coronasPromoCssSource, /\.wallet-customer-deposit-card\[open\]/);
   assert.ok(indexHtml.includes("./assets/coronas-promotions.css?v=6"));
-  assert.ok(serviceWorker.includes("shell-v243"));
+  assert.ok(serviceWorker.includes("shell-v244"));
   assert.ok(serviceWorker.includes("./assets/coronas-promotions.css?v=6"));
 });
 
@@ -1501,8 +1512,8 @@ test("los avisos de pedidos se entregan por Realtime y se recuperan al volver a 
   assert.ok(indexHtml.includes('table:"user_notifications",filter:"user_id=eq."+userId'));
   assert.ok(indexHtml.includes('event:"INSERT"'));
   assert.ok(indexHtml.includes('Promise.resolve(loadNotifications())'));
-  assert.ok(indexHtml.includes("shell-v243") || serviceWorker.includes("shell-v243"));
-  assert.ok(serviceWorker.includes("shell-v243"));
+  assert.ok(indexHtml.includes("shell-v244") || serviceWorker.includes("shell-v244"));
+  assert.ok(serviceWorker.includes("shell-v244"));
 });
 
 
@@ -1589,9 +1600,9 @@ test("la defensa de registros limita por dispositivo sin bloquear una IP compart
 });
 
 test("la caché de la tienda se renueva para distribuir el acceso sin CAPTCHA", () => {
-  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v243"'));
+  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v244"'));
   assert.ok(serviceWorker.includes("./index.html"));
-  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v243"'));
+  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v244"'));
 });
 
 test("el cambio entre secciones es fluido, ligero y respeta movimiento reducido", () => {
@@ -1675,13 +1686,14 @@ test("el aviso del plazo de entrega tiene jerarquía visual y conserva los tiemp
 });
 
 
-test("Transfermóvil explica el destino de la confirmación y el móvil remitente opcional", () => {
+test("Transfermóvil explica el destino de confirmación y exige el móvil remitente", () => {
   assert.match(indexHtml, /Móvil a confirmar/);
-  assert.ok(indexHtml.includes("Tu móvil de origen (opcional)"));
-  assert.match(indexHtml, /Si el aviso incluye tu teléfono/);
+  assert.match(indexHtml, /Tu móvil desde el que realizaste la transferencia \(obligatorio\)/);
+  assert.match(indexHtml, /escribe obligatoriamente los 8 dígitos de la línea/i);
   assert.match(indexHtml, /Móvil a confirmar en Transfermóvil/);
   assert.doesNotMatch(indexHtml, /transferMovilSenderNumberConsent|transferMovilConfirmationAcknowledged/);
-  assert.doesNotMatch(checkoutReliabilitySource, /transferMovilSenderNumberConsent/);
+  assert.match(checkoutReliabilitySource, /cupSubmethod==="transfermovil"&&!national/);
+  assert.match(checkoutReliabilitySource, /if\(cupSubmethod!=="transfermovil"&&phone\)return fail/);
 });
 
 test("las instrucciones administrativas aceptan cuenta o tarjeta bancaria receptora", () => {
@@ -1711,18 +1723,18 @@ test("cambiar de Transferencia CUP a USDT no deja minLength mayor que maxLength"
   assert.ok(start >= 0 && end > start, "Debe existir la actualización de campos de checkout");
   const updateFields = indexHtml.slice(start, end);
   const clearMin = updateFields.indexOf("referenceField.minLength=0");
-  const setMax = updateFields.indexOf("referenceField.maxLength=isUsdt?64:cupNeedsReference?32:100");
-  const setMin = updateFields.indexOf("referenceField.minLength=isUsdt?64:cupNeedsReference?8:cupOptionalReference?3:0");
+  const setMax = updateFields.indexOf("referenceField.maxLength=isUsdt?64:cupShortReference?32:100");
+  const setMin = updateFields.indexOf("referenceField.minLength=isUsdt?64:cupShortReference?8:cupRequiredReference?3:cupOptionalReference?0:0");
   assert.ok(clearMin >= 0 && setMax > clearMin && setMin > setMax,
     "Primero se limpia minLength, luego se ajusta maxLength y finalmente el mínimo del método elegido");
-  assert.match(updateFields, /referenceField\.maxLength=isUsdt\?64:cupNeedsReference\?32:100/);
-  assert.match(updateFields, /referenceField\.minLength=isUsdt\?64:cupNeedsReference\?8:cupOptionalReference\?3:0/);
+  assert.match(updateFields, /referenceField\.maxLength=isUsdt\?64:cupShortReference\?32:100/);
+  assert.match(updateFields, /referenceField\.minLength=isUsdt\?64:cupShortReference\?8:cupRequiredReference\?3:cupOptionalReference\?0:0/);
 });
 
 
 test("the locked checkout payment choice spans the full grid", () => {
   assert.ok(indexHtml.includes("#checkoutView .checkout-method-choice.checkout-method-locked{grid-column:1 / -1}"));
-  assert.ok(serviceWorker.includes("shell-v243"));
+  assert.ok(serviceWorker.includes("shell-v244"));
 });
 
 
