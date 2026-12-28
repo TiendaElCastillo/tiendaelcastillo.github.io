@@ -93,7 +93,7 @@ WHEN 'banca_remota' THEN
         $new$;
   IF position(v_old IN v_def) > 0 THEN
     v_def := replace(v_def,v_old,v_new);
-  ELSIF position(E'WHEN ''banca_remota'' THEN\\n          pm.instructions ~* ''(cuenta|tarjeta)''' IN v_def) = 0 THEN
+  ELSIF position('WHEN ''banca_remota'' THEN' || chr(10) || '          pm.instructions ~* ''(cuenta|tarjeta)''' IN v_def) = 0 THEN
     v_mitransfer_old := $old$
 WHEN 'mitransfer' THEN
           regexp_replace(coalesce((regexp_match(pm.instructions, '(?i)(n[uú]mero|telefono|teléfono)([[:space:]]+de destino)?[[:space:]]*:?[[:space:]]*([+]?[0-9][0-9[:space:]-]{7,})'))[3], ''), '[^0-9]', '', 'g') ~ '^(53)?[56][0-9]{7}$'
