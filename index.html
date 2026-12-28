@@ -5036,8 +5036,8 @@ function updatePaymentInstructions(){
 function paymentGuideHtml(submethod){
  const guides={
   transfermovil:{src:"./assets/payment-guides/transfermovil-guide.svg",alt:"Guía ilustrativa de Transfermóvil: revisa destinatario, importe, móvil a confirmar y mensaje final.",title:"Guía visual para Transfermóvil",caption:"Ejemplo orientativo; la pantalla real puede variar según la versión de la aplicación."},
-  enzona:{src:"./assets/payment-guides/enzona-guide.svg",alt:"Guía ilustrativa de EnZona: comprueba el importe, localiza la operación realizada y adjunta la captura.",title:"Guía visual para EnZona",caption:"Revisión manual; la acreditación suele completarse en menos de 10 minutos después de recibir el pedido y comprobar el abono real."},
-  mitransfer:{src:"./assets/payment-guides/mitransfer-guide.svg",alt:"Guía orientativa de MiTransfer: revisa el importe, teléfono receptor y mensaje final de operación realizada.",title:"Guía visual para MiTransfer",caption:"Revisión manual; la acreditación suele completarse en menos de 10 minutos desde que recibimos el pedido y la captura. La imagen no sustituye la comprobación del saldo en la Bolsa receptora."},
+  enzona:{src:"./assets/payment-guides/enzona-guide.svg",alt:"Guía ilustrativa de EnZona: comprueba el importe, localiza la operación realizada y adjunta la captura.",title:"Guía visual para EnZona",caption:"Revisión manual: la tienda revisará el comprobante en menos de 10 minutos y comprobará el abono real."},
+  mitransfer:{src:"./assets/payment-guides/mitransfer-guide.svg",alt:"Guía orientativa de MiTransfer: revisa el importe, teléfono receptor y mensaje final de operación realizada.",title:"Guía visual para MiTransfer",caption:"Revisión manual: la tienda revisará el comprobante en menos de 10 minutos y comprobará el saldo real en la Bolsa receptora."},
  };
  const guide=guides[submethod];if(!guide)return "";
  return '<figure class="payment-guide"><img src="'+guide.src+'" alt="'+clean(guide.alt)+'" loading="lazy" decoding="async"><figcaption><strong>'+clean(guide.title)+'</strong><span>'+clean(guide.caption)+'</span></figcaption></figure>';
@@ -5885,9 +5885,9 @@ function startOrderReviewClock(container){
      :"La revisión está tardando más de lo habitual. Tu pedido sigue registrado. Escríbenos desde «Mensajes» para que revisemos el pago. No pagues de nuevo ni crees otro pedido.";
    }else{
     clock.classList.remove("is-overdue");
-    if(estimate)estimate.textContent=manual?"Acreditación habitual: menos de 10 min":"Tiempo de revisión";
+    if(estimate)estimate.textContent=manual?"Revisión en menos de 10 min":"Tiempo de revisión";
     if(guidance)guidance.textContent=manual
-     ?"La tienda comprueba manualmente el abono real. La acreditación suele completarse en menos de 10 minutos desde que recibimos tu pedido y captura. No hagas otro pago ni crees otro pedido."
+     ?"La tienda revisará el comprobante en menos de 10 minutos y comprobará el abono real. La aprobación es manual. No hagas otro pago ni crees otro pedido."
      :"Recibimos tu pedido y comprobante. Nuestro equipo revisará el pago. No hagas otro pago ni crees otro pedido.";
    }
   });
@@ -7614,10 +7614,10 @@ function customerOrderProgress(order,statusEvents=[]){
  const reviewTargetMinutes=isManualCupPayment?10:30;
  const reviewClock=timerStage&&!isAutomaticPayment&&Number.isFinite(reviewStartMs)&&reviewStartMs>0
   ?'<section class="order-review-clock" data-order-review-clock data-review-stage="payment_review" data-review-target-minutes="'+reviewTargetMinutes+'" data-review-mode="'+(isManualCupPayment?"manual":"standard")+'" data-review-start="'+reviewStartMs+'" aria-label="Tiempo de revisión del pedido">'+
-    '<div class="order-review-clock-head"><span class="order-review-clock-title">Tiempo de revisión</span><span class="order-review-estimate">'+(isManualCupPayment?"Acreditación habitual: menos de 10 min":"Tiempo de revisión")+'</span></div>'+
+    '<div class="order-review-clock-head"><span class="order-review-clock-title">Tiempo de revisión</span><span class="order-review-estimate">'+(isManualCupPayment?"Revisión en menos de 10 min":"Tiempo de revisión")+'</span></div>'+
     '<div class="order-review-clock-main"><span class="order-review-clock-icon" aria-hidden="true">◷</span><div><strong data-review-elapsed>00:00</strong><small>minutos : segundos</small></div><span class="order-review-live"><i></i> En seguimiento</span></div>'+
     '<div class="order-review-track" aria-hidden="true"><span data-review-progress></span></div>'+
-    '<p class="order-review-guidance" data-review-guidance>'+(isManualCupPayment?"La tienda comprobará manualmente el abono real. La acreditación suele completarse en menos de 10 minutos desde que recibimos tu pedido y la captura.":"Recibimos tu pedido y comprobante. Nuestro equipo revisará el pago. No hagas otro pago ni crees otro pedido.")+'</p>'+
+    '<p class="order-review-guidance" data-review-guidance>'+(isManualCupPayment?"La tienda revisará el comprobante en menos de 10 minutos y comprobará el abono real. La aprobación es manual.":"Recibimos tu pedido y comprobante. Nuestro equipo revisará el pago. No hagas otro pago ni crees otro pedido.")+'</p>'+
    '</section>'
   :"";
 
@@ -7649,7 +7649,7 @@ function customerOrderProgress(order,statusEvents=[]){
   pending:"El pedido está creado, pero el pago todavía no aparece como confirmado. Comprueba que el comprobante se haya enviado. Si ya pagaste y no aparece, pide ayuda antes de transferir otra vez.",
   payment_review:isAutomaticPayment
    ?(paymentMethod==="Saldo móvil"?"Estamos comprobando automáticamente el SMS de recepción en la línea de la tienda y comparando el importe con tu número remitente. No envíes el saldo otra vez ni crees otro pedido.":"Estamos comprobando automáticamente el aviso PAGOxMOVIL y los datos exactos de tu transferencia. No repitas el pago ni crees otro pedido.")
-   :isManualCupPayment?"Recibimos tu comprobante. La tienda comprobará manualmente que el dinero llegó a la cuenta receptora; la acreditación suele completarse en menos de 10 minutos desde que recibimos el pedido y la captura. No vuelvas a pagar ni crees otro pedido.":"Recibimos tu pedido y comprobante. Nuestro equipo está revisando que el pago haya llegado. La captura por sí sola no confirma el pago.",
+   :isManualCupPayment?"Recibimos tu comprobante. La tienda revisará el comprobante en menos de 10 minutos y comprobará que el dinero llegó a la cuenta receptora. La aprobación es manual. No vuelvas a pagar ni crees otro pedido.":"Recibimos tu pedido y comprobante. Nuestro equipo está revisando que el pago haya llegado. La captura por sí sola no confirma el pago.",
   processing:providerOrderStarted?"El pago está confirmado y la recarga está en curso. Te avisaremos cuando esté lista. No necesitas crear otro pedido.":"El pago está confirmado. Nuestro equipo está preparando tu recarga y actualizará el seguimiento cuando comience la entrega. No necesitas hacer nada más.",
   completed:"La entrega fue confirmada. Comprueba que los diamantes o el producto aparezcan en la cuenta indicada."
  };
