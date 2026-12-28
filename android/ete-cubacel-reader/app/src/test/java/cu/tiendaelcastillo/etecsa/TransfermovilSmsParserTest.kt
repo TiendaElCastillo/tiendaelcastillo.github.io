@@ -35,14 +35,14 @@ class TransfermovilSmsParserTest {
     }
 
     @Test
-    fun acceptsNoticeWithoutSenderPhoneForCardAmountAndReferenceMatching() {
+    fun retainsNoticeWithoutSenderPhoneForManualReviewOnly() {
         val parsed = TransfermovilSmsParser.parse("PAGOxMOVIL", withoutPhone)
 
         assertNotNull(parsed)
         assertEquals("1700.00", parsed!!.amount)
         assertNull(parsed.senderPhone)
         assertEquals("TESTCUP00000002", parsed.transactionReference)
-        assertTrue(parsed.autoEligible)
+        assertEquals(false, parsed.autoEligible)
     }
 
     @Test
