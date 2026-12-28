@@ -299,6 +299,8 @@ class MainActivity : Activity() {
             append(smsLabel)
             append("\nDispositivo emparejado: ")
             append(if (paired) "SÍ" else "NO")
+            append("\nAvisos pendientes de envío: ")
+            append(if (pendingLocal >= 0) pendingLocal else "No disponible")
             append("\nHuella de clave del teléfono: ")
             append(identityStatus)
             append("\nVersión instalada: ")
