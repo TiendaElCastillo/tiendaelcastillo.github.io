@@ -419,7 +419,7 @@ test("el lector resuelve Mensajes con API Telephony y fallback smsto sin leer la
   assert.match(readerManifest, /android\.provider\.Telephony\.SMS_DELIVER/);
   assert.match(readerManifest, /android\.intent\.action\.SENDTO[\s\S]*android:scheme="smsto"/);
   assert.match(readerGradle, /versionCode = 7/);
-  assert.match(readerGradle, /versionName = "0\.5\.0"/);
+  assert.match(readerGradle, /versionName = "0\.6\.0"/);
 });
 
 test("la app no permite pairing antes de permiso, servicio conectado y origen SMS detectado", () => {
