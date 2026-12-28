@@ -564,20 +564,24 @@ function makeReliableCheckoutFixture({ game, method, amount, reference, senderPh
   return { elements, window, get placeOrderCalls() { return placeOrderCalls; }, finish() { resolveOrder?.("ok"); } };
 }
 
-test("Free Fire bloquea un comprobante incompleto y acepta Transferencia CUP completa", async () => {
-  const incomplete = makeReliableCheckoutFixture({ game: "Free Fire", method: "Transferencia CUP", reference: "", senderPhone: "55886764" });
+test("Free Fire bloquea una referencia CUP incompleta y acepta Transfermóvil completo", async () => {
+  const incomplete = makeReliableCheckoutFixture({
+    game: "Free Fire", method: "Transferencia CUP",
+    paymentSubmethod: "transfermovil", reference: "", senderPhone: "55886764"
+  });
   await incomplete.window.placeOrder();
   assert.equal(incomplete.placeOrderCalls, 0);
-  assert.match(incomplete.elements.ordermsg.textContent, /número de operación/i);
+  assert.match(incomplete.elements.ordermsg.textContent, /número de transferencia/i);
 
-  const valid = makeReliableCheckoutFixture({ game: "Free Fire", method: "Transferencia CUP", reference: "ABC12345", senderPhone: "55886764" });
+  const valid = makeReliableCheckoutFixture({
+    game: "Free Fire", method: "Transferencia CUP",
+    paymentSubmethod: "transfermovil", reference: "ABC12345", senderPhone: "55886764"
+  });
   const promise = valid.window.placeOrder();
   assert.equal(valid.placeOrderCalls, 1);
   valid.finish();
   assert.equal(await promise, "ok");
 });
-
-
 
 test("Transfermóvil no crea el pedido sin móvil remitente, aunque el número de transferencia esté completo", async () => {
   const fixture = makeReliableCheckoutFixture({
@@ -1682,13 +1686,14 @@ test("el aviso del plazo de entrega tiene jerarquía visual y conserva los tiemp
 });
 
 
-test("Transfermóvil explica el destino de la confirmación y el móvil remitente opcional", () => {
+test("Transfermóvil explica el destino de confirmación y exige el móvil remitente", () => {
   assert.match(indexHtml, /Móvil a confirmar/);
-  assert.ok(indexHtml.includes("Tu móvil de origen (opcional)"));
-  assert.match(indexHtml, /Si el aviso incluye tu teléfono/);
+  assert.match(indexHtml, /Tu móvil desde el que realizaste la transferencia \(obligatorio\)/);
+  assert.match(indexHtml, /Escribe obligatoriamente los 8 dígitos de la línea/);
   assert.match(indexHtml, /Móvil a confirmar en Transfermóvil/);
   assert.doesNotMatch(indexHtml, /transferMovilSenderNumberConsent|transferMovilConfirmationAcknowledged/);
-  assert.doesNotMatch(checkoutReliabilitySource, /transferMovilSenderNumberConsent/);
+  assert.match(checkoutReliabilitySource, /cupSubmethod==="transfermovil"&&!national/);
+  assert.match(checkoutReliabilitySource, /if\(cupSubmethod!=="transfermovil"&&phone\)return fail/);
 });
 
 test("las instrucciones administrativas aceptan cuenta o tarjeta bancaria receptora", () => {
@@ -1718,8 +1723,8 @@ test("cambiar de Transferencia CUP a USDT no deja minLength mayor que maxLength"
   assert.ok(start >= 0 && end > start, "Debe existir la actualización de campos de checkout");
   const updateFields = indexHtml.slice(start, end);
   const clearMin = updateFields.indexOf("referenceField.minLength=0");
-  const setMax = updateFields.indexOf("referenceField.maxLength=isUsdt?64:cupNeedsReference?32:100");
-  const setMin = updateFields.indexOf("referenceField.minLength=isUsdt?64:cupNeedsReference?8:cupOptionalReference?3:0");
+  const setMax = updateFields.indexOf("referenceField.maxLength=isUsdt?64:cupShortReference?32:100");
+  const setMin = updateFields.indexOf("referenceField.minLength=isUsdt?64:cupShortReference?8:cupRequiredReference?3:cupOptionalReference?0:0");
   assert.ok(clearMin >= 0 && setMax > clearMin && setMin > setMax,
     "Primero se limpia minLength, luego se ajusta maxLength y finalmente el mínimo del método elegido");
   assert.match(updateFields, /referenceField\.maxLength=isUsdt\?64:cupNeedsReference\?32:100/);
