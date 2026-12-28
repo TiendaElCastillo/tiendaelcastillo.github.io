@@ -130,11 +130,14 @@ test("the five-hour and twelve-hour offline scenarios are explicit regression ca
 });
 
 test("checkout keeps automatic payment methods available when the owner reader is offline", () => {
-  const checkoutNotice = html.match(/<div class="notice checkout-safety-note">[\\s\\S]*?<\\/div>/)?.[0] || "";
-  assert.match(checkoutNotice, /Saldo móvil y Transfermóvil pueden confirmarse automáticamente/);
-  assert.match(checkoutNotice, /la tienda seguirá aceptando pedidos/);
-  assert.match(checkoutNotice, /no repitas el pago ni crees otro pedido/);
-  assert.doesNotMatch(checkoutNotice, /no tenemos conexión automática con los SMS/);
-  assert.match(html, /Automático · confirmación por SMS de ETECSA/);
-  assert.match(html, /Transfermóvil automático/);
+  const noticeStart = html.indexOf('<div class="notice checkout-safety-note">');
+  const noticeEnd = html.indexOf("</div>", noticeStart);
+  assert.ok(noticeStart >= 0 && noticeEnd > noticeStart, "Falta el aviso de seguridad del checkout");
+  const checkoutNotice = html.slice(noticeStart, noticeEnd);
+  assert.ok(checkoutNotice.includes("Saldo móvil y Transfermóvil pueden confirmarse automáticamente"));
+  assert.ok(checkoutNotice.includes("la tienda seguirá aceptando pedidos"));
+  assert.ok(checkoutNotice.includes("no repitas el pago ni crees otro pedido"));
+  assert.ok(!checkoutNotice.includes("no tenemos conexión automática con los SMS"));
+  assert.ok(html.includes("Automático · confirmación por SMS de ETECSA"));
+  assert.ok(html.includes("Transfermóvil automático"));
 });
