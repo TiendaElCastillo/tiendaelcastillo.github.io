@@ -195,8 +195,6 @@ async function verifyAndStoreTransferEvent(envelope: any) {
       !/^\d{4}-\d{2}-\d{2}$/.test(operationDate) ||
       !/^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+$/.test(packageName) || packageName.length > 255 ||
       !/^\d{13}$/.test(messageTime) || !/^\d{13}$/.test(postedAt) ||
-      ![1, 2].includes(signatureVersion) ||
-      (signatureVersion === 2 && !["messaging_style","notification_when","notification_posted"].includes(messageTimeSource)) ||
       envelope?.signatureAlgorithm !== "SHA256withRSA" ||
       !/^[A-Za-z0-9+/]+={0,2}$/.test(signature) || signature.length > 2048) {
     throw Object.assign(new Error("El aviso PAGOxMOVIL firmado contiene datos incompletos o no válidos."), { status: 400 });
