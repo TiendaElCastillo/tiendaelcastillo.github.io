@@ -26,7 +26,11 @@ test("only MessagingStyle's original message time is eligible for ETECSA automat
   assert.match(migration, /p_message_time_source = 'messaging_style'/);
   assert.match(migration, /original_sms_timestamp_not_reliable/);
   assert.match(migration, /manual_review_untrusted_message_timestamp/);
-  assert.match(migration, /private\.ete_cubacel_reliable_message_at\(/);
+  const eteReconcileStart = migration.indexOf("CREATE OR REPLACE FUNCTION private.ete_cubacel_reconcile_event");
+  const eteReconcileEnd = migration.indexOf("CREATE OR REPLACE FUNCTION private.ete_cubacel_reconcile_order_trigger", eteReconcileStart);
+  const eteReconcile = migration.slice(eteReconcileStart, eteReconcileEnd);
+  assert.match(eteReconcile, /v_payment_at := private\.ete_cubacel_reliable_message_at/);
+  assert.match(eteReconcile, /IF v_payment_at IS NULL THEN/);
   assert.doesNotMatch(migration, /v_event\.posted_at - interval '60 minutes'/);
   assert.doesNotMatch(migration, /v_event\.posted_at \+ interval '60 minutes'/);
   assert.match(migration, /v_payment_at - interval '60 minutes'/);
