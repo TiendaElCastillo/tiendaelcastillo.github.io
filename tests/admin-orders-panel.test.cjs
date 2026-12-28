@@ -451,3 +451,12 @@ test("el backend protege pairing y gestión de dispositivos con rol administrado
   assert.match(cubacelApi, /case "revoke_device"[\s\S]*?adminContext\(req\)/);
   assert.match(readerPairingMigration, /interval '5 minutes'/);
 });
+
+test("FAQ y checkout explican que Transfermóvil exige el móvil remitente exacto del aviso", () => {
+  assert.match(html, /El aviso PAGOxMOVIL debe mostrar ese mismo número/);
+  assert.match(html, /Si el aviso no muestra el móvil o no coincide, el pedido queda en revisión manual/);
+  assert.match(html, /Para Transfermóvil también es obligatorio/);
+  assert.doesNotMatch(html, /Para Transferencia CUP es opcional/);
+  assert.doesNotMatch(html, /no tenemos conexión automática con los SMS de tu banco/);
+});
+
