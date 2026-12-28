@@ -139,6 +139,7 @@
   const phone=String($("senderPhone")?.value||"").trim();
   const national=typeof cubaMobileNational==="function"?cubaMobileNational(phone):"";
   const reference=String($("reference")?.value||"").trim().toUpperCase().replace(/\\s+/g,"");
+  if(method==="Transferencia CUP"){
     const shortReference=["transfermovil","enzona"].includes(cupSubmethod);
     const referenceRequired=shortReference||cupSubmethod==="mitransfer";
     if(shortReference&&!/^[A-Z0-9]{8,32}$/.test(reference))return fail("El número de transferencia debe tener entre 8 y 32 letras o números, sin espacios.","reference");
