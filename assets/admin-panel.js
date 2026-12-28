@@ -559,7 +559,7 @@ function refreshCheckoutButton(){
  const shortReference=hasCupSubmethod&&["transfermovil","enzona"].includes(cupSubmethod);
  const needsReference=method==="USDT"||shortReference||(hasCupSubmethod&&cupSubmethod==="mitransfer");
  const optionalReference=hasCupSubmethod&&cupSubmethod==="banca_remota";
- const needsSender=method==="Saldo móvil";
+ const needsSender=method==="Saldo móvil"||(hasCupSubmethod&&cupSubmethod==="transfermovil");
  const validReference=method==="USDT"?/^[a-f0-9]{64}$/i.test(reference):shortReference?/^[A-Z0-9]{8,32}$/.test(reference):needsReference?(reference.length>=3&&reference.length<=100):optionalReference?!reference:true;
  const validSender=typeof cubaMobileNational==="function"?Boolean(cubaMobileNational(senderPhone)):/^\+?[0-9\s().-]+$/.test(senderPhone)&&senderDigits.length>=8&&senderDigits.length<=15;
  const senderOptionalValid=!hasCupSubmethod||cupSubmethod!=="transfermovil"||!senderPhone||validSender;
