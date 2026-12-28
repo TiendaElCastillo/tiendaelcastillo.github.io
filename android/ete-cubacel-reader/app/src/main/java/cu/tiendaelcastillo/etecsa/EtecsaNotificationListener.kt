@@ -91,7 +91,8 @@ class EtecsaNotificationListener : NotificationListenerService() {
                 put("transactionReference", transferMovil.transactionReference)
                 put("operationDate", transferMovil.operationDate)
                 put("packageName", sbn.packageName)
-                put("messageTime", messageTime)
+                put("messageTime", messageTime.timestampMillis)
+                put("messageTimeSource", messageTime.source)
                 put("postedAt", sbn.postTime)
                 put("autoEligible", transferMovil.autoEligible)
                 put(
@@ -183,7 +184,8 @@ class EtecsaNotificationListener : NotificationListenerService() {
                 put("currency", "CUP")
                 put("transactionReference", candidate.transactionReference)
                 put("packageName", sbn.packageName)
-                put("messageTime", messageTime)
+                put("messageTime", messageTime.timestampMillis)
+                put("messageTimeSource", messageTime.source)
                 put("postedAt", sbn.postTime)
                 put(
                     "postedAtLabel",
@@ -240,7 +242,7 @@ class EtecsaNotificationListener : NotificationListenerService() {
             sbn.packageName,
             transfer.amount,
             transfer.senderPhone,
-            messageTime
+            messageTime.timestampMillis
         )
         val prefs = diagnostics()
         // Android can repost/update the same notification. The encrypted store deduplicates by event ID.
@@ -251,7 +253,8 @@ class EtecsaNotificationListener : NotificationListenerService() {
             put("currency", "CUP")
             put("senderPhone", transfer.senderPhone)
             put("packageName", sbn.packageName)
-            put("messageTime", messageTime)
+            put("messageTime", messageTime.timestampMillis)
+                put("messageTimeSource", messageTime.source)
             put("postedAt", sbn.postTime)
             put(
                 "postedAtLabel",
@@ -311,17 +314,21 @@ class EtecsaNotificationListener : NotificationListenerService() {
         return candidates.distinctBy { it.toString().trim() }
     }
 
-    private fun notificationMessageTime(extras: Bundle, sbn: StatusBarNotification): Long {
+    private fun notificationMessageTime(
+        extras: Bundle,
+        sbn: StatusBarNotification
+    ): NotificationMessageTime {
         val messageTimes = extras.getParcelableArray(Notification.EXTRA_MESSAGES)
             ?.mapNotNull { item ->
                 (item as? Bundle)?.getLong("time", 0L)?.takeIf { it > 0L }
             }
             .orEmpty()
-        return messageTimes.maxOrNull()
-            ?: sbn.notification?.let { notification ->
-                notification.`when`.takeIf { it > 0L }
-            }
-            ?: sbn.postTime
+        val notificationWhen = sbn.notification?.`when` ?: 0L
+        return NotificationMessageTimeResolver.resolve(
+            messageTimestamps = messageTimes,
+            notificationWhen = notificationWhen,
+            notificationPostedAt = sbn.postTime
+        )
     }
 
     private fun fingerprint(
