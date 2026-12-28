@@ -1750,3 +1750,36 @@ test("la validación de jugador conserva el límite por usuario y falla cerrada 
     "El límite debe ejecutarse antes de consultar Central One");
   assert.match(playerValidationEdgeSource, /resolveCentralOneBase\(/);
 });
+
+
+test("Transferencia CUP oculta captura y botón hasta elegir un submétodo válido", () => {
+  const selectorIndex = indexHtml.indexOf('id="transferCupSubmethodWrap"');
+  const detailsIndex = indexHtml.indexOf('<div id="checkoutPaymentDetails" class="checkout-payment-details hidden">');
+  const proofIndex = indexHtml.indexOf('id="proofWrap"', detailsIndex);
+  const buttonIndex = indexHtml.indexOf('id="placeOrderBtn"', detailsIndex);
+  const messageIndex = indexHtml.indexOf('id="ordermsg"', detailsIndex);
+
+  assert.ok(selectorIndex >= 0 && detailsIndex > selectorIndex,
+    "El bloque de detalles debe ir después del selector de los cuatro métodos CUP");
+  assert.ok(proofIndex > detailsIndex && buttonIndex > proofIndex && messageIndex > buttonIndex,
+    "Captura, botón y mensaje deben quedar dentro del bloque de detalles que empieza oculto");
+
+  const gateStart = indexHtml.indexOf("function updateCheckoutPaymentDetailsVisibility()");
+  const gateEnd = indexHtml.indexOf("function renderTransferCupSubmethods()", gateStart);
+  assert.ok(gateStart >= 0 && gateEnd > gateStart, "Debe existir la compuerta visual del checkout");
+  const gate = indexHtml.slice(gateStart, gateEnd);
+  assert.match(gate, /method!=="Transferencia CUP"\|\|Boolean\(selected&&isTransferCupSubmethodReady\(selected\.id\)\)/);
+  assert.match(gate, /classList\.toggle\("hidden",!canShow\)/);
+
+  const fieldsStart = indexHtml.indexOf("function updatePaymentFields()");
+  const fieldsEnd = indexHtml.indexOf("\\nasync function placeOrder()", fieldsStart);
+  assert.ok(fieldsStart >= 0 && fieldsEnd > fieldsStart, "Debe existir la actualización de campos de pago");
+  const fields = indexHtml.slice(fieldsStart, fieldsEnd);
+  assert.match(fields, /proofWrap.*isWallet\|\|\(isTransfer&&!hasCupSubmethod\)/);
+  assert.match(fields, /paymentProof"\)\.required=!isWallet&&\(!isTransfer\|\|hasCupSubmethod\)/);
+
+  const submethodGuard = checkoutReliabilitySource.indexOf("Selecciona uno de los cuatro métodos de Transferencia CUP.");
+  const proofGuard = checkoutReliabilitySource.indexOf('const file=$("paymentProof")');
+  assert.ok(submethodGuard >= 0 && proofGuard > submethodGuard,
+    "El servidor de checkout debe validar el submétodo CUP antes de exigir una captura");
+});
