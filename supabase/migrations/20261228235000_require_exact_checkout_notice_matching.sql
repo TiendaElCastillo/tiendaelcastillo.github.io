@@ -331,7 +331,7 @@ BEGIN
     'duplicate_of_order_id', CASE WHEN v_duplicate_order_id = p_order_id THEN v_primary_order_id ELSE NULL END
   );
 END;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION private.ete_cubacel_reconcile_event(p_event_id uuid)
@@ -593,7 +593,7 @@ BEGIN
 
   RETURN jsonb_build_object('status','matched','order_id',v_order.id);
 END;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION private.transfer_cup_reconcile_event(p_event_id uuid)
