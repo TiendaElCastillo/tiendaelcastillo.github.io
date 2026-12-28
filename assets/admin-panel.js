@@ -556,10 +556,11 @@ function refreshCheckoutButton(){
  const cupSubmethod=method==="Transferencia CUP"&&typeof checkoutPaymentSubmethod!=="undefined"?String(checkoutPaymentSubmethod||""):"";
  const hasCupSubmethod=method==="Transferencia CUP";
  const submethodReady=!hasCupSubmethod||(typeof checkoutPaymentSubmethod==="undefined"&&typeof isTransferCupSubmethodReady!=="function")||(typeof isTransferCupSubmethodReady==="function"&&isTransferCupSubmethodReady(cupSubmethod));
- const needsReference=method==="USDT"||(hasCupSubmethod&&["transfermovil","enzona"].includes(cupSubmethod));
- const optionalReference=hasCupSubmethod&&["mitransfer","banca_remota"].includes(cupSubmethod);
+ const shortReference=hasCupSubmethod&&["transfermovil","enzona"].includes(cupSubmethod);
+ const needsReference=method==="USDT"||shortReference||(hasCupSubmethod&&cupSubmethod==="mitransfer");
+ const optionalReference=hasCupSubmethod&&cupSubmethod==="banca_remota";
  const needsSender=method==="Saldo móvil";
- const validReference=method==="USDT"?/^[a-f0-9]{64}$/i.test(reference):needsReference?/^[A-Z0-9]{8,32}$/.test(reference):!optionalReference||!reference||(reference.length>=3&&reference.length<=100);
+ const validReference=method==="USDT"?/^[a-f0-9]{64}$/i.test(reference):shortReference?/^[A-Z0-9]{8,32}$/.test(reference):needsReference?(reference.length>=3&&reference.length<=100):optionalReference?!reference:true;
  const validSender=typeof cubaMobileNational==="function"?Boolean(cubaMobileNational(senderPhone)):/^\+?[0-9\s().-]+$/.test(senderPhone)&&senderDigits.length>=8&&senderDigits.length<=15;
  const senderOptionalValid=!hasCupSubmethod||cupSubmethod!=="transfermovil"||!senderPhone||validSender;
  const price=typeof priceForMethod==="function"&&product?Number(priceForMethod(product,method)):0;
