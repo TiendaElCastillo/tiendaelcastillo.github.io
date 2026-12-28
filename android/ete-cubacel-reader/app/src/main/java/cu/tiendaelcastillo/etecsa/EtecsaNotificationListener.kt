@@ -1,8 +1,14 @@
 package cu.tiendaelcastillo.etecsa
 
 import android.app.Notification
+import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import org.json.JSONArray
@@ -18,9 +24,64 @@ import java.util.Locale
  * signed and synchronized; full SMS text is never persisted or transmitted.
  */
 class EtecsaNotificationListener : NotificationListenerService() {
+    private val recoveryHandler = Handler(Looper.getMainLooper())
+    private val recoverySyncRunnable = Runnable {
+        val manager = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val network = manager.activeNetwork
+        val capabilities = network?.let(manager::getNetworkCapabilities)
+        val validatedInternet = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true &&
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        val paired = getSharedPreferences(CubacelSyncWorker.PREFS_NAME, MODE_PRIVATE)
+            .getBoolean(CubacelSyncWorker.KEY_PAIRED, false)
+        if (validatedInternet && paired) {
+            CubacelSyncScheduler.enqueueNow(this)
+        }
+    }
+    private var recoveryNetworkCallback: ConnectivityManager.NetworkCallback? = null
+
+    private fun registerNetworkRecoveryTrigger() {
+        if (recoveryNetworkCallback != null) return
+        val manager = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                scheduleNetworkRecoverySync()
+            }
+
+            override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+                if (capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                    capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
+                    scheduleNetworkRecoverySync()
+                }
+            }
+        }
+        runCatching {
+            manager.registerDefaultNetworkCallback(callback)
+            recoveryNetworkCallback = callback
+        }
+    }
+
+    private fun scheduleNetworkRecoverySync() {
+        recoveryHandler.removeCallbacks(recoverySyncRunnable)
+        recoveryHandler.postDelayed(recoverySyncRunnable, NETWORK_RECOVERY_SETTLE_MS)
+    }
+
+    private fun unregisterNetworkRecoveryTrigger() {
+        recoveryHandler.removeCallbacks(recoverySyncRunnable)
+        val callback = recoveryNetworkCallback ?: return
+        val manager = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        runCatching { manager.unregisterNetworkCallback(callback) }
+        recoveryNetworkCallback = null
+    }
+
+    override fun onDestroy() {
+        unregisterNetworkRecoveryTrigger()
+        super.onDestroy()
+    }
+
     override fun onListenerConnected() {
         super.onListenerConnected()
         isConnected = true
+        registerNetworkRecoveryTrigger()
         if (getSharedPreferences(CubacelSyncWorker.PREFS_NAME, MODE_PRIVATE)
                 .getBoolean(CubacelSyncWorker.KEY_PAIRED, false)) {
             CubacelSyncScheduler.enqueue(this)
@@ -33,6 +94,7 @@ class EtecsaNotificationListener : NotificationListenerService() {
     }
 
     override fun onListenerDisconnected() {
+        unregisterNetworkRecoveryTrigger()
         isConnected = false
         diagnostics().edit()
             .putBoolean(KEY_LISTENER_CONNECTED, false)
@@ -363,5 +425,6 @@ class EtecsaNotificationListener : NotificationListenerService() {
         const val KEY_LAST_STATUS = "last_status"
         const val KEY_LAST_EVENT_AT = "last_event_at"
         const val MAX_LOCAL_EVENTS = 10
+        const val NETWORK_RECOVERY_SETTLE_MS = 5000L
     }
 }
