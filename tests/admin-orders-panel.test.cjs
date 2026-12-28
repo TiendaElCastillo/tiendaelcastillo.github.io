@@ -418,8 +418,14 @@ test("el lector resuelve Mensajes con API Telephony y fallback smsto sin leer la
   assert.doesNotMatch(readerManifest, /android\.permission\.(READ_SMS|RECEIVE_SMS)/);
   assert.match(readerManifest, /android\.provider\.Telephony\.SMS_DELIVER/);
   assert.match(readerManifest, /android\.intent\.action\.SENDTO[\s\S]*android:scheme="smsto"/);
-  assert.match(readerGradle, /versionCode = 6/);
-  assert.match(readerGradle, /versionName = "0\.5\.0"/);
+  assert.match(readerGradle, /versionCode = 7/);
+  assert.match(readerGradle, /versionName = "0\.5\.1"/);
+});
+
+test("Transfermóvil exige que el aviso entrante coincida también con el móvil remitente del checkout", () => {
+  assert.match(html, /Automático solo cuando PAGOxMOVIL incluya el mismo móvil remitente/);
+  assert.match(html, /móvil remitente obligatorio que el cliente escribió en el pedido/);
+  assert.match(html, /Si el aviso no muestra el móvil o no coincide con el que escribiste/);
 });
 
 test("la app no permite pairing antes de permiso, servicio conectado y origen SMS detectado", () => {
