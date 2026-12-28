@@ -169,12 +169,12 @@ test("pending local events never expire or auto-delete before a server acknowled
   const clearStart = localStore.indexOf("fun clear()");
   assert.ok(clearStart > 0);
   const automaticPath = localStore.slice(0, clearStart);
-  assert.doesNotMatch(automaticPath, /delete\\(TABLE_EVENTS/);
-  assert.doesNotMatch(automaticPath, /DELETE FROM \\$TABLE_EVENTS/i);
-  assert.match(localStore, /fun markAccepted\\(/);
-  assert.match(localStore, /fun markRetry\\(/);
-  assert.match(localStore, /fun markRejected\\(/);
-  assert.match(localStore, /fun readPendingEvents/);
+  assert.ok(!automaticPath.includes("delete(TABLE_EVENTS"));
+  assert.ok(!automaticPath.includes("DELETE FROM $TABLE_EVENTS"));
+  assert.ok(localStore.includes("fun markAccepted("));
+  assert.ok(localStore.includes("fun markRetry("));
+  assert.ok(localStore.includes("fun markRejected("));
+  assert.ok(localStore.includes("fun readPendingEvents("));
 });
 
 test("resending after WorkManager replacement is idempotent and returns accepted existing events", () => {
