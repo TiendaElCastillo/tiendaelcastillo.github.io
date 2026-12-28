@@ -4786,7 +4786,7 @@ function adminOrderPaymentReviewLabel(order){
  if(item.id==="enzona")return "EnZona · revisión manual · objetivo <10 min";
  if(item.id==="transfermovil")return "Transfermóvil · automático (PAGOxMOVIL)";
  if(item.id==="banca_remota")return "iPhone · revisión manual · objetivo <10 min";
- if(item.id==="mitransfer")return "MiTransfer · en preparación · flujo por validar";
+ if(item.id==="mitransfer")return "MiTransfer · revisión manual · objetivo <10 min";
  return "Revisión manual";
 }
 function adminOrderPaymentVerificationGuideHtml(order){
@@ -4802,10 +4802,10 @@ function adminOrderPaymentVerificationGuideHtml(order){
   return '<div class="payment-transfer-note admin-payment-verification-note"><strong>Revisión manual · EnZona:</strong> abre la cuenta o tarjeta receptora de la tienda y confirma que el abono real aparece allí. Contrasta el importe, la hora y el número de operación con el pedido y la captura. El SMS o la imagen del cliente no bastan.</div>';
  }
  if(method==="Transferencia CUP"&&submethod==="banca_remota"){
-  return '<div class="payment-transfer-note admin-payment-verification-note"><strong>Revisión manual · iPhone:</strong> verifica que el saldo real llegó al destino de la tienda. Contrasta el importe, la fecha/hora, la referencia si existe y la pantalla de confirmación adjunta. Nunca aceptes solo la captura sin comprobar el abono en la cuenta receptora.</div>';
+  return '<div class="payment-transfer-note admin-payment-verification-note"><strong>Revisión manual · iPhone:</strong> muestra el importe y la tarjeta receptora en las instrucciones, y revisa la captura aportada por el cliente. No exijas número de transferencia, móvil remitente ni una pantalla específica. Comprueba manualmente que el abono real llegó al destino antes de confirmar.</div>';
  }
  if(method==="Transferencia CUP"&&submethod==="mitransfer"){
-  return '<div class="payment-transfer-note admin-payment-verification-note"><strong>Revisión manual · MiTransfer:</strong> comprueba el abono real en la Bolsa receptora de la tienda y compáralo con importe, hora y referencia disponible. Contrasta también la captura con el mensaje final de éxito. La captura no sustituye la comprobación del saldo recibido.</div>';
+  return '<div class="payment-transfer-note admin-payment-verification-note"><strong>Revisión manual · MiTransfer:</strong> comprueba el abono real en la Bolsa receptora 56923122. Contrasta el importe, el número de transferencia obligatorio, la fecha y los datos visibles en la captura. La captura no sustituye la comprobación del saldo recibido.</div>';
  }
  if(method==="Transferencia CUP"&&!submethod){
   return '<div class="payment-transfer-note admin-payment-verification-note"><strong>Pedido CUP antiguo sin submétodo:</strong> no lo trates como Transfermóvil automático. Identifica el canal de pago y verifica el abono manualmente en la cuenta receptora antes de confirmar.</div>';
