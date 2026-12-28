@@ -114,8 +114,8 @@ class MainActivity : Activity() {
         syncButton = Button(this).apply {
             text = "Sincronizar eventos pendientes"
             setOnClickListener {
-                CubacelSyncScheduler.enqueue(this@MainActivity)
-                detailView.text = "Sincronización programada. Se ejecutará cuando Android tenga Internet."
+                CubacelSyncScheduler.enqueueNow(this@MainActivity)
+                detailView.text = "Se ha priorizado la sincronización. Se ejecutará cuando Android tenga Internet; el servidor evitará duplicar eventos ya recibidos."
             }
         }
         content.addView(syncButton, marginParams(bottom = 16))
