@@ -367,6 +367,71 @@ function paymentEventCard(title,details){
  details.forEach(value=>{if(value)card.append(el("p","track-note",value));});
  return card;
 }
+function paymentDuplicateCaseLabel(row){
+ const type=String(row?.case_type||"");
+ if(type==="same_account_duplicate")return "Pago asignado al pedido más antiguo; pedido duplicado en revisión";
+ if(type==="cross_account_collision")return "Coincidencia de pago entre cuentas diferentes; revisión obligatoria";
+ return "Referencia de pago ya utilizada; no se autoriza otra recarga";
+}
+function notifyNewPaymentDuplicateCases(rows){
+ const cases=(Array.isArray(rows)?rows:[]).filter(row=>row&&row.status==="open"&&row.case_id);
+ let seen=[];
+ try{seen=JSON.parse(localStorage.getItem("castle_payment_duplicate_cases_seen")||"[]");if(!Array.isArray(seen))seen=[];}catch(_){seen=[];}
+ const fresh=cases.filter(row=>!seen.includes(String(row.case_id)));
+ if(!fresh.length)return;
+ try{localStorage.setItem("castle_payment_duplicate_cases_seen",JSON.stringify([...seen,...fresh.map(row=>String(row.case_id))].slice(-500));}catch(_){}
+ fresh.forEach(row=>{
+  const title="Alerta de pago duplicado";
+  const message=paymentDuplicateCaseLabel(row)+". Revisa los pedidos "+(row.primary_order_code||"asociado")+".";
+  if(typeof window.showPaymentAlertToast==="function")window.showPaymentAlertToast(title+" — "+message);
+  if("Notification" in window&&Notification.permission==="granted"){
+   try{new Notification("Tienda El Castillo: "+title,{body:message,icon:"./assets/el-castillo-logo.webp",tag:"castle-payment-duplicate-"+String(row.case_id)});}catch(_){}
+  }
+ });
+}
+function renderPaymentDuplicateCases(container,cases){
+ if(!container)return;
+ container.replaceChildren();
+ const rows=(Array.isArray(cases)?cases:[]).filter(row=>row&&row.status==="open").slice(0,100);
+ if(!rows.length){
+  container.append(el("p","empty-note","No hay casos de pagos duplicados pendientes de revisión."));
+  return;
+ }
+ rows.forEach(row=>{
+  const card=el("article","order-card");
+  const title=el("strong","",paymentDuplicateCaseLabel(row));
+  card.append(title);
+  if(row.customer_name)card.append(el("p","track-note","Cuenta: "+String(row.customer_name)+(row.customer_email?" · "+String(row.customer_email):"")));
+  if(row.primary_order_code)card.append(el("p","track-note","Pedido que conserva la prioridad: "+String(row.primary_order_code)));
+  const candidates=Array.isArray(row.candidate_orders)?row.candidate_orders:[];
+  if(candidates.length){
+   const list=el("div","track-note");
+   list.append(el("strong","","Pedidos implicados"));
+   candidates.forEach(order=>{
+    const label=String(order.order_code||order.order_id||"Pedido sin código")+" · "+String(order.status||"estado no disponible");
+    list.append(el("p","",label));
+   });
+   card.append(list);
+  }
+  if(row.reason)card.append(el("p","track-note","Motivo técnico: "+String(row.reason)));
+  const action=el("button","secondary-btn","Marcar revisado");
+  action.type="button";
+  action.addEventListener("click",async()=>{
+   if(action.disabled)return;
+   action.disabled=true;action.textContent="Guardando…";
+   try{
+    await callEteCubacelAdminApi("resolve_duplicate_case",{case_id:String(row.case_id),resolution:"reviewed"});
+    await loadPaymentEventInbox({quiet:true});
+   }catch(error){
+    if(typeof window.showPaymentAlertToast==="function")window.showPaymentAlertToast("No se pudo cerrar el caso: "+(error?.message||"error de conexión"));
+   }finally{
+    action.disabled=false;action.textContent="Marcar revisado";
+   }
+  });
+  card.append(action);
+  container.append(card);
+ });
+}
 function renderPaymentEventList(container,events,kind){
  if(!container)return;
  container.replaceChildren();
@@ -413,6 +478,9 @@ async function loadPaymentEventInbox(options={}){
   if(data?.ok!==true)throw new Error(data?.message||"El servidor no confirmó la consulta de notificaciones.");
   renderPaymentEventList(ete,data.ete_events,"ete");
   renderPaymentEventList(transfer,data.transfer_events,"transfer");
+  const duplicateCases=document.getElementById("paymentDuplicateCases");
+  renderPaymentDuplicateCases(duplicateCases,data.duplicate_cases);
+  notifyNewPaymentDuplicateCases(data.duplicate_cases);
  }catch(error){
   ete.textContent=error.message||"No se pudieron consultar los eventos ETECSA.";
   transfer.textContent=error.message||"No se pudieron consultar los eventos Transfermóvil.";
@@ -495,6 +563,12 @@ function setupPaymentOperationsPanel(panel){
  refresh.type="button";
  refresh.addEventListener("click",()=>loadPaymentOperationsPanel());
  section.append(refresh);
+ const duplicatePanel=el("section","wallet-panel");
+ duplicatePanel.append(el("h4","","Alertas de pagos duplicados"));
+ const duplicateList=el("div","");
+ duplicateList.id="paymentDuplicateCases";
+ duplicatePanel.append(duplicateList);
+ section.append(duplicatePanel);
  const grid=el("div","wallet-panel-grid");
  const etePanel=el("section","wallet-panel");
  etePanel.append(el("h4","","Avisos ETECSA"));
@@ -601,7 +675,17 @@ function installCheckoutFlow(){
  }
 }
 
-function start(){initAdminLayout();installCheckoutFlow();installOrderRefreshFilter();installWalletDepositRefreshFilter();installViewHook();if(document.getElementById("allorders"))applyOrderFilter(activeOrderFilter);applyWalletDepositFilter("all");refreshCheckoutButton();}
+function installPaymentDuplicateCasePolling(){
+ if(window.__castlePaymentDuplicateCasePolling)return;
+ window.__castlePaymentDuplicateCasePolling=true;
+ window.setInterval(()=>{
+  if(document.visibilityState!=="visible")return;
+  if(typeof currentProfile==="undefined"||currentProfile?.role!=="admin")return;
+  if(!document.getElementById("paymentDuplicateCases"))return;
+  loadPaymentEventInbox({quiet:true});
+ },30000);
+}
+function start(){initAdminLayout();installCheckoutFlow();installOrderRefreshFilter();installWalletDepositRefreshFilter();installViewHook();installPaymentDuplicateCasePolling();if(document.getElementById("allorders"))applyOrderFilter(activeOrderFilter);applyWalletDepositFilter("all");refreshCheckoutButton();}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start);else start();
 window.updateCheckoutSubmitState=refreshCheckoutButton;
 window.showAdminSection=showAdminSection;
