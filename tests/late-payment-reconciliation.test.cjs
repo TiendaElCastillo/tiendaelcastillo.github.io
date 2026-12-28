@@ -11,6 +11,7 @@ const listener = read("android/ete-cubacel-reader/app/src/main/java/cu/tiendaelc
 const timestampResolver = read("android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/NotificationMessageTimeResolver.kt");
 const identity = read("android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/CubacelDeviceIdentity.kt");
 const edge = read("supabase/functions/ete-cubacel-api/index.ts");
+const order = read("supabase/functions/central-one-order/index.ts");
 const html = read("index.html");
 const worker = read("android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/CubacelSyncWorker.kt");
 const localStore = read("android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/CubacelLocalStore.kt");
@@ -212,4 +213,12 @@ test("resending after WorkManager replacement is idempotent and returns accepted
   assert.match(transferIngest, /'duplicate', true/);
   assert.match(transferIngest, /'credit_verified', false/);
   assert.ok(scheduler.includes("ExistingWorkPolicy.REPLACE"));
+});
+
+test("server dispatch rotates priority every 20-second tick so retryable queues cannot starve", () => {
+  assert.match(order, /function fairDispatchStatusOrder\(now = Date\.now\(\)\)/);
+  assert.equal((order.match(/for \(const expectedStatus of fairDispatchStatusOrder\(now\)\)/g) || []).length, 4);
+  assert.match(order, /const tick = Math\.floor\(now \/ 20000\)/);
+  assert.match(order, /created_at\.asc/);
+  assert.match(order, /MAX_RUN_TIME_MS|AbortSignal\.timeout/);
 });
