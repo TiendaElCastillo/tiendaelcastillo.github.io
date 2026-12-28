@@ -177,10 +177,16 @@ async function verifyAndStoreTransferEvent(envelope: any) {
   const operationDate = String(event?.operationDate ?? "");
   const packageName = String(event?.packageName ?? "");
   const messageTime = String(event?.messageTime ?? "");
+  const messageTimeSource = Number(envelope?.signatureVersion ?? 1) === 2
+    ? String(event?.messageTimeSource ?? "")
+    : "legacy_unknown";
+  const signatureVersion = Number(envelope?.signatureVersion ?? 1);
   const postedAt = String(event?.postedAt ?? "");
   const signature = String(envelope?.signature ?? "");
 
   if (!isUuid(deviceId) || !isUuid(nonce) || !/^\d{13}$/.test(createdAt) ||
+      ![1, 2].includes(signatureVersion) ||
+      (signatureVersion === 2 && !["messaging_style","notification_when","notification_posted"].includes(messageTimeSource)) ||
       !/^[a-f0-9]{64}$/.test(eventId) || event?.eventType !== "transfer_cup" ||
       sender !== "PAGOxMOVIL" || !amount || currency !== "CUP" ||
       (senderPhoneRaw && !senderPhone) ||
@@ -222,7 +228,25 @@ async function verifyAndStoreTransferEvent(envelope: any) {
     false,
     ["verify"],
   );
-  const canonical = [
+  const canonical = signatureVersion === 2 ? [
+    "TRANSFER_CUP_EVENT_V2",
+    deviceId,
+    nonce,
+    createdAt,
+    eventId,
+    sender,
+    amount,
+    currency,
+    senderPhone || "",
+    accountHash,
+    accountLast4,
+    reference,
+    operationDate,
+    packageName,
+    messageTimeSource,
+    messageTime,
+    postedAt,
+  ].join("\n") : [
     "TRANSFER_CUP_EVENT_V1",
     deviceId,
     nonce,
@@ -263,6 +287,7 @@ async function verifyAndStoreTransferEvent(envelope: any) {
     p_operation_date: operationDate,
     p_package_name: packageName,
     p_message_time_ms: Number(messageTime),
+    p_message_time_source: messageTimeSource,
     p_posted_at: new Date(Number(postedAt)).toISOString(),
   });
 
@@ -425,6 +450,10 @@ async function verifyAndStoreEvent(envelope: any) {
   const senderPhone = normalizePhone(event?.senderPhone);
   const packageName = String(event?.packageName ?? "");
   const messageTime = String(event?.messageTime ?? "");
+  const signatureVersion = Number(envelope?.signatureVersion ?? 1);
+  const messageTimeSource = signatureVersion === 2
+    ? String(event?.messageTimeSource ?? "")
+    : "legacy_unknown";
   const postedAt = String(event?.postedAt ?? "");
   const signature = String(envelope?.signature ?? "");
 
@@ -433,6 +462,8 @@ async function verifyAndStoreEvent(envelope: any) {
       currency !== "CUP" || !senderPhone ||
       !/^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+$/.test(packageName) || packageName.length > 255 ||
       !/^\d{13}$/.test(messageTime) || !/^\d{13}$/.test(postedAt) ||
+      ![1, 2].includes(signatureVersion) ||
+      (signatureVersion === 2 && !["messaging_style","notification_when","notification_posted"].includes(messageTimeSource)) ||
       envelope?.signatureAlgorithm !== "SHA256withRSA" ||
       !/^[A-Za-z0-9+/]+={0,2}$/.test(signature) || signature.length > 2048) {
     throw Object.assign(new Error("El evento firmado contiene datos incompletos o no válidos."), { status: 400 });
@@ -461,7 +492,21 @@ async function verifyAndStoreEvent(envelope: any) {
     false,
     ["verify"],
   );
-  const canonical = [
+  const canonical = signatureVersion === 2 ? [
+    "ETE_CUBACEL_EVENT_V2",
+    deviceId,
+    nonce,
+    createdAt,
+    eventId,
+    sender,
+    amount,
+    currency,
+    senderPhone,
+    packageName,
+    messageTimeSource,
+    messageTime,
+    postedAt,
+  ].join("\n") : [
     "ETE_CUBACEL_EVENT_V1",
     deviceId,
     nonce,
@@ -496,12 +541,15 @@ async function verifyAndStoreEvent(envelope: any) {
     p_sender_phone: senderPhone,
     p_package_name: packageName,
     p_message_time_ms: Number(messageTime),
+    p_message_time_source: messageTimeSource,
     p_posted_at: new Date(Number(postedAt)).toISOString(),
   });
   return {
     ...result,
     message: result?.status === "matched"
-      ? "Pago conciliado de forma única. El servidor lo dejó listo para el despacho protegido."
+      ? "Pago conciliado de forma única usando la hora original del SMS. El servidor lo dejó listo para el despacho protegido."
+      : result?.status === "manual_review_untrusted_message_timestamp"
+      ? "El aviso llegó, pero Android no proporcionó la hora original del SMS con fiabilidad. Se conservó para revisión manual y no se acreditó automáticamente."
       : result?.status === "ambiguous"
       ? "Hay más de un pedido que coincide. El pago quedó en revisión y no se realizará ninguna recarga automática."
       : "Evento recibido de forma segura. El servidor lo conservará y volverá a conciliarlo cuando exista un pedido compatible.",
