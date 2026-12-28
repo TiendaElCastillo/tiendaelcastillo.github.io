@@ -56,7 +56,9 @@ test("the timestamp source is bound to the device signature and the API verifies
   assert.match(identity, /ETE_CUBACEL_EVENT_V2/);
   assert.match(identity, /TRANSFER_CUP_EVENT_V2/);
   assert.match(identity, /messageTimeSource/);
-  assert.match(identity, /put\("signatureVersion", 2\)/);
+  assert.match(identity, /put\("signatureVersion", signatureVersion\)/);
+  assert.match(identity, /LEGACY_ETE_SIGNING_VERSION/);
+  assert.match(identity, /LEGACY_TRANSFER_CUP_SIGNING_VERSION/);
   assert.match(edge, /ETE_CUBACEL_EVENT_V2/);
   assert.match(edge, /TRANSFER_CUP_EVENT_V2/);
   assert.match(edge, /p_message_time_source: messageTimeSource/);
@@ -68,7 +70,8 @@ test("offline queue remains encrypted, persistent, drains four batches and prese
   assert.match(worker, /store\.markAccepted\(/);
   assert.match(worker, /while \(batchesProcessed < MAX_BATCHES_PER_RUN\)/);
   assert.match(worker, /MAX_BATCHES_PER_RUN = 4/);
-  assert.match(worker, /morePending = store\.readPendingEvents\(1\)\.length\(\) > 0/);
+  assert.match(worker, /store\.readPendingEvents\(1\)\.length\(\) > 0/);
+  assert.match(worker, /if \(morePending\) Result\.retry\(\) else Result\.success\(\)/);
   assert.match(worker, /Result\.retry\(\)/);
   assert.match(worker, /HttpRetryPolicy\.shouldRetry/);
 });
@@ -82,8 +85,8 @@ test("both Android payment signers declare and sign the timestamp source", () =>
   const eteStart = signer.indexOf("fun signEvent");
   const eteEnd = signer.indexOf("fun signTransferEvent", eteStart);
   const eteSigner = signer.slice(eteStart, eteEnd);
-  assert.ok(eteSigner.includes('messageTimeSource = event.optString("messageTimeSource"'));
-  assert.ok(transferSigner.includes('messageTimeSource = event.optString("messageTimeSource"'));
+  assert.ok(eteSigner.includes('storedMessageTimeSource = event.optString("messageTimeSource"'));
+  assert.ok(transferSigner.includes('storedMessageTimeSource = event.optString("messageTimeSource"'));
   assert.ok(eteSigner.includes("messageTimeSource,"));
   assert.ok(transferSigner.includes("messageTimeSource,"));
   assert.match(signer, /ETE_CUBACEL_EVENT_V2/);
