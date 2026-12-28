@@ -289,7 +289,7 @@ test("iPhone solo requiere tarjeta receptora y una captura que pruebe el pago", 
   assert.match(html, /Importe exacto a pagar/);
   assert.match(html, /Captura que demuestre que realizaste el pago \(obligatoria\)/);
   assert.doesNotMatch(html, /Aplicación para pagar desde iPhone|Pantalla que debes capturar/);
-  assert.match(html, /no tienes que introducir número de operación ni móvil remitente/i);
+  assert.match(html, /No se solicita número de operación ni móvil remitente/);
 });
 
 test("MiTransfer se habilita con móvil receptor, número de transferencia y captura", () => {
