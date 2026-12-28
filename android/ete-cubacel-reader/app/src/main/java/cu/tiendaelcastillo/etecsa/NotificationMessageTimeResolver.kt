@@ -6,12 +6,12 @@ data class NotificationMessageTime(
 )
 
 /**
- * Separates the original SMS message timestamp from the time Android posted
- * the notification. Only MessagingStyle message timestamps are used for
- * automatic ETECSA reconciliation; display/post timestamps are fallbacks.
+ * Separates the time the SMS arrived at the messaging app from Android's
+ * notification display/post time. MessagingStyle is NOT the SMSC sent time.
+ * It is only an arrival-time hint for matching against a nearby order.
  */
 object NotificationMessageTimeResolver {
-    const val SOURCE_MESSAGING_STYLE = "messaging_style"
+    const val SOURCE_MESSAGING_STYLE_ARRIVAL = "messaging_style_arrival"
     const val SOURCE_NOTIFICATION_WHEN = "notification_when"
     const val SOURCE_NOTIFICATION_POSTED = "notification_posted"
 
