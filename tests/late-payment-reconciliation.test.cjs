@@ -1,0 +1,71 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const root = path.join(__dirname, "..");
+const read = (p) => fs.readFileSync(path.join(root, p), "utf8");
+const migration = read("supabase/migrations/20261227230000_reconcile_late_payment_notifications.sql");
+const listener = read("android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/EtecsaNotificationListener.kt");
+const timestampResolver = read("android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/NotificationMessageTimeResolver.kt");
+const identity = read("android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/CubacelDeviceIdentity.kt");
+const edge = read("supabase/functions/ete-cubacel-api/index.ts");
+const worker = read("android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/CubacelSyncWorker.kt");
+
+test("the event schema preserves the timestamp source and marks old events as legacy", () => {
+  assert.match(migration, /ADD COLUMN IF NOT EXISTS message_time_source text NOT NULL DEFAULT 'legacy_unknown'/);
+  assert.match(migration, /message_time_source IN \('messaging_style','notification_when','notification_posted','legacy_unknown'\)/);
+});
+
+test("only MessagingStyle's original message time is eligible for ETECSA automatic reconciliation", () => {
+  assert.match(migration, /p_message_time_source = 'messaging_style'/);
+  assert.match(migration, /original_sms_timestamp_not_reliable/);
+  assert.match(migration, /manual_review_untrusted_message_timestamp/);
+  assert.match(migration, /private\.ete_cubacel_reliable_message_at\(/);
+  assert.doesNotMatch(migration, /v_event\.posted_at - interval '60 minutes'/);
+  assert.doesNotMatch(migration, /v_event\.posted_at \+ interval '60 minutes'/);
+  assert.match(migration, /v_payment_at - interval '60 minutes'/);
+  assert.match(migration, /v_payment_at \+ interval '60 minutes'/);
+});
+
+test("the trusted message time is revalidated in both order trigger and Central One claim", () => {
+  assert.match(migration, /private\.ete_cubacel_reliable_message_at\(\s*e\.message_time_ms, e\.message_time_source, e\.posted_at\s*\)/);
+  assert.match(migration, /v_payment_at IS NULL/);
+  assert.match(migration, /v_order\.created_at - v_payment_at/);
+});
+
+test("Transfermóvil matching uses operation date plus the unique bank reference, not notification delivery time", () => {
+  assert.match(migration, /private\.transfer_cup_order_date_matches/);
+  assert.match(migration, /p_operation_date - 1 AND p_operation_date \+ 1/);
+  assert.match(migration, /America\/Havana/);
+  assert.doesNotMatch(migration, /v_event\.posted_at - interval '60 minutes'/);
+  assert.doesNotMatch(migration, /abs\(extract\(epoch FROM \(v_order\.created_at - v_event\.posted_at\)\)\) > 3600/);
+});
+
+test("Android keeps original message time and identifies all fallback sources", () => {
+  assert.match(listener, /NotificationMessageTimeResolver\.resolve/);
+  assert.match(listener, /put\("messageTimeSource", messageTime\.source\)/);
+  assert.match(listener, /put\("messageTime", messageTime\.timestampMillis\)/);
+  assert.match(timestampResolver, /SOURCE_MESSAGING_STYLE/);
+  assert.match(timestampResolver, /SOURCE_NOTIFICATION_WHEN/);
+  assert.match(timestampResolver, /SOURCE_NOTIFICATION_POSTED/);
+});
+
+test("the timestamp source is bound to the device signature and the API verifies V2", () => {
+  assert.match(identity, /ETE_CUBACEL_EVENT_V2/);
+  assert.match(identity, /TRANSFER_CUP_EVENT_V2/);
+  assert.match(identity, /messageTimeSource/);
+  assert.match(identity, /put\("signatureVersion", 2\)/);
+  assert.match(edge, /ETE_CUBACEL_EVENT_V2/);
+  assert.match(edge, /TRANSFER_CUP_EVENT_V2/);
+  assert.match(edge, /p_message_time_source: messageTimeSource/);
+  assert.match(edge, /"legacy_unknown"/);
+});
+
+test("offline queue remains encrypted, persistent and acknowledges the server before marking accepted", () => {
+  assert.match(worker, /readPendingEvents\(BATCH_SIZE\)/);
+  assert.match(worker, /store\.markAccepted\(/);
+  assert.match(worker, /pending\.length\(\) === BATCH_SIZE\) Result\.retry\(\)/);
+  assert.match(worker, /HttpRetryPolicy\.shouldRetry/);
+});
