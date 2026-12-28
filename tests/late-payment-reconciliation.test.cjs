@@ -37,10 +37,15 @@ test("only MessagingStyle's original message time is eligible for ETECSA automat
   assert.match(migration, /v_payment_at \+ interval '60 minutes'/);
 });
 
-test("the trusted message time is revalidated in both order trigger and Central One claim", () => {
+test("the trusted message time is enforced during ETECSA reconciliation, while matched historical orders remain dispatchable", () => {
+  const eteReconcileStart = migration.indexOf("CREATE OR REPLACE FUNCTION private.ete_cubacel_reconcile_event");
+  const eteReconcileEnd = migration.indexOf("CREATE OR REPLACE FUNCTION private.ete_cubacel_reconcile_order_trigger", eteReconcileStart);
+  const eteReconcile = migration.slice(eteReconcileStart, eteReconcileEnd);
+  assert.match(eteReconcile, /v_payment_at := private\.ete_cubacel_reliable_message_at/);
+  assert.match(eteReconcile, /o\.created_at BETWEEN v_payment_at - interval '60 minutes'/);
+  assert.match(eteReconcile, /o\.created_at BETWEEN v_payment_at - interval '60 minutes'[\s\S]*?v_payment_at \+ interval '60 minutes'/);
+  assert.match(eteReconcile, /IF v_payment_at IS NULL THEN/);
   assert.match(migration, /private\.ete_cubacel_reliable_message_at\(\s*e\.message_time_ms, e\.message_time_source, e\.posted_at\s*\)/);
-  assert.match(migration, /v_payment_at IS NULL/);
-  assert.match(migration, /v_order\.created_at - v_payment_at/);
   const eteClaimStart = migration.indexOf("CREATE OR REPLACE FUNCTION public.claim_central_one_ete_cubacel_order");
   const eteClaimEnd = migration.indexOf("CREATE OR REPLACE FUNCTION private.transfer_cup_reconcile_event", eteClaimStart);
   const eteClaim = migration.slice(eteClaimStart, eteClaimEnd);
@@ -194,9 +199,11 @@ test("resending after WorkManager replacement is idempotent and returns accepted
   const transferStart = migration.indexOf("CREATE OR REPLACE FUNCTION public.transfer_cup_ingest_event");
   const transferEnd = migration.indexOf("CREATE OR REPLACE FUNCTION private.ete_cubacel_reconcile_event", transferStart);
   const transferIngest = migration.slice(transferStart, transferEnd);
-  assert.match(eteIngest, /ON CONFLICT \\(fingerprint\\) DO NOTHING/);
+  assert.ok(eteIngest.includes("ON CONFLICT (fingerprint) DO NOTHING"));
   assert.match(eteIngest, /'accepted', true/);
   assert.match(eteIngest, /'duplicate', true/);
+  assert.ok(transferIngest.includes("ON CONFLICT DO NOTHING"));
+  assert.match(transferIngest, /duplicate_reference_payload_conflict/);
   assert.match(transferIngest, /'accepted', true/);
   assert.match(transferIngest, /'duplicate', true/);
   assert.match(transferIngest, /'credit_verified', false/);
