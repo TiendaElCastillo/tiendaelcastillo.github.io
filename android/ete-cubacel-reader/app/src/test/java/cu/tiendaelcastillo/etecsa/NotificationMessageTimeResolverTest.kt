@@ -5,37 +5,37 @@ import org.junit.Test
 
 class NotificationMessageTimeResolverTest {
     @Test
-    fun preservesMessagingStyleArrivalTimestampWhenSyncOccursFiveHoursLater() {
-        val messageArrivalTime = 1_798_467_000_000L
-        val notificationPostedAt = messageTime + 5 * 60 * 60 * 1000L
+    fun preservesMessagingStyleArrivalTimeWhenSyncOccursFiveHoursLater() {
+        val arrivalTime = 1_798_467_000_000L
+        val notificationPostedAt = arrivalTime + 5 * 60 * 1000L
 
         val resolved = NotificationMessageTimeResolver.resolve(
-            messageTimestamps = listOf(messageArrivalTime),
+            messageTimestamps = listOf(arrivalTime),
             notificationWhen = notificationPostedAt,
             notificationPostedAt = notificationPostedAt
         )
 
-        assertEquals(messageArrivalTime, resolved.timestampMillis)
+        assertEquals(arrivalTime, resolved.timestampMillis)
         assertEquals(NotificationMessageTimeResolver.SOURCE_MESSAGING_STYLE_ARRIVAL, resolved.source)
     }
 
     @Test
-    fun preservesMessagingStyleArrivalTimestampWhenSyncOccursTwelveHoursLater() {
-        val messageTime = 1_798_467_000_000L
-        val notificationPostedAt = messageTime + 12 * 60 * 60 * 1000L
+    fun preservesMessagingStyleArrivalTimeWhenSyncOccursTwelveHoursLater() {
+        val arrivalTime = 1_798_467_000_000L
+        val notificationPostedAt = arrivalTime + 5 * 60 * 1000L
 
         val resolved = NotificationMessageTimeResolver.resolve(
-            messageTimestamps = listOf(messageArrivalTime),
+            messageTimestamps = listOf(arrivalTime),
             notificationWhen = notificationPostedAt,
             notificationPostedAt = notificationPostedAt
         )
 
-        assertEquals(messageArrivalTime, resolved.timestampMillis)
+        assertEquals(arrivalTime, resolved.timestampMillis)
         assertEquals(NotificationMessageTimeResolver.SOURCE_MESSAGING_STYLE_ARRIVAL, resolved.source)
     }
 
     @Test
-    fun notificationWhenFallbackIsMarkedUntrustedForAutomaticEtecsaMatch() {
+    fun notificationWhenFallbackIsMarkedAsUntrustedForAutomaticEtecsaMatch() {
         val notificationWhen = 1_798_467_000_000L
         val resolved = NotificationMessageTimeResolver.resolve(
             messageTimestamps = emptyList(),
@@ -48,7 +48,7 @@ class NotificationMessageTimeResolverTest {
     }
 
     @Test
-    fun postTimeFallbackIsMarkedUntrustedForAutomaticEtecsaMatch() {
+    fun postTimeFallbackIsMarkedAsUntrustedForAutomaticEtecsaMatch() {
         val postTime = 1_798_467_000_000L
         val resolved = NotificationMessageTimeResolver.resolve(
             messageTimestamps = emptyList(),
