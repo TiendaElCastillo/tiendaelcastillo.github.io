@@ -8,6 +8,7 @@ const root = path.join(__dirname, "..");
 const read = (p) => fs.readFileSync(path.join(root, p), "utf8");
 const migration = read("supabase/migrations/20261227230000_reconcile_late_payment_notifications.sql");
 const listener = read("android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/EtecsaNotificationListener.kt");
+const manifest = read("android/ete-cubacel-reader/app/src/main/AndroidManifest.xml");
 const timestampResolver = read("android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/NotificationMessageTimeResolver.kt");
 const identity = read("android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/CubacelDeviceIdentity.kt");
 const edge = read("supabase/functions/ete-cubacel-api/index.ts");
@@ -221,4 +222,14 @@ test("server dispatch rotates priority every 20-second tick so retryable queues 
   assert.match(order, /const tick = Math\.floor\(now \/ 20000\)/);
   assert.match(order, /created_at\.asc/);
   assert.match(order, /MAX_RUN_TIME_MS|AbortSignal\.timeout/);
+});
+
+test("a validated network recovery automatically accelerates the queued reader sync", () => {
+  assert.ok(manifest.includes("android.permission.ACCESS_NETWORK_STATE"));
+  assert.match(listener, /registerDefaultNetworkCallback/);
+  assert.match(listener, /NET_CAPABILITY_VALIDATED/);
+  assert.match(listener, /scheduleNetworkRecoverySync/);
+  assert.match(listener, /CubacelSyncScheduler\.enqueueNow\(this\)/);
+  assert.match(listener, /NETWORK_RECOVERY_SETTLE_MS = 5000L/);
+  assert.match(listener, /unregisterNetworkRecoveryTrigger\(\)/);
 });
