@@ -20,6 +20,7 @@ const activity = read("android/ete-cubacel-reader/app/src/main/java/cu/tiendaelc
 test("the event schema preserves the timestamp source and marks old events as legacy", () => {
   assert.match(migration, /ADD COLUMN IF NOT EXISTS message_time_source text NOT NULL DEFAULT 'legacy_unknown'/);
   assert.match(migration, /message_time_source IN \('messaging_style','notification_when','notification_posted','legacy_unknown'\)/);
+  assert.equal((migration.match(/p_message_time_source IS NULL/g) || []).length, 2);
 });
 
 test("only MessagingStyle's original message time is eligible for ETECSA automatic reconciliation", () => {
