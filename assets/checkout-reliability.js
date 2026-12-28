@@ -137,10 +137,12 @@
   const cupSubmethod=method==="Transferencia CUP"?(typeof checkoutPaymentSubmethod!=="undefined"?String(checkoutPaymentSubmethod||""):"transfermovil"):"";
   if(method==="Transferencia CUP"){
     if(!["transfermovil","enzona","mitransfer","banca_remota"].includes(cupSubmethod))return fail("Selecciona uno de los cuatro métodos de Transferencia CUP.","transferCupSubmethods");
-    if(typeof isTransferCupSubmethodReady==="function"&&!isTransferCupSubmethodReady(cupSubmethod))return fail(cupSubmethod==="mitransfer"?"MiTransfer permanece desactivado hasta validar la aplicación y la pantalla de confirmación. No realices el pago.":cupSubmethod==="banca_remota"?"iPhone permanece desactivado hasta validar la aplicación y la pantalla de confirmación. No realices el pago.":"Este método CUP no está configurado correctamente. No realices el pago.","transferCupSubmethods");
-    const referenceRequired=["transfermovil","enzona"].includes(cupSubmethod);
-    if(referenceRequired&&!/^[A-Z0-9]{8,32}$/.test(reference))return fail("El número de operación debe tener entre 8 y 32 letras o números, sin espacios.","reference");
-    if(!referenceRequired&&reference&&(reference.length<3||reference.length>100))return fail("La referencia opcional debe tener entre 3 y 100 caracteres.","reference");
+    if(typeof isTransferCupSubmethodReady==="function"&&!isTransferCupSubmethodReady(cupSubmethod))return fail("Este método CUP no está configurado correctamente. No realices el pago.","transferCupSubmethods");
+    const shortReference=["transfermovil","enzona"].includes(cupSubmethod);
+    const referenceRequired=shortReference||cupSubmethod==="mitransfer";
+    if(shortReference&&!/^[A-Z0-9]{8,32}$/.test(reference))return fail("El número de transferencia debe tener entre 8 y 32 letras o números, sin espacios.","reference");
+    if(cupSubmethod==="mitransfer"&&(reference.length<3||reference.length>100))return fail("El número de transferencia de MiTransfer es obligatorio.","reference");
+    if(cupSubmethod==="banca_remota"&&reference)return fail("iPhone no solicita número de transferencia. Deja ese campo vacío.","reference");
     if(cupSubmethod==="transfermovil"&&phone&&!national)return fail("Si indicas el móvil de origen, escribe sus 8 dígitos cubanos válidos.","senderPhone");
     if(cupSubmethod!=="transfermovil"&&phone)return fail("Este método no solicita teléfono de origen. Deja ese campo vacío.","senderPhone");
    }else if(method==="Saldo móvil"){
