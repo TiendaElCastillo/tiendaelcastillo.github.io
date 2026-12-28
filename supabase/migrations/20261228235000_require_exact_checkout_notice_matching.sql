@@ -1106,4 +1106,4 @@ BEGIN
     'credit_verified',true
   );
 END;
-$function$
+$function$;
