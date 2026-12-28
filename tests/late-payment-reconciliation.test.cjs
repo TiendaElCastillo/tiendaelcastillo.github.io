@@ -13,6 +13,7 @@ const identity = read("android/ete-cubacel-reader/app/src/main/java/cu/tiendaelc
 const edge = read("supabase/functions/ete-cubacel-api/index.ts");
 const html = read("index.html");
 const worker = read("android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/CubacelSyncWorker.kt");
+const localStore = read("android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/CubacelLocalStore.kt");
 const scheduler = read("android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/CubacelSyncScheduler.kt");
 const activity = read("android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/MainActivity.kt");
 
@@ -150,4 +151,15 @@ test("the owner can force a retry after moving from a weak 2G/3G connection to b
   assert.match(scheduler, /ExistingWorkPolicy\.KEEP/);
   assert.match(activity, /CubacelSyncScheduler\.enqueueNow\(this@MainActivity\)/);
   assert.match(activity, /priorizado la sincronización/);
+});
+
+test("the reader exposes remaining queue size and separates received, verified and manual-review states", () => {
+  assert.match(localStore, /fun countPendingEvents\(\): Int/);
+  assert.match(activity, /Eventos que aún esperan sincronización/);
+  assert.match(activity, /cola local vacía/);
+  assert.match(activity, /Quedan más avisos en cola/);
+  assert.match(activity, /private fun etecsaStateLabel/);
+  assert.match(activity, /Pago verificado por el servidor/);
+  assert.match(activity, /manual_review_untrusted_message_timestamp/);
+  assert.match(activity, /Requiere revisión/);
 });
