@@ -69,3 +69,46 @@ test("offline queue remains encrypted, persistent and acknowledges the server be
   assert.match(worker, /pending\.length\(\) === BATCH_SIZE\) Result\.retry\(\)/);
   assert.match(worker, /HttpRetryPolicy\.shouldRetry/);
 });
+
+const signer = read("android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/CubacelDeviceIdentity.kt");
+
+test("both Android payment signers declare and sign the timestamp source", () => {
+  const transferStart = signer.indexOf("fun signTransferEvent");
+  const transferEnd = signer.indexOf("fun signEnzonaEvent", transferStart);
+  const transferSigner = signer.slice(transferStart, transferEnd);
+  assert.match(signer, /fun signEvent[\\s\\S]*?messageTimeSource = event\\.optString\\("messageTimeSource"/);
+  assert.match(signer, /fun signTransferEvent[\\s\\S]*?messageTimeSource = event\\.optString\\("messageTimeSource"/);
+  assert.match(transferSigner, /messageTimeSource,/);
+  assert.match(signer, /ETE_CUBACEL_EVENT_V2/);
+  assert.match(signer, /TRANSFER_CUP_EVENT_V2/);
+  assert.equal((signer.match(/put\\("signatureVersion", 2\\)/g) || []).length, 2);
+});
+
+test("the API keeps V1 compatibility but maps legacy timestamps to manual review", () => {
+  assert.match(edge, /Number\\(envelope\\?\\.signatureVersion \\?\\? 1\\)/);
+  assert.match(edge, /: "legacy_unknown"/);
+  assert.match(edge, /signatureVersion === 2 \\? \\[[\\s\\S]*?ETE_CUBACEL_EVENT_V2/);
+  assert.match(edge, /signatureVersion === 2 \\? \\[[\\s\\S]*?TRANSFER_CUP_EVENT_V2/);
+  assert.match(edge, /manual_review_untrusted_message_timestamp/);
+  assert.match(edge, /p_message_time_source: messageTimeSource/);
+});
+
+test("Transfermóvil still requires exact transaction reference and current BANDEC account", () => {
+  const transferReconcile = migration.slice(
+    migration.indexOf("CREATE OR REPLACE FUNCTION private.transfer_cup_reconcile_event"),
+    migration.indexOf("CREATE OR REPLACE FUNCTION private.transfer_cup_reconcile_order_trigger")
+  );
+  assert.match(transferReconcile, /transaction_reference IS DISTINCT FROM v_order_reference|v_order_reference IS DISTINCT FROM v_event\.transaction_reference/);
+  assert.match(transferReconcile, /recipient_account_hash IS DISTINCT FROM/);
+  assert.match(transferReconcile, /private\.transfer_cup_order_date_matches/);
+  assert.match(transferReconcile, /multiple_exact_orders/);
+});
+
+test("the five-hour and twelve-hour offline scenarios are explicit regression cases", () => {
+  const androidTest = read("android/ete-cubacel-reader/app/src/test/java/cu/tiendaelcastillo/etecsa/NotificationMessageTimeResolverTest.kt");
+  assert.match(androidTest, /FiveHoursLate/);
+  assert.match(androidTest, /TwelveHoursLate/);
+  assert.match(androidTest, /SOURCE_MESSAGING_STYLE/);
+  assert.match(androidTest, /SOURCE_NOTIFICATION_WHEN/);
+  assert.match(androidTest, /SOURCE_NOTIFICATION_POSTED/);
+});
