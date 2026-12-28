@@ -207,5 +207,5 @@ test("resending after WorkManager replacement is idempotent and returns accepted
   assert.match(transferIngest, /'accepted', true/);
   assert.match(transferIngest, /'duplicate', true/);
   assert.match(transferIngest, /'credit_verified', false/);
-  assert.match(scheduler, /ExistingWorkPolicy\\.REPLACE/);
+  assert.ok(scheduler.includes("ExistingWorkPolicy.REPLACE"));
 });
