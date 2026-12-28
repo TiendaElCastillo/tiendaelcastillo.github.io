@@ -1248,16 +1248,17 @@ test("BANDEC no interpreta un teléfono no vacío inválido como si faltara", ()
   assert.equal(invalidEventPhone.status, "invalid_event");
 });
 
-test("el checkout no exige teléfono ni casilla de consentimiento para Transferencia CUP", () => {
+test("el checkout solo exige móvil remitente en Transfermóvil dentro de Transferencia CUP", () => {
   assert.doesNotMatch(checkoutHtml, /transferMovilSenderNumberConsent/);
   assert.doesNotMatch(checkoutHtml, /transferMovilConfirmationAcknowledged/);
-  assert.match(checkoutHtml, /\$\("senderPhone"\)\.required=!isWallet&&isMobile/);
-  assert.match(checkoutHtml, /Tu móvil de origen \(opcional\)/);
-  assert.match(checkoutHtml, /Puedes dejarlo vacío/);
-  assert.match(checkoutReliability, /cupSubmethod==="transfermovil"&&phone&&!national/);
-  assert.doesNotMatch(checkoutReliability, /transferMovilSenderNumberConsent/);
+  assert.match(checkoutHtml, /\$\("senderPhone"\)\.required=!isWallet&&\(isMobile\|\|\(isTransfer&&submethod==="transfermovil"\)\)/);
+  assert.match(checkoutHtml, /Tu móvil desde el que realizaste la transferencia \(obligatorio\)/);
+  assert.match(checkoutHtml, /Este método no solicita tu móvil de origen/);
+  assert.match(checkoutReliability, /cupSubmethod==="transfermovil"&&!national/);
+  assert.match(checkoutReliability, /cupSubmethod!=="transfermovil"&&phone/);
   assert.match(checkoutReliability, /if\(!national\)return fail\("Escribe los 8 dígitos válidos del móvil desde el que enviaste el saldo/);
 });
+
 
 test("la migración mantiene móvil opcional en CUP y reintenta Cubacel con reported_amount NULL", () => {
   assert.match(transferCupCheckoutAndEtecsaRetryMigration, /NEW\.payment_method <> 'Saldo móvil'/);
