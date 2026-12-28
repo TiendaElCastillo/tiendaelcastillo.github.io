@@ -10,6 +10,7 @@ const checkoutReliability = fs.readFileSync(path.join(root, "assets/checkout-rel
 const manualMethodsMigration = fs.readFileSync(path.join(root, "supabase/migrations/20261228120000_activate_manual_cup_methods_owner_requirements.sql"), "utf8");
 const senderPhoneMigration = fs.readFileSync(path.join(root, "supabase/migrations/20261228170000_require_transfermovil_sender_phone.sql"), "utf8");
 const proofUploadTest = fs.readFileSync(path.join(root, "tests/direct-proof-staging.test.cjs"), "utf8");
+const manualReviewMigration = fs.readFileSync(path.join(root, "supabase/migrations/20261226150000_secure_manual_payment_review_and_block_auto_override.sql"), "utf8");
 
 function sourceBetween(source, start, end) {
   const a = source.indexOf(start);
@@ -23,7 +24,7 @@ test("EnZona muestra tarjeta, móvil de confirmación y exige referencia y captu
   const instructions = sourceBetween(indexHtml, "function updatePaymentInstructions(){", "function previewPaymentProof(){");
   const fields = sourceBetween(indexHtml, "function updatePaymentFields(){", "function renderPaymentMethodAdmin(){");
   const ready = sourceBetween(indexHtml, "function isTransferCupSubmethodReady(value){", "\nfunction renderTransferCupSubmethods()");
-  assert.match(instructions, /Tarjeta receptora EnZona/);
+  assert.match(instructions, /Cuenta o tarjeta receptora EnZona/);
   assert.match(instructions, /Móvil a confirmar en EnZona/);
   assert.match(instructions, /Móvil a confirmar/);
   assert.match(instructions, /número de transferencia/i);
@@ -81,14 +82,15 @@ test("Transfermóvil exige el móvil remitente en la interfaz, el checkout y Sup
 test("los tres métodos nuevos son manuales y no se confunden con Transfermóvil automático", () => {
   assert.match(manualMethodsMigration, /Revisión manual en menos de 10 minutos/);
   assert.match(manualMethodsMigration, /payment_submethod NOT IN/);
-  assert.match(manualMethodsMigration, /admin_update_order_status/);
+  assert.match(manualReviewMigration, /CREATE OR REPLACE FUNCTION public.admin_update_order_status/);
+  assert.match(manualReviewMigration, /Este método requiere confirmación manual de un administrador autenticado/);
   assert.match(manualMethodsMigration, /create_direct_order_with_payment_proof/);
   assert.match(indexHtml, /Automático: el sistema comprobará el aviso PAGOxMOVIL/);
   assert.match(indexHtml, /Revisión en menos de 10 minutos/);
 });
 
 test("la captura debe llegar y verificarse antes de crear el pedido", () => {
-  assert.match(proofUploadTest, /prepara y verifica la captura antes de crear el pedido/i);
+  assert.match(proofUploadTest, /sube y verifica la captura antes de crear el pedido/i);
   assert.match(proofUploadTest, /castleUploadProofBinary/);
   assert.match(proofUploadTest, /create_direct_order_with_payment_proof/);
 });
