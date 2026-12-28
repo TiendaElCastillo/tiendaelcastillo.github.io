@@ -66,9 +66,11 @@ test("Transfermóvil matching uses operation date plus the unique bank reference
 });
 
 test("Android keeps original message time and identifies all fallback sources", () => {
-  assert.match(listener, /NotificationMessageTimeResolver\.resolve/);
-  assert.match(listener, /put\("messageTimeSource", messageTime\.source\)/);
-  assert.match(listener, /put\("messageTime", messageTime\.timestampMillis\)/);
+  assert.match(listener, /NotificationMessageResolver|NotificationMessageTimeResolver\.resolve/);
+  assert.ok(listener.includes('put("messageTimeSource", candidate.messageTime.source)'));
+  assert.ok(listener.includes('put("messageTime", candidate.messageTime.timestampMillis)'));
+  assert.match(listener, /messageBundles\.mapNotNull/);
+  assert.match(listener, /messageTimeSource/);
   assert.match(timestampResolver, /SOURCE_MESSAGING_STYLE/);
   assert.match(timestampResolver, /SOURCE_NOTIFICATION_WHEN/);
   assert.match(timestampResolver, /SOURCE_NOTIFICATION_POSTED/);
