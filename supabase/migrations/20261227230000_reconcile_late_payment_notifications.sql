@@ -89,6 +89,7 @@ BEGIN
      OR p_package_name IS NULL
      OR p_package_name !~ '^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+$'
      OR p_message_time_ms IS NULL OR p_message_time_ms <= 0
+     OR p_message_time_source IS NULL
      OR p_message_time_source NOT IN ('messaging_style','notification_when','notification_posted','legacy_unknown')
      OR p_posted_at IS NULL THEN
     RAISE EXCEPTION 'El evento ETECSA contiene campos no válidos.';
@@ -188,6 +189,7 @@ BEGIN
      OR p_package_name IS NULL
      OR p_package_name !~ '^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+$'
      OR p_message_time_ms IS NULL OR p_message_time_ms <= 0
+     OR p_message_time_source IS NULL
      OR p_message_time_source NOT IN ('messaging_style','notification_when','notification_posted','legacy_unknown')
      OR p_posted_at IS NULL THEN
     RAISE EXCEPTION 'El evento PAGOxMOVIL contiene campos no válidos.';
