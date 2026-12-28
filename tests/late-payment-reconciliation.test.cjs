@@ -21,18 +21,18 @@ const activity = read("android/ete-cubacel-reader/app/src/main/java/cu/tiendaelc
 
 test("the event schema preserves the timestamp source and marks old events as legacy", () => {
   assert.match(migration, /ADD COLUMN IF NOT EXISTS message_time_source text NOT NULL DEFAULT 'legacy_unknown'/);
-  assert.match(migration, /message_time_source IN \('messaging_style','notification_when','notification_posted','legacy_unknown'\)/);
+  assert.match(migration, /message_time_source IN \('messaging_style_arrival','notification_when','notification_posted','legacy_unknown'\)/);
   assert.equal((migration.match(/p_message_time_source IS NULL/g) || []).length, 2);
 });
 
-test("only MessagingStyle's original message time is eligible for ETECSA automatic reconciliation", () => {
-  assert.match(migration, /p_message_time_source = 'messaging_style'/);
-  assert.match(migration, /original_sms_timestamp_not_reliable/);
+test("only MessagingStyle's app-arrival time is eligible for ETECSA automatic reconciliation", () => {
+  assert.match(migration, /p_message_time_source = 'messaging_style_arrival'/);
+  assert.match(migration, /messaging_app_arrival_time_not_smsc_sent_time/);
   assert.match(migration, /manual_review_untrusted_message_timestamp/);
   const eteReconcileStart = migration.indexOf("CREATE OR REPLACE FUNCTION private.ete_cubacel_reconcile_event");
   const eteReconcileEnd = migration.indexOf("CREATE OR REPLACE FUNCTION private.ete_cubacel_reconcile_order_trigger", eteReconcileStart);
   const eteReconcile = migration.slice(eteReconcileStart, eteReconcileEnd);
-  assert.match(eteReconcile, /v_payment_at := private\.ete_cubacel_reliable_message_at/);
+  assert.match(eteReconcile, /v_payment_at := private\.ete_cubacel_arrival_match_at/);
   assert.match(eteReconcile, /IF v_payment_at IS NULL THEN/);
   assert.doesNotMatch(migration, /v_event\.posted_at - interval '60 minutes'/);
   assert.doesNotMatch(migration, /v_event\.posted_at \+ interval '60 minutes'/);
@@ -44,17 +44,17 @@ test("the trusted message time is enforced during ETECSA reconciliation, while m
   const eteReconcileStart = migration.indexOf("CREATE OR REPLACE FUNCTION private.ete_cubacel_reconcile_event");
   const eteReconcileEnd = migration.indexOf("CREATE OR REPLACE FUNCTION private.ete_cubacel_reconcile_order_trigger", eteReconcileStart);
   const eteReconcile = migration.slice(eteReconcileStart, eteReconcileEnd);
-  assert.match(eteReconcile, /v_payment_at := private\.ete_cubacel_reliable_message_at/);
+  assert.match(eteReconcile, /v_payment_at := private\.ete_cubacel_arrival_match_at/);
   assert.match(eteReconcile, /o\.created_at BETWEEN v_payment_at - interval '60 minutes'/);
   assert.match(eteReconcile, /o\.created_at BETWEEN v_payment_at - interval '60 minutes'[\s\S]*?v_payment_at \+ interval '60 minutes'/);
   assert.match(eteReconcile, /IF v_payment_at IS NULL THEN/);
-  assert.match(migration, /private\.ete_cubacel_reliable_message_at\(\s*e\.message_time_ms, e\.message_time_source, e\.posted_at\s*\)/);
+  assert.match(migration, /private\.ete_cubacel_arrival_match_at\(\s*e\.message_time_ms, e\.message_time_source, e\.posted_at\s*\)/);
   const eteClaimStart = migration.indexOf("CREATE OR REPLACE FUNCTION public.claim_central_one_ete_cubacel_order");
   const eteClaimEnd = migration.indexOf("CREATE OR REPLACE FUNCTION private.transfer_cup_reconcile_event", eteClaimStart);
   const eteClaim = migration.slice(eteClaimStart, eteClaimEnd);
   assert.match(eteClaim, /status = 'matched'/);
   assert.match(eteClaim, /matched_order_id = p_order_id/);
-  assert.doesNotMatch(eteClaim, /ete_cubacel_reliable_message_at/);
+  assert.doesNotMatch(eteClaim, /ete_cubacel_arrival_match_at/);
 });
 
 test("Transfermóvil matching uses operation date plus the unique bank reference, not notification delivery time", () => {
@@ -72,7 +72,7 @@ test("Android keeps original message time and identifies all fallback sources", 
   assert.ok(listener.includes('put("messageTime", candidate.messageTime.timestampMillis)'));
   assert.match(listener, /messageBundles\.mapNotNull/);
   assert.match(listener, /messageTimeSource/);
-  assert.match(timestampResolver, /SOURCE_MESSAGING_STYLE/);
+  assert.match(timestampResolver, /SOURCE_MESSAGING_STYLE_ARRIVAL/);
   assert.match(timestampResolver, /SOURCE_NOTIFICATION_WHEN/);
   assert.match(timestampResolver, /SOURCE_NOTIFICATION_POSTED/);
 });
@@ -151,7 +151,7 @@ test("the five-hour and twelve-hour offline scenarios are explicit regression ca
   const androidTest = read("android/ete-cubacel-reader/app/src/test/java/cu/tiendaelcastillo/etecsa/NotificationMessageTimeResolverTest.kt");
   assert.match(androidTest, /FiveHoursLate/);
   assert.match(androidTest, /TwelveHoursLate/);
-  assert.match(androidTest, /SOURCE_MESSAGING_STYLE/);
+  assert.match(androidTest, /SOURCE_MESSAGING_STYLE_ARRIVAL/);
   assert.match(androidTest, /SOURCE_NOTIFICATION_WHEN/);
   assert.match(androidTest, /SOURCE_NOTIFICATION_POSTED/);
 });
