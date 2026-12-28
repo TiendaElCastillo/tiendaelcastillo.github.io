@@ -382,6 +382,12 @@ BEGIN
     RETURN jsonb_build_object('status', 'rejected', 'reason', 'device_revoked_before_match');
   END IF;
 
+  v_payment_at := private.ete_cubacel_reliable_message_at(
+    v_event.message_time_ms,
+    v_event.message_time_source,
+    v_event.posted_at
+  );
+
   IF v_payment_at IS NULL THEN
     UPDATE private.ete_cubacel_events
     SET status = 'manual_review_untrusted_message_timestamp',
