@@ -343,7 +343,7 @@ class CubacelDeviceIdentity(context: Context) {
         const val LEGACY_TRANSFER_CUP_SIGNING_VERSION = "TRANSFER_CUP_EVENT_V1"
         const val TRANSFER_CUP_SIGNING_VERSION = "TRANSFER_CUP_EVENT_V2"
         private val MESSAGE_TIME_SOURCES = setOf(
-            NotificationMessageTimeResolver.SOURCE_MESSAGING_STYLE,
+            NotificationMessageTimeResolver.SOURCE_MESSAGING_STYLE_ARRIVAL,
             NotificationMessageTimeResolver.SOURCE_NOTIFICATION_WHEN,
             NotificationMessageTimeResolver.SOURCE_NOTIFICATION_POSTED
         )
