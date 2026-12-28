@@ -545,7 +545,7 @@ function makeReliableCheckoutFixture({ game, method, amount, reference, senderPh
     checkoutLockedPaymentMethod: method,
     checkoutPaymentSubmethod: paymentSubmethod,
     paymentMethods: [{ name: method, active: true, instructions: "Instrucciones" }],
-    isTransferCupSubmethodReady(value) { return ["transfermovil","enzona"].includes(value); },
+    isTransferCupSubmethodReady(value) { return ["transfermovil","enzona","mitransfer","banca_remota"].includes(value); },
     walletBalanceUSD: 10,
     currentPlayerTarget(p) { return p.game === "Mobile Legends: Bang Bang" ? elements.player.value + "::" + elements.playerZone.value : elements.player.value; },
     providerPlayerTargetConfig(p) { return p.game === "Mobile Legends: Bang Bang" ? { ok: true, zoneKey: "zone_id" } : { ok: true, zoneKey: null }; },
@@ -711,10 +711,12 @@ test("todos los juegos publicados admiten los tres métodos con sus campos corre
   }
 });
 
-test("solo Transfermóvil y EnZona pueden continuar; MiTransfer e iPhone se bloquean antes de crear el pedido", async () => {
+test("los cuatro submétodos CUP validan los campos exactos y mantienen aprobación manual fuera del checkout", async () => {
   for (const details of [
     { paymentSubmethod: "transfermovil", reference: "ABC12345", senderPhone: "55886764" },
     { paymentSubmethod: "enzona", reference: "ENZONA12345", senderPhone: "" },
+    { paymentSubmethod: "mitransfer", reference: "MITRANSFER123", senderPhone: "" },
+    { paymentSubmethod: "banca_remota", reference: "", senderPhone: "" },
   ]) {
     const fixture = makeReliableCheckoutFixture({
       game: "Free Fire",
@@ -722,37 +724,42 @@ test("solo Transfermóvil y EnZona pueden continuar; MiTransfer e iPhone se bloq
       ...details,
     });
     const pending = fixture.window.placeOrder();
-    assert.equal(fixture.placeOrderCalls, 1, "El checkout debe admitir " + details.paymentSubmethod);
+    assert.equal(fixture.placeOrderCalls, 1, "El checkout debe admitir " + details.paymentSubmethod + " con sus datos requeridos");
     fixture.finish();
     assert.equal(await pending, "ok");
   }
 
-  for (const paymentSubmethod of ["mitransfer", "banca_remota"]) {
-    const fixture = makeReliableCheckoutFixture({
-      game: "Free Fire",
-      method: "Transferencia CUP",
-      paymentSubmethod,
-      reference: "",
-      senderPhone: "",
-    });
-    await fixture.window.placeOrder();
-    assert.equal(fixture.placeOrderCalls, 0, paymentSubmethod + " no debe crear pedido antes de validar el flujo");
-    assert.ok(fixture.elements.ordermsg.textContent, "Debe explicar por qué " + paymentSubmethod + " no está disponible");
-    assert.match(
-      fixture.elements.ordermsg.textContent,
-      paymentSubmethod === "mitransfer" ? /MiTransfer permanece desactivado/ : /iPhone permanece desactivado/
-    );
-  }
+  const missingMiTransferReference = makeReliableCheckoutFixture({
+    game: "Free Fire",
+    method: "Transferencia CUP",
+    paymentSubmethod: "mitransfer",
+    reference: "",
+    senderPhone: "",
+  });
+  await missingMiTransferReference.window.placeOrder();
+  assert.equal(missingMiTransferReference.placeOrderCalls, 0);
+  assert.match(missingMiTransferReference.elements.ordermsg.textContent, /número de transferencia de MiTransfer es obligatorio/i);
 
-  const missingReference = makeReliableCheckoutFixture({
+  const iPhoneWithReference = makeReliableCheckoutFixture({
+    game: "Free Fire",
+    method: "Transferencia CUP",
+    paymentSubmethod: "banca_remota",
+    reference: "EXTRA123",
+    senderPhone: "",
+  });
+  await iPhoneWithReference.window.placeOrder();
+  assert.equal(iPhoneWithReference.placeOrderCalls, 0);
+  assert.match(iPhoneWithReference.elements.ordermsg.textContent, /iPhone no solicita número de transferencia/i);
+
+  const missingEnZonaReference = makeReliableCheckoutFixture({
     game: "Free Fire",
     method: "Transferencia CUP",
     paymentSubmethod: "enzona",
     reference: "ABC123",
     senderPhone: "",
   });
-  await missingReference.window.placeOrder();
-  assert.equal(missingReference.placeOrderCalls, 0);
+  await missingEnZonaReference.window.placeOrder();
+  assert.equal(missingEnZonaReference.placeOrderCalls, 0);
 });
 
 test("la captura es obligatoria en los métodos de pago externos", async () => {
