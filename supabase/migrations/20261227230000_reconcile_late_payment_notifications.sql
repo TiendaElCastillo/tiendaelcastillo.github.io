@@ -52,8 +52,12 @@ AS $function$
     p_order_created_at IS NOT NULL
     AND p_operation_date IS NOT NULL
     AND p_operation_date <= (now() AT TIME ZONE 'America/Havana')::date
-    AND (p_order_created_at AT TIME ZONE 'America/Havana')::date
-      BETWEEN p_operation_date - 1 AND p_operation_date + 1,
+    -- Operation date has no time: allow the exact bank day and only the final
+    -- six hours before midnight for orders paid just after midnight.
+    AND p_order_created_at >=
+      ((p_operation_date::timestamp - interval '6 hours') AT TIME ZONE 'America/Havana')
+    AND p_order_created_at <
+      ((p_operation_date::timestamp + interval '1 day') AT TIME ZONE 'America/Havana'),
     false
   );
 $function$;
