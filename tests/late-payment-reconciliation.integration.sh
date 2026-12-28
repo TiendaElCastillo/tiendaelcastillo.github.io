@@ -91,17 +91,24 @@ BEGIN
   END IF;
 
   IF NOT private.transfer_cup_order_date_matches(
-    ((now() AT TIME ZONE 'America/Havana')::date + 1)::timestamp AT TIME ZONE 'America/Havana',
+    (((now() AT TIME ZONE 'America/Havana')::date::timestamp - interval '1 hour') AT TIME ZONE 'America/Havana'),
     (now() AT TIME ZONE 'America/Havana')::date
   ) THEN
-    RAISE EXCEPTION 'Transfermóvil next-day midnight crossing was not allowed';
+    RAISE EXCEPTION 'Transfermóvil one-hour pre-midnight order was not accepted';
   END IF;
 
   IF private.transfer_cup_order_date_matches(
-    (((now() AT TIME ZONE 'America/Havana')::date + 3)::timestamp) AT TIME ZONE 'America/Havana',
+    (((now() AT TIME ZONE 'America/Havana')::date::timestamp - interval '6 hours 1 minute') AT TIME ZONE 'America/Havana'),
     (now() AT TIME ZONE 'America/Havana')::date
   ) THEN
-    RAISE EXCEPTION 'A Transfermóvil order outside the ±1-day operation window was accepted';
+    RAISE EXCEPTION 'Transfermóvil order beyond the six-hour midnight window was accepted';
+  END IF;
+
+  IF private.transfer_cup_order_date_matches(
+    (((now() AT TIME ZONE 'America/Havana')::date + 1)::timestamp) AT TIME ZONE 'America/Havana',
+    (now() AT TIME ZONE 'America/Havana')::date
+  ) THEN
+    RAISE EXCEPTION 'A next-day order must not match a previous-day payment';
   END IF;
 
   IF private.transfer_cup_order_date_matches(
