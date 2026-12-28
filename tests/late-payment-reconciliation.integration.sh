@@ -60,25 +60,25 @@ DECLARE
   v_message_12h bigint := (extract(epoch FROM (now() - interval '12 hours')) * 1000)::bigint;
   v_result timestamptz;
 BEGIN
-  v_result := private.ete_cubacel_reliable_message_at(v_message_5h,'messaging_style',v_now);
+  v_result := private.ete_cubacel_arrival_match_at(v_message_5h,'messaging_style_arrival',v_now);
   IF v_result IS NULL OR abs(extract(epoch FROM (v_result - (to_timestamp(v_message_5h/1000.0)))) ) > 0.01 THEN
     RAISE EXCEPTION 'A 5-hour-delayed original SMS timestamp was not preserved';
   END IF;
 
-  v_result := private.ete_cubacel_reliable_message_at(v_message_12h,'messaging_style',v_now);
+  v_result := private.ete_cubacel_arrival_match_at(v_message_12h,'messaging_style_arrival',v_now);
   IF v_result IS NULL OR abs(extract(epoch FROM (v_result - (to_timestamp(v_message_12h/1000.0)))) ) > 0.01 THEN
     RAISE EXCEPTION 'A 12-hour-delayed original SMS timestamp was not preserved';
   END IF;
 
-  IF private.ete_cubacel_reliable_message_at(v_message_5h,'notification_when',v_now) IS NOT NULL THEN
+  IF private.ete_cubacel_arrival_match_at(v_message_5h,'notification_when',v_now) IS NOT NULL THEN
     RAISE EXCEPTION 'Notification.when fallback must not be used for automatic ETECSA matching';
   END IF;
-  IF private.ete_cubacel_reliable_message_at(v_message_5h,'notification_posted',v_now) IS NOT NULL THEN
+  IF private.ete_cubacel_arrival_match_at(v_message_5h,'notification_posted',v_now) IS NOT NULL THEN
     RAISE EXCEPTION 'StatusBarNotification.postTime fallback must not be used for automatic ETECSA matching';
   END IF;
-  IF private.ete_cubacel_reliable_message_at(
+  IF private.ete_cubacel_arrival_match_at(
     (extract(epoch FROM (v_now + interval '10 minutes'))*1000)::bigint,
-    'messaging_style',v_now
+    'messaging_style_arrival',v_now
   ) IS NOT NULL THEN
     RAISE EXCEPTION 'A message timestamp far in the future must not be trusted';
   END IF;
