@@ -131,6 +131,7 @@
   if(method==="Transferencia CUP"){
     if(!["transfermovil","enzona","mitransfer","banca_remota"].includes(cupSubmethod))return fail("Selecciona uno de los cuatro métodos de Transferencia CUP.","transferCupSubmethods");
     if(typeof isTransferCupSubmethodReady==="function"&&!isTransferCupSubmethodReady(cupSubmethod))return fail("Este método CUP no está configurado correctamente. No realices el pago.","transferCupSubmethods");
+  }
   const file=$("paymentProof")?.files?.[0]||null;
   if(!file||!Number(file.size)||file.size<=0)return fail("Adjunta una captura válida del comprobante antes de enviar.","paymentProof");
   const fileError=typeof validateProofFile==="function"?validateProofFile(file):"No se pudo validar la captura.";
