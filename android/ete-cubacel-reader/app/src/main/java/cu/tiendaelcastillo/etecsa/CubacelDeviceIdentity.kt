@@ -57,6 +57,7 @@ class CubacelDeviceIdentity(context: Context) {
         val senderPhone = normalizePhone(event.optString("senderPhone"))
         val packageName = event.optString("packageName")
         val messageTime = event.optLong("messageTime", -1L).toString()
+        val messageTimeSource = event.optString("messageTimeSource", "legacy_unknown")
         val postedAt = event.optLong("postedAt", -1L).toString()
 
         require(eventId.matches(Regex("[a-fA-F0-9]{64}"))) { "Huella de evento no válida." }
@@ -68,6 +69,9 @@ class CubacelDeviceIdentity(context: Context) {
         }
         require(messageTime.toLongOrNull()?.let { it > 0L } == true) {
             "La hora original del SMS no es válida."
+        }
+        require(messageTimeSource in MESSAGE_TIME_SOURCES) {
+            "El origen de la hora del SMS no es válido."
         }
         require(postedAt.toLongOrNull()?.let { it > 0L } == true) { "La hora del aviso no es válida." }
 
@@ -82,6 +86,7 @@ class CubacelDeviceIdentity(context: Context) {
             currency,
             senderPhone,
             packageName,
+            messageTimeSource,
             messageTime,
             postedAt
         ).joinToString("\n")
@@ -97,6 +102,7 @@ class CubacelDeviceIdentity(context: Context) {
             put("createdAt", createdAt)
             put("event", event)
             put("signatureAlgorithm", SIGNATURE_ALGORITHM)
+            put("signatureVersion", 2)
             put("signature", Base64.encodeToString(signature, Base64.NO_WRAP))
         }
     }
@@ -140,6 +146,9 @@ class CubacelDeviceIdentity(context: Context) {
         require(messageTime.toLongOrNull()?.let { it > 0L } == true) {
             "La hora original del SMS no es válida."
         }
+        require(messageTimeSource in MESSAGE_TIME_SOURCES) {
+            "El origen de la hora del aviso no es válido."
+        }
         require(postedAt.toLongOrNull()?.let { it > 0L } == true) {
             "La hora del aviso no es válida."
         }
@@ -164,6 +173,7 @@ class CubacelDeviceIdentity(context: Context) {
             reference,
             operationDate,
             packageName,
+            messageTimeSource,
             messageTime,
             postedAt
         ).joinToString("\n")
@@ -282,8 +292,13 @@ class CubacelDeviceIdentity(context: Context) {
     }
 
     companion object {
-        const val SIGNING_VERSION = "ETE_CUBACEL_EVENT_V1"
-        const val TRANSFER_CUP_SIGNING_VERSION = "TRANSFER_CUP_EVENT_V1"
+        const val SIGNING_VERSION = "ETE_CUBACEL_EVENT_V2"
+        const val TRANSFER_CUP_SIGNING_VERSION = "TRANSFER_CUP_EVENT_V2"
+        private val MESSAGE_TIME_SOURCES = setOf(
+            NotificationMessageTimeResolver.SOURCE_MESSAGING_STYLE,
+            NotificationMessageTimeResolver.SOURCE_NOTIFICATION_WHEN,
+            NotificationMessageTimeResolver.SOURCE_NOTIFICATION_POSTED
+        )
         const val ENZONA_CUP_SIGNING_VERSION = "ENZONA_CUP_EVENT_V1"
         const val SIGNATURE_ALGORITHM = "SHA256withRSA"
 
