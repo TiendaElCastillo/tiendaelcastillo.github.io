@@ -186,7 +186,7 @@ async function verifyAndStoreTransferEvent(envelope: any) {
 
   if (!isUuid(deviceId) || !isUuid(nonce) || !/^\d{13}$/.test(createdAt) ||
       ![1, 2].includes(signatureVersion) ||
-      (signatureVersion === 2 && !["messaging_style","notification_when","notification_posted"].includes(messageTimeSource)) ||
+      (signatureVersion === 2 && !["messaging_style_arrival","notification_when","notification_posted"].includes(messageTimeSource)) ||
       !/^[a-f0-9]{64}$/.test(eventId) || event?.eventType !== "transfer_cup" ||
       sender !== "PAGOxMOVIL" || !amount || currency !== "CUP" ||
       (senderPhoneRaw && !senderPhone) ||
@@ -463,7 +463,7 @@ async function verifyAndStoreEvent(envelope: any) {
       !/^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+$/.test(packageName) || packageName.length > 255 ||
       !/^\d{13}$/.test(messageTime) || !/^\d{13}$/.test(postedAt) ||
       ![1, 2].includes(signatureVersion) ||
-      (signatureVersion === 2 && !["messaging_style","notification_when","notification_posted"].includes(messageTimeSource)) ||
+      (signatureVersion === 2 && !["messaging_style_arrival","notification_when","notification_posted"].includes(messageTimeSource)) ||
       envelope?.signatureAlgorithm !== "SHA256withRSA" ||
       !/^[A-Za-z0-9+/]+={0,2}$/.test(signature) || signature.length > 2048) {
     throw Object.assign(new Error("El evento firmado contiene datos incompletos o no válidos."), { status: 400 });
