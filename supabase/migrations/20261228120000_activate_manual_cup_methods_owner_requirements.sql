@@ -1,7 +1,5 @@
 BEGIN;
 
--- Prepare the proof reservation. Accept either the older production allowlist
--- or the already-expanded staging allowlist; do not loosen any other checks.
 DO $migration$
 DECLARE
   v_def text;
@@ -18,93 +16,100 @@ BEGIN
 END
 $migration$;
 
--- Align the atomic order-creation RPC with the owner's exact payment instructions.
 DO $migration$
 DECLARE
   v_def text;
-  v_old text;
-  v_new text;
-  v_mi_anchor text;
+  v_allowed_old text := 'p_payment_submethod NOT IN (''transfermovil'',''enzona'',''banca_remota'')';
+  v_allowed_new text := 'p_payment_submethod NOT IN (''transfermovil'',''enzona'',''mitransfer'',''banca_remota'')';
+  v_enzo_old text;
+  v_enzo_new text;
+  v_iphone_old text;
+  v_iphone_new text;
+  v_mi_old text;
+  v_mi_new text;
 BEGIN
   SELECT pg_get_functiondef(
     'private.create_direct_order_with_payment_proof(uuid,uuid,text,text,text,uuid,text,text,text,text)'::regprocedure
   ) INTO v_def;
 
-  v_old := 'p_payment_submethod NOT IN (''transfermovil'',''enzona'',''banca_remota'')';
-  v_new := 'p_payment_submethod NOT IN (''transfermovil'',''enzona'',''mitransfer'',''banca_remota'')';
-  IF position(v_old IN v_def) > 0 THEN
-    v_def := replace(v_def,v_old,v_new);
-  ELSIF position(v_new IN v_def) = 0 THEN
+  IF position(v_allowed_old IN v_def) > 0 THEN
+    v_def := replace(v_def,v_allowed_old,v_allowed_new);
+  ELSIF position(v_allowed_new IN v_def) = 0 THEN
     RAISE EXCEPTION 'La lista de submétodos de create_direct_order_with_payment_proof no coincide con una versión conocida.';
   END IF;
 
-  v_mi_anchor := 'WHEN ''mitransfer'' THEN' || chr(10) ||
-                 '          regexp_replace';
+  v_enzo_old := $old$
+WHEN 'enzona' THEN
+          pm.instructions ~* 'enzona'
+          AND pm.instructions ~* '(cuenta|tarjeta)([[:space:]]+(bancaria|receptora|de[[:space:]]+destino|de[[:space:]]+prueba))?[[:space:]]*:?[[:space:]]*[0-9][0-9[:space:]-]{8,}'
+          AND regexp_replace(coalesce((regexp_match(pm.instructions, '(?i)m[oó]vil a confirmar[^+0-9]*([+]?[0-9][0-9[:space:]-]{7,})'))[1], ''), '[^0-9]', '', 'g') ~ '^(53)?[56][0-9]{7}$'
+$old$;
+  v_enzo_new := $new$
+WHEN 'enzona' THEN
+          pm.instructions ~* 'enzona'
+          AND pm.instructions ~* '(cuenta|tarjeta)([[:space:]]+(bancaria|receptora|de[[:space:]]+destino|de[[:space:]]+prueba))?[[:space:]]*:?[[:space:]]*[0-9][0-9[:space:]-]{8,}'
+          AND regexp_replace(coalesce((regexp_match(pm.instructions, '(?i)m[oó]vil a confirmar[^+0-9]*([+]?[0-9][0-9[:space:]-]{7,})'))[1], ''), '[^0-9]', '', 'g') ~ '^(53)?[56][0-9]{7}$'
+          AND pm.instructions ~* 'n[uú]mero de transferencia'
+          AND pm.instructions ~* 'captura'
+          AND pm.instructions ~* 'sin recortar'
+$new$;
 
-  -- EnZona requires the recipient card, the confirmation mobile, the transfer
-  -- reference and a full uncropped proof. Insert the validator if this schema's
-  -- function version does not contain an EnZona CASE branch yet.
-  v_old := 'WHEN ''enzona'' THEN' || chr(10) ||
-           '          pm.instructions ~* ''enzona''' || chr(10) ||
-           '          AND pm.instructions ~* ''(cuenta|tarjeta)([[:space:]]+(bancaria|receptora|de[[:space:]]+destino|de[[:space:]]+prueba))?[[:space:]]*:?[[:space:]]*[0-9][0-9[:space:]-]{8,}''' || chr(10) ||
-           '          AND regexp_replace(coalesce((regexp_match(pm.instructions, ''(?i)m[oó]vil a confirmar[^+0-9]*([+]?[0-9][0-9[:space:]-]{7,})''))[1], ''''), ''[^0-9]'', '''', ''g'') ~ ''^(53)?[56][0-9]{7}$''';
-  v_new := 'WHEN ''enzona'' THEN' || chr(10) ||
-           '          pm.instructions ~* ''enzona''' || chr(10) ||
-           '          AND pm.instructions ~* ''(cuenta|tarjeta)([[:space:]]+(bancaria|receptora|de[[:space:]]+destino|de[[:space:]]+prueba))?[[:space:]]*:?[[:space:]]*[0-9][0-9[:space:]-]{8,}''' || chr(10) ||
-           '          AND regexp_replace(coalesce((regexp_match(pm.instructions, ''(?i)m[oó]vil a confirmar[^+0-9]*([+]?[0-9][0-9[:space:]-]{7,})''))[1], ''''), ''[^0-9]'', '''', ''g'') ~ ''^(53)?[56][0-9]{7}$''' || chr(10) ||
-           '          AND pm.instructions ~* ''n[uú]mero de transferencia''' || chr(10) ||
-           '          AND pm.instructions ~* ''captura''' || chr(10) ||
-           '          AND pm.instructions ~* ''sin recortar''';
-  IF position(v_old IN v_def) > 0 THEN
-    v_def := replace(v_def,v_old,v_new);
-  ELSIF position('pm.instructions ~* ''sin recortar''' IN v_def) = 0 THEN
-    IF position(v_mi_anchor IN v_def) = 0 THEN
-      RAISE EXCEPTION 'No se encontró el ancla MiTransfer para insertar la validación EnZona.';
+  v_iphone_old := $old$
+WHEN 'banca_remota' THEN
+          pm.instructions ~* '(aplicación|app)([[:space:]]+de pago)?[[:space:]]*:?[[:space:]]*[^.;]+'
+          AND (
+            pm.instructions ~* '(cuenta|tarjeta)([[:space:]]+(bancaria|receptora|de[[:space:]]+destino))?[[:space:]]*:?[[:space:]]*[0-9][0-9[:space:]-]{8,}'
+            OR regexp_replace(coalesce((regexp_match(pm.instructions, '(?i)(n[uú]mero|telefono|teléfono)([[:space:]]+de destino)?[[:space:]]*:?[[:space:]]*([+]?[0-9][0-9[:space:]-]{7,})'))[3], ''), '[^0-9]', '', 'g') ~ '^(53)?[56][0-9]{7}$'
+          )
+          AND pm.instructions ~* 'pantalla de confirmación'
+          AND pm.instructions ~* 'captura'
+$old$;
+  v_iphone_new := $new$
+WHEN 'banca_remota' THEN
+          pm.instructions ~* '(cuenta|tarjeta)([[:space:]]+(bancaria|receptora|de[[:space:]]+destino))?[[:space:]]*:?[[:space:]]*[0-9][0-9[:space:]-]{8,}'
+          AND pm.instructions ~* 'captura'
+$new$;
+
+  v_mi_old := $old$
+WHEN 'mitransfer' THEN
+          regexp_replace(coalesce((regexp_match(pm.instructions, '(?i)(n[uú]mero|telefono|teléfono)([[:space:]]+de destino)?[[:space:]]*:?[[:space:]]*([+]?[0-9][0-9[:space:]-]{7,})'))[3], ''), '[^0-9]', '', 'g') ~ '^(53)?[56][0-9]{7}$'
+$old$;
+  v_mi_new := $new$
+WHEN 'mitransfer' THEN
+          regexp_replace(coalesce((regexp_match(pm.instructions, '(?i)(n[uú]mero|telefono|teléfono)([[:space:]]+de destino)?[[:space:]]*:?[[:space:]]*([+]?[0-9][0-9[:space:]-]{7,})'))[3], ''), '[^0-9]', '', 'g') ~ '^(53)?[56][0-9]{7}$'
+          AND pm.instructions ~* 'n[uú]mero de transferencia'
+          AND pm.instructions ~* 'captura'
+$new$;
+
+  IF position('pm.instructions ~* ''enzona''' IN v_def) > 0 THEN
+    IF position(v_enzo_old IN v_def) > 0 THEN
+      v_def := replace(v_def,v_enzo_old,v_enzo_new);
+    ELSIF position('sin recortar' IN v_def) = 0 THEN
+      RAISE EXCEPTION 'No se pudo reconocer la validación previa de EnZona.';
     END IF;
-    v_def := replace(v_def,v_mi_anchor,v_new || chr(10) || '        ' || v_mi_anchor);
-  END IF;
 
-  -- iPhone requires the receiving card in the instructions. The app name and
-  -- an exact confirmation-screen description are deliberately not required.
-  v_old := 'WHEN ''banca_remota'' THEN' || chr(10) ||
-           '          pm.instructions ~* ''(aplicación|app)([[:space:]]+de pago)?[[:space:]]*:?[[:space:]]*[^.;]+''' || chr(10) ||
-           '          AND (' || chr(10) ||
-           '            pm.instructions ~* ''(cuenta|tarjeta)([[:space:]]+(bancaria|receptora|de[[:space:]]+destino))?[[:space:]]*:?[[:space:]]*[0-9][0-9[:space:]-]{8,}''' || chr(10) ||
-           '            OR regexp_replace(coalesce((regexp_match(pm.instructions, ''(?i)(n[uú]mero|telefono|teléfono)([[:space:]]+de destino)?[[:space:]]*:?[[:space:]]*([+]?[0-9][0-9[:space:]-]{7,})''))[3], ''''), ''[^0-9]'', '''', ''g'') ~ ''^(53)?[56][0-9]{7}$''' || chr(10) ||
-           '          )' || chr(10) ||
-           '          AND pm.instructions ~* ''pantalla de confirmación''' || chr(10) ||
-           '          AND pm.instructions ~* ''captura''';
-  v_new := 'WHEN ''banca_remota'' THEN' || chr(10) ||
-           '          pm.instructions ~* ''(cuenta|tarjeta)([[:space:]]+(bancaria|receptora|de[[:space:]]+destino))?[[:space:]]*:?[[:space:]]*[0-9][0-9[:space:]-]{8,}''' || chr(10) ||
-           '          AND pm.instructions ~* ''captura''';
-  IF position(v_old IN v_def) > 0 THEN
-    v_def := replace(v_def,v_old,v_new);
-  ELSIF position(
-    'WHEN ''banca_remota'' THEN' || chr(10) ||
-    '          pm.instructions ~* ''(cuenta|tarjeta)''' IN v_def
-  ) = 0 THEN
-    IF position(v_mi_anchor IN v_def) = 0 THEN
-      RAISE EXCEPTION 'No se encontró el ancla MiTransfer para insertar la validación iPhone.';
+    IF position(v_iphone_old IN v_def) > 0 THEN
+      v_def := replace(v_def,v_iphone_old,v_iphone_new);
+    ELSIF position('WHEN ''banca_remota'' THEN' IN v_def) = 0 THEN
+      RAISE EXCEPTION 'No se pudo reconocer la validación previa de iPhone.';
     END IF;
-    v_def := replace(v_def,v_mi_anchor,v_new || chr(10) || '        ' || v_mi_anchor);
+
+    IF position(v_mi_old IN v_def) > 0 THEN
+      v_def := replace(v_def,v_mi_old,v_mi_new);
+    ELSIF position('n[uú]mero de transferencia' IN v_def) = 0 THEN
+      RAISE EXCEPTION 'No se pudo reconocer la validación previa de MiTransfer.';
+    END IF;
+  ELSE
+    IF position(v_mi_old IN v_def) = 0 THEN
+      RAISE EXCEPTION 'No se encontró la validación de destinatario MiTransfer para ampliar el flujo CUP.';
+    END IF;
+    v_def := replace(v_def,v_mi_old,v_enzo_new || chr(10) || '        ' || v_iphone_new || chr(10) || '        ' || v_mi_new);
   END IF;
 
-  -- MiTransfer requires its receiving mobile, transaction number, and proof.
-  v_old := 'WHEN ''mitransfer'' THEN' || chr(10) ||
-           '          regexp_replace(coalesce((regexp_match(pm.instructions, ''(?i)(n[uú]mero|telefono|teléfono)([[:space:]]+de destino)?[[:space:]]*:?[[:space:]]*([+]?[0-9][0-9[:space:]-]{7,})''))[3], ''''), ''[^0-9]'', '''', ''g'') ~ ''^(53)?[56][0-9]{7}$''';
-  v_new := v_old || chr(10) ||
-           '          AND pm.instructions ~* ''n[uú]mero de transferencia''' || chr(10) ||
-           '          AND pm.instructions ~* ''captura''';
-  IF position(v_old IN v_def) > 0 THEN
-    v_def := replace(v_def,v_old,v_new);
-  ELSIF position('pm.instructions ~* ''n[uú]mero de transferencia''' IN v_def) = 0 THEN
-    RAISE EXCEPTION 'No se encontró una validación de destino conocida para MiTransfer.';
-  END IF;
-
-  IF position('p_payment_submethod NOT IN (''transfermovil'',''enzona'',''mitransfer'',''banca_remota'')' IN v_def) = 0
-     OR position('pm.instructions ~* ''n[uú]mero de transferencia''' IN v_def) = 0
-     OR position('pm.instructions ~* ''sin recortar''' IN v_def) = 0
-     OR position('WHEN ''banca_remota'' THEN' || chr(10) || '          pm.instructions ~* ''(cuenta|tarjeta)''' IN v_def) = 0 THEN
+  IF position(v_allowed_new IN v_def) = 0
+     OR position('sin recortar' IN v_def) = 0
+     OR position('n[uú]mero de transferencia' IN v_def) = 0
+     OR position('WHEN ''banca_remota'' THEN' IN v_def) = 0 THEN
     RAISE EXCEPTION 'La validación de métodos CUP no coincide con los requisitos confirmados.';
   END IF;
 
@@ -112,7 +117,6 @@ BEGIN
 END
 $migration$;
 
--- MiTransfer needs a transaction reference; iPhone accepts only the proof file.
 DO $migration$
 DECLARE
   v_def text;
@@ -120,19 +124,22 @@ DECLARE
   v_new text;
 BEGIN
   SELECT pg_get_functiondef('private.submit_payment_proof(uuid,text,text,text,numeric)'::regprocedure) INTO v_def;
-
-  v_old := 'IF coalesce(v_order.payment_submethod,''transfermovil'') IN (''mitransfer'',''banca_remota'')' || chr(10) ||
-           '       AND v_reference IS NOT NULL AND (length(v_reference)<3 OR length(v_reference)>100) THEN' || chr(10) ||
-           '      RAISE EXCEPTION ''La referencia opcional debe tener entre 3 y 100 caracteres.'';' || chr(10) ||
-           '    END IF;';
-  v_new := 'IF coalesce(v_order.payment_submethod,''transfermovil'') = ''mitransfer''' || chr(10) ||
-           '       AND (v_reference IS NULL OR length(v_reference)<3 OR length(v_reference)>100) THEN' || chr(10) ||
-           '      RAISE EXCEPTION ''El número de transferencia MiTransfer es obligatorio.'';' || chr(10) ||
-           '    END IF;' || chr(10) ||
-           '    IF coalesce(v_order.payment_submethod,''transfermovil'') = ''banca_remota''' || chr(10) ||
-           '       AND v_reference IS NOT NULL THEN' || chr(10) ||
-           '      RAISE EXCEPTION ''iPhone no solicita número de transferencia.'';' || chr(10) ||
-           '    END IF;';
+  v_old := $old$
+    IF coalesce(v_order.payment_submethod,'transfermovil') IN ('mitransfer','banca_remota')
+       AND v_reference IS NOT NULL AND (length(v_reference)<3 OR length(v_reference)>100) THEN
+      RAISE EXCEPTION 'La referencia opcional debe tener entre 3 y 100 caracteres.';
+    END IF;
+$old$;
+  v_new := $new$
+    IF coalesce(v_order.payment_submethod,'transfermovil') = 'mitransfer'
+       AND (v_reference IS NULL OR length(v_reference)<3 OR length(v_reference)>100) THEN
+      RAISE EXCEPTION 'El número de transferencia MiTransfer es obligatorio.';
+    END IF;
+    IF coalesce(v_order.payment_submethod,'transfermovil') = 'banca_remota'
+       AND v_reference IS NOT NULL THEN
+      RAISE EXCEPTION 'iPhone no solicita número de transferencia.';
+    END IF;
+$new$;
   IF position(v_old IN v_def) > 0 THEN
     v_def := replace(v_def,v_old,v_new);
   ELSIF position('El número de transferencia MiTransfer es obligatorio.' IN v_def) = 0
@@ -143,7 +150,6 @@ BEGIN
 END
 $migration$;
 
--- Final database guard: required MiTransfer reference, and no iPhone reference.
 DO $migration$
 DECLARE
   v_def text;
@@ -151,10 +157,13 @@ DECLARE
   v_new text;
 BEGIN
   SELECT pg_get_functiondef('public.guard_order_status_update()'::regprocedure) INTO v_def;
-
-  v_old := 'OR (coalesce(NEW.payment_submethod,''transfermovil'') IN (''mitransfer'',''banca_remota'') AND NEW.payment_reference IS NOT NULL AND (length(btrim(NEW.payment_reference))<3 OR length(btrim(NEW.payment_reference))>100))';
-  v_new := 'OR (coalesce(NEW.payment_submethod,''transfermovil'') = ''mitransfer'' AND (NEW.payment_reference IS NULL OR length(btrim(NEW.payment_reference))<3 OR length(btrim(NEW.payment_reference))>100))' || chr(10) ||
-           '           OR (coalesce(NEW.payment_submethod,''transfermovil'') = ''banca_remota'' AND NEW.payment_reference IS NOT NULL)';
+  v_old := $old$
+           OR (coalesce(NEW.payment_submethod,'transfermovil') IN ('mitransfer','banca_remota') AND NEW.payment_reference IS NOT NULL AND (length(btrim(NEW.payment_reference))<3 OR length(btrim(NEW.payment_reference))>100))
+$old$;
+  v_new := $new$
+           OR (coalesce(NEW.payment_submethod,'transfermovil') = 'mitransfer' AND (NEW.payment_reference IS NULL OR length(btrim(NEW.payment_reference))<3 OR length(btrim(NEW.payment_reference))>100))
+           OR (coalesce(NEW.payment_submethod,'transfermovil') = 'banca_remota' AND NEW.payment_reference IS NOT NULL)
+$new$;
   IF position(v_old IN v_def) > 0 THEN
     v_def := replace(v_def,v_old,v_new);
   ELSIF position('coalesce(NEW.payment_submethod,''transfermovil'') = ''mitransfer''' IN v_def) = 0
@@ -165,7 +174,6 @@ BEGIN
 END
 $migration$;
 
--- Seed the three owner-confirmed CUP methods, active for manual review only.
 UPDATE public.payment_methods
 SET instructions = 'EnZona. Tarjeta receptora: 9234-0699-9730-2710. Móvil a confirmar: 51884050. Después de realizar el pago, copia el número de transferencia y pégalo en el formulario. Adjunta una captura completa y sin recortar del mensaje de confirmación, donde se vean la tarjeta a la que transferiste, el importe y el número de transferencia. Revisión manual en menos de 10 minutos.',
     active = true
