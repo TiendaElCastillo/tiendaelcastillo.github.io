@@ -153,8 +153,7 @@ BEGIN
     'reason', v_reconcile->>'reason'
   );
 END;
-$function$
-
+$function$;
 
 CREATE OR REPLACE FUNCTION public.transfer_cup_ingest_event(p_device_id uuid, p_nonce uuid, p_fingerprint text, p_amount numeric, p_currency text, p_sender_phone text, p_recipient_account_hash text, p_recipient_account_last4 text, p_transaction_reference text, p_operation_date date, p_package_name text, p_message_time_ms bigint, p_message_time_source text, p_posted_at timestamp with time zone)
  RETURNS jsonb
@@ -341,8 +340,7 @@ BEGIN
     'credit_verified', coalesce((v_reconcile->>'credit_verified')::boolean, false)
   );
 END;
-$function$
-
+$function$;
 
 CREATE OR REPLACE FUNCTION private.ete_cubacel_reconcile_event(p_event_id uuid)
  RETURNS jsonb
@@ -640,8 +638,7 @@ BEGIN
 
   RETURN jsonb_build_object('status', 'matched', 'order_id', v_order.id);
 END;
-$function$
-
+$function$;
 
 CREATE OR REPLACE FUNCTION private.ete_cubacel_reconcile_order_trigger()
  RETURNS trigger
@@ -688,8 +685,7 @@ BEGIN
 
   RETURN NEW;
 END;
-$function$
-
+$function$;
 
 CREATE OR REPLACE FUNCTION public.claim_central_one_ete_cubacel_order(p_order_id uuid, p_event_id uuid)
  RETURNS jsonb
@@ -846,8 +842,7 @@ BEGIN
     'idempotency_key',v_key
   );
 END;
-$function$
-
+$function$;
 
 CREATE OR REPLACE FUNCTION private.transfer_cup_reconcile_event(p_event_id uuid)
  RETURNS jsonb
@@ -1114,8 +1109,7 @@ BEGIN
     'credit_verified', true
   );
 END;
-$function$
-
+$function$;
 
 CREATE OR REPLACE FUNCTION private.transfer_cup_reconcile_order_trigger()
  RETURNS trigger
@@ -1149,8 +1143,7 @@ BEGIN
   END LOOP;
   RETURN NEW;
 END;
-$function$
-
+$function$;
 
 CREATE OR REPLACE FUNCTION public.claim_central_one_transfer_cup_order(p_order_id uuid, p_event_id uuid)
  RETURNS jsonb
@@ -1320,9 +1313,7 @@ BEGIN
     'idempotency_key', v_key
   );
 END;
-$function$
-
-
+$function$;
 
 REVOKE ALL ON FUNCTION public.ete_cubacel_ingest_event(uuid,uuid,text,text,numeric,text,text,text,bigint,text,timestamptz)
   FROM PUBLIC, anon, authenticated;
