@@ -2461,7 +2461,7 @@ body{min-width:0}
    <div class="checkout-done-icon" aria-hidden="true">✓</div>
    <h2>¡Solicitud recibida!</h2>
    <p id="checkoutDoneMessage">Tu pedido se envió a revisión.</p>
-   <p class="checkout-done-note">La captura fue recibida, pero el pago todavía debe ser comprobado. La recarga solo se autorizará después de confirmar que el dinero llegó.</p>
+   <p class="checkout-done-note">El sistema cotejará los datos del método elegido con el aviso recibido. En Saldo móvil y Transfermóvil, el pago solo se confirma automáticamente si coinciden todos los campos obligatorios; si falta o difiere alguno, queda en revisión manual. En EnZona, MiTransfer, Banca Remota y USDT, la revisión es manual. Una captura por sí sola no confirma que el dinero haya llegado.</p>
    <button class="primary-btn block-btn" type="button" onclick="showView('orders')">Ver mis pedidos</button>
    <button class="secondary-btn block-btn" type="button" onclick="showView('home')">Volver a la tienda</button>
   </div>
@@ -5566,8 +5566,8 @@ async function placeOrder(){
   }
   resetPlayerValidation();
   window.castleAnalytics?.capture?.("store_order_submitted",{game:product.game,package:product.name,payment_method:method,payment_submethod:paymentSubmethod||null});
-  $("ordermsg").textContent="Comprobante y datos recibidos. Pedido "+data.order_code+" enviado a revisión. La recarga se realizará únicamente después de verificar el pago.";
-  $("checkoutDoneMessage").textContent="Tu pedido "+data.order_code+" fue recibido y quedó pendiente de revisión del pago.";
+  $("ordermsg").textContent="Comprobante y datos recibidos. El sistema cotejará el aviso de tu método de pago con los datos del pedido. Si todos los campos obligatorios coinciden en Saldo móvil o Transfermóvil, la confirmación será automática; si falta o difiere algún dato, o elegiste otro submétodo CUP o USDT, quedará para revisión manual.";
+  $("checkoutDoneMessage").textContent="Tu pedido "+data.order_code+" fue recibido. Se comprobará el aviso del método elegido con los datos que escribiste; si no coinciden todos los campos obligatorios, permanecerá en revisión manual.";
   $("player").value="";$("playername").value="";resetPlayerValidation();$("reference").value="";$("senderPhone").value="";$("reportedAmount").value="";$("paymentProof").value="";checkoutPaymentSubmethod="";previewPaymentProof();
   try{await loadMyOrders();}catch(refreshError){
    console.warn("Pedido y comprobante recibidos; no se pudo refrescar el historial:",refreshError);
