@@ -204,9 +204,20 @@ async function verifyAndStoreTransferEvent(envelope: any) {
     throw Object.assign(new Error("La firma caducó. La app debe volver a firmar el aviso antes de sincronizarlo."), { status: 401 });
   }
 
-  const recomputedFingerprint = await sha256Hex([packageName, accountHash, reference].join("|"));
-  if (recomputedFingerprint !== eventId) {
-    throw Object.assign(new Error("La huella no coincide con la cuenta protegida y la referencia bancaria."), { status: 400 });
+  // Accept the previous installed reader during rollout, but always persist the
+  // server-derived operation fingerprint. New readers use this full identity locally.
+  const recomputedFingerprint = await sha256Hex([
+    packageName,
+    accountHash,
+    operationDate,
+    reference,
+    amount,
+    senderPhone || "",
+    String(Number(messageTime)),
+  ].join("|"));
+  const legacyFingerprint = await sha256Hex([packageName, accountHash, reference].join("|"));
+  if (eventId !== recomputedFingerprint && eventId !== legacyFingerprint) {
+    throw Object.assign(new Error("La huella no coincide con los datos completos del aviso bancario."), { status: 400 });
   }
 
   const device = await rpc("ete_cubacel_get_device_key", { p_device_id: deviceId });
@@ -253,7 +264,7 @@ async function verifyAndStoreTransferEvent(envelope: any) {
   const result = await rpc("transfer_cup_ingest_event", {
     p_device_id: deviceId,
     p_nonce: nonce,
-    p_fingerprint: eventId,
+    p_fingerprint: recomputedFingerprint,
     p_amount: amount,
     p_currency: currency,
     p_sender_phone: senderPhone,
@@ -269,7 +280,11 @@ async function verifyAndStoreTransferEvent(envelope: any) {
   return {
     ...result,
     message: result?.status === "matched" && result?.credit_verified === true
-      ? "Transferencia CUP por Transfermóvil confirmada: el aviso PAGOxMOVIL coincide con la tarjeta destinataria, el importe y el número de transacción del pedido. El móvil del ordenante también se comprobó cuando el aviso lo incluía. El pedido pasó a la cola protegida de recarga."
+      ? "Transferencia CUP por Transfermóvil confirmada: el aviso PAGOxMOVIL coincide exactamente con la tarjeta receptora, el importe, el número de operación y el móvil remitente que el cliente escribió. El pedido pasó a la cola protegida de recarga."
+      : result?.status === "manual_review_missing_sender_phone"
+      ? "Aviso PAGOxMOVIL recibido sin móvil remitente. Como el checkout exige ese dato, no se acreditó el pedido ni se enviará una recarga automática. El evento quedó guardado para revisión manual y se avisó al administrador."
+      : result?.reason === "payer_sender_phone_mismatch"
+      ? "El aviso PAGOxMOVIL no coincide con el móvil remitente escrito en el pedido. No se acreditó ni se enviará una recarga. El caso quedó señalado para revisión manual y se avisó al administrador."
       : result?.status === "manual_review_recipient_mismatch"
       ? "La tarjeta destinataria del aviso no coincide con la tarjeta BANDEC configurada actualmente en la web. No se acreditó ningún pedido ni se enviará una recarga."
       : result?.status === "manual_review_unknown_recipient"
@@ -279,7 +294,7 @@ async function verifyAndStoreTransferEvent(envelope: any) {
       : result?.status === "ambiguous"
       ? "Hay varios pedidos compatibles con el aviso. No se acreditó ninguno y no se enviará una recarga."
       : result?.status === "pending"
-      ? "Aviso PAGOxMOVIL recibido y guardado. El servidor lo conciliará cuando encuentre un único pedido con la misma tarjeta destinataria, importe y número de transacción; si el móvil aparece, también lo comprobará."
+      ? "Aviso PAGOxMOVIL recibido y guardado. Solo se confirmará cuando coincidan exactamente la tarjeta receptora, el importe, el número de operación y el móvil remitente que el cliente indicó en el checkout."
       : "Aviso Transfermóvil recibido y guardado. Todavía no se ha confirmado ningún pedido."
 
   };

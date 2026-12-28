@@ -11,9 +11,9 @@ import java.util.Locale
 /**
  * Strict parser for inbound Transfermóvil recipient notices delivered by PAGOxMOVIL.
  *
- * It accepts only the two observed recipient formats. The sender phone is optional.
- * When absent, the server can still match the exact recipient card, amount and unique
- * transaction reference. When present, the sender phone is an additional check.
+ * It accepts only the two observed recipient formats. The sender phone is required
+ * by the checkout and therefore must also be present in the incoming bank notice
+ * for automatic confirmation. A notice without it is retained for manual review.
  *
  * The full recipient account is hashed immediately and is never returned or stored.
  */
@@ -107,19 +107,40 @@ object TransfermovilSmsParser {
             recipientAccountLast4 = accountDigits.takeLast(4),
             transactionReference = reference,
             operationDate = operationDate,
-            autoEligible = true
+            autoEligible = senderPhone != null
         )
     }
 
     /**
-     * Stable transaction fingerprint: reposting the same PAGOxMOVIL transaction
-     * must deduplicate even if Android updates the notification timestamp.
+     * Identifies one PAGOxMOVIL operation, not just its reference number.
+     * The SMS message timestamp is stable across Android notification reposts;
+     * date, amount and sender distinguish a reference reused by a later notice.
      */
-    fun fingerprint(packageName: String, accountHash: String, reference: String): String {
+    fun fingerprint(
+        packageName: String,
+        accountHash: String,
+        reference: String,
+        amount: String,
+        senderPhone: String?,
+        operationDate: String,
+        messageTimeMs: Long
+    ): String {
         require(packageName.matches(Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")))
         require(accountHash.matches(Regex("[a-f0-9]{64}")))
         require(reference.matches(Regex("[A-Z0-9]{8,32}")))
-        val value = listOf(packageName, accountHash, reference).joinToString("|")
+        require(amount.matches(Regex("[0-9]+\\.[0-9]{2}")))
+        require(senderPhone == null || senderPhone.matches(Regex("[56]\\d{7}")))
+        require(operationDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}")))
+        require(messageTimeMs > 0L)
+        val value = listOf(
+            packageName,
+            accountHash,
+            operationDate,
+            reference,
+            amount,
+            senderPhone.orEmpty(),
+            messageTimeMs.toString()
+        ).joinToString("|")
         return MessageDigest.getInstance("SHA-256")
             .digest(value.toByteArray(Charsets.UTF_8))
             .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }

@@ -381,8 +381,13 @@ function renderPaymentEventList(container,events,kind){
   const reference=kind==="transfer"?String(event.transaction_reference||"").trim():"";
   const sender=event.sender_last4?"•••• "+String(event.sender_last4):"No disponible";
   const date=paymentEventDate(event.posted_at||event.operation_date||event.received_at);
-  const status=String(event.status||"Estado no disponible");
+  const statusCode=String(event.status||"Estado no disponible");
   const match=String(event.match_reason||"");
+  const status=statusCode==="manual_review_missing_sender_phone"
+   ?"Revisión manual · el aviso no contiene el móvil remitente obligatorio"
+   :statusCode==="conflict"&&match==="payer_sender_phone_mismatch"
+    ?"Conflicto · el móvil remitente del aviso no coincide con el pedido"
+    :statusCode;
   const order=String(event.order_code||"");
   const credit=kind==="transfer"?(event.credit_verified===true?"Abono verificado":"Abono aún no verificado"):"";
   const details=[

@@ -65,7 +65,7 @@ jobs:
           AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
           test -f "$APK"
           "$AAPT" dump badging "$APK" | grep -F "package: name='cu.tiendaelcastillo.etecsa'"
-          "$AAPT" dump badging "$APK" | grep -F "versionName='0.5.0'"
+          "$AAPT" dump badging "$APK" | grep -F "versionName='0.5.1'"
           sha256sum "$APK"
 
       - name: Publicar APK interno por tiempo limitado
