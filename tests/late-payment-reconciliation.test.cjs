@@ -37,7 +37,12 @@ test("the trusted message time is revalidated in both order trigger and Central 
   assert.match(migration, /private\.ete_cubacel_reliable_message_at\(\s*e\.message_time_ms, e\.message_time_source, e\.posted_at\s*\)/);
   assert.match(migration, /v_payment_at IS NULL/);
   assert.match(migration, /v_order\.created_at - v_payment_at/);
-  assert.match(migration, /v_event\.credit_verified_at IS NULL/);
+  const eteClaimStart = migration.indexOf("CREATE OR REPLACE FUNCTION public.claim_central_one_ete_cubacel_order");
+  const eteClaimEnd = migration.indexOf("CREATE OR REPLACE FUNCTION private.transfer_cup_reconcile_event", eteClaimStart);
+  const eteClaim = migration.slice(eteClaimStart, eteClaimEnd);
+  assert.match(eteClaim, /status = 'matched'/);
+  assert.match(eteClaim, /matched_order_id = p_order_id/);
+  assert.doesNotMatch(eteClaim, /ete_cubacel_reliable_message_at/);
 });
 
 test("Transfermóvil matching uses operation date plus the unique bank reference, not notification delivery time", () => {
