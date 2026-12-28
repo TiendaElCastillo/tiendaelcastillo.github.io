@@ -592,11 +592,9 @@ $new$;
   v_def := replace(v_def, v_old, v_new);
 
   v_old := $old$
-     OR v_order.payment_submethod IS DISTINCT FROM 'transfermovil'
      OR v_order.payment_confirmation_source IS DISTINCT FROM 'transfermovil'
 $old$;
   v_new := $new$
-     OR v_order.payment_submethod IS DISTINCT FROM 'transfermovil'
      OR v_order.payment_reference_reuse_blocked IS TRUE
      OR v_order.payment_confirmation_source IS DISTINCT FROM 'transfermovil'
 $new$;
