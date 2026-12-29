@@ -114,8 +114,8 @@ class MainActivity : Activity() {
         syncButton = Button(this).apply {
             text = "Sincronizar eventos pendientes"
             setOnClickListener {
-                CubacelSyncScheduler.enqueue(this@MainActivity)
-                detailView.text = "Sincronización programada. Se ejecutará cuando Android tenga Internet."
+                CubacelSyncScheduler.enqueueNow(this@MainActivity)
+                detailView.text = "Se ha priorizado la sincronización. Se ejecutará cuando Android tenga Internet; el servidor evitará duplicar eventos ya recibidos."
             }
         }
         content.addView(syncButton, marginParams(bottom = 16))
@@ -288,6 +288,7 @@ class MainActivity : Activity() {
         val lastSyncAt = pairedPrefs.getLong(CubacelSyncWorker.KEY_LAST_SYNC_AT, 0L)
         val synced = pairedPrefs.getInt(CubacelSyncWorker.KEY_LAST_SYNC_ACCEPTED, 0)
         val rejected = pairedPrefs.getInt(CubacelSyncWorker.KEY_LAST_SYNC_REJECTED, 0)
+        val pendingLocal = runCatching { CubacelLocalStore(this).countPendingEvents() }.getOrDefault(-1)
 
         statusView.text = buildString {
             append("Acceso a notificaciones: ")
@@ -298,6 +299,8 @@ class MainActivity : Activity() {
             append(smsLabel)
             append("\nDispositivo emparejado: ")
             append(if (paired) "SÍ" else "NO")
+            append("\nAvisos pendientes de envío: ")
+            append(if (pendingLocal >= 0) pendingLocal else "No disponible")
             append("\nHuella de clave del teléfono: ")
             append(identityStatus)
             append("\nVersión instalada: ")
@@ -326,13 +329,15 @@ class MainActivity : Activity() {
             defaultSmsPackage.isNullOrBlank() ->
                 "Android no ha devuelto un manejador SMS predeterminado. En Ajustes > Aplicaciones > Apps predeterminadas > SMS, selecciona Mensajes. Este lector nunca debe ser la app SMS predeterminada. La app inspecciona notificaciones de Mensajes; no lee la bandeja SMS."
             !paired ->
-                "El lector ya puede recibir notificaciones. En el panel administrador abre Pagos > Lector ETECSA, genera un código de un solo uso y escríbelo aquí para vincular este teléfono a staging."
+                "El lector ya puede recibir notificaciones. En el panel administrador abre Pagos > Lector ETECSA, genera un código de un solo uso y escríbelo aquí para vincular este teléfono a producción."
             rejected > 0 ->
                 "El servidor rechazó $rejected evento(s). Se conservaron en el teléfono para revisión; no se eliminaron."
             lastSyncAt > 0L ->
                 "Última comunicación con el servidor: " + formatDate(lastSyncAt) +
                     ".\nEventos aceptados en la última ejecución: " + synced +
-                    ".\nEstado: " + (syncStatus ?: "sin datos") + "."
+                    ".\nEventos que aún esperan sincronización: " +
+                    (if (pendingLocal >= 0) pendingLocal.toString() else "No disponible") +
+                    ".\nEstado: " + syncStatusLabel(syncStatus) + "."
             else ->
                 "Teléfono emparejado. Los avisos pendientes se sincronizarán cuando exista conexión a Internet."
         }
@@ -382,7 +387,7 @@ class MainActivity : Activity() {
                     append("\nNotificación: ")
                     append(event.optString("postedAtLabel"))
                     append("\nEstado local: ")
-                    append(localStateLabel(event.optString("localState")))
+                    append(etecsaStateLabel(event))
                 }
                 append("\nID: ")
                 append(event.optString("eventId").take(16))
@@ -411,6 +416,51 @@ class MainActivity : Activity() {
         "servicio_desconectado" ->
             "Servicio lector desconectado."
         else -> status?.takeIf { it.isNotBlank() } ?: "Sin avisos recientes."
+    }
+
+    private fun syncStatusLabel(status: String?): String = when (status) {
+        "sin_sincronizacion" -> "Aún no se ha realizado ninguna sincronización."
+        "sin_eventos_pendientes" -> "Cola local vacía; no hay avisos pendientes de envío."
+        "eventos_enviados" -> "El servidor recibió los avisos de la última ejecución."
+        "cola_pendiente_reintento" -> "Quedan más avisos en cola; se continuará automáticamente."
+        "eventos_rechazados_revisar" -> "Hay avisos rechazados que requieren revisión."
+        "error_temporal_servidor" -> "El servidor no respondió correctamente; se reintentará."
+        "error_temporal_conexion" -> "La conexión se interrumpió; se reintentará cuando haya Internet."
+        "error_lectura_cola_cifrada" -> "No se pudo abrir la cola cifrada; los registros no se borraron."
+        "error_descifrado_eventos" -> "No se pudo descifrar un lote; se volverá a intentar."
+        else -> status?.takeIf { it.isNotBlank() } ?: "Estado de sincronización no disponible."
+    }
+
+    private fun etecsaStateLabel(event: JSONObject): String {
+        val localState = event.optString("localState")
+        val serverStatus = event.optString("serverStatus")
+        val reason = event.optString("serverReason")
+        if (event.optBoolean("creditVerified") || serverStatus == "matched") {
+            return "Pago verificado por el servidor; el pedido puede continuar hacia la recarga protegida."
+        }
+        if (localState == "accepted") {
+            return when (serverStatus) {
+                "manual_review_untrusted_message_timestamp" ->
+                    "Aviso recibido por el servidor, pero no se acreditó automáticamente porque Android no aportó una hora original fiable. Requiere revisión."
+                "pending" -> when (reason) {
+                    "no_exact_order_yet" ->
+                        "Aviso recibido; aún no existe un pedido único con importe y móvil compatibles. El servidor volverá a conciliarlo."
+                    "order_waiting_for_proof_or_player_validation" ->
+                        "Pago detectado, pero el pedido todavía espera que la captura esté almacenada y el ID del jugador validado."
+                    else -> "Aviso recibido por el servidor; el pago aún no está conciliado."
+                }
+                "ambiguous", "conflict" ->
+                    "Hay más de una coincidencia o un conflicto. No se autorizó ninguna recarga; requiere revisión."
+                else -> "Aviso recibido por el servidor; la acreditación todavía no está confirmada."
+            }
+        }
+        return when (localState) {
+            "local_only", "pending", "retry" ->
+                "Guardado cifrado en el teléfono; pendiente de sincronización."
+            "rejected" ->
+                "El servidor rechazó el aviso. Se conserva en el teléfono para revisión."
+            else -> "Estado del aviso no identificado; el registro local se conserva."
+        }
     }
 
     private fun transferCupStateLabel(event: JSONObject): String {
