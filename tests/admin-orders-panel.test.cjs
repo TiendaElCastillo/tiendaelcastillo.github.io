@@ -17,6 +17,7 @@ const readerResolver = fs.readFileSync(path.join(root, "android/ete-cubacel-read
 const readerGradle = fs.readFileSync(path.join(root, "android/ete-cubacel-reader/app/build.gradle.kts"), "utf8");
 const readerStore = fs.readFileSync(path.join(root, "android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/CubacelLocalStore.kt"), "utf8");
 const readerWorker = fs.readFileSync(path.join(root, "android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/CubacelSyncWorker.kt"), "utf8");
+const readerSearch = fs.readFileSync(path.join(root, "android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/PaymentEventSearch.kt"), "utf8");
 const cubacelApi = fs.readFileSync(path.join(root, "supabase/functions/ete-cubacel-api/index.ts"), "utf8");
 const readerPairingMigration = fs.readFileSync(path.join(root, "supabase/migrations/20261224205622_ete_cubacel_secure_automatic_payments.sql"), "utf8");
 const enzonaReceiverMigration = fs.readFileSync(path.join(root, "supabase/migrations/20261226140000_require_valid_enzona_receiver_details.sql"), "utf8");
@@ -428,10 +429,21 @@ test("el lector resuelve Mensajes con API Telephony y fallback smsto sin leer la
   assert.match(readerStore, /fun retryRejectedEvents\(\): Int/);
   assert.match(readerStore, /fun markRejected\(eventId: String, httpStatus: Int\? = null, serverMessage: String\? = null\)/);
   assert.match(readerWorker, /markRejected\(eventId, response\.statusCode, serverMessage\)/);
+  assert.match(readerMain, /Buscar en el historial de ingresos/);
+  assert.match(readerMain, /Buscar en todos los avisos/);
+  assert.match(readerMain, /eventSearchInput/);
+  assert.match(readerMain, /searchEvents\(query, SEARCH_RESULT_LIMIT\)/);
+  assert.match(readerMain, /Transferencia CUP · EnZona/);
+  assert.match(readerMain, /Saldo móvil · /);
+  assert.match(readerStore, /fun searchEvents\(query: String, limit: Int = SEARCH_RESULTS_LIMIT\): JSONArray/);
+  assert.match(readerStore, /"senderPhone"/);
+  assert.match(readerStore, /"transactionReference"/);
+  assert.match(readerSearch, /fun matches\(query: String, searchableValues: List<String>\)/);
+  assert.match(readerSearch, /dateVariants/);
   assert.doesNotMatch(readerManifest, /android\.permission\.(READ_SMS|RECEIVE_SMS)/);
   assert.match(readerManifest, /android\.provider\.Telephony\.SMS_DELIVER/);
   assert.match(readerManifest, /android\.intent\.action\.SENDTO[\s\S]*android:scheme="smsto"/);
-  assert.match(readerGradle, /versionCode = 10/);
+  assert.match(readerGradle, /versionCode = 11/);
   assert.match(readerGradle, /versionName = "0\.6\.2"/);
 });
 
