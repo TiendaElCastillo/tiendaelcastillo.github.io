@@ -230,9 +230,9 @@ test("resending after WorkManager replacement is idempotent and returns accepted
   assert.ok(transferIngest.includes("'duplicate',true") || transferIngest.includes("'duplicate', true"));
   assert.ok(transferIngest.includes("'credit_verified',false") || transferIngest.includes("'credit_verified', false"));
   assert.match(transferIngest, /credit_verified_at IS NOT NULL/);
-  assert.equal((transferIngest.match(/INSERT INTO private\\.transfer_cup_events\\(/g) || []).length, 2);
-  assert.equal((transferIngest.match(/message_time_source, posted_at/g) || []).length, 2);
-  assert.equal((transferIngest.match(/p_message_time_source, p_posted_at/g) || []).length, 2);
+  assert.equal(transferIngest.split("INSERT INTO private.transfer_cup_events(").length - 1, 2);
+  assert.equal(transferIngest.split("message_time_source, posted_at").length - 1, 2);
+  assert.equal(transferIngest.split("p_message_time_source, p_posted_at").length - 1, 2);
   assert.ok(scheduler.includes("ExistingWorkPolicy.REPLACE"));
 });
 
