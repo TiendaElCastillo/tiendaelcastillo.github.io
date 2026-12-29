@@ -46,9 +46,26 @@ class PaymentEventSearchTest {
             "29/12/2026 16:30:00"
         )
 
-        assertTrue(PaymentEventSearch.matches("perfume", perfumeSale))
+        // These records have no web order ID. They remain searchable by the
+        // actual fields captured from the receipt, regardless of their business purpose.
+        assertTrue(PaymentEventSearch.matches("5650000001", perfumeSale))
+        assertTrue(PaymentEventSearch.matches("PERFUME-VENTA-002", perfumeSale))
+        assertTrue(PaymentEventSearch.matches("2500", perfumeSale))
         assertTrue(PaymentEventSearch.matches("5350000001", mobileBalanceSale))
         assertTrue(PaymentEventSearch.matches("120", mobileBalanceSale))
+    }
+
+    @Test
+    fun searchesRecognizedIncomeSourcesByTheirHumanReadableMethodNames() {
+        val transferTerms = PaymentEventSearch.typeSearchTerms("transfer_cup", "PAGOxMOVIL")
+        val enzonaTerms = PaymentEventSearch.typeSearchTerms("enzona_cup", "EnZona")
+        val cubacelTerms = PaymentEventSearch.typeSearchTerms("", "ETECSA")
+
+        assertTrue(PaymentEventSearch.matches("transfermovil", transferTerms))
+        assertTrue(PaymentEventSearch.matches("bandec", transferTerms))
+        assertTrue(PaymentEventSearch.matches("enzona", enzonaTerms))
+        assertTrue(PaymentEventSearch.matches("saldo móvil", cubacelTerms))
+        assertTrue(PaymentEventSearch.matches("cubacel", cubacelTerms))
     }
 
     @Test
