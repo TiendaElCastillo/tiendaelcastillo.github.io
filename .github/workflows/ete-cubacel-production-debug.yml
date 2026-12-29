@@ -71,7 +71,7 @@ jobs:
               stream.write(raw)
           os.chmod(path, 0o600)
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
-              env.write("ANDROID_KEYSTORE_PATH=" + path + "\\n")
+              env.write("ANDROID_KEYSTORE_PATH=" + path + "\n")
           PY
 
       - name: Ejecutar pruebas de la variante de producción
