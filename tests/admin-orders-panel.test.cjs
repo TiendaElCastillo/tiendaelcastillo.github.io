@@ -418,8 +418,8 @@ test("el lector resuelve Mensajes con API Telephony y fallback smsto sin leer la
   assert.doesNotMatch(readerManifest, /android\.permission\.(READ_SMS|RECEIVE_SMS)/);
   assert.match(readerManifest, /android\.provider\.Telephony\.SMS_DELIVER/);
   assert.match(readerManifest, /android\.intent\.action\.SENDTO[\s\S]*android:scheme="smsto"/);
-  assert.match(readerGradle, /versionCode = 7/);
-  assert.match(readerGradle, /versionName = "0\.5\.1"/);
+  assert.match(readerGradle, /versionCode = 8/);
+  assert.match(readerGradle, /versionName = "0\.6\.0"/);
 });
 
 test("la bandeja administrativa explica los avisos Transfermóvil que no pueden autoacreditarse", () => {
