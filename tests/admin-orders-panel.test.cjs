@@ -15,6 +15,8 @@ const readerMain = fs.readFileSync(path.join(root, "android/ete-cubacel-reader/a
 const readerListener = fs.readFileSync(path.join(root, "android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/EtecsaNotificationListener.kt"), "utf8");
 const readerResolver = fs.readFileSync(path.join(root, "android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/SmsNotificationSourceResolver.kt"), "utf8");
 const readerGradle = fs.readFileSync(path.join(root, "android/ete-cubacel-reader/app/build.gradle.kts"), "utf8");
+const readerStore = fs.readFileSync(path.join(root, "android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/CubacelLocalStore.kt"), "utf8");
+const readerWorker = fs.readFileSync(path.join(root, "android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/CubacelSyncWorker.kt"), "utf8");
 const cubacelApi = fs.readFileSync(path.join(root, "supabase/functions/ete-cubacel-api/index.ts"), "utf8");
 const readerPairingMigration = fs.readFileSync(path.join(root, "supabase/migrations/20261224205622_ete_cubacel_secure_automatic_payments.sql"), "utf8");
 const enzonaReceiverMigration = fs.readFileSync(path.join(root, "supabase/migrations/20261226140000_require_valid_enzona_receiver_details.sql"), "utf8");
@@ -419,11 +421,18 @@ test("el lector resuelve Mensajes con API Telephony y fallback smsto sin leer la
   assert.match(readerMain, /NotificationListenerService\.requestRebind/);
   assert.match(readerListener, /requestRebind\(ComponentName\(this, EtecsaNotificationListener::class\.java\)\)/);
   assert.match(readerMain, /Avisos pendientes de envío:/);
+  assert.match(readerMain, /Reintentar avisos rechazados/);
+  assert.match(readerMain, /retryRejectedEvents\(\)/);
+  assert.match(readerMain, /serverRejectionLabel\(event\)/);
+  assert.match(readerStore, /fun countRejectedEvents\(\): Int/);
+  assert.match(readerStore, /fun retryRejectedEvents\(\): Int/);
+  assert.match(readerStore, /fun markRejected\(eventId: String, httpStatus: Int\? = null, serverMessage: String\? = null\)/);
+  assert.match(readerWorker, /markRejected\(eventId, response\.statusCode, serverMessage\)/);
   assert.doesNotMatch(readerManifest, /android\.permission\.(READ_SMS|RECEIVE_SMS)/);
   assert.match(readerManifest, /android\.provider\.Telephony\.SMS_DELIVER/);
   assert.match(readerManifest, /android\.intent\.action\.SENDTO[\s\S]*android:scheme="smsto"/);
-  assert.match(readerGradle, /versionCode = 9/);
-  assert.match(readerGradle, /versionName = "0\.6\.1"/);
+  assert.match(readerGradle, /versionCode = 10/);
+  assert.match(readerGradle, /versionName = "0\.6\.2"/);
 });
 
 test("la bandeja administrativa explica los avisos Transfermóvil que no pueden autoacreditarse", () => {
