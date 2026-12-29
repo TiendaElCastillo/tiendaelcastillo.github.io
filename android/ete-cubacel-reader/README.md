@@ -136,12 +136,16 @@ La gestión del lector queda integrada en **Admin > Pagos > Lector ETECSA y Tran
 El endpoint valida la sesión del administrador y el rol en el servidor; el navegador no usa service_role ni conoce claves secretas.
 
 
-## Identidad visual y recuperación de eventos — versión 0.6.2
+## Identidad visual, recuperación y búsqueda de ingresos — versión 0.6.3
 
 - El icono Android utiliza el sello de Tienda El Castillo: corona dorada y letra C sobre azul real.
 - Recursos nativos adaptativos para Android 8.0 o superior: `res/mipmap-anydpi-v26/ic_launcher.xml` y `ic_launcher_round.xml`, con foreground vectorial.
 - El manifiesto declara `android:icon` y `android:roundIcon`.
-- El paquete propuesto aumenta a `versionCode=10` y `versionName=0.6.2`, para actualizar la instalación 0.6.1 sin desinstalarla.
+- El paquete propuesto aumenta a `versionCode=11` y `versionName=0.6.3`, para actualizar la instalación 0.6.2 sin desinstalarla.
 - Los rechazos HTTP se conservan cifrados junto al código y mensaje del servidor para que el propietario pueda diagnosticar la causa.
 - El botón «Reintentar avisos rechazados» solo reencola registros después de una acción manual del propietario. No crea pedidos, no confirma pagos ni ejecuta recargas.
+- El buscador consulta el historial local cifrado de todos los avisos que el lector haya reconocido, incluyendo PAGOxMOVIL, EnZona y ETECSA. Permite buscar por teléfono remitente, fecha, importe, referencia, método y otros campos normalizados.
+- El historial incluye ingresos externos a la web, por ejemplo ventas de perfumes; aparecer en el lector no los convierte en pagos de pedidos ni activa conciliaciones o recargas.
+- El buscador no lee la bandeja SMS ni añade permisos `READ_SMS` o `RECEIVE_SMS`; tampoco conserva el cuerpo íntegro del mensaje.
+- Los avisos de aplicaciones o métodos todavía no reconocidos no se inventan ni se capturan indiscriminadamente: se incorporarán cuando su formato real se valide y tenga un parser explícito.
 - Los cambios siguen en la rama `feature/android-reader-launcher-icon`; no se han fusionado en `main`.
