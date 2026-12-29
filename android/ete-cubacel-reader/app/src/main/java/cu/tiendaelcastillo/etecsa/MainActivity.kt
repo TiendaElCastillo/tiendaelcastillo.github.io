@@ -442,6 +442,8 @@ class MainActivity : Activity() {
             return when (serverStatus) {
                 "manual_review_untrusted_message_timestamp" ->
                     "Aviso recibido por el servidor, pero no se acreditó automáticamente porque Android no aportó una hora original fiable. Requiere revisión."
+                "manual_review_possible_delayed_delivery" ->
+                    "El SMS podría corresponder a un pedido anterior con el mismo móvil e importe. No se acreditó automáticamente; requiere revisión para evitar asignar el pago al pedido equivocado."
                 "pending" -> when (reason) {
                     "no_exact_order_yet" ->
                         "Aviso recibido; aún no existe un pedido único con importe y móvil compatibles. El servidor volverá a conciliarlo."
@@ -477,8 +479,15 @@ class MainActivity : Activity() {
                     "No coincide la tarjeta destinataria con la configurada en la web. No se acreditó el pago."
                 "manual_review_unknown_recipient" ->
                     "La tarjeta destinataria todavía no está autorizada. No se acreditó el pago."
-                "ambiguous", "conflict" ->
-                    "Hay una coincidencia ambigua o un conflicto. No se autorizó ninguna recarga."
+                "manual_review_missing_sender_phone" ->
+                    "El aviso PAGOxMOVIL no incluye el móvil remitente obligatorio. Se guardó para revisión manual; no se acreditó."
+                "conflict" -> when (serverReason) {
+                    "payer_sender_phone_mismatch" ->
+                        "El móvil remitente del aviso no coincide con el que indicó el cliente. No se acreditó; requiere revisión."
+                    else -> "Existe un conflicto en los datos del aviso. No se autorizó ninguna recarga; requiere revisión."
+                }
+                "ambiguous" ->
+                    "Hay más de un pedido compatible. No se autorizó ninguna recarga; requiere revisión."
                 "pending" -> when (serverReason) {
                     "no_exact_order_yet" ->
                         "Aviso PAGOxMOVIL recibido y guardado; todavía no existe un pedido con la misma tarjeta destinataria, importe y referencia. Se volverá a conciliar automáticamente."
@@ -489,14 +498,14 @@ class MainActivity : Activity() {
                     else -> if (hasSender) {
                         "Aviso recibido; esperando un pedido con tarjeta, importe y referencia exactos. También se comprueba el móvil."
                     } else {
-                        "Aviso sin móvil remitente; el servidor lo conciliará por tarjeta destinataria, importe y referencia únicos."
+                        "Aviso PAGOxMOVIL sin móvil remitente; queda para revisión manual y no puede acreditar automáticamente."
                     }
                 }
                 else ->
                     if (hasSender) {
                         "Aviso recibido por el servidor; se están comprobando tarjeta, importe, referencia y móvil remitente."
                     } else {
-                        "Aviso sin móvil remitente; se están comprobando tarjeta destinataria, importe y referencia única."
+                        "Aviso sin móvil remitente; requiere revisión manual y no se enviará una recarga automáticamente."
                     }
             }
         }
@@ -507,7 +516,7 @@ class MainActivity : Activity() {
             else -> if (hasSender) {
                 "Esperando sincronización y conciliación segura del pago."
             } else {
-                "Esperando sincronización segura; la ausencia del móvil no impide por sí sola la conciliación."
+                "Esperando sincronización segura. Si el aviso no incluye el móvil remitente obligatorio, quedará para revisión manual."
             }
         }
     }
