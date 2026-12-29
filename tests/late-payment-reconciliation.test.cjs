@@ -226,7 +226,7 @@ test("resending after WorkManager replacement is idempotent and returns accepted
   assert.ok(transferIngest.includes("ON CONFLICT DO NOTHING"));
   assert.match(transferIngest, /duplicate_reference_payload_conflict/);
   assert.match(transferIngest, /'accepted',\s*true/);
-  assert.match(transferIngest, /'duplicate', true/);
+  assert.ok(transferIngest.includes("'duplicate',true") || transferIngest.includes("'duplicate', true"));
   assert.match(transferIngest, /'credit_verified', false/);
   assert.ok(scheduler.includes("ExistingWorkPolicy.REPLACE"));
 });
