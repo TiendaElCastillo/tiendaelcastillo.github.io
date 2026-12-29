@@ -221,6 +221,11 @@ const eteCubacelApiSource = readFileSync(
   "utf8"
 );
 
+const deviceHeartbeatMigrationSource = readFileSync(
+  new URL("../supabase/migrations/20261229155000_signed_device_heartbeat.sql", import.meta.url),
+  "utf8"
+);
+
 const centralOneOrderSource = readFileSync(
   new URL("../supabase/functions/central-one-order/index.ts", import.meta.url),
   "utf8"
@@ -1481,6 +1486,22 @@ test("el lector y el panel explican por qué un aviso CUP sigue pendiente", () =
   assert.match(adminPaymentReaderHtml, /item\.match_reason/);
   assert.match(adminPaymentReaderHtml, /order_waiting_for_proof_or_player_validation/);
   assert.match(adminPaymentReaderHtml, /no_exact_order_yet/);
+});
+
+test("el lector acredita su presencia con un latido firmado independiente de los pagos", () => {
+  assert.match(androidDeviceIdentitySource, /fun signHeartbeat\(\)/);
+  assert.match(androidDeviceIdentitySource, /ETE_CUBACEL_DEVICE_HEARTBEAT_V1/);
+  assert.match(androidSyncWorkerSource, /HEARTBEAT_INTERVAL_MS = 15 \* 60 \* 1000L/);
+  assert.match(androidSyncWorkerSource, /"device_heartbeat"/);
+  assert.match(androidSyncWorkerSource, /KEY_LAST_HEARTBEAT_AT/);
+  assert.match(androidMainActivitySource, /Último pulso firmado con el servidor/);
+  assert.match(eteCubacelApiSource, /async function verifyAndRecordDeviceHeartbeat/);
+  assert.match(eteCubacelApiSource, /case "device_heartbeat"/);
+  assert.match(eteCubacelApiSource, /ETE_CUBACEL_DEVICE_HEARTBEAT_V1/);
+  assert.match(deviceHeartbeatMigrationSource, /PRIMARY KEY \(device_id, nonce\)/);
+  assert.match(deviceHeartbeatMigrationSource, /ON CONFLICT \(device_id, nonce\) DO NOTHING/);
+  assert.match(deviceHeartbeatMigrationSource, /UPDATE private\.ete_cubacel_devices\s+SET last_seen_at = now\(\)/);
+  assert.doesNotMatch(deviceHeartbeatMigrationSource, /INSERT INTO private\.ete_cubacel_events|INSERT INTO private\.transfer_cup_events/);
 });
 
 test("PAGOxMOVIL confirma automáticamente al coincidir cuenta, importe y referencia con un pedido elegible", () => {
