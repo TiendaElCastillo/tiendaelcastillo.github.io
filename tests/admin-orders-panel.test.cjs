@@ -23,6 +23,7 @@ const readerFinancialSummaryTest = fs.readFileSync(path.join(root, "android/ete-
 const readerAlertManager = fs.readFileSync(path.join(root, "android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/ReaderAlertManager.kt"), "utf8");
 const readerIdentity = fs.readFileSync(path.join(root, "android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/CubacelDeviceIdentity.kt"), "utf8");
 const readerFinancialMigration = fs.readFileSync(path.join(root, "supabase/migrations/20261229202022_reader_financial_summary_and_heartbeat.sql"), "utf8");
+const readerProductionSigningWorkflow = fs.readFileSync(path.join(root, ".github/workflows/ete-cubacel-production-debug.yml"), "utf8");
 const readerFinancialCountsMigration = fs.readFileSync(path.join(root, "supabase/migrations/20261229205044_fix_reader_financial_summary_counts.sql"), "utf8");
 const cubacelApi = fs.readFileSync(path.join(root, "supabase/functions/ete-cubacel-api/index.ts"), "utf8");
 const readerPairingMigration = fs.readFileSync(path.join(root, "supabase/migrations/20261224205622_ete_cubacel_secure_automatic_payments.sql"), "utf8");
@@ -477,6 +478,15 @@ test("el lector resuelve Mensajes con API Telephony y fallback smsto sin leer la
   assert.match(readerManifest, /android\.permission\.POST_NOTIFICATIONS/);
   assert.match(readerGradle, /versionCode = 12/);
   assert.match(readerGradle, /versionName = "0\.7\.0"/);
+});
+
+test("el workflow enmascara las contraseñas derivadas antes de exportarlas", () => {
+  assert.match(readerProductionSigningWorkflow, /::add-mask::/);
+  const maskPosition = readerProductionSigningWorkflow.indexOf("::add-mask::");
+  const environmentPosition = readerProductionSigningWorkflow.indexOf('GITHUB_ENV');
+  assert.ok(maskPosition >= 0 && environmentPosition > maskPosition);
+  assert.match(readerProductionSigningWorkflow, /ANDROID_KEYSTORE_PASSWORD/);
+  assert.match(readerProductionSigningWorkflow, /ANDROID_KEY_PASSWORD/);
 });
 
 test("el resumen financiero solo clasifica como web un evento conciliado con confirmación exacta", () => {
