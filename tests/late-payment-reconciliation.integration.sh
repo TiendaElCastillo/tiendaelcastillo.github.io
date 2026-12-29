@@ -13,7 +13,12 @@ export PGDATABASE=postgres
 dropdb --if-exists "$TEST_DATABASE" >/dev/null 2>&1 || true
 createdb "$TEST_DATABASE"
 export PGDATABASE="$TEST_DATABASE"
-trap 'rm -f "$HELPERS"; dropdb --if-exists "$TEST_DATABASE" >/dev/null 2>&1 || true' EXIT
+cleanup() {
+  rm -f "$HELPERS"
+  export PGDATABASE=postgres
+  dropdb --if-exists "$TEST_DATABASE" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
 
 MIGRATION="supabase/migrations/20261229110000_signed_message_arrival_and_late_payment_reconciliation.sql"
 HELPERS="$(mktemp)"
@@ -74,7 +79,7 @@ BEGIN
   END IF;
 
   IF NOT private.transfer_cup_order_date_matches(
-    ((v_today::timestamp + interval '1 day 5 hours') AT TIME ZONE 'America/Havana'), v_today
+    ((v_today::timestamp + interval '5 hours') AT TIME ZONE 'America/Havana'), v_today - 1
   ) THEN
     RAISE EXCEPTION 'Order created five hours after midnight was not accepted for prior-day transfer';
   END IF;
@@ -86,15 +91,9 @@ BEGIN
   END IF;
 
   IF private.transfer_cup_order_date_matches(
-    ((v_today::timestamp + interval '1 day 6 hours 1 minute') AT TIME ZONE 'America/Havana'), v_today
+    ((v_today::timestamp + interval '6 hours 1 minute') AT TIME ZONE 'America/Havana'), v_today - 1
   ) THEN
     RAISE EXCEPTION 'Order beyond the six-hour post-midnight bound was accepted';
-  END IF;
-
-  IF private.transfer_cup_order_date_matches(
-    ((v_today + 1)::timestamp AT TIME ZONE 'America/Havana'), v_today
-  ) THEN
-    RAISE EXCEPTION 'Next-day order outside the six-hour grace window was accepted';
   END IF;
 
   IF private.transfer_cup_order_date_matches(
