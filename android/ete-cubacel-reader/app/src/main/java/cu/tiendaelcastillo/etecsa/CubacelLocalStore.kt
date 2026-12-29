@@ -201,7 +201,8 @@ class CubacelLocalStore(context: Context) {
         serverStatus: String,
         creditVerified: Boolean,
         serverReason: String? = null,
-        serverMessage: String? = null
+        serverMessage: String? = null,
+        serverOrderId: String? = null
     ) = synchronized(PROCESS_LOCK) {
         val db = database.writableDatabase
         val encryptedPayload = db.query(
@@ -220,6 +221,11 @@ class CubacelLocalStore(context: Context) {
         val event = JSONObject(String(decrypt(encryptedPayload), StandardCharsets.UTF_8))
         event.put("serverStatus", serverStatus.take(80))
         event.put("creditVerified", creditVerified)
+        if (!serverOrderId.isNullOrBlank() && serverOrderId.matches(Regex("[0-9a-fA-F-]{36}"))) {
+            event.put("serverOrderId", serverOrderId)
+        } else {
+            event.remove("serverOrderId")
+        }
         event.remove("localRejectionHttpStatus")
         event.remove("localRejectionMessage")
         if (!serverReason.isNullOrBlank()) event.put("serverReason", serverReason.take(120))
