@@ -103,6 +103,7 @@ class CubacelLocalStore(context: Context) {
                     val searchableValues = arrayListOf<String>()
                     listOf(
                         "eventType",
+                        "sender",
                         "amount",
                         "currency",
                         "senderPhone",
@@ -114,7 +115,9 @@ class CubacelLocalStore(context: Context) {
                         "serverReason",
                         "serverMessage",
                         "localRejectionMessage",
-                        "localState"
+                        "localState",
+                        "packageName",
+                        "messageTimeSource"
                     ).forEach { key ->
                         searchableValues.add(event.optString(key))
                     }
