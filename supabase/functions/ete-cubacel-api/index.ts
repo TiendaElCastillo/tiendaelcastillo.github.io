@@ -160,6 +160,77 @@ async function pairDevice(body: any) {
   return { ...result, message: "Lector emparejado. La clave privada permanece en Android Keystore." };
 }
 
+async function verifyAndRecordDeviceHeartbeat(envelope: any) {
+  const deviceId = String(envelope?.deviceId ?? "");
+  const nonce = String(envelope?.nonce ?? "");
+  const createdAt = String(envelope?.createdAt ?? "");
+  const signature = String(envelope?.signature ?? "");
+
+  if (!isUuid(deviceId) || !isUuid(nonce) || !/^\\d{13}$/.test(createdAt) ||
+      Number(envelope?.signatureVersion) !== 1 ||
+      envelope?.signatureAlgorithm !== "SHA256withRSA" ||
+      !/^[A-Za-z0-9+/]+={0,2}$/.test(signature) || signature.length > 2048) {
+    throw Object.assign(new Error("El latido firmado contiene datos incompletos o no válidos."), { status: 400 });
+  }
+
+  const requestTime = Number(createdAt);
+  if (!Number.isSafeInteger(requestTime) || Math.abs(Date.now() - requestTime) > 5 * 60 * 1000) {
+    throw Object.assign(new Error("El latido firmado caducó. El lector debe firmar uno nuevo."), { status: 401 });
+  }
+
+  const device = await rpc("ete_cubacel_get_device_key", { p_device_id: deviceId });
+  if (device?.found !== true || device?.status !== "active" ||
+      typeof device?.public_key_b64 !== "string") {
+    throw Object.assign(new Error("El lector no está emparejado o fue revocado."), { status: 401 });
+  }
+
+  const publicKeyBytes = decodeBase64(device.public_key_b64);
+  const publicKey = await crypto.subtle.importKey(
+    "spki",
+    publicKeyBytes,
+    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+    false,
+    ["verify"],
+  );
+  const canonical = [
+    "ETE_CUBACEL_DEVICE_HEARTBEAT_V1",
+    deviceId,
+    nonce,
+    createdAt,
+  ].join("\\n");
+
+  let signatureBytes: Uint8Array<ArrayBuffer>;
+  try {
+    signatureBytes = decodeBase64(signature);
+  } catch {
+    throw Object.assign(new Error("La firma del latido no es válida."), { status: 400 });
+  }
+  const valid = await crypto.subtle.verify(
+    { name: "RSASSA-PKCS1-v1_5" },
+    publicKey,
+    signatureBytes,
+    encoder.encode(canonical),
+  );
+  if (!valid) {
+    throw Object.assign(new Error("No se pudo verificar la firma del dispositivo."), { status: 401 });
+  }
+
+  const result = await rpc("ete_cubacel_record_device_heartbeat", {
+    p_device_id: deviceId,
+    p_nonce: nonce,
+    p_client_time_ms: requestTime,
+  });
+  if (result?.accepted !== true || result?.status !== "active") {
+    throw Object.assign(new Error("El servidor no aceptó el latido del lector."), { status: 409 });
+  }
+  return {
+    ...result,
+    message: result?.duplicate === true
+      ? "Latido repetido; se conserva la última hora de conexión validada."
+      : "Conexión del lector verificada. No se creó ni modificó ningún pago.",
+  };
+}
+
 async function verifyAndStoreTransferEvent(envelope: any) {
   const deviceId = String(envelope?.deviceId ?? "");
   const nonce = String(envelope?.nonce ?? "");
@@ -571,6 +642,8 @@ Deno.serve(async (req: Request) => {
       }
       case "pair_device":
         return reply(200, { ok: true, ...(await pairDevice(body)) });
+      case "device_heartbeat":
+        return reply(200, { ok: true, ...(await verifyAndRecordDeviceHeartbeat(body?.envelope)) });
       case "sync_event":
         return reply(200, { ok: true, ...(await verifyAndStoreEvent(body?.envelope)) });
       case "sync_transfer_event":
@@ -646,7 +719,7 @@ Deno.serve(async (req: Request) => {
       default:
         return reply(400, {
           error: "unsupported_action",
-          allowed_actions: ["create_pairing_code", "pair_device", "sync_event", "sync_transfer_event", "sync_enzona_event", "list_devices", "revoke_device", "add_transfer_account", "list_transfer_accounts", "revoke_transfer_account", "list_transfer_events", "list_payment_events"],
+          allowed_actions: ["create_pairing_code", "pair_device", "device_heartbeat", "sync_event", "sync_transfer_event", "sync_enzona_event", "list_devices", "revoke_device", "add_transfer_account", "list_transfer_accounts", "revoke_transfer_account", "list_transfer_events", "list_payment_events"],
         });
     }
   } catch (error) {
