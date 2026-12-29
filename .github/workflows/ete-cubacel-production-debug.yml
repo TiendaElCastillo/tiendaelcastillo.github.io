@@ -122,7 +122,7 @@ jobs:
               env.write("ANDROID_KEY_ALIAS=" + values["ANDROID_KEY_ALIAS"] + "\n")
               env.write("ANDROID_KEY_PASSWORD=" + values["ANDROID_KEY_PASSWORD"] + "\n")
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-              output.write("signing_configured=true\\n")
+              output.write("signing_configured=true\n")
           print("Paquete de firma validado y preparado sin mostrar sus credenciales.")
           PY
 
