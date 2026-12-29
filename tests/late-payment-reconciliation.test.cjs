@@ -221,7 +221,7 @@ test("resending after WorkManager replacement is idempotent and returns accepted
   const transferEnd = migration.indexOf("CREATE OR REPLACE FUNCTION private.ete_cubacel_reconcile_event", transferStart);
   const transferIngest = migration.slice(transferStart, transferEnd);
   assert.ok(eteIngest.includes("ON CONFLICT (fingerprint) DO NOTHING"));
-  assert.match(eteIngest, /'accepted', true/);
+  assert.match(eteIngest, /'accepted',\\s*true/);
   assert.match(eteIngest, /'duplicate', true/);
   assert.ok(transferIngest.includes("ON CONFLICT DO NOTHING"));
   assert.match(transferIngest, /duplicate_reference_payload_conflict/);
