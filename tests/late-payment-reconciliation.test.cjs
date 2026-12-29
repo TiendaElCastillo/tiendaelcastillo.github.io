@@ -50,7 +50,7 @@ test("the trusted message time is enforced during ETECSA reconciliation, while m
   assert.match(eteReconcile, /IF v_payment_at IS NULL THEN/);
   assert.match(migration, /private\.ete_cubacel_arrival_match_at\(\s*e\.message_time_ms, e\.message_time_source, e\.posted_at\s*\)/);
   const eteClaimStart = migration.indexOf("CREATE OR REPLACE FUNCTION public.claim_central_one_ete_cubacel_order");
-  const eteClaimEnd = migration.indexOf("$function$", eteClaimStart) + "$function$".length;
+  const eteClaimEnd = migration.indexOf("\\n;", eteClaimStart);
   const eteClaim = migration.slice(eteClaimStart, eteClaimEnd);
   assert.match(eteClaim, /status = 'matched'/);
   assert.match(eteClaim, /matched_order_id = p_order_id/);
@@ -221,7 +221,7 @@ test("resending after WorkManager replacement is idempotent and returns accepted
   const transferEnd = migration.indexOf("CREATE OR REPLACE FUNCTION private.ete_cubacel_reconcile_event", transferStart);
   const transferIngest = migration.slice(transferStart, transferEnd);
   assert.ok(eteIngest.includes("ON CONFLICT (fingerprint) DO NOTHING"));
-  assert.match(eteIngest, /'accepted',\\s*true/);
+  assert.ok(eteIngest.includes("'accepted', true"));
   assert.match(eteIngest, /'duplicate', true/);
   assert.ok(transferIngest.includes("ON CONFLICT DO NOTHING"));
   assert.match(transferIngest, /duplicate_reference_payload_conflict/);
