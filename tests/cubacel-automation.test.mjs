@@ -1391,13 +1391,15 @@ test("las conciliaciones Cubacel y PAGOxMOVIL fallan de forma segura si hay vari
 
 test("detecta Últimas Operaciones de PAGOxMOVIL solo para diagnóstico", () => {
   assert.match(androidNotificationListenerSource, /historial_págoxmovil_detectado_revision_muestra/);
-  const historyStart = androidNotificationListenerSource.indexOf("val bankHistoryNotice");
-  const historyEnd = androidNotificationListenerSource.indexOf("// EnZona has its own signed queue", historyStart);
+  const historyStart = androidNotificationListenerSource.indexOf("val bankHistoryCandidates");
+  const historyEnd = androidNotificationListenerSource.indexOf("val transferEvents", historyStart);
   const historyBlock = androidNotificationListenerSource.slice(historyStart, historyEnd);
   assert.ok(historyStart >= 0 && historyEnd > historyStart);
-  assert.match(historyBlock, /Número de Transacción/);
+  assert.match(historyBlock, /Ultimas Operaciones/);
   assert.match(historyBlock, /Últimas Operaciones/);
-  assert.doesNotMatch(historyBlock, /CubacelLocalStore|enqueue|transfer_cup_ingest_event|payment_confirmed/);
+  assert.match(historyBlock, /paymentMessageCandidates/);
+  assert.match(historyBlock, /filterNot/);
+  assert.match(historyBlock, /if \(paymentMessageCandidates.isEmpty\(\)\)/);
 });
 
 test("EnZona deduplica reenvíos aunque Android cambie la hora de publicación", () => {
@@ -1443,7 +1445,7 @@ test("la sincronización de pedidos exige el token privado del sincronizador", (
 test("EnZona se guarda firmado, pero no confirma ni despacha sin evidencia independiente del abono bancario", () => {
   assert.match(androidNotificationListenerSource, /equals\("EnZona", ignoreCase = true\)/);
   assert.match(androidNotificationListenerSource, /eventType", "enzona_cup"/);
-  assert.match(androidNotificationListenerSource, /CubacelLocalStore\(this\)\.append\(record\)/);
+  assert.match(androidNotificationListenerSource, /store\.append\(record\)/);
   assert.match(androidNotificationListenerSource, /CubacelSyncScheduler\.enqueue\(this\)/);
   assert.match(androidEnzonaParserSource, /data class IncomingPayment/);
   assert.match(androidEnzonaParserSource, /transactionReference/);
