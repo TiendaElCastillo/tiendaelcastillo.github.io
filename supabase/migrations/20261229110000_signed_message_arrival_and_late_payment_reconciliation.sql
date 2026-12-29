@@ -334,7 +334,7 @@ BEGIN
     VALUES (
       p_device_id, p_fingerprint, 'PAGOxMOVIL', round(p_amount,2), 'CUP', p_sender_phone,
       p_recipient_account_hash, p_recipient_account_last4, v_reference,
-      p_operation_date, p_package_name, p_message_time_ms, p_posted_at,
+      p_operation_date, p_package_name, p_message_time_ms, p_message_time_source, p_posted_at,
       'conflict', 'same_reference_date_different_signed_notification'
     )
     ON CONFLICT (fingerprint) DO NOTHING
@@ -400,7 +400,7 @@ BEGIN
   INSERT INTO private.transfer_cup_events(
     device_id, fingerprint, source_sender, amount, currency, sender_phone,
     recipient_account_hash, recipient_account_last4, transaction_reference,
-    operation_date, package_name, message_time_ms, posted_at
+    operation_date, package_name, message_time_ms, message_time_source, posted_at
   )
   VALUES (
     p_device_id, p_fingerprint, 'PAGOxMOVIL', round(p_amount,2), 'CUP',
