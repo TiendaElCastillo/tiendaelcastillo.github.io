@@ -96,7 +96,8 @@ jobs:
           AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
           test -f "$APK"
           "$AAPT" dump badging "$APK" | grep -F "package: name='cu.tiendaelcastillo.etecsa.staging'"
-          "$AAPT" dump badging "$APK" | grep -F "versionName='0.6.3-staging'"
+          "$AAPT" dump badging "$APK" | grep -F "versionCode='12'"
+          "$AAPT" dump badging "$APK" | grep -F "versionName='0.7.0-staging'"
       - name: Confirmar que producción se bloquea sin publishable key
         shell: bash
         run: |
