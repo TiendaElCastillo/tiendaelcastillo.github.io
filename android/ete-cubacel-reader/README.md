@@ -1,9 +1,23 @@
 # Lector de pagos — Cubacel y Transfermóvil en pruebas
 
-**Versión del prototipo:** 0.5.0  
+**Versión candidata:** 0.7.0 / versionCode 12
 **Estado:** lector Android con perfiles separados de staging y producción. El build staging es de diagnóstico; no confirma pagos por sí mismo y nunca contiene service_role ni credenciales Central One.
 
 La automatización de pagos solo puede activarse después de que el servidor valide la firma del dispositivo y encuentre una coincidencia única con un pedido elegible. La versión de pruebas apunta al proyecto Supabase de pruebas y no a producción.
+
+## Resumen financiero y avisos de conexión — candidato 0.7.0
+
+La pantalla principal incorpora un resumen consultado al servidor con períodos Hoy, últimos 7 días, últimos 30 días y todo el historial. Se muestran por separado:
+
+- Transfermóvil: CUP bancario reconocido por PAGOxMOVIL.
+- ETECSA/Cubacel: saldo móvil recibido, separado de los CUP bancarios.
+- EnZona: avisos guardados que siguen pendientes de verificación independiente del abono.
+
+Cada origen presenta avisos detectados, pagos web confirmados, movimientos sin pedido web vinculado, pendientes y casos para revisar. Un aviso sin pedido vinculado no se clasifica automáticamente como venta externa: pudo llegar antes de que el cliente terminara de crear el pedido. EnZona nunca se presenta como pago web confirmado solo por el SMS.
+
+La consulta financiera se firma con la clave RSA protegida en Android Keystore. El servidor comprueba que el dispositivo emparejado siga activo, limita la consulta a los eventos de ese teléfono y devuelve únicamente los últimos cuatro dígitos del remitente/cuenta cuando corresponda; no expone la clave service_role, números completos ni cuerpos de SMS.
+
+Los avisos del teléfono notifican pérdida de Internet (tras una comprobación demorada y validación de la conexión activa), desconexión del lector, falta de respuesta del servidor o revocación del dispositivo. Los avisos se deduplican y desaparecen al recuperarse la condición. La cola cifrada local sigue conservando sus registros cuando no hay Internet. En Android 13 o superior es necesario conceder el permiso de notificaciones.
 
 ## Qué comprueba
 

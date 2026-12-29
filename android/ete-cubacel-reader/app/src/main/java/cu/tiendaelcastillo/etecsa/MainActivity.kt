@@ -24,6 +24,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import org.json.JSONObject
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -39,6 +40,13 @@ class MainActivity : Activity() {
     private lateinit var eventSearchInput: EditText
     private lateinit var searchEventsButton: Button
     private lateinit var showRecentEventsButton: Button
+    private lateinit var financialSummaryView: TextView
+    private lateinit var financialRefreshButton: Button
+    private lateinit var notificationPermissionButton: Button
+    private var selectedFinancialPeriod: String = PERIOD_30_DAYS
+    private var financialSummaryGeneration: Int = 0
+    private val financialRefreshHandler = Handler(Looper.getMainLooper())
+    private val financialRefreshRunnable = Runnable { refreshFinancialSummary() }
     private var activeEventSearch: String? = null
     private var eventSearchGeneration: Int = 0
 
@@ -46,11 +54,13 @@ class MainActivity : Activity() {
         override fun onReceive(context: Context?, intent: Intent?) {
             renderStatus()
             renderEvents()
+            scheduleFinancialSummaryRefresh()
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ReaderAlertManager.ensureChannels(this)
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -82,6 +92,57 @@ class MainActivity : Activity() {
             setBackgroundColor(0xFFEAF2FA.toInt())
         }
         content.addView(statusView, marginParams(bottom = 12))
+
+        content.addView(TextView(this).apply {
+            text = "Resumen financiero"
+            textSize = 20f
+            setTextColor(0xFF12345A.toInt())
+            setPadding(0, dp(12), 0, dp(6))
+        }, marginParams(bottom = 4))
+        content.addView(TextView(this).apply {
+            text = "Consulta cuánto representan los avisos capturados y cuáles están vinculados a pedidos web. Los ingresos sin pedido asociado no se etiquetan automáticamente como ventas externas."
+            textSize = 13f
+            setTextColor(0xFF526274.toInt())
+            setPadding(0, 0, 0, dp(8))
+        }, marginParams(bottom = 4))
+        val periodRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        listOf(
+            "Hoy" to PERIOD_TODAY,
+            "7 días" to PERIOD_7_DAYS,
+            "30 días" to PERIOD_30_DAYS,
+            "Todo" to PERIOD_ALL
+        ).forEach { (label, period) ->
+            periodRow.addView(Button(this).apply {
+                text = label
+                textSize = 12f
+                setPadding(dp(3), 0, dp(3), 0)
+                setOnClickListener {
+                    selectedFinancialPeriod = period
+                    scheduleFinancialSummaryRefresh(0L)
+                }
+            }, LinearLayout.LayoutParams(0, dp(44), 1f))
+        }
+        content.addView(periodRow, marginParams(bottom = 8))
+        financialSummaryView = TextView(this).apply {
+            text = "El resumen se consulta al servidor cuando este teléfono está conectado. El historial local sigue disponible sin Internet."
+            textSize = 14f
+            setTextColor(0xFF25364A.toInt())
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            setBackgroundColor(0xFFF4F7FA.toInt())
+        }
+        content.addView(financialSummaryView, marginParams(bottom = 8))
+        financialRefreshButton = Button(this).apply {
+            text = "Actualizar resumen financiero"
+            setOnClickListener { refreshFinancialSummary() }
+        }
+        content.addView(financialRefreshButton, marginParams(bottom = 12))
+        notificationPermissionButton = Button(this).apply {
+            text = "Activar avisos del lector"
+            setOnClickListener { requestNotificationPermission() }
+        }
+        content.addView(notificationPermissionButton, marginParams(bottom = 12))
 
         content.addView(Button(this).apply {
             text = "Abrir acceso a notificaciones"
@@ -243,6 +304,8 @@ class MainActivity : Activity() {
         CubacelSyncScheduler.ensurePeriodic(this)
         renderStatus()
         renderEvents()
+        updateNotificationPermissionControl()
+        scheduleFinancialSummaryRefresh(800L)
     }
 
     override fun onStart() {
@@ -257,6 +320,7 @@ class MainActivity : Activity() {
     }
 
     override fun onStop() {
+        financialRefreshHandler.removeCallbacks(financialRefreshRunnable)
         runCatching { unregisterReceiver(updateReceiver) }
         super.onStop()
     }
@@ -266,6 +330,120 @@ class MainActivity : Activity() {
         if (isPaired()) CubacelSyncScheduler.enqueue(this)
         renderStatus()
         renderEvents()
+        updateNotificationPermissionControl()
+        scheduleFinancialSummaryRefresh(400L)
+    }
+
+    @Deprecated("Deprecated in Android API 33")
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_POST_NOTIFICATIONS) {
+            updateNotificationPermissionControl()
+            renderStatus()
+        }
+    }
+
+    private fun requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            !ReaderAlertManager.hasNotificationPermission(this)) {
+            requestPermissions(
+                arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),
+                REQUEST_POST_NOTIFICATIONS
+            )
+        }
+    }
+
+    private fun updateNotificationPermissionControl() {
+        if (!::notificationPermissionButton.isInitialized) return
+        notificationPermissionButton.visibility =
+            if (Build.VERSION.SDK_INT >= 33 && !ReaderAlertManager.hasNotificationPermission(this)) {
+                View.VISIBLE
+            } else {
+                View.GONE
+            }
+    }
+
+    private fun scheduleFinancialSummaryRefresh(delayMs: Long = 1200L) {
+        if (!::financialSummaryView.isInitialized) return
+        financialRefreshHandler.removeCallbacks(financialRefreshRunnable)
+        financialRefreshHandler.postDelayed(financialRefreshRunnable, delayMs)
+    }
+
+    private fun financialPeriodRange(): Pair<Long, Long> {
+        val now = System.currentTimeMillis()
+        val upperBound = now + 1L
+        if (selectedFinancialPeriod == PERIOD_ALL) return 0L to upperBound
+        val calendar = Calendar.getInstance().apply {
+            timeInMillis = now
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        when (selectedFinancialPeriod) {
+            PERIOD_7_DAYS -> calendar.add(Calendar.DAY_OF_YEAR, -6)
+            PERIOD_30_DAYS -> calendar.add(Calendar.DAY_OF_YEAR, -29)
+        }
+        return calendar.timeInMillis to upperBound
+    }
+
+    private fun financialPeriodLabel(): String = when (selectedFinancialPeriod) {
+        PERIOD_TODAY -> "Hoy"
+        PERIOD_7_DAYS -> "Últimos 7 días"
+        PERIOD_ALL -> "Todo el historial"
+        else -> "Últimos 30 días"
+    }
+
+    private fun refreshFinancialSummary() {
+        if (!::financialSummaryView.isInitialized || !::financialRefreshButton.isInitialized) return
+        if (!isPaired()) {
+            financialSummaryView.text = "Empareja primero este teléfono para consultar los ingresos del lector."
+            financialRefreshButton.isEnabled = false
+            return
+        }
+        if (!ReaderAlertManager.hasValidatedInternet(this)) {
+            financialSummaryView.text = "Sin Internet validado. El lector conserva los avisos localmente; el resumen se actualizará cuando vuelva la conexión. No se ha borrado ningún movimiento."
+            financialRefreshButton.isEnabled = true
+            return
+        }
+        val generation = ++financialSummaryGeneration
+        val (fromMs, toMs) = financialPeriodRange()
+        financialRefreshButton.isEnabled = false
+        financialSummaryView.text = "Consultando los movimientos recibidos por este teléfono…"
+        Thread {
+            val result = runCatching {
+                val identity = CubacelDeviceIdentity(this@MainActivity)
+                val envelope = identity.signFinancialSummary(fromMs, toMs, 100)
+                CubacelApiClient.post(
+                    this@MainActivity,
+                    JSONObject().put("action", "device_financial_summary").put("envelope", envelope)
+                )
+            }
+            runOnUiThread {
+                if (generation != financialSummaryGeneration) return@runOnUiThread
+                financialRefreshButton.isEnabled = true
+                result.onSuccess { response ->
+                    val summary = response.body.optJSONObject("summary")
+                    if (response.statusCode in 200..299 && response.body.optBoolean("ok") && summary != null) {
+                        financialSummaryView.text =
+                            PaymentFinancialSummary.formatServerResponse(summary, financialPeriodLabel())
+                    } else {
+                        val message = response.body.optString("message").takeUnless { it.isBlank() || it == "null" }
+                            ?: "El servidor no devolvió un resumen válido."
+                        financialSummaryView.text =
+                            "No se pudo actualizar el resumen: $message\n\nEl historial local se mantiene disponible. Los avisos sin pedido asociado no se clasifican como ventas externas."
+                    }
+                }.onFailure { error ->
+                    financialSummaryView.text =
+                        "No se pudo consultar el resumen: " + (error.message ?: "error de conexión") +
+                            ". Los avisos capturados permanecen guardados en el teléfono."
+                }
+            }
+        }.start()
     }
 
     private fun retryNotificationListenerBinding() {
@@ -401,6 +579,7 @@ class MainActivity : Activity() {
         val localStore = runCatching { CubacelLocalStore(this) }.getOrNull()
         val pendingLocal = runCatching { localStore?.countPendingEvents() ?: -1 }.getOrDefault(-1)
         val rejectedLocal = runCatching { localStore?.countRejectedEvents() ?: -1 }.getOrDefault(-1)
+        val notificationPermissionGranted = ReaderAlertManager.hasNotificationPermission(this)
 
         statusView.text = buildString {
             append("Acceso a notificaciones: ")
@@ -411,6 +590,8 @@ class MainActivity : Activity() {
             append(smsLabel)
             append("\nDispositivo emparejado: ")
             append(if (paired) "SÍ" else "NO")
+            append("\nAvisos de conexión: ")
+            append(if (notificationPermissionGranted) "ACTIVADOS" else "PERMISO PENDIENTE")
             append("\nÚltimo contacto validado por el servidor: ")
             append(if (lastHeartbeatAt > 0L) formatDate(lastHeartbeatAt) else "Todavía no verificado")
             append("\nAvisos pendientes de envío: ")
@@ -433,6 +614,8 @@ class MainActivity : Activity() {
 
         pairingCodeInput.visibility = if (paired) View.GONE else View.VISIBLE
         pairButton.visibility = if (paired) View.GONE else View.VISIBLE
+        notificationPermissionButton.visibility =
+            if (Build.VERSION.SDK_INT >= 33 && !notificationPermissionGranted) View.VISIBLE else View.GONE
         reconnectButton.isEnabled = enabled && !serviceConnected
         val listenerReady = enabled && serviceConnected
         pairButton.isEnabled = !paired && listenerReady && !defaultSmsPackage.isNullOrBlank()
@@ -749,6 +932,11 @@ class MainActivity : Activity() {
 
     companion object {
         private const val KEY_DEVICE_FINGERPRINT = "device_fingerprint"
+        private const val REQUEST_POST_NOTIFICATIONS = 7406
+        private const val PERIOD_TODAY = "today"
+        private const val PERIOD_7_DAYS = "7d"
+        private const val PERIOD_30_DAYS = "30d"
+        private const val PERIOD_ALL = "all"
         private const val SEARCH_RESULT_LIMIT = 200
     }
 }

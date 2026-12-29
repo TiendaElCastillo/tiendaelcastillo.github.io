@@ -218,6 +218,78 @@ async function verifyDeviceHeartbeat(envelope: any) {
   };
 }
 
+async function verifyAndReadFinancialSummary(envelope: any) {
+  const deviceId = String(envelope?.deviceId ?? "");
+  const nonce = String(envelope?.nonce ?? "");
+  const createdAt = String(envelope?.createdAt ?? "");
+  const fromMs = String(envelope?.fromMs ?? "");
+  const toMs = String(envelope?.toMs ?? "");
+  const limit = Number(envelope?.limit ?? 100);
+  const signature = String(envelope?.signature ?? "");
+
+  if (!isUuid(deviceId) || !isUuid(nonce) || !/^\\d{13}$/.test(createdAt) ||
+      !/^\\d{1,13}$/.test(fromMs) || !/^\\d{13}$/.test(toMs) ||
+      !Number.isSafeInteger(limit) || limit < 1 || limit > 200 ||
+      envelope?.signatureAlgorithm !== "SHA256withRSA" ||
+      !/^[A-Za-z0-9+/]+={0,2}$/.test(signature) || signature.length > 2048) {
+    throw Object.assign(new Error("La consulta financiera firmada contiene datos no válidos."), { status: 400 });
+  }
+
+  const requestTime = Number(createdAt);
+  const fromValue = Number(fromMs);
+  const toValue = Number(toMs);
+  if (!Number.isSafeInteger(requestTime) || Math.abs(Date.now() - requestTime) > 5 * 60 * 1000 ||
+      !Number.isSafeInteger(fromValue) || fromValue < 0 ||
+      !Number.isSafeInteger(toValue) || toValue <= fromValue ||
+      toValue > Date.now() + 5 * 60 * 1000) {
+    throw Object.assign(new Error("El período o la firma de la consulta financiera caducaron."), { status: 401 });
+  }
+
+  const device = await rpc("ete_cubacel_get_device_key", { p_device_id: deviceId });
+  if (device?.found !== true || device?.status !== "active" || typeof device?.public_key_b64 !== "string") {
+    throw Object.assign(new Error("El lector no está emparejado o fue revocado."), { status: 401 });
+  }
+
+  const publicKey = await crypto.subtle.importKey(
+    "spki",
+    decodeBase64(device.public_key_b64),
+    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+    false,
+    ["verify"],
+  );
+  const canonical = [
+    "ETE_CUBACEL_FINANCIAL_SUMMARY_V1", deviceId, nonce, createdAt, fromMs, toMs, String(limit),
+  ].join("\\n");
+  let signatureBytes: Uint8Array<ArrayBuffer>;
+  try { signatureBytes = decodeBase64(signature); }
+  catch { throw Object.assign(new Error("La firma de la consulta financiera no es válida."), { status: 400 }); }
+  const valid = await crypto.subtle.verify(
+    { name: "RSASSA-PKCS1-v1_5" }, publicKey, signatureBytes, encoder.encode(canonical),
+  );
+  if (!valid) {
+    throw Object.assign(new Error("No se pudo verificar la identidad del lector para consultar sus ingresos."), { status: 401 });
+  }
+
+  // The signed heartbeat records the nonce and rechecks active device status.
+  const heartbeat = await rpc("ete_cubacel_device_heartbeat", {
+    p_device_id: deviceId,
+    p_nonce: nonce,
+    p_fingerprint: await sha256Hex(canonical),
+    p_created_at: new Date(requestTime).toISOString(),
+  });
+  if (heartbeat?.active !== true) {
+    throw Object.assign(new Error("El lector no tiene autorización activa para consultar el resumen."), { status: 401 });
+  }
+
+  const summary = await rpc("ete_cubacel_device_financial_summary", {
+    p_device_id: deviceId, p_from_ms: fromValue, p_to_ms: toValue, p_limit: limit,
+  });
+  return {
+    summary,
+    message: "Resumen calculado en el servidor. Solo se muestran datos pertenecientes a este lector; los avisos sin pedido vinculado no se clasifican como ventas externas.",
+  };
+}
+
 async function verifyAndStoreTransferEvent(envelope: any) {
   const deviceId = String(envelope?.deviceId ?? "");
   const nonce = String(envelope?.nonce ?? "");
@@ -631,6 +703,8 @@ Deno.serve(async (req: Request) => {
         return reply(200, { ok: true, ...(await pairDevice(body)) });
       case "device_heartbeat":
         return reply(200, { ok: true, ...(await verifyDeviceHeartbeat(body?.envelope)) });
+      case "device_financial_summary":
+        return reply(200, { ok: true, ...(await verifyAndReadFinancialSummary(body?.envelope)) });
       case "sync_event":
         return reply(200, { ok: true, ...(await verifyAndStoreEvent(body?.envelope)) });
       case "sync_transfer_event":
@@ -706,7 +780,7 @@ Deno.serve(async (req: Request) => {
       default:
         return reply(400, {
           error: "unsupported_action",
-          allowed_actions: ["create_pairing_code", "pair_device", "device_heartbeat", "sync_event", "sync_transfer_event", "sync_enzona_event", "list_devices", "revoke_device", "add_transfer_account", "list_transfer_accounts", "revoke_transfer_account", "list_transfer_events", "list_payment_events"],
+          allowed_actions: ["create_pairing_code", "pair_device", "device_heartbeat", "device_financial_summary", "sync_event", "sync_transfer_event", "sync_enzona_event", "list_devices", "revoke_device", "add_transfer_account", "list_transfer_accounts", "revoke_transfer_account", "list_transfer_events", "list_payment_events"],
         });
     }
   } catch (error) {

@@ -26,19 +26,39 @@ import java.util.Locale
  */
 class EtecsaNotificationListener : NotificationListenerService() {
     private val recoveryHandler = Handler(Looper.getMainLooper())
+    private val networkLossCheckRunnable = Runnable {
+        if (diagnostics().getBoolean(KEY_INTERNET_EVER_VALIDATED, false) && !hasValidatedInternet()) {
+            ReaderAlertManager.internetLost(this)
+        }
+    }
+    private val readerDisconnectRunnable = Runnable {
+        if (!isConnected) ReaderAlertManager.readerDisconnected(this)
+    }
     private val recoverySyncRunnable = Runnable {
-        val manager = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        val network = manager.activeNetwork
-        val capabilities = network?.let(manager::getNetworkCapabilities)
-        val validatedInternet = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true &&
-            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-        val paired = getSharedPreferences(CubacelSyncWorker.PREFS_NAME, MODE_PRIVATE)
-            .getBoolean(CubacelSyncWorker.KEY_PAIRED, false)
-        if (validatedInternet && paired) {
-            CubacelSyncScheduler.enqueueNow(this)
+        if (hasValidatedInternet()) {
+            diagnostics().edit().putBoolean(KEY_INTERNET_EVER_VALIDATED, true).apply()
+            ReaderAlertManager.internetRestored(this)
+            val paired = getSharedPreferences(CubacelSyncWorker.PREFS_NAME, MODE_PRIVATE)
+                .getBoolean(CubacelSyncWorker.KEY_PAIRED, false)
+            if (paired) CubacelSyncScheduler.enqueueNow(this)
+        } else {
+            scheduleNetworkLossAlert()
         }
     }
     private var recoveryNetworkCallback: ConnectivityManager.NetworkCallback? = null
+
+    private fun hasValidatedInternet(): Boolean {
+        val manager = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val network = manager.activeNetwork ?: return false
+        val capabilities = manager.getNetworkCapabilities(network) ?: return false
+        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    }
+
+    private fun scheduleNetworkLossAlert() {
+        recoveryHandler.removeCallbacks(networkLossCheckRunnable)
+        recoveryHandler.postDelayed(networkLossCheckRunnable, NETWORK_LOSS_ALERT_DELAY_MS)
+    }
 
     private fun registerNetworkRecoveryTrigger() {
         if (recoveryNetworkCallback != null) return
@@ -51,8 +71,18 @@ class EtecsaNotificationListener : NotificationListenerService() {
             override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
                 if (capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
                     capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
+                    diagnostics().edit().putBoolean(KEY_INTERNET_EVER_VALIDATED, true).apply()
+                    ReaderAlertManager.internetRestored(this@EtecsaNotificationListener)
                     scheduleNetworkRecoverySync()
+                } else {
+                    scheduleNetworkLossAlert()
                 }
+            }
+
+            override fun onLost(network: Network) {
+                // Recheck the active default network after a delay before alerting.
+                // A Wi-Fi-to-mobile handover should not be reported as an outage.
+                scheduleNetworkLossAlert()
             }
         }
         runCatching {
@@ -68,6 +98,7 @@ class EtecsaNotificationListener : NotificationListenerService() {
 
     private fun unregisterNetworkRecoveryTrigger() {
         recoveryHandler.removeCallbacks(recoverySyncRunnable)
+        recoveryHandler.removeCallbacks(networkLossCheckRunnable)
         val callback = recoveryNetworkCallback ?: return
         val manager = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         runCatching { manager.unregisterNetworkCallback(callback) }
@@ -82,6 +113,19 @@ class EtecsaNotificationListener : NotificationListenerService() {
     override fun onListenerConnected() {
         super.onListenerConnected()
         isConnected = true
+        recoveryHandler.removeCallbacks(readerDisconnectRunnable)
+        ReaderAlertManager.ensureChannels(this)
+        ReaderAlertManager.readerConnected(this)
+        diagnostics().edit()
+            .putLong(KEY_LAST_LISTENER_CONNECTED_AT, System.currentTimeMillis())
+            .putBoolean(KEY_LISTENER_CONNECTED, true)
+            .apply()
+        if (hasValidatedInternet()) {
+            diagnostics().edit().putBoolean(KEY_INTERNET_EVER_VALIDATED, true).apply()
+            ReaderAlertManager.internetRestored(this)
+        } else if (diagnostics().getBoolean(KEY_INTERNET_EVER_VALIDATED, false)) {
+            scheduleNetworkLossAlert()
+        }
         registerNetworkRecoveryTrigger()
         if (getSharedPreferences(CubacelSyncWorker.PREFS_NAME, MODE_PRIVATE)
                 .getBoolean(CubacelSyncWorker.KEY_PAIRED, false)) {
@@ -101,6 +145,8 @@ class EtecsaNotificationListener : NotificationListenerService() {
             .putBoolean(KEY_LISTENER_CONNECTED, false)
             .putString(KEY_LAST_STATUS, "servicio_desconectado")
             .apply()
+        recoveryHandler.removeCallbacks(readerDisconnectRunnable)
+        recoveryHandler.postDelayed(readerDisconnectRunnable, READER_DISCONNECT_ALERT_DELAY_MS)
         notifyUi()
         super.onListenerDisconnected()
 
@@ -437,5 +483,9 @@ class EtecsaNotificationListener : NotificationListenerService() {
         const val KEY_LAST_EVENT_AT = "last_event_at"
         const val MAX_LOCAL_EVENTS = 10
         const val NETWORK_RECOVERY_SETTLE_MS = 5000L
+        const val NETWORK_LOSS_ALERT_DELAY_MS = 15000L
+        const val READER_DISCONNECT_ALERT_DELAY_MS = 12000L
+        const val KEY_INTERNET_EVER_VALIDATED = "internet_ever_validated"
+        const val KEY_LAST_LISTENER_CONNECTED_AT = "last_listener_connected_at"
     }
 }

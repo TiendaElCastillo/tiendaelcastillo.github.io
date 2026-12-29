@@ -18,6 +18,11 @@ const readerGradle = fs.readFileSync(path.join(root, "android/ete-cubacel-reader
 const readerStore = fs.readFileSync(path.join(root, "android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/CubacelLocalStore.kt"), "utf8");
 const readerWorker = fs.readFileSync(path.join(root, "android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/CubacelSyncWorker.kt"), "utf8");
 const readerSearch = fs.readFileSync(path.join(root, "android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/PaymentEventSearch.kt"), "utf8");
+const readerFinancialSummary = fs.readFileSync(path.join(root, "android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/PaymentFinancialSummary.kt"), "utf8");
+const readerFinancialSummaryTest = fs.readFileSync(path.join(root, "android/ete-cubacel-reader/app/src/test/java/cu/tiendaelcastillo/etecsa/PaymentFinancialSummaryTest.kt"), "utf8");
+const readerAlertManager = fs.readFileSync(path.join(root, "android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/ReaderAlertManager.kt"), "utf8");
+const readerIdentity = fs.readFileSync(path.join(root, "android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/CubacelDeviceIdentity.kt"), "utf8");
+const readerFinancialMigration = fs.readFileSync(path.join(root, "supabase/migrations/20261229201000_reader_financial_summary_and_heartbeat.sql"), "utf8");
 const cubacelApi = fs.readFileSync(path.join(root, "supabase/functions/ete-cubacel-api/index.ts"), "utf8");
 const readerPairingMigration = fs.readFileSync(path.join(root, "supabase/migrations/20261224205622_ete_cubacel_secure_automatic_payments.sql"), "utf8");
 const enzonaReceiverMigration = fs.readFileSync(path.join(root, "supabase/migrations/20261226140000_require_valid_enzona_receiver_details.sql"), "utf8");
@@ -440,11 +445,36 @@ test("el lector resuelve Mensajes con API Telephony y fallback smsto sin leer la
   assert.match(readerStore, /"transactionReference"/);
   assert.match(readerSearch, /fun matches\(query: String, searchableValues: List<String>\)/);
   assert.match(readerSearch, /dateVariants/);
+  assert.match(readerMain, /Resumen financiero/);
+  assert.match(readerMain, /device_financial_summary/);
+  assert.match(readerMain, /signFinancialSummary/);
+  assert.match(readerMain, /Activar avisos del lector/);
+  assert.match(readerIdentity, /ETE_CUBACEL_FINANCIAL_SUMMARY_V1/);
+  assert.match(readerListener, /override fun onLost\(network: Network\)/);
+  assert.match(readerListener, /NETWORK_LOSS_ALERT_DELAY_MS/);
+  assert.match(readerWorker, /ReaderAlertManager\.serverUnavailable/);
+  assert.match(readerWorker, /eventType != "enzona_cup"/);
+  assert.match(readerFinancialSummary, /source != "enzona_cup"/);
+  assert.match(readerFinancialSummaryTest, /enzonaIsNeverCountedAsAutomaticallyConfirmedWebPayment/);
+  assert.match(readerAlertManager, /Se perdió Internet/);
+  assert.match(cubacelApi, /case "device_financial_summary"/);
+  assert.match(cubacelApi, /ete_cubacel_device_financial_summary/);
+  assert.match(readerFinancialMigration, /SECURITY DEFINER/);
+  assert.match(readerFinancialMigration, /REVOKE ALL ON FUNCTION public\.ete_cubacel_device_financial_summary/);
   assert.doesNotMatch(readerManifest, /android\.permission\.(READ_SMS|RECEIVE_SMS)/);
   assert.match(readerManifest, /android\.provider\.Telephony\.SMS_DELIVER/);
   assert.match(readerManifest, /android\.intent\.action\.SENDTO[\s\S]*android:scheme="smsto"/);
-  assert.match(readerGradle, /versionCode = 11/);
-  assert.match(readerGradle, /versionName = "0\.6\.3"/);
+  assert.match(readerManifest, /android\.permission\.POST_NOTIFICATIONS/);
+  assert.match(readerGradle, /versionCode = 12/);
+  assert.match(readerGradle, /versionName = "0\.7\.0"/);
+});
+
+test("el resumen financiero solo clasifica como web un evento conciliado con confirmación exacta", () => {
+  assert.match(readerFinancialSummary, /status == "matched"/);
+  assert.match(readerFinancialSummary, /webOrder && creditVerified/);
+  assert.match(readerFinancialSummary, /sin pedido web vinculado/);
+  assert.match(readerFinancialSummary, /saldo móvil se mantiene separado/);
+  assert.match(readerFinancialSummary, /EnZona no se presenta como pago confirmado/);
 });
 
 test("la bandeja administrativa explica los avisos Transfermóvil que no pueden autoacreditarse", () => {
