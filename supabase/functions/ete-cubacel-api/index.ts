@@ -259,7 +259,7 @@ async function verifyAndReadFinancialSummary(envelope: any) {
   );
   const canonical = [
     "ETE_CUBACEL_FINANCIAL_SUMMARY_V1", deviceId, nonce, createdAt, fromMs, toMs, String(limit),
-  ].join("\\n");
+  ].join("\n");
   let signatureBytes: Uint8Array<ArrayBuffer>;
   try { signatureBytes = decodeBase64(signature); }
   catch { throw Object.assign(new Error("La firma de la consulta financiera no es válida."), { status: 400 }); }
