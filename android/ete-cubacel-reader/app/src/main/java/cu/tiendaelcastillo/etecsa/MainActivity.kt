@@ -9,8 +9,11 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.provider.Telephony
+import android.service.notification.NotificationListenerService
 import android.text.InputType
 import android.view.View
 import android.view.ViewGroup
@@ -31,6 +34,7 @@ class MainActivity : Activity() {
     private lateinit var pairingCodeInput: EditText
     private lateinit var pairButton: Button
     private lateinit var syncButton: Button
+    private lateinit var reconnectButton: Button
 
     private val updateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -79,6 +83,12 @@ class MainActivity : Activity() {
                 startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
             }
         }, marginParams(bottom = 8))
+
+        reconnectButton = Button(this).apply {
+            text = "Reintentar conexión del lector"
+            setOnClickListener { retryNotificationListenerBinding() }
+        }
+        content.addView(reconnectButton, marginParams(bottom = 8))
 
         content.addView(Button(this).apply {
             text = "Elegir aplicación SMS predeterminada"
@@ -184,6 +194,34 @@ class MainActivity : Activity() {
         if (isPaired()) CubacelSyncScheduler.enqueue(this)
         renderStatus()
         renderEvents()
+    }
+
+    private fun retryNotificationListenerBinding() {
+        val listenerSettings = Settings.Secure
+            .getString(contentResolver, "enabled_notification_listeners")
+            .orEmpty()
+        val enabled = listenerSettings.split(':').any { flat ->
+            ComponentName.unflattenFromString(flat)?.packageName == packageName
+        }
+        if (!enabled) {
+            detailView.text = "Primero concede el acceso a notificaciones al Lector de pagos. No cambies la aplicación SMS predeterminada."
+            return
+        }
+
+        reconnectButton.isEnabled = false
+        detailView.text = "Solicitando a Android que vuelva a conectar el servicio lector…"
+        runCatching {
+            NotificationListenerService.requestRebind(
+                ComponentName(this, EtecsaNotificationListener::class.java)
+            )
+        }.onFailure {
+            detailView.text = "Android no aceptó el reintento. Conserva los datos y revisaremos los ajustes del teléfono."
+        }
+
+        Handler(Looper.getMainLooper()).postDelayed({
+            renderStatus()
+            renderEvents()
+        }, 2500L)
     }
 
     private fun pairDevice() {
@@ -320,6 +358,7 @@ class MainActivity : Activity() {
 
         pairingCodeInput.visibility = if (paired) View.GONE else View.VISIBLE
         pairButton.visibility = if (paired) View.GONE else View.VISIBLE
+        reconnectButton.isEnabled = enabled && !serviceConnected
         val listenerReady = enabled && serviceConnected
         pairButton.isEnabled = !paired && listenerReady && !defaultSmsPackage.isNullOrBlank()
         syncButton.isEnabled = paired
@@ -328,7 +367,8 @@ class MainActivity : Activity() {
             !enabled ->
                 "Paso 1: activa «Lector de pagos · Pruebas» en el acceso a notificaciones de Android. Mantén Mensajes como app SMS predeterminada; no selecciones este lector como app SMS. Sin el permiso de notificaciones no podemos recibir avisos de Mensajes."
             !serviceConnected ->
-                "El permiso está concedido, pero Android aún no ha conectado el servicio. Deja esta app sin restricciones de batería y vuelve a abrirla. En Xiaomi también revisaremos el autoinicio si sigue desconectándose."
+                "El permiso está concedido, pero Android aún no ha conectado el servicio. Deja esta app sin restricciones de batería y activa el autoinicio en Xiaomi. Después pulsa «Reintentar conexión del lector».\\nAvisos pendientes de envío: " +
+                    (if (pendingLocal >= 0) pendingLocal.toString() else "No disponible")
             defaultSmsPackage.isNullOrBlank() ->
                 "Android no ha devuelto un manejador SMS predeterminado. En Ajustes > Aplicaciones > Apps predeterminadas > SMS, selecciona Mensajes. Este lector nunca debe ser la app SMS predeterminada. La app inspecciona notificaciones de Mensajes; no lee la bandeja SMS."
             !paired ->
