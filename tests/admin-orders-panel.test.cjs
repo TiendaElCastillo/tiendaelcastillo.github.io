@@ -456,6 +456,7 @@ test("el lector resuelve Mensajes con API Telephony y fallback smsto sin leer la
   assert.match(readerListener, /ACTION_FINANCIAL_REFRESH/);
   assert.match(readerMain, /intent\?\.action == EtecsaNotificationListener\.ACTION_FINANCIAL_REFRESH/);
   assert.match(readerWorker, /ReaderAlertManager\.serverUnavailable/);
+  assert.match(readerWorker, /runCatching \{ store\.countRejectedEvents\(\) \}\.getOrDefault\(0\)/);
   assert.match(readerWorker, /val creditVerified = eventType != "enzona_cup"/);
   assert.match(readerFinancialSummary, /source != "enzona_cup"/);
   assert.match(readerFinancialSummaryTest, /enzonaIsNeverCountedAsAutomaticallyConfirmedWebPayment/);

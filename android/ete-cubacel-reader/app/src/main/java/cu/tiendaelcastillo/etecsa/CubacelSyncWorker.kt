@@ -210,8 +210,9 @@ class CubacelSyncWorker(
         }
         if (isStopped) return Result.success()
 
-        if (store.countRejectedEvents() > 0) {
-            ReaderAlertManager.rejectedPayments(applicationContext, store.countRejectedEvents())
+        val rejectedLocalCount = runCatching { store.countRejectedEvents() }.getOrDefault(0)
+        if (rejectedLocalCount > 0) {
+            ReaderAlertManager.rejectedPayments(applicationContext, rejectedLocalCount)
         }
 
         preferences.edit()
