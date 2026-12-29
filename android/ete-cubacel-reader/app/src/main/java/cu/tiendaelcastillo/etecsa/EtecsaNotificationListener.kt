@@ -41,6 +41,7 @@ class EtecsaNotificationListener : NotificationListenerService() {
             val paired = getSharedPreferences(CubacelSyncWorker.PREFS_NAME, MODE_PRIVATE)
                 .getBoolean(CubacelSyncWorker.KEY_PAIRED, false)
             if (paired) CubacelSyncScheduler.enqueueNow(this)
+            notifyUi()
         } else {
             scheduleNetworkLossAlert()
         }

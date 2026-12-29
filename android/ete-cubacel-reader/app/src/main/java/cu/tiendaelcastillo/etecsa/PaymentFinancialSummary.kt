@@ -21,13 +21,23 @@ object PaymentFinancialSummary {
         event.optBoolean("credit_verified"), event.optString("order_code")
     )
 
-    fun formatServerResponse(summary: JSONObject, periodLabel: String): String {
+    fun formatServerResponse(
+        summary: JSONObject,
+        periodLabel: String,
+        localPendingCount: Int = 0,
+        localRejectedCount: Int = 0
+    ): String {
         val totals = summary.optJSONObject("totals") ?: JSONObject()
         val events = summary.optJSONArray("events") ?: JSONArray()
         return buildString {
             append("Período: ").append(periodLabel).append("\n")
             append("Resumen consultado al servidor: ")
             append(summary.optString("generated_at").takeUnless { it.isBlank() || it == "null" } ?: "sin fecha")
+            append("\nAvisos pendientes solo en este teléfono: ").append(localPendingCount.coerceAtLeast(0))
+            append(" · Avisos rechazados conservados localmente: ").append(localRejectedCount.coerceAtLeast(0))
+            if (localPendingCount > 0 || localRejectedCount > 0) {
+                append("\nEstos avisos locales todavía no forman parte de los totales del servidor.")
+            }
             append("\n\nLos importes detectados son avisos de ingreso reconocidos por este lector. Solo se cuentan como pagos de la web los que el servidor enlazó y confirmó con un pedido exacto.\n\n")
             sourceLabels.forEach { source ->
                 val bucket = totals.optJSONObject(source.key) ?: JSONObject()

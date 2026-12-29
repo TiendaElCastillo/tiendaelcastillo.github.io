@@ -429,8 +429,12 @@ class MainActivity : Activity() {
                 result.onSuccess { response ->
                     val summary = response.body.optJSONObject("summary")
                     if (response.statusCode in 200..299 && response.body.optBoolean("ok") && summary != null) {
-                        financialSummaryView.text =
-                            PaymentFinancialSummary.formatServerResponse(summary, financialPeriodLabel())
+                        val localStore = CubacelLocalStore(this@MainActivity)
+                        val localPending = runCatching { localStore.countPendingEvents() }.getOrDefault(0)
+                        val localRejected = runCatching { localStore.countRejectedEvents() }.getOrDefault(0)
+                        financialSummaryView.text = PaymentFinancialSummary.formatServerResponse(
+                            summary, financialPeriodLabel(), localPending, localRejected
+                        )
                     } else {
                         val message = response.body.optString("message").takeUnless { it.isBlank() || it == "null" }
                             ?: "El servidor no devolvió un resumen válido."

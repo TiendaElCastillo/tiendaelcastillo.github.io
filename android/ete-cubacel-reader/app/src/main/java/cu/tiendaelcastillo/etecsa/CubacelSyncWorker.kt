@@ -1,6 +1,7 @@
 package cu.tiendaelcastillo.etecsa
 
 import android.content.Context
+import android.content.Intent
 import android.os.SystemClock
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
@@ -228,6 +229,11 @@ class CubacelSyncWorker(
             .putInt(KEY_LAST_SYNC_REJECTED, rejected)
             .putLong(KEY_LAST_SYNC_AT, System.currentTimeMillis())
             .apply()
+
+        // Refresh the foreground screen after the server has ingested/reconciled events.
+        applicationContext.sendBroadcast(
+            Intent(EtecsaNotificationListener.ACTION_SMS_UPDATED).setPackage(applicationContext.packageName)
+        )
 
         if (morePending) {
             return try {
