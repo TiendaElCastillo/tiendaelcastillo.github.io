@@ -21,6 +21,50 @@ class CubacelSyncWorker(
             return Result.success()
         }
 
+        var heartbeatFailed = false
+        val lastHeartbeatAt = preferences.getLong(KEY_LAST_HEARTBEAT_AT, 0L)
+        val now = System.currentTimeMillis()
+        if (lastHeartbeatAt <= 0L || now - lastHeartbeatAt >= HEARTBEAT_INTERVAL_MS) {
+            try {
+                val envelope = CubacelDeviceIdentity(applicationContext).signHeartbeat()
+                val payload = JSONObject()
+                    .put("action", "device_heartbeat")
+                    .put("envelope", envelope)
+                val response = CubacelApiClient.post(applicationContext, payload)
+
+                if (response.statusCode in 200..299 &&
+                    response.body.optBoolean("ok") &&
+                    response.body.optBoolean("accepted") &&
+                    response.body.optString("status") == "active") {
+                    preferences.edit()
+                        .putLong(KEY_LAST_HEARTBEAT_AT, System.currentTimeMillis())
+                        .putString(KEY_LAST_HEARTBEAT_STATUS, "conectado")
+                        .apply()
+                } else if (
+                    response.statusCode in 400..499 &&
+                    !HttpRetryPolicy.shouldRetry(response.statusCode)
+                ) {
+                    // A revoked/invalid identity must not cause pending payment
+                    // events to be discarded or permanently rejected.
+                    preferences.edit()
+                        .putString(KEY_LAST_HEARTBEAT_STATUS, "rechazado")
+                        .putString(KEY_SYNC_STATUS, "dispositivo_no_activo_servidor")
+                        .apply()
+                    return Result.success()
+                } else {
+                    heartbeatFailed = true
+                    preferences.edit()
+                        .putString(KEY_LAST_HEARTBEAT_STATUS, "error_temporal")
+                        .apply()
+                }
+            } catch (_: Exception) {
+                heartbeatFailed = true
+                preferences.edit()
+                    .putString(KEY_LAST_HEARTBEAT_STATUS, "error_temporal")
+                    .apply()
+            }
+        }
+
         val store = try {
             CubacelLocalStore(applicationContext)
         } catch (_: Exception) {
@@ -138,6 +182,7 @@ class CubacelSyncWorker(
                 KEY_SYNC_STATUS,
                 when {
                     morePending -> "cola_pendiente_reintento"
+                    heartbeatFailed -> "error_latido_servidor"
                     rejected > 0 -> "eventos_rechazados_revisar"
                     accepted > 0 -> "eventos_enviados"
                     else -> "sin_eventos_pendientes"
@@ -156,7 +201,7 @@ class CubacelSyncWorker(
                 Result.retry()
             }
         }
-        return Result.success()
+        return if (heartbeatFailed) Result.retry() else Result.success()
     }
 
     companion object {
@@ -166,6 +211,9 @@ class CubacelSyncWorker(
         const val KEY_LAST_SYNC_AT = "last_sync_at"
         const val KEY_LAST_SYNC_ACCEPTED = "last_sync_accepted"
         const val KEY_LAST_SYNC_REJECTED = "last_sync_rejected"
+        const val KEY_LAST_HEARTBEAT_AT = "last_heartbeat_at"
+        const val KEY_LAST_HEARTBEAT_STATUS = "last_heartbeat_status"
+        const val HEARTBEAT_INTERVAL_MS = 5 * 60 * 1000L
         const val BATCH_SIZE = 25
         const val MAX_BATCHES_PER_RUN = 4
         const val MAX_RUN_TIME_MS = 7 * 60 * 1000L
