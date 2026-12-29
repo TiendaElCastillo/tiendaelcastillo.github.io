@@ -73,6 +73,12 @@ class CubacelDeviceIdentity(context: Context) {
         require(messageTime.toLongOrNull()?.let { it > 0L } == true) {
             "La hora original del SMS no es válida."
         }
+        val expectedFingerprint = if (isLegacyEvent) {
+            sha256Fingerprint(listOf(packageName, amount ?: "", senderPhone ?: "", messageTime))
+        } else {
+            sha256Fingerprint(listOf(packageName, amount ?: "", senderPhone ?: "", messageTime, messageTimeSource))
+        }
+        require(expectedFingerprint == eventId.lowercase()) { "La huella no coincide con el SMS firmado." }
         require(isLegacyEvent || messageTimeSource in MESSAGE_TIME_SOURCES) {
             "El origen de la hora del SMS no es válido."
         }
@@ -177,10 +183,19 @@ class CubacelDeviceIdentity(context: Context) {
             "La hora del aviso no es válida."
         }
 
-        val expectedFingerprint = java.security.MessageDigest.getInstance("SHA-256")
-            .digest(listOf(packageName, accountHash, reference).joinToString("|").toByteArray(Charsets.UTF_8))
-            .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
-        require(expectedFingerprint == eventId) { "La huella no coincide con la referencia bancaria." }
+        val legacyReferenceFingerprint = sha256Fingerprint(listOf(packageName, accountHash, reference))
+        val legacyDetailedFingerprint = sha256Fingerprint(
+            listOf(packageName, accountHash, operationDate, reference, amount ?: "", senderPhone.orEmpty(), messageTime)
+        )
+        val v2Fingerprint = sha256Fingerprint(
+            listOf(packageName, accountHash, operationDate, reference, amount ?: "", senderPhone.orEmpty(), messageTime, messageTimeSource)
+        )
+        val expectedFingerprintMatches = if (isLegacyEvent) {
+            eventId in setOf(legacyReferenceFingerprint, legacyDetailedFingerprint)
+        } else {
+            eventId == v2Fingerprint
+        }
+        require(expectedFingerprintMatches) { "La huella no coincide con la transferencia firmada." }
 
         val canonical = if (isLegacyEvent) {
             listOf(
@@ -348,6 +363,12 @@ class CubacelDeviceIdentity(context: Context) {
             NotificationMessageTimeResolver.SOURCE_NOTIFICATION_POSTED
         )
         const val ENZONA_CUP_SIGNING_VERSION = "ENZONA_CUP_EVENT_V1"
+
+        private fun sha256Fingerprint(parts: List<String>): String {
+            return java.security.MessageDigest.getInstance("SHA-256")
+                .digest(parts.joinToString("|").toByteArray(Charsets.UTF_8))
+                .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+        }
         const val SIGNATURE_ALGORITHM = "SHA256withRSA"
 
         private const val PREFS_NAME = "ete_cubacel_device_identity"
