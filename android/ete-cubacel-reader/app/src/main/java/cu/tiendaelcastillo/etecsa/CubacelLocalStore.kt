@@ -73,6 +73,60 @@ class CubacelLocalStore(context: Context) {
         result
     }
 
+    /**
+     * Searches all locally stored captured notices while keeping their payloads encrypted
+     * at rest. Only normalized payment fields are compared; original SMS bodies are never stored.
+     */
+    fun searchEvents(query: String, limit: Int = SEARCH_RESULTS_LIMIT): JSONArray =
+        synchronized(PROCESS_LOCK) {
+            val safeLimit = limit.coerceIn(1, MAX_SEARCH_RESULTS)
+            val result = JSONArray()
+            val trimmedQuery = query.trim()
+            if (trimmedQuery.isBlank()) return@synchronized result
+
+            database.readableDatabase.query(
+                TABLE_EVENTS,
+                arrayOf(COLUMN_PAYLOAD, COLUMN_SYNC_STATE),
+                null,
+                null,
+                null,
+                null,
+                "$COLUMN_POSTED_AT DESC, $COLUMN_CREATED_AT DESC",
+                null
+            ).use { cursor ->
+                while (cursor.moveToNext() && result.length() < safeLimit) {
+                    val event = JSONObject(
+                        String(decrypt(cursor.getBlob(0)), StandardCharsets.UTF_8)
+                    )
+                    event.put("localState", cursor.getString(1))
+
+                    val searchableValues = arrayListOf<String>()
+                    listOf(
+                        "eventType",
+                        "amount",
+                        "currency",
+                        "senderPhone",
+                        "transactionReference",
+                        "operationDate",
+                        "postedAtLabel",
+                        "recipientAccountLast4",
+                        "serverStatus",
+                        "serverReason",
+                        "serverMessage",
+                        "localRejectionMessage",
+                        "localState"
+                    ).forEach { key ->
+                        searchableValues.add(event.optString(key))
+                    }
+
+                    if (PaymentEventSearch.matches(trimmedQuery, searchableValues)) {
+                        result.put(event)
+                    }
+                }
+            }
+            result
+        }
+
     /** Counts unsent local records without decrypting or exposing their payloads. */
     fun countPendingEvents(): Int = synchronized(PROCESS_LOCK) {
         database.readableDatabase.rawQuery(
@@ -343,6 +397,8 @@ class CubacelLocalStore(context: Context) {
 
         private const val DISPLAY_LIMIT = 100
         private const val MAX_READ_LIMIT = 500
+        private const val SEARCH_RESULTS_LIMIT = 200
+        private const val MAX_SEARCH_RESULTS = 500
         private const val SYNC_BATCH_LIMIT = 50
         private const val MAX_SYNC_BATCH_LIMIT = 100
     }
