@@ -166,7 +166,7 @@ async function verifyAndRecordDeviceHeartbeat(envelope: any) {
   const createdAt = String(envelope?.createdAt ?? "");
   const signature = String(envelope?.signature ?? "");
 
-  if (!isUuid(deviceId) || !isUuid(nonce) || !/^\\d{13}$/.test(createdAt) ||
+  if (!isUuid(deviceId) || !isUuid(nonce) || !/^\d{13}$/.test(createdAt) ||
       Number(envelope?.signatureVersion) !== 1 ||
       envelope?.signatureAlgorithm !== "SHA256withRSA" ||
       !/^[A-Za-z0-9+/]+={0,2}$/.test(signature) || signature.length > 2048) {
@@ -197,7 +197,7 @@ async function verifyAndRecordDeviceHeartbeat(envelope: any) {
     deviceId,
     nonce,
     createdAt,
-  ].join("\\n");
+  ].join("\n");
 
   let signatureBytes: Uint8Array<ArrayBuffer>;
   try {
