@@ -36,6 +36,11 @@ class MainActivity : Activity() {
     private lateinit var syncButton: Button
     private lateinit var reconnectButton: Button
     private lateinit var retryRejectedButton: Button
+    private lateinit var eventSearchInput: EditText
+    private lateinit var searchEventsButton: Button
+    private lateinit var showRecentEventsButton: Button
+    private var activeEventSearch: String? = null
+    private var eventSearchGeneration: Int = 0
 
     private val updateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -165,6 +170,51 @@ class MainActivity : Activity() {
             setBackgroundColor(0xFFF4F7FA.toInt())
         }
         content.addView(detailView, marginParams(bottom = 16))
+
+        content.addView(TextView(this).apply {
+            text = "Buscar en el historial de ingresos"
+            textSize = 18f
+            setTextColor(0xFF12345A.toInt())
+            setPadding(0, dp(4), 0, dp(8))
+        })
+        content.addView(TextView(this).apply {
+            text = "Busca cobros de la web y también ingresos de perfumes u otras ventas: teléfono, fecha, importe o referencia. Solo aparecen avisos que este lector haya reconocido y guardado."
+            textSize = 13f
+            setTextColor(0xFF526274.toInt())
+            setPadding(0, 0, 0, dp(8))
+        })
+        eventSearchInput = EditText(this).apply {
+            hint = "Teléfono, fecha, importe o referencia"
+            inputType = InputType.TYPE_CLASS_TEXT
+            setSingleLine(true)
+            textSize = 15f
+            filters = arrayOf(android.text.InputFilter.LengthFilter(100))
+        }
+        content.addView(eventSearchInput, marginParams(bottom = 8))
+
+        searchEventsButton = Button(this).apply {
+            text = "Buscar en todos los avisos"
+            setOnClickListener {
+                val query = eventSearchInput.text?.toString()?.trim().orEmpty()
+                if (query.isBlank()) {
+                    detailView.text = "Escribe un teléfono, fecha, importe o referencia para buscar en el historial."
+                    return@setOnClickListener
+                }
+                activeEventSearch = query
+                renderEvents()
+            }
+        }
+        content.addView(searchEventsButton, marginParams(bottom = 8))
+
+        showRecentEventsButton = Button(this).apply {
+            text = "Mostrar avisos recientes"
+            setOnClickListener {
+                activeEventSearch = null
+                eventSearchInput.setText("")
+                renderEvents()
+            }
+        }
+        content.addView(showRecentEventsButton, marginParams(bottom = 16))
 
         content.addView(TextView(this).apply {
             text = "Avisos de pago guardados en este teléfono"
@@ -416,55 +466,124 @@ class MainActivity : Activity() {
     }
 
     private fun renderEvents() {
+        val query = activeEventSearch?.trim().orEmpty()
+        val requestGeneration = ++eventSearchGeneration
+        val store = try {
+            CubacelLocalStore(this)
+        } catch (_: Exception) {
+            eventsView.text = "No se pudo abrir el historial cifrado. No se borró ni se envió ningún registro."
+            return
+        }
+
+        if (query.isNotBlank()) {
+            eventsView.text = "Buscando en todos los avisos guardados…"
+            Thread {
+                val result = runCatching { store.searchEvents(query, SEARCH_RESULT_LIMIT) }
+                runOnUiThread {
+                    if (requestGeneration != eventSearchGeneration) return@runOnUiThread
+                    result.onSuccess { events ->
+                        renderEventList(events, query)
+                    }.onFailure {
+                        eventsView.text = "No se pudo buscar en el historial cifrado. Los avisos se conservaron."
+                    }
+                }
+            }.start()
+            return
+        }
+
         val events = try {
-            CubacelLocalStore(this).readEvents()
+            store.readEvents()
         } catch (_: Exception) {
             eventsView.text = "No se pudo descifrar la cola local. No se borró ni se envió ningún registro."
             return
         }
+        renderEventList(events, null)
+    }
+
+    private fun renderEventList(events: org.json.JSONArray, query: String?) {
         if (events.length() == 0) {
-            eventsView.text = "Todavía no se ha guardado ningún aviso de pago ETECSA o Transfermóvil."
+            eventsView.text = if (query.isNullOrBlank()) {
+                "Todavía no se ha guardado ningún aviso reconocido."
+            } else {
+                "No se encontraron avisos guardados que coincidan con «$query». Prueba con el teléfono completo, otra forma de escribir la fecha o la referencia."
+            }
             return
         }
 
         eventsView.text = buildString {
+            if (query.isNullOrBlank()) {
+                append("Avisos recientes guardados en este teléfono.\n")
+            } else {
+                append("Resultados para «$query»: ")
+                append(events.length())
+                append(if (events.length() == SEARCH_RESULT_LIMIT) " o más coincidencias (se muestran las más recientes).\n" else " coincidencia(s).\n")
+            }
+            append("Estos ingresos pueden pertenecer a pedidos web o a ventas externas; aparecer aquí no los convierte en pagos de un pedido.\n\n")
+
             for (index in 0 until events.length()) {
                 val event = events.optJSONObject(index) ?: continue
                 if (index > 0) append("\n\n──────────────\n\n")
-                if (event.optString("eventType") == "transfer_cup") {
-                    append("Transferencia bancaria · PAGOxMOVIL\n")
-                    append("Importe: ")
-                    append(event.optString("amount"))
-                    append(" CUP\n")
-                    append("Nro. Transacción: ")
-                    append(event.optString("transactionReference"))
-                    append("\nCuenta receptora: •••• ")
-                    append(event.optString("recipientAccountLast4"))
-                    append("\nMóvil del remitente: ")
-                    append(event.optString("senderPhone").takeUnless { it == "null" || it.isBlank() }
-                        ?: "No incluido en el aviso")
-                    append("\nFecha de operación: ")
-                    append(event.optString("operationDate"))
-                    append("\nNotificación: ")
-                    append(event.optString("postedAtLabel"))
-                    append("\nEstado: ")
-                    append(transferCupStateLabel(event))
-                } else {
-                    append("Remitente: ETECSA\n")
-                    append("Importe recibido: ")
-                    append(event.optString("amount"))
-                    append(" CUP\n")
-                    append("Número remitente: ")
-                    append(event.optString("senderPhone"))
-                    append("\nNotificación: ")
-                    append(event.optString("postedAtLabel"))
-                    append("\nEstado local: ")
-                    append(etecsaStateLabel(event))
+
+                when (event.optString("eventType")) {
+                    "transfer_cup" -> {
+                        append("Transferencia CUP · PAGOxMOVIL\n")
+                        append("Importe: ")
+                        append(event.optString("amount"))
+                        append(" CUP\n")
+                        append("Nro. Transacción: ")
+                        append(event.optString("transactionReference"))
+                        append("\nMóvil del remitente: ")
+                        append(event.optString("senderPhone").takeUnless { it == "null" || it.isBlank() }
+                            ?: "No incluido en el aviso")
+                        append("\nCuenta receptora: •••• ")
+                        append(event.optString("recipientAccountLast4"))
+                        append("\nFecha de operación: ")
+                        append(event.optString("operationDate"))
+                        append("\nNotificación: ")
+                        append(event.optString("postedAtLabel"))
+                        append("\nEstado: ")
+                        append(transferCupStateLabel(event))
+                    }
+                    "enzona_cup" -> {
+                        append("Transferencia CUP · EnZona\n")
+                        append("Importe: ")
+                        append(event.optString("amount"))
+                        append(" CUP\n")
+                        append("Nro. Transacción: ")
+                        append(event.optString("transactionReference"))
+                        append("\nNotificación: ")
+                        append(event.optString("postedAtLabel"))
+                        append("\nEstado: ")
+                        append(enzonaStateLabel(event))
+                    }
+                    else -> {
+                        append("Saldo móvil · ")
+                        append(event.optString("sender").takeUnless { it.isBlank() || it == "null" } ?: "ETECSA")
+                        append("\nImporte recibido: ")
+                        append(event.optString("amount"))
+                        append(" CUP\n")
+                        append("Número remitente: ")
+                        append(event.optString("senderPhone").takeUnless { it == "null" || it.isBlank() }
+                            ?: "No incluido en el aviso")
+                        append("\nNotificación: ")
+                        append(event.optString("postedAtLabel"))
+                        append("\nEstado: ")
+                        append(etecsaStateLabel(event))
+                    }
                 }
                 append("\nID: ")
                 append(event.optString("eventId").take(16))
                 append("…")
             }
+        }
+    }
+
+    private fun enzonaStateLabel(event: JSONObject): String {
+        return when (event.optString("localState")) {
+            "rejected" -> serverRejectionLabel(event)
+                ?: "Aviso rechazado; se conserva cifrado para revisión. No se acreditó ningún pedido."
+            "accepted" -> "Aviso recibido y guardado; requiere comprobación independiente del abono. No confirma pedidos ni autoriza recargas."
+            else -> "Aviso guardado cifrado; pendiente de sincronización y comprobación independiente. No confirma pedidos."
         }
     }
 
@@ -630,5 +749,6 @@ class MainActivity : Activity() {
 
     companion object {
         private const val KEY_DEVICE_FINGERPRINT = "device_fingerprint"
+        private const val SEARCH_RESULT_LIMIT = 200
     }
 }
