@@ -146,7 +146,8 @@ jobs:
           AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
           test -f "$APK"
           "$AAPT" dump badging "$APK" | grep -F "package: name='cu.tiendaelcastillo.etecsa'"
-          "$AAPT" dump badging "$APK" | grep -F "versionName='0.6.3'"
+          "$AAPT" dump badging "$APK" | grep -F "versionCode='12'"
+          "$AAPT" dump badging "$APK" | grep -F "versionName='0.7.0'"
           sha256sum "$APK"
 
       - name: Publicar APK interno por tiempo limitado
@@ -170,7 +171,7 @@ jobs:
           APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
           test -f "$APK"
           "$AAPT" dump badging "$APK" | grep -F "package: name='cu.tiendaelcastillo.etecsa'"
-          "$AAPT" dump badging "$APK" | grep -F "versionName='0.6.3'"
+          "$AAPT" dump badging "$APK" | grep -F "versionName='0.7.0'"
           "$APKSIGNER" verify --verbose --print-certs "$APK"
           sha256sum "$APK"
 
