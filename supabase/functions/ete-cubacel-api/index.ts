@@ -261,7 +261,7 @@ async function verifyAndStoreTransferEvent(envelope: any) {
   );
   if (!valid) throw Object.assign(new Error("No se pudo verificar la firma del aviso PAGOxMOVIL."), { status: 401 });
 
-  const ingestArgs: Record<string, unknown> = {
+  const result = await rpc("transfer_cup_ingest_event", {
     p_device_id: deviceId,
     p_nonce: nonce,
     p_fingerprint: recomputedFingerprint,
@@ -274,10 +274,9 @@ async function verifyAndStoreTransferEvent(envelope: any) {
     p_operation_date: operationDate,
     p_package_name: packageName,
     p_message_time_ms: Number(messageTime),
+    ...(signatureVersion === 2 ? { p_message_time_source: messageTimeSource } : {}),
     p_posted_at: new Date(Number(postedAt)).toISOString(),
-  };
-  if (signatureVersion === 2) ingestArgs.p_message_time_source = messageTimeSource;
-  const result = await rpc("transfer_cup_ingest_event", ingestArgs);
+  });
 
   return {
     ...result,
@@ -527,7 +526,7 @@ async function verifyAndStoreEvent(envelope: any) {
   );
   if (!valid) throw Object.assign(new Error("No se pudo verificar la firma del lector."), { status: 401 });
 
-  const ingestArgs: Record<string, unknown> = {
+  const result = await rpc("ete_cubacel_ingest_event", {
     p_device_id: deviceId,
     p_nonce: nonce,
     p_fingerprint: recomputedFingerprint,
@@ -537,14 +536,17 @@ async function verifyAndStoreEvent(envelope: any) {
     p_sender_phone: senderPhone,
     p_package_name: packageName,
     p_message_time_ms: Number(messageTime),
+    ...(signatureVersion === 2 ? { p_message_time_source: messageTimeSource } : {}),
     p_posted_at: new Date(Number(postedAt)).toISOString(),
-  };
-  if (signatureVersion === 2) ingestArgs.p_message_time_source = messageTimeSource;
-  const result = await rpc("ete_cubacel_ingest_event", ingestArgs);
+  });
   return {
     ...result,
     message: result?.status === "matched"
       ? "Pago conciliado de forma única. El servidor lo dejó listo para el despacho protegido."
+      : result?.status === "manual_review_untrusted_message_timestamp"
+      ? "Aviso recibido y conservado, pero la hora original del mensaje no es fiable. No se acreditó ningún pedido ni se envió una recarga; requiere revisión manual."
+      : result?.status === "manual_review_possible_delayed_delivery"
+      ? "El aviso podría corresponder a un pedido anterior con el mismo móvil e importe. Se conservó para revisión manual y no se acreditó ninguna recarga."
       : result?.status === "ambiguous"
       ? "Hay más de un pedido que coincide. El pago quedó en revisión y no se realizará ninguna recarga automática."
       : "Evento recibido de forma segura. El servidor lo conservará y volverá a conciliarlo cuando exista un pedido compatible.",
