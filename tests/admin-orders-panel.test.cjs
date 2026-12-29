@@ -483,7 +483,7 @@ test("el lector resuelve Mensajes con API Telephony y fallback smsto sin leer la
 test("el workflow enmascara las contraseñas derivadas antes de exportarlas", () => {
   assert.match(readerProductionSigningWorkflow, /::add-mask::/);
   const maskPosition = readerProductionSigningWorkflow.indexOf("::add-mask::");
-  const environmentPosition = readerProductionSigningWorkflow.indexOf('GITHUB_ENV');
+  const environmentPosition = readerProductionSigningWorkflow.indexOf('with open(os.environ["GITHUB_ENV"]');
   assert.ok(maskPosition >= 0 && environmentPosition > maskPosition);
   assert.match(readerProductionSigningWorkflow, /ANDROID_KEYSTORE_PASSWORD/);
   assert.match(readerProductionSigningWorkflow, /ANDROID_KEY_PASSWORD/);
