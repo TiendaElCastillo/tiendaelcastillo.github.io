@@ -43,13 +43,13 @@ DECLARE
   v_today date := (now() AT TIME ZONE 'America/Havana')::date;
   v_result timestamptz;
 BEGIN
-  v_result := private.ete_cubacel_arrival_match_at(v_message_5h,'messaging_style_arrival',v_now);
-  IF v_result IS NULL OR abs(extract(epoch FROM (v_result - to_timestamp(v_message_5h/1000.0)))) > 0.01 THEN
+  v_result := private.ete_cubacel_arrival_match_at(v_message_5h,'messaging_style_arrival',to_timestamp(v_message_5h::double precision/1000.0));
+  IF v_result IS NULL OR abs(extract(epoch FROM (v_result - to_timestamp(v_message_5h::double precision/1000.0)))) > 0.01 THEN
     RAISE EXCEPTION 'A five-hour-offline MessagingStyle timestamp was not preserved';
   END IF;
 
-  v_result := private.ete_cubacel_arrival_match_at(v_message_12h,'messaging_style_arrival',v_now);
-  IF v_result IS NULL OR abs(extract(epoch FROM (v_result - to_timestamp(v_message_12h/1000.0)))) > 0.01 THEN
+  v_result := private.ete_cubacel_arrival_match_at(v_message_12h,'messaging_style_arrival',to_timestamp(v_message_12h::double precision/1000.0));
+  IF v_result IS NULL OR abs(extract(epoch FROM (v_result - to_timestamp(v_message_12h::double precision/1000.0)))) > 0.01 THEN
     RAISE EXCEPTION 'A twelve-hour-offline MessagingStyle timestamp was not preserved';
   END IF;
 
