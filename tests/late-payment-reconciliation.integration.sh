@@ -20,8 +20,8 @@ cleanup() {
 }
 trap cleanup EXIT
 
-MIGRATION="supabase/migrations/20261229110000_signed_message_arrival_and_late_payment_reconciliation.sql"
-HEARTBEAT_MIGRATION="supabase/migrations/20261229161000_add_signed_device_heartbeat.sql"
+MIGRATION="supabase/migrations/20261229152331_signed_message_arrival_and_late_payment_reconciliation.sql"
+HEARTBEAT_MIGRATION="supabase/migrations/20261229153445_add_signed_device_heartbeat.sql"
 HELPERS="$(mktemp)"
 
 # Execute the actual timestamp helpers from the migration against an isolated
