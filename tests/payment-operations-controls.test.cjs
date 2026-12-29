@@ -93,7 +93,7 @@ test("Admin > Pagos permite consultar eventos y pausar o reanudar el despacho", 
 
 test("la caché PWA incluye la versión nueva del panel administrativo", () => {
   assert.match(html, /admin-panel\.js\?v=32/);
-  assert.match(sw, /shell-v246/);
+  assert.match(sw, /shell-v247/);
   assert.match(sw, /admin-panel\.js\?v=32/);
 });
 
