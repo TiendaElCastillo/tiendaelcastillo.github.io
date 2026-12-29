@@ -6,8 +6,8 @@ const path = require("node:path");
 
 const root = path.join(__dirname, "..");
 const read = (p) => fs.readFileSync(path.join(root, p), "utf8");
-const migration = read("supabase/migrations/20261229110000_signed_message_arrival_and_late_payment_reconciliation.sql");
-const heartbeatMigration = read("supabase/migrations/20261229161000_add_signed_device_heartbeat.sql");
+const migration = read("supabase/migrations/20261229152331_signed_message_arrival_and_late_payment_reconciliation.sql");
+const heartbeatMigration = read("supabase/migrations/20261229153445_add_signed_device_heartbeat.sql");
 const listener = read("android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/EtecsaNotificationListener.kt");
 const manifest = read("android/ete-cubacel-reader/app/src/main/AndroidManifest.xml");
 const timestampResolver = read("android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/NotificationMessageTimeResolver.kt");
