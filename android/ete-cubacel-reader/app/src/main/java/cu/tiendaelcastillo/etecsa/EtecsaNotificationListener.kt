@@ -386,9 +386,10 @@ class EtecsaNotificationListener : NotificationListenerService() {
         sourcePackage: String,
         amount: String,
         senderPhone: String,
-        messageTime: Long
+        messageTime: Long,
+        messageTimeSource: String
     ): String {
-        val source = listOf(sourcePackage, amount, senderPhone, messageTime.toString())
+        val source = listOf(sourcePackage, amount, senderPhone, messageTime.toString(), messageTimeSource)
             .joinToString("|")
         return MessageDigest.getInstance("SHA-256")
             .digest(source.toByteArray(Charsets.UTF_8))
