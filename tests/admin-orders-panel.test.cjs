@@ -71,7 +71,7 @@ test("las clases visuales del resumen tienen ajustes móviles", () => {
 
 test("la versión de estilos y caché se renueva junto con la página", () => {
   assert.match(html, /admin-panel\.css\?v=37/);
-  assert.match(sw, /shell-v246/);
+  assert.match(sw, /shell-v247/);
   assert.match(sw, /admin-panel\.css\?v=37/);
 });
 
@@ -192,7 +192,7 @@ test("el servidor exige los datos receptores mínimos de Transfermóvil y MiTran
 test("los iconos del método CUP quedan alineados en checkout e historial y se precargan offline", () => {
   assert.match(html, /brand-identity\.css\?v=5/);
   assert.match(sw, /brand-identity\.css\?v=5/);
-  assert.match(sw, /shell-v246/);
+  assert.match(sw, /shell-v247/);
   assert.match(brandCss, /\.checkout-method-icon\{[\s\S]*?width:42px;[\s\S]*?height:42px/);
   assert.match(brandCss, /\.checkout-method-icon \.payment-brand-logo/);
   assert.match(brandCss, /\.customer-order-payment-brand\{[\s\S]*?display:inline-flex/);
@@ -356,7 +356,7 @@ test("el selector inicial informa automatización y plazo manual antes de que el
   assert.match(html, /checkout-method-locked[\s\S]*?paymentMethodGuidance\(method\)/);
   assert.match(brandCss, /\.game-method-copy[\s\S]*?text-align:left/);
   assert.match(brandCss, /\.payment-method-guidance[\s\S]*?overflow-wrap:anywhere/);
-  assert.match(sw, /shell-v246/);
+  assert.match(sw, /shell-v247/);
   assert.match(sw, /brand-identity\.css\?v=5/);
 });
 
@@ -400,9 +400,9 @@ test("el panel admin permite generar el código y revocar el lector ETECSA", () 
 });
 
 test("la caché PWA entrega el panel de pairing con su versión nueva", () => {
-  assert.ok(html.includes("./assets/admin-panel.js?v=32"));
-  assert.ok(sw.includes("shell-v246"));
-  assert.ok(sw.includes("./assets/admin-panel.js?v=32"));
+  assert.ok(html.includes("./assets/admin-panel.js?v=33"));
+  assert.ok(sw.includes("shell-v247"));
+  assert.ok(sw.includes("./assets/admin-panel.js?v=33"));
 });
 
 
@@ -418,8 +418,8 @@ test("el lector resuelve Mensajes con API Telephony y fallback smsto sin leer la
   assert.doesNotMatch(readerManifest, /android\.permission\.(READ_SMS|RECEIVE_SMS)/);
   assert.match(readerManifest, /android\.provider\.Telephony\.SMS_DELIVER/);
   assert.match(readerManifest, /android\.intent\.action\.SENDTO[\s\S]*android:scheme="smsto"/);
-  assert.match(readerGradle, /versionCode = 7/);
-  assert.match(readerGradle, /versionName = "0\.5\.1"/);
+  assert.match(readerGradle, /versionCode = 8/);
+  assert.match(readerGradle, /versionName = "0\.6\.0"/);
 });
 
 test("la bandeja administrativa explica los avisos Transfermóvil que no pueden autoacreditarse", () => {

@@ -178,6 +178,10 @@ async function verifyAndStoreTransferEvent(envelope: any) {
   const packageName = String(event?.packageName ?? "");
   const messageTime = String(event?.messageTime ?? "");
   const postedAt = String(event?.postedAt ?? "");
+  const signatureVersion = Number(envelope?.signatureVersion ?? 1);
+  const messageTimeSource = signatureVersion === 2
+    ? String(event?.messageTimeSource ?? "")
+    : "legacy_unknown";
   const signature = String(envelope?.signature ?? "");
 
   if (!isUuid(deviceId) || !isUuid(nonce) || !/^\d{13}$/.test(createdAt) ||
@@ -189,6 +193,8 @@ async function verifyAndStoreTransferEvent(envelope: any) {
       !/^\d{4}-\d{2}-\d{2}$/.test(operationDate) ||
       !/^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+$/.test(packageName) || packageName.length > 255 ||
       !/^\d{13}$/.test(messageTime) || !/^\d{13}$/.test(postedAt) ||
+      ![1, 2].includes(signatureVersion) ||
+      (signatureVersion === 2 && !["messaging_style_arrival","notification_when","notification_posted"].includes(messageTimeSource)) ||
       envelope?.signatureAlgorithm !== "SHA256withRSA" ||
       !/^[A-Za-z0-9+/]+={0,2}$/.test(signature) || signature.length > 2048) {
     throw Object.assign(new Error("El aviso PAGOxMOVIL firmado contiene datos incompletos o no válidos."), { status: 400 });
@@ -206,17 +212,16 @@ async function verifyAndStoreTransferEvent(envelope: any) {
 
   // Accept the previous installed reader during rollout, but always persist the
   // server-derived operation fingerprint. New readers use this full identity locally.
-  const recomputedFingerprint = await sha256Hex([
-    packageName,
-    accountHash,
-    operationDate,
-    reference,
-    amount,
-    senderPhone || "",
-    String(Number(messageTime)),
-  ].join("|"));
   const legacyFingerprint = await sha256Hex([packageName, accountHash, reference].join("|"));
-  if (eventId !== recomputedFingerprint && eventId !== legacyFingerprint) {
+  const v1Fingerprint = await sha256Hex([
+    packageName, accountHash, operationDate, reference, amount, senderPhone || "", String(Number(messageTime)),
+  ].join("|"));
+  const v2Fingerprint = await sha256Hex([
+    packageName, accountHash, operationDate, reference, amount, senderPhone || "",
+    String(Number(messageTime)), messageTimeSource,
+  ].join("|"));
+  const recomputedFingerprint = signatureVersion === 2 ? v2Fingerprint : v1Fingerprint;
+  if (eventId !== recomputedFingerprint && !(signatureVersion === 1 && eventId === legacyFingerprint)) {
     throw Object.assign(new Error("La huella no coincide con los datos completos del aviso bancario."), { status: 400 });
   }
 
@@ -233,24 +238,19 @@ async function verifyAndStoreTransferEvent(envelope: any) {
     false,
     ["verify"],
   );
-  const canonical = [
-    "TRANSFER_CUP_EVENT_V1",
-    deviceId,
-    nonce,
-    createdAt,
-    eventId,
-    sender,
-    amount,
-    currency,
-    senderPhone || "",
-    accountHash,
-    accountLast4,
-    reference,
-    operationDate,
-    packageName,
-    messageTime,
-    postedAt,
-  ].join("\n");
+  const canonical = signatureVersion === 2
+    ? [
+        "TRANSFER_CUP_EVENT_V2",
+        deviceId, nonce, createdAt, eventId, sender, amount, currency,
+        senderPhone || "", accountHash, accountLast4, reference, operationDate,
+        packageName, messageTimeSource, messageTime, postedAt,
+      ].join("\n")
+    : [
+        "TRANSFER_CUP_EVENT_V1",
+        deviceId, nonce, createdAt, eventId, sender, amount, currency,
+        senderPhone || "", accountHash, accountLast4, reference, operationDate,
+        packageName, messageTime, postedAt,
+      ].join("\n");
 
   const signatureBytes = decodeBase64(signature);
   const valid = await crypto.subtle.verify(
@@ -274,6 +274,7 @@ async function verifyAndStoreTransferEvent(envelope: any) {
     p_operation_date: operationDate,
     p_package_name: packageName,
     p_message_time_ms: Number(messageTime),
+    ...(signatureVersion === 2 ? { p_message_time_source: messageTimeSource } : {}),
     p_posted_at: new Date(Number(postedAt)).toISOString(),
   });
 
@@ -441,6 +442,10 @@ async function verifyAndStoreEvent(envelope: any) {
   const packageName = String(event?.packageName ?? "");
   const messageTime = String(event?.messageTime ?? "");
   const postedAt = String(event?.postedAt ?? "");
+  const signatureVersion = Number(envelope?.signatureVersion ?? 1);
+  const messageTimeSource = signatureVersion === 2
+    ? String(event?.messageTimeSource ?? "")
+    : "legacy_unknown";
   const signature = String(envelope?.signature ?? "");
 
   if (!isUuid(deviceId) || !isUuid(nonce) || !/^\d{13}$/.test(createdAt) ||
@@ -448,6 +453,8 @@ async function verifyAndStoreEvent(envelope: any) {
       currency !== "CUP" || !senderPhone ||
       !/^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+$/.test(packageName) || packageName.length > 255 ||
       !/^\d{13}$/.test(messageTime) || !/^\d{13}$/.test(postedAt) ||
+      ![1, 2].includes(signatureVersion) ||
+      (signatureVersion === 2 && !["messaging_style_arrival","notification_when","notification_posted"].includes(messageTimeSource)) ||
       envelope?.signatureAlgorithm !== "SHA256withRSA" ||
       !/^[A-Za-z0-9+/]+={0,2}$/.test(signature) || signature.length > 2048) {
     throw Object.assign(new Error("El evento firmado contiene datos incompletos o no válidos."), { status: 400 });
@@ -458,7 +465,9 @@ async function verifyAndStoreEvent(envelope: any) {
     throw Object.assign(new Error("La firma caducó. La app debe volver a firmar el evento antes de sincronizarlo."), { status: 401 });
   }
 
-  const recomputedFingerprint = await sha256Hex([packageName, amount, senderPhone, messageTime].join("|"));
+  const recomputedFingerprint = signatureVersion === 2
+    ? await sha256Hex([packageName, amount, senderPhone, messageTime, messageTimeSource].join("|"))
+    : await sha256Hex([packageName, amount, senderPhone, messageTime].join("|"));
   if (recomputedFingerprint !== eventId) {
     throw Object.assign(new Error("La huella del mensaje no coincide con los campos firmados."), { status: 400 });
   }
@@ -476,20 +485,36 @@ async function verifyAndStoreEvent(envelope: any) {
     false,
     ["verify"],
   );
-  const canonical = [
-    "ETE_CUBACEL_EVENT_V1",
-    deviceId,
-    nonce,
-    createdAt,
-    eventId,
-    sender,
-    amount,
-    currency,
-    senderPhone,
-    packageName,
-    messageTime,
-    postedAt,
-  ].join("\n");
+  const canonical = signatureVersion === 2
+    ? [
+        "ETE_CUBACEL_EVENT_V2",
+        deviceId,
+        nonce,
+        createdAt,
+        eventId,
+        sender,
+        amount,
+        currency,
+        senderPhone,
+        packageName,
+        messageTimeSource,
+        messageTime,
+        postedAt,
+      ].join("\n")
+    : [
+        "ETE_CUBACEL_EVENT_V1",
+        deviceId,
+        nonce,
+        createdAt,
+        eventId,
+        sender,
+        amount,
+        currency,
+        senderPhone,
+        packageName,
+        messageTime,
+        postedAt,
+      ].join("\n");
   let signatureBytes: Uint8Array<ArrayBuffer>;
   try { signatureBytes = decodeBase64(signature); }
   catch { throw Object.assign(new Error("La firma del evento no es válida."), { status: 400 }); }
@@ -504,19 +529,24 @@ async function verifyAndStoreEvent(envelope: any) {
   const result = await rpc("ete_cubacel_ingest_event", {
     p_device_id: deviceId,
     p_nonce: nonce,
-    p_fingerprint: eventId,
+    p_fingerprint: recomputedFingerprint,
     p_sender: sender,
     p_amount: amount,
     p_currency: currency,
     p_sender_phone: senderPhone,
     p_package_name: packageName,
     p_message_time_ms: Number(messageTime),
+    ...(signatureVersion === 2 ? { p_message_time_source: messageTimeSource } : {}),
     p_posted_at: new Date(Number(postedAt)).toISOString(),
   });
   return {
     ...result,
     message: result?.status === "matched"
       ? "Pago conciliado de forma única. El servidor lo dejó listo para el despacho protegido."
+      : result?.status === "manual_review_untrusted_message_timestamp"
+      ? "Aviso recibido y conservado, pero la hora original del mensaje no es fiable. No se acreditó ningún pedido ni se envió una recarga; requiere revisión manual."
+      : result?.status === "manual_review_possible_delayed_delivery"
+      ? "El aviso podría corresponder a un pedido anterior con el mismo móvil e importe. Se conservó para revisión manual y no se acreditó ninguna recarga."
       : result?.status === "ambiguous"
       ? "Hay más de un pedido que coincide. El pago quedó en revisión y no se realizará ninguna recarga automática."
       : "Evento recibido de forma segura. El servidor lo conservará y volverá a conciliarlo cuando exista un pedido compatible.",

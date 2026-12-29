@@ -1,6 +1,7 @@
 package cu.tiendaelcastillo.etecsa
 
 import android.content.Context
+import android.os.SystemClock
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import org.json.JSONObject
@@ -27,94 +28,119 @@ class CubacelSyncWorker(
             return Result.retry()
         }
 
-        val pending = try {
-            store.readPendingEvents(BATCH_SIZE)
-        } catch (_: Exception) {
-            preferences.edit().putString(KEY_SYNC_STATUS, "error_descifrado_eventos").apply()
-            return Result.retry()
-        }
-
-        if (pending.length() == 0) {
-            preferences.edit()
-                .putString(KEY_SYNC_STATUS, "sin_eventos_pendientes")
-                .putLong(KEY_LAST_SYNC_AT, System.currentTimeMillis())
-                .apply()
-            return Result.success()
-        }
-
         var accepted = 0
         var rejected = 0
+        var batchesProcessed = 0
+        var morePending = false
+        var timeBudgetReached = false
+        val runStartedAt = SystemClock.elapsedRealtime()
 
-        for (index in 0 until pending.length()) {
-            val event = pending.optJSONObject(index) ?: continue
-            val eventId = event.optString("eventId")
-            if (eventId.isBlank()) continue
+        while (
+            batchesProcessed < MAX_BATCHES_PER_RUN &&
+            SystemClock.elapsedRealtime() - runStartedAt < MAX_RUN_TIME_MS
+        ) {
+            val pending = try {
+                store.readPendingEvents(BATCH_SIZE)
+            } catch (_: Exception) {
+                preferences.edit().putString(KEY_SYNC_STATUS, "error_descifrado_eventos").apply()
+                return Result.retry()
+            }
 
-            try {
-                val identity = CubacelDeviceIdentity(applicationContext)
-                val eventType = event.optString("eventType")
-                val envelope = when (eventType) {
-                    "transfer_cup" -> identity.signTransferEvent(event)
-                    "enzona_cup" -> identity.signEnzonaEvent(event)
-                    else -> identity.signEvent(event)
+            if (pending.length() == 0) break
+
+            for (index in 0 until pending.length()) {
+                if (isStopped) return Result.success()
+                if (SystemClock.elapsedRealtime() - runStartedAt >= MAX_RUN_TIME_MS) {
+                    timeBudgetReached = true
+                    break
                 }
-                val action = when (eventType) {
-                    "transfer_cup" -> "sync_transfer_event"
-                    "enzona_cup" -> "sync_enzona_event"
-                    else -> "sync_event"
-                }
-                val payload = JSONObject()
-                    .put("action", action)
-                    .put("envelope", envelope)
-                val response = CubacelApiClient.post(applicationContext, payload)
+                val event = pending.optJSONObject(index) ?: continue
+                val eventId = event.optString("eventId")
+                if (eventId.isBlank()) continue
 
-                if (response.statusCode in 200..299 &&
-                    response.body.optBoolean("ok") &&
-                    response.body.optBoolean("accepted")) {
-                    val serverStatus = response.body.optString("status", "accepted")
-                    val creditVerified = response.body.optBoolean("credit_verified") ||
-                        serverStatus == "matched"
-                    val serverReason = response.body.optString("reason").takeIf { it.isNotBlank() }
-                    val serverMessage = response.body.optString("message").takeIf { it.isNotBlank() }
-                    store.markAccepted(
-                        eventId,
-                        serverStatus,
-                        creditVerified,
-                        serverReason,
-                        serverMessage
-                    )
-                    accepted++
-                } else if (
-                    response.statusCode in 400..499 &&
-                    !HttpRetryPolicy.shouldRetry(response.statusCode)
-                ) {
-                    // Authentication/validation/conflict failures are permanent for this
-                    // event. Transient 408/425/429 responses must stay queued for retry.
-                    store.markRejected(eventId)
-                    rejected++
-                } else {
-                    store.markRetry(eventId)
+                try {
+                    val identity = CubacelDeviceIdentity(applicationContext)
+                    val eventType = event.optString("eventType")
+                    val envelope = when (eventType) {
+                        "transfer_cup" -> identity.signTransferEvent(event)
+                        "enzona_cup" -> identity.signEnzonaEvent(event)
+                        else -> identity.signEvent(event)
+                    }
+                    val action = when (eventType) {
+                        "transfer_cup" -> "sync_transfer_event"
+                        "enzona_cup" -> "sync_enzona_event"
+                        else -> "sync_event"
+                    }
+                    val payload = JSONObject()
+                        .put("action", action)
+                        .put("envelope", envelope)
+                    val response = CubacelApiClient.post(applicationContext, payload)
+
+                    if (response.statusCode in 200..299 &&
+                        response.body.optBoolean("ok") &&
+                        response.body.optBoolean("accepted")) {
+                        val serverStatus = response.body.optString("status", "accepted")
+                        val creditVerified = response.body.optBoolean("credit_verified") ||
+                            serverStatus == "matched"
+                        val serverReason = response.body.optString("reason").takeIf { it.isNotBlank() }
+                        val serverMessage = response.body.optString("message").takeIf { it.isNotBlank() }
+                        store.markAccepted(
+                            eventId,
+                            serverStatus,
+                            creditVerified,
+                            serverReason,
+                            serverMessage
+                        )
+                        accepted++
+                    } else if (
+                        response.statusCode in 400..499 &&
+                        !HttpRetryPolicy.shouldRetry(response.statusCode)
+                    ) {
+                        // Authentication/validation/conflict failures are permanent for this
+                        // event. Transient 408/425/429 responses must stay queued for retry.
+                        store.markRejected(eventId)
+                        rejected++
+                    } else {
+                        store.markRetry(eventId)
+                        preferences.edit()
+                            .putString(KEY_SYNC_STATUS, "error_temporal_servidor")
+                            .apply()
+                        return Result.retry()
+                    }
+                } catch (_: Exception) {
+                    runCatching { store.markRetry(eventId) }
                     preferences.edit()
-                        .putString(KEY_SYNC_STATUS, "error_temporal_servidor")
+                        .putString(KEY_SYNC_STATUS, "error_temporal_conexion")
                         .apply()
                     return Result.retry()
                 }
+            }
+
+            batchesProcessed++
+            if (timeBudgetReached || pending.length() < BATCH_SIZE) break
+        }
+
+        // A bounded run never holds the Android worker indefinitely. When there
+        // is still a backlog, append a fresh connected worker behind this one so
+        // normal queue draining does not inherit exponential error backoff.
+        morePending = timeBudgetReached
+        if (!morePending) {
+            morePending = try {
+                store.readPendingEvents(1).length() > 0
             } catch (_: Exception) {
-                runCatching { store.markRetry(eventId) }
-                preferences.edit()
-                    .putString(KEY_SYNC_STATUS, "error_temporal_conexion")
-                    .apply()
-                return Result.retry()
+                true
             }
         }
+        if (isStopped) return Result.success()
 
         preferences.edit()
             .putString(
                 KEY_SYNC_STATUS,
                 when {
+                    morePending -> "cola_pendiente_reintento"
                     rejected > 0 -> "eventos_rechazados_revisar"
                     accepted > 0 -> "eventos_enviados"
-                    else -> "sin_cambios"
+                    else -> "sin_eventos_pendientes"
                 }
             )
             .putInt(KEY_LAST_SYNC_ACCEPTED, accepted)
@@ -122,8 +148,15 @@ class CubacelSyncWorker(
             .putLong(KEY_LAST_SYNC_AT, System.currentTimeMillis())
             .apply()
 
-        // More than one batch may be waiting after a long offline period.
-        return if (pending.length() == BATCH_SIZE) Result.retry() else Result.success()
+        if (morePending) {
+            return try {
+                CubacelSyncScheduler.enqueueContinuation(applicationContext)
+                Result.success()
+            } catch (_: Exception) {
+                Result.retry()
+            }
+        }
+        return Result.success()
     }
 
     companion object {
@@ -134,5 +167,7 @@ class CubacelSyncWorker(
         const val KEY_LAST_SYNC_ACCEPTED = "last_sync_accepted"
         const val KEY_LAST_SYNC_REJECTED = "last_sync_rejected"
         const val BATCH_SIZE = 25
+        const val MAX_BATCHES_PER_RUN = 4
+        const val MAX_RUN_TIME_MS = 7 * 60 * 1000L
     }
 }

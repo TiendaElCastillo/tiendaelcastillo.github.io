@@ -1,8 +1,14 @@
 package cu.tiendaelcastillo.etecsa
 
 import android.app.Notification
+import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import org.json.JSONArray
@@ -18,9 +24,64 @@ import java.util.Locale
  * signed and synchronized; full SMS text is never persisted or transmitted.
  */
 class EtecsaNotificationListener : NotificationListenerService() {
+    private val recoveryHandler = Handler(Looper.getMainLooper())
+    private val recoverySyncRunnable = Runnable {
+        val manager = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val network = manager.activeNetwork
+        val capabilities = network?.let(manager::getNetworkCapabilities)
+        val validatedInternet = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true &&
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        val paired = getSharedPreferences(CubacelSyncWorker.PREFS_NAME, MODE_PRIVATE)
+            .getBoolean(CubacelSyncWorker.KEY_PAIRED, false)
+        if (validatedInternet && paired) {
+            CubacelSyncScheduler.enqueueNow(this)
+        }
+    }
+    private var recoveryNetworkCallback: ConnectivityManager.NetworkCallback? = null
+
+    private fun registerNetworkRecoveryTrigger() {
+        if (recoveryNetworkCallback != null) return
+        val manager = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                scheduleNetworkRecoverySync()
+            }
+
+            override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+                if (capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                    capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
+                    scheduleNetworkRecoverySync()
+                }
+            }
+        }
+        runCatching {
+            manager.registerDefaultNetworkCallback(callback)
+            recoveryNetworkCallback = callback
+        }
+    }
+
+    private fun scheduleNetworkRecoverySync() {
+        recoveryHandler.removeCallbacks(recoverySyncRunnable)
+        recoveryHandler.postDelayed(recoverySyncRunnable, NETWORK_RECOVERY_SETTLE_MS)
+    }
+
+    private fun unregisterNetworkRecoveryTrigger() {
+        recoveryHandler.removeCallbacks(recoverySyncRunnable)
+        val callback = recoveryNetworkCallback ?: return
+        val manager = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        runCatching { manager.unregisterNetworkCallback(callback) }
+        recoveryNetworkCallback = null
+    }
+
+    override fun onDestroy() {
+        unregisterNetworkRecoveryTrigger()
+        super.onDestroy()
+    }
+
     override fun onListenerConnected() {
         super.onListenerConnected()
         isConnected = true
+        registerNetworkRecoveryTrigger()
         if (getSharedPreferences(CubacelSyncWorker.PREFS_NAME, MODE_PRIVATE)
                 .getBoolean(CubacelSyncWorker.KEY_PAIRED, false)) {
             CubacelSyncScheduler.enqueue(this)
@@ -33,6 +94,7 @@ class EtecsaNotificationListener : NotificationListenerService() {
     }
 
     override fun onListenerDisconnected() {
+        unregisterNetworkRecoveryTrigger()
         isConnected = false
         diagnostics().edit()
             .putBoolean(KEY_LISTENER_CONNECTED, false)
@@ -42,19 +104,23 @@ class EtecsaNotificationListener : NotificationListenerService() {
         super.onListenerDisconnected()
     }
 
+    private data class NotificationMessageCandidate(
+        val body: CharSequence,
+        val messageTime: NotificationMessageTime,
+        val titleCandidates: List<CharSequence>
+    )
+
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         if (sbn == null) return
 
         val defaultSmsPackage = SmsNotificationSourceResolver.resolve(this).packageName
         if (defaultSmsPackage.isNullOrBlank()) {
-            diagnostics().edit()
-                .putString(KEY_LAST_STATUS, "aplicacion_sms_no_detectada")
-                .apply()
+            diagnostics().edit().putString(KEY_LAST_STATUS, "aplicacion_sms_no_detectada").apply()
             notifyUi()
             return
         }
 
-        // Do not inspect notifications from any other application.
+        // Only process the app the owner has selected as the default SMS app.
         if (sbn.packageName != defaultSmsPackage) return
 
         val extras = sbn.notification?.extras ?: return
@@ -63,17 +129,71 @@ class EtecsaNotificationListener : NotificationListenerService() {
             extras.getCharSequence(Notification.EXTRA_TITLE_BIG)
         ).distinctBy { it.toString() }
 
-        // Transfermóvil sends recipient alerts from the short sender PAGOxMOVIL.
-        // This parser is separate from ETECSA and never treats a notification as bank-credit proof.
-        val transferMovil = notificationBodies(extras)
-            .asSequence()
-            .flatMap { body -> titleCandidates.asSequence().mapNotNull { title ->
-                TransfermovilSmsParser.parse(title, body)
-            } }
-            .firstOrNull()
+        // MessagingStyle may contain several SMS messages delivered together
+        // after the device regains cellular coverage. Each message keeps its
+        // own original timestamp and sender label; never select only the first.
+        val messageCandidates = notificationMessageCandidates(extras, sbn, titleCandidates)
+        if (messageCandidates.isEmpty()) {
+            diagnostics().edit().putString(KEY_LAST_STATUS, "aviso_sms_no_reconocido").apply()
+            notifyUi()
+            return
+        }
 
-        if (transferMovil != null) {
-            val messageTime = notificationMessageTime(extras, sbn)
+        // A PAGOxMOVIL "Últimas Operaciones" notification is an account-history
+        // view, not a new incoming payment. Exclude only the historical item so
+        // a different real SMS grouped alongside it can still be processed.
+        val bankHistoryCandidates = messageCandidates.filter { candidate ->
+            candidate.titleCandidates.any {
+                it.toString().trim().equals("PAGOxMOVIL", ignoreCase = true)
+            } && (
+                candidate.body.toString().contains("Ultimas Operaciones", ignoreCase = true) ||
+                candidate.body.toString().contains("Últimas Operaciones", ignoreCase = true)
+            )
+        }
+        val bankHistoryNotice = bankHistoryCandidates.isNotEmpty()
+        val paymentMessageCandidates = messageCandidates.filterNot { it in bankHistoryCandidates }
+        if (bankHistoryNotice) {
+            diagnostics().edit()
+                .putLong(KEY_LAST_EVENT_AT, sbn.postTime)
+                .putString(KEY_LAST_STATUS, "historial_págoxmovil_detectado_revision_muestra")
+                .apply()
+        }
+        if (paymentMessageCandidates.isEmpty()) {
+            notifyUi()
+            return
+        }
+
+        val store = try {
+            CubacelLocalStore(this)
+        } catch (_: Exception) {
+            diagnostics().edit().putString(KEY_LAST_STATUS, "error_almacenamiento_cifrado").apply()
+            notifyUi()
+            return
+        }
+
+        var insertedCount = 0
+        var duplicateCount = 0
+        var storageFailed = false
+
+        val transferEvents = paymentMessageCandidates.mapNotNull { candidate ->
+            val parsed = candidate.titleCandidates.asSequence()
+                .mapNotNull { title -> TransfermovilSmsParser.parse(title, candidate.body) }
+                .firstOrNull()
+            parsed?.let { candidate to it }
+        }.distinctBy { (candidate, transfer) ->
+            TransfermovilSmsParser.fingerprint(
+                sbn.packageName,
+                transfer.recipientAccountHash,
+                transfer.transactionReference,
+                transfer.amount,
+                transfer.senderPhone,
+                transfer.operationDate,
+                candidate.messageTime.timestampMillis,
+                candidate.messageTime.source
+            )
+        }
+
+        transferEvents.forEach { (candidate, transferMovil) ->
             val eventId = TransfermovilSmsParser.fingerprint(
                 sbn.packageName,
                 transferMovil.recipientAccountHash,
@@ -81,7 +201,8 @@ class EtecsaNotificationListener : NotificationListenerService() {
                 transferMovil.amount,
                 transferMovil.senderPhone,
                 transferMovil.operationDate,
-                messageTime
+                candidate.messageTime.timestampMillis,
+                candidate.messageTime.source
             )
             val record = JSONObject().apply {
                 put("eventType", "transfer_cup")
@@ -95,7 +216,8 @@ class EtecsaNotificationListener : NotificationListenerService() {
                 put("transactionReference", transferMovil.transactionReference)
                 put("operationDate", transferMovil.operationDate)
                 put("packageName", sbn.packageName)
-                put("messageTime", messageTime)
+                put("messageTime", candidate.messageTime.timestampMillis)
+                put("messageTimeSource", candidate.messageTime.source)
                 put("postedAt", sbn.postTime)
                 put("autoEligible", transferMovil.autoEligible)
                 put(
@@ -104,90 +226,32 @@ class EtecsaNotificationListener : NotificationListenerService() {
                         .format(Date(sbn.postTime))
                 )
             }
-
-            val inserted = try {
-                CubacelLocalStore(this).append(record)
+            try {
+                if (store.append(record)) insertedCount++ else duplicateCount++
             } catch (_: Exception) {
-                diagnostics().edit().putString(KEY_LAST_STATUS, "error_almacenamiento_transfermovil").apply()
-                notifyUi()
-                return
+                storageFailed = true
             }
-
-            if (!inserted) {
-                diagnostics().edit().putString(KEY_LAST_STATUS, "aviso_transfermovil_duplicado_ignorado").apply()
-                notifyUi()
-                return
-            }
-
-            if (getSharedPreferences(CubacelSyncWorker.PREFS_NAME, MODE_PRIVATE)
-                    .getBoolean(CubacelSyncWorker.KEY_PAIRED, false)) {
-                CubacelSyncScheduler.enqueue(this)
-            }
-
-            diagnostics().edit()
-                .putLong(KEY_LAST_EVENT_AT, sbn.postTime)
-                .putString(
-                    KEY_LAST_STATUS,
-                    if (transferMovil.autoEligible) "aviso_transfermovil_recibido"
-                    else "aviso_transfermovil_sin_movil_remitente_revision_manual"
-                )
-                .apply()
-            notifyUi()
-            return
         }
 
-        // PAGOxMOVIL can also return the account holder's "Últimas Operaciones"
-        // query. This is a different message from the payer-side notice and may
-        // later serve as bank-ledger evidence. Detect it for diagnostics only:
-        // the exact transaction-list parser still requires a real sample.
-        val bankHistoryNotice = titleCandidates.any {
-            it.toString().trim().equals("PAGOxMOVIL", ignoreCase = true)
-        } && notificationBodies(extras).any { body ->
-            body.toString().contains("Número de Transacción", ignoreCase = true) ||
-                body.toString().contains("Ultimas Operaciones", ignoreCase = true) ||
-                body.toString().contains("Últimas Operaciones", ignoreCase = true)
-        }
-        if (bankHistoryNotice) {
-            diagnostics().edit()
-                .putLong(KEY_LAST_EVENT_AT, sbn.postTime)
-                .putString(KEY_LAST_STATUS, "historial_págoxmovil_detectado_revision_muestra")
-                .apply()
-            notifyUi()
-            return
-        }
+        val enZonaMessages = paymentMessageCandidates.mapNotNull { candidate ->
+            val title = candidate.titleCandidates.firstOrNull {
+                it.toString().trim().equals("EnZona", ignoreCase = true)
+            } ?: return@mapNotNull null
+            EnzonaSmsParser.parse(title, candidate.body)?.let { candidate to it }
+        }.distinctBy { (_, event) -> event.transactionReference }
 
-        // EnZona has its own signed queue and reconciliation path. Its notice
-        // provides only the CUP amount and operation reference, not a recipient card.
-        val enZonaTitle = titleCandidates.firstOrNull {
-            it.toString().trim().equals("EnZona", ignoreCase = true)
-        }
-        if (enZonaTitle != null) {
-            val candidate = notificationBodies(extras).firstNotNullOfOrNull { body ->
-                EnzonaSmsParser.parse(enZonaTitle, body)
-            }
-            if (candidate == null) {
-                diagnostics().edit()
-                    .putLong(KEY_LAST_EVENT_AT, sbn.postTime)
-                    .putString(KEY_LAST_STATUS, "aviso_enzona_no_reconocido_revision_manual")
-                    .apply()
-                notifyUi()
-                return
-            }
-
-            val messageTime = notificationMessageTime(extras, sbn)
-            val eventId = EnzonaSmsParser.fingerprint(
-                sbn.packageName,
-                candidate.transactionReference
-            )
+        enZonaMessages.forEach { (candidate, event) ->
+            val eventId = EnzonaSmsParser.fingerprint(sbn.packageName, event.transactionReference)
             val record = JSONObject().apply {
                 put("eventType", "enzona_cup")
                 put("eventId", eventId)
                 put("sender", "EnZona")
-                put("amount", candidate.amount)
+                put("amount", event.amount)
                 put("currency", "CUP")
-                put("transactionReference", candidate.transactionReference)
+                put("transactionReference", event.transactionReference)
                 put("packageName", sbn.packageName)
-                put("messageTime", messageTime)
+                put("messageTime", candidate.messageTime.timestampMillis)
+                put("messageTimeSource", candidate.messageTime.source)
                 put("postedAt", sbn.postTime)
                 put(
                     "postedAtLabel",
@@ -195,112 +259,129 @@ class EtecsaNotificationListener : NotificationListenerService() {
                         .format(Date(sbn.postTime))
                 )
             }
-
-            val inserted = try {
-                CubacelLocalStore(this).append(record)
+            try {
+                if (store.append(record)) insertedCount++ else duplicateCount++
             } catch (_: Exception) {
-                diagnostics().edit().putString(KEY_LAST_STATUS, "error_almacenamiento_enzona").apply()
-                notifyUi()
-                return
+                storageFailed = true
             }
-
-            if (!inserted) {
-                diagnostics().edit().putString(KEY_LAST_STATUS, "aviso_enzona_duplicado_ignorado").apply()
-                notifyUi()
-                return
-            }
-
-            if (getSharedPreferences(CubacelSyncWorker.PREFS_NAME, MODE_PRIVATE)
-                    .getBoolean(CubacelSyncWorker.KEY_PAIRED, false)) {
-                CubacelSyncScheduler.enqueue(this)
-            }
-
-            diagnostics().edit()
-                .putLong(KEY_LAST_EVENT_AT, sbn.postTime)
-                .putString(KEY_LAST_STATUS, "aviso_enzona_recibido_pendiente_de_conciliacion")
-                .apply()
-            notifyUi()
-            return
         }
 
-        val transfer = notificationBodies(extras)
-            .asSequence()
-            .flatMap { body -> titleCandidates.asSequence().mapNotNull { title ->
-                CubacelSmsParser.parse(title, body)
-            } }
-            .firstOrNull()
-
-        if (transfer == null) {
-            // Save only a generic diagnostic status, never another SMS or its text.
-            diagnostics().edit()
-                .putString(KEY_LAST_STATUS, "aviso_sms_no_reconocido")
-                .apply()
-            notifyUi()
-            return
-        }
-
-        val messageTime = notificationMessageTime(extras, sbn)
-        val eventId = fingerprint(
-            sbn.packageName,
-            transfer.amount,
-            transfer.senderPhone,
-            messageTime
-        )
-        val prefs = diagnostics()
-        // Android can repost/update the same notification. The encrypted store deduplicates by event ID.
-        val record = JSONObject().apply {
-            put("eventId", eventId)
-            put("sender", "ETECSA")
-            put("amount", transfer.amount)
-            put("currency", "CUP")
-            put("senderPhone", transfer.senderPhone)
-            put("packageName", sbn.packageName)
-            put("messageTime", messageTime)
-            put("postedAt", sbn.postTime)
-            put(
-                "postedAtLabel",
-                SimpleDateFormat("dd/MM/yyyy HH:mm:ss", Locale("es", "CU"))
-                    .format(Date(sbn.postTime))
+        val etecsaEvents = paymentMessageCandidates.mapNotNull { candidate ->
+            val parsed = candidate.titleCandidates.asSequence()
+                .mapNotNull { title -> CubacelSmsParser.parse(title, candidate.body) }
+                .firstOrNull()
+            parsed?.let { candidate to it }
+        }.distinctBy { (candidate, transfer) ->
+            fingerprint(
+                sbn.packageName,
+                transfer.amount,
+                transfer.senderPhone,
+                candidate.messageTime.timestampMillis,
+                candidate.messageTime.source
             )
         }
 
-        val inserted = try {
-            CubacelLocalStore(this).append(record)
-        } catch (_: Exception) {
-            prefs.edit().putString(KEY_LAST_STATUS, "error_almacenamiento_cifrado").apply()
-            notifyUi()
-            return
-        }
-        if (!inserted) {
-            prefs.edit().putString(KEY_LAST_STATUS, "aviso_duplicado_ignorado").apply()
-            notifyUi()
-            return
+        etecsaEvents.forEach { (candidate, transfer) ->
+            val eventId = fingerprint(
+                sbn.packageName,
+                transfer.amount,
+                transfer.senderPhone,
+                candidate.messageTime.timestampMillis,
+                candidate.messageTime.source
+            )
+            val record = JSONObject().apply {
+                put("eventId", eventId)
+                put("sender", "ETECSA")
+                put("amount", transfer.amount)
+                put("currency", "CUP")
+                put("senderPhone", transfer.senderPhone)
+                put("packageName", sbn.packageName)
+                put("messageTime", candidate.messageTime.timestampMillis)
+                put("messageTimeSource", candidate.messageTime.source)
+                put("postedAt", sbn.postTime)
+                put(
+                    "postedAtLabel",
+                    SimpleDateFormat("dd/MM/yyyy HH:mm:ss", Locale("es", "CU"))
+                        .format(Date(sbn.postTime))
+                )
+            }
+            try {
+                if (store.append(record)) insertedCount++ else duplicateCount++
+            } catch (_: Exception) {
+                storageFailed = true
+            }
         }
 
-        if (getSharedPreferences(CubacelSyncWorker.PREFS_NAME, MODE_PRIVATE)
+        if (insertedCount > 0 && getSharedPreferences(CubacelSyncWorker.PREFS_NAME, MODE_PRIVATE)
                 .getBoolean(CubacelSyncWorker.KEY_PAIRED, false)) {
             CubacelSyncScheduler.enqueue(this)
         }
 
-        prefs.edit()
+        val status = when {
+            storageFailed -> "error_almacenamiento_eventos_agrupados"
+            insertedCount > 0 -> "avisos_agrupados_guardados_$insertedCount"
+            duplicateCount > 0 -> "avisos_agrupados_duplicados_ignorados"
+            bankHistoryNotice -> "historial_págoxmovil_detectado_revision_muestra"
+            paymentMessageCandidates.any { candidate ->
+                candidate.titleCandidates.any { it.toString().trim().equals("EnZona", true) }
+            } -> "aviso_enzona_no_reconocido_revision_manual"
+            else -> "aviso_sms_no_reconocido"
+        }
+        diagnostics().edit()
             .putLong(KEY_LAST_EVENT_AT, sbn.postTime)
-            .putString(KEY_LAST_STATUS, "evento_etecsa_reconocido")
+            .putString(KEY_LAST_STATUS, status)
             .apply()
         notifyUi()
     }
 
+    private fun notificationMessageCandidates(
+        extras: Bundle,
+        sbn: StatusBarNotification,
+        titleCandidates: List<CharSequence>
+    ): List<NotificationMessageCandidate> {
+        val notificationWhen = sbn.notification?.`when` ?: 0L
+        val messageBundles = extras.getParcelableArray(Notification.EXTRA_MESSAGES)
+            ?.mapNotNull { it as? Bundle }
+            .orEmpty()
+
+        val individualMessages = messageBundles.mapNotNull { bundle ->
+            val body = bundle.getCharSequence("text")?.takeIf { it.isNotBlank() }
+                ?: return@mapNotNull null
+            val sender = bundle.getCharSequence("sender")?.takeIf { it.isNotBlank() }
+            val titles = (listOfNotNull(sender) + titleCandidates).distinctBy { it.toString() }
+            val messageTimestamp = bundle.getLong("time", 0L)
+            val resolvedTime = NotificationMessageTimeResolver.resolve(
+                messageTimestamps = listOf(messageTimestamp),
+                notificationWhen = notificationWhen,
+                notificationPostedAt = sbn.postTime
+            )
+            NotificationMessageCandidate(body, resolvedTime, titles)
+        }.distinctBy { candidate ->
+            candidate.body.toString().trim() + "|" +
+                candidate.messageTime.timestampMillis + "|" +
+                candidate.titleCandidates.joinToString("|") { it.toString() }
+        }
+
+        if (individualMessages.isNotEmpty()) return individualMessages
+
+        // Older/default SMS apps may expose only one aggregate body. Keep it as
+        // one candidate with an untrusted fallback timestamp; ETECSA then goes
+        // to review instead of guessing the original SMS time.
+        val fallbackTime = NotificationMessageTimeResolver.resolve(
+            messageTimestamps = emptyList(),
+            notificationWhen = notificationWhen,
+            notificationPostedAt = sbn.postTime
+        )
+        return notificationBodies(extras).map { body ->
+            NotificationMessageCandidate(body, fallbackTime, titleCandidates)
+        }
+    }
+
     private fun notificationBodies(extras: Bundle): List<CharSequence> {
         val candidates = mutableListOf<CharSequence>()
-
         extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
             ?.takeIf { it.isNotBlank() }
             ?.let(candidates::add)
-
-        // Some messaging apps expose the full message in MessagingStyle bundles.
-        val messages = extras.getParcelableArray(Notification.EXTRA_MESSAGES)
-        messages?.mapNotNull { item ->
-            (item as? Bundle)?.getCharSequence("text")?.takeIf { it.isNotBlank() }
-        }?.forEach(candidates::add)
 
         val lines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
         if (!lines.isNullOrEmpty()) {
@@ -315,26 +396,14 @@ class EtecsaNotificationListener : NotificationListenerService() {
         return candidates.distinctBy { it.toString().trim() }
     }
 
-    private fun notificationMessageTime(extras: Bundle, sbn: StatusBarNotification): Long {
-        val messageTimes = extras.getParcelableArray(Notification.EXTRA_MESSAGES)
-            ?.mapNotNull { item ->
-                (item as? Bundle)?.getLong("time", 0L)?.takeIf { it > 0L }
-            }
-            .orEmpty()
-        return messageTimes.maxOrNull()
-            ?: sbn.notification?.let { notification ->
-                notification.`when`.takeIf { it > 0L }
-            }
-            ?: sbn.postTime
-    }
-
     private fun fingerprint(
         sourcePackage: String,
         amount: String,
         senderPhone: String,
-        messageTime: Long
+        messageTime: Long,
+        messageTimeSource: String
     ): String {
-        val source = listOf(sourcePackage, amount, senderPhone, messageTime.toString())
+        val source = listOf(sourcePackage, amount, senderPhone, messageTime.toString(), messageTimeSource)
             .joinToString("|")
         return MessageDigest.getInstance("SHA-256")
             .digest(source.toByteArray(Charsets.UTF_8))
@@ -360,5 +429,6 @@ class EtecsaNotificationListener : NotificationListenerService() {
         const val KEY_LAST_STATUS = "last_status"
         const val KEY_LAST_EVENT_AT = "last_event_at"
         const val MAX_LOCAL_EVENTS = 10
+        const val NETWORK_RECOVERY_SETTLE_MS = 5000L
     }
 }

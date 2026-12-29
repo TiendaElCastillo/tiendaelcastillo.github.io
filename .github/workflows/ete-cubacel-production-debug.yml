@@ -27,6 +27,10 @@ jobs:
       CUBACEL_PRODUCTION_PUBLISHABLE_KEY: sb_publishable_pDt0-wcwx7CBljuafRCwAw_j-GJYh3U
       ANDROID_HOME: /usr/local/lib/android/sdk
       ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
     steps:
       - name: Descargar el repositorio
         uses: actions/checkout@v4
@@ -53,6 +57,23 @@ jobs:
         with:
           gradle-version: "9.6.0"
 
+      - name: Preparar keystore persistente cuando estén configurados los secretos
+        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' && env.ANDROID_KEY_ALIAS != '' && env.ANDROID_KEY_PASSWORD != '' }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import base64, os
+          raw = base64.b64decode(os.environ["ANDROID_KEYSTORE_BASE64"], validate=True)
+          if len(raw) < 1024:
+              raise SystemExit("El keystore Android no parece válido.")
+          path = os.path.join(os.environ["RUNNER_TEMP"], "tienda-el-castillo-reader.jks")
+          with open(path, "wb") as stream:
+              stream.write(raw)
+          os.chmod(path, 0o600)
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
+              env.write("ANDROID_KEYSTORE_PATH=" + path + "\n")
+          PY
+
       - name: Ejecutar pruebas de la variante de producción
         run: gradle -p android/ete-cubacel-reader testProductionDebugUnitTest
 
@@ -65,13 +86,43 @@ jobs:
           AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
           test -f "$APK"
           "$AAPT" dump badging "$APK" | grep -F "package: name='cu.tiendaelcastillo.etecsa'"
-          "$AAPT" dump badging "$APK" | grep -F "versionName='0.5.1'"
+          "$AAPT" dump badging "$APK" | grep -F "versionName='0.6.0'"
           sha256sum "$APK"
 
       - name: Publicar APK interno por tiempo limitado
         uses: actions/upload-artifact@v4
         with:
-          name: lector-pagos-production-debug-interno
+          name: lector-pagos-production-debug-diagnostico
           path: android/ete-cubacel-reader/app/build/outputs/apk/production/debug/app-production-debug.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Compilar APK ProductionRelease firmado de forma persistente
+        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' && env.ANDROID_KEY_ALIAS != '' && env.ANDROID_KEY_PASSWORD != '' }}
+        run: gradle -p android/ete-cubacel-reader assembleProductionRelease
+
+      - name: Verificar y publicar APK ProductionRelease firmado
+        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' && env.ANDROID_KEY_ALIAS != '' && env.ANDROID_KEY_PASSWORD != '' }}
+        shell: bash
+        run: |
+          APK="android/ete-cubacel-reader/app/build/outputs/apk/production/release/app-production-release.apk"
+          AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
+          APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          test -f "$APK"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='cu.tiendaelcastillo.etecsa'"
+          "$AAPT" dump badging "$APK" | grep -F "versionName='0.6.0'"
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          sha256sum "$APK"
+
+      - name: Guardar APK ProductionRelease firmado
+        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' && env.ANDROID_KEY_ALIAS != '' && env.ANDROID_KEY_PASSWORD != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: lector-pagos-production-release-firmado
+          path: android/ete-cubacel-reader/app/build/outputs/apk/production/release/app-production-release.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Indicar que falta configurar la firma persistente
+        if: ${{ env.ANDROID_KEYSTORE_BASE64 == '' || env.ANDROID_KEYSTORE_PASSWORD == '' || env.ANDROID_KEY_ALIAS == '' || env.ANDROID_KEY_PASSWORD == '' }}
+        run: echo "Se generó el APK de diagnóstico. El APK instalable requiere configurar los cuatro secretos ANDROID_KEYSTORE_* en GitHub."

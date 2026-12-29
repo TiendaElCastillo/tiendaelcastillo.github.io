@@ -385,8 +385,14 @@ function renderPaymentEventList(container,events,kind){
   const match=String(event.match_reason||"");
   const status=statusCode==="manual_review_missing_sender_phone"
    ?"Revisión manual · el aviso no contiene el móvil remitente obligatorio"
+   :statusCode==="manual_review_untrusted_message_timestamp"
+    ?"Revisión manual · Android no aportó una hora original fiable del SMS"
+   :statusCode==="manual_review_possible_delayed_delivery"
+    ?"Revisión manual · puede existir un pedido anterior con el mismo importe y remitente"
    :statusCode==="conflict"&&match==="payer_sender_phone_mismatch"
     ?"Conflicto · el móvil remitente del aviso no coincide con el pedido"
+   :statusCode==="ambiguous"
+    ?"Ambiguo · un aviso coincide con más de un pedido o cuenta"
     :statusCode;
   const order=String(event.order_code||"");
   const credit=kind==="transfer"?(event.credit_verified===true?"Abono verificado":"Abono aún no verificado"):"";
