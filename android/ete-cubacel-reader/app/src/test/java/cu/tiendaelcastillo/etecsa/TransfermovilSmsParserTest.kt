@@ -46,6 +46,22 @@ class TransfermovilSmsParserTest {
     }
 
     @Test
+    fun fingerprintSeparatesTrustedArrivalFromFallbackTimeSources() {
+        val parsed = TransfermovilSmsParser.parse("PAGOxMOVIL", withPhone)!!
+        val trusted = TransfermovilSmsParser.fingerprint(
+            "com.android.messaging", parsed.recipientAccountHash, parsed.transactionReference,
+            parsed.amount, parsed.senderPhone, parsed.operationDate, 1797962400000L,
+            "messaging_style_arrival"
+        )
+        val fallback = TransfermovilSmsParser.fingerprint(
+            "com.android.messaging", parsed.recipientAccountHash, parsed.transactionReference,
+            parsed.amount, parsed.senderPhone, parsed.operationDate, 1797962400000L,
+            "notification_posted"
+        )
+        assertTrue(trusted != fallback)
+    }
+
+    @Test
     fun rejectsOutgoingTransferNotices() {
         val outgoing =
             "Usted ha transferido 1700.00 CUP a la cuenta $account. " +
