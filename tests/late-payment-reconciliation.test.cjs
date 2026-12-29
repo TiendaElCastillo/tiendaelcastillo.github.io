@@ -249,8 +249,8 @@ test("signed heartbeat verifies the paired reader without creating any payment e
     edge.indexOf("async function verifyAndStoreTransferEvent")
   );
   assert.doesNotMatch(heartbeat, /ete_cubacel_ingest_event|transfer_cup_ingest_event|central_one/);
-  assert.match(migration, /CREATE OR REPLACE FUNCTION public\.ete_cubacel_device_heartbeat/);
-  assert.match(migration, /UPDATE private\.ete_cubacel_devices[\s\S]*?SET last_seen_at = v_now/);
+  assert.match(heartbeatMigration, /CREATE OR REPLACE FUNCTION public\.ete_cubacel_device_heartbeat/);
+  assert.match(heartbeatMigration, /UPDATE private\.ete_cubacel_devices[\s\S]*?SET last_seen_at = v_now/);
   assert.match(worker, /"device_heartbeat"/);
   assert.match(worker, /KEY_LAST_HEARTBEAT_AT/);
   assert.match(activity, /Último contacto validado por el servidor/);
