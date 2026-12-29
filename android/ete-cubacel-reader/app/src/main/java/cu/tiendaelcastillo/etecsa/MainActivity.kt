@@ -286,6 +286,8 @@ class MainActivity : Activity() {
         val paired = pairedPrefs.getBoolean(CubacelSyncWorker.KEY_PAIRED, false)
         val syncStatus = pairedPrefs.getString(CubacelSyncWorker.KEY_SYNC_STATUS, "sin_sincronizacion")
         val lastSyncAt = pairedPrefs.getLong(CubacelSyncWorker.KEY_LAST_SYNC_AT, 0L)
+        val lastHeartbeatAt = pairedPrefs.getLong(CubacelSyncWorker.KEY_LAST_HEARTBEAT_AT, 0L)
+        val heartbeatStatus = pairedPrefs.getString(CubacelSyncWorker.KEY_LAST_HEARTBEAT_STATUS, "pendiente")
         val synced = pairedPrefs.getInt(CubacelSyncWorker.KEY_LAST_SYNC_ACCEPTED, 0)
         val rejected = pairedPrefs.getInt(CubacelSyncWorker.KEY_LAST_SYNC_REJECTED, 0)
         val pendingLocal = runCatching { CubacelLocalStore(this).countPendingEvents() }.getOrDefault(-1)
@@ -301,6 +303,10 @@ class MainActivity : Activity() {
             append(if (paired) "SÍ" else "NO")
             append("\nAvisos pendientes de envío: ")
             append(if (pendingLocal >= 0) pendingLocal else "No disponible")
+            append("\nÚltimo pulso firmado con el servidor: ")
+            append(if (lastHeartbeatAt > 0L) formatDate(lastHeartbeatAt) else "Pendiente de primera verificación")
+            append("\nEstado del pulso: ")
+            append(heartbeatStatusLabel(heartbeatStatus))
             append("\nHuella de clave del teléfono: ")
             append(identityStatus)
             append("\nVersión instalada: ")
@@ -337,6 +343,8 @@ class MainActivity : Activity() {
                     ".\nEventos aceptados en la última ejecución: " + synced +
                     ".\nEventos que aún esperan sincronización: " +
                     (if (pendingLocal >= 0) pendingLocal.toString() else "No disponible") +
+                    ".\nÚltimo pulso firmado: " +
+                    (if (lastHeartbeatAt > 0L) formatDate(lastHeartbeatAt) else "Pendiente") +
                     ".\nEstado: " + syncStatusLabel(syncStatus) + "."
             else ->
                 "Teléfono emparejado. Los avisos pendientes se sincronizarán cuando exista conexión a Internet."
@@ -418,6 +426,13 @@ class MainActivity : Activity() {
         else -> status?.takeIf { it.isNotBlank() } ?: "Sin avisos recientes."
     }
 
+    private fun heartbeatStatusLabel(status: String?): String = when (status) {
+        "conectado" -> "Conexión autenticada"
+        "error_temporal" -> "Sin respuesta; se reintentará"
+        "rechazado" -> "El servidor rechazó la identidad; revisar emparejamiento"
+        else -> "Pendiente de primera verificación"
+    }
+
     private fun syncStatusLabel(status: String?): String = when (status) {
         "sin_sincronizacion" -> "Aún no se ha realizado ninguna sincronización."
         "sin_eventos_pendientes" -> "Cola local vacía; no hay avisos pendientes de envío."
@@ -428,6 +443,8 @@ class MainActivity : Activity() {
         "error_temporal_conexion" -> "La conexión se interrumpió; se reintentará cuando haya Internet."
         "error_lectura_cola_cifrada" -> "No se pudo abrir la cola cifrada; los registros no se borraron."
         "error_descifrado_eventos" -> "No se pudo descifrar un lote; se volverá a intentar."
+        "error_latido_servidor" -> "No se pudo validar la conexión del lector; se reintentará sin borrar avisos."
+        "dispositivo_no_activo_servidor" -> "El servidor no reconoce este emparejamiento como activo. No se borraron avisos locales."
         else -> status?.takeIf { it.isNotBlank() } ?: "Estado de sincronización no disponible."
     }
 
