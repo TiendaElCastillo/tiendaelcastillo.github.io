@@ -286,6 +286,7 @@ class MainActivity : Activity() {
         val paired = pairedPrefs.getBoolean(CubacelSyncWorker.KEY_PAIRED, false)
         val syncStatus = pairedPrefs.getString(CubacelSyncWorker.KEY_SYNC_STATUS, "sin_sincronizacion")
         val lastSyncAt = pairedPrefs.getLong(CubacelSyncWorker.KEY_LAST_SYNC_AT, 0L)
+        val lastHeartbeatAt = pairedPrefs.getLong(CubacelSyncWorker.KEY_LAST_HEARTBEAT_AT, 0L)
         val synced = pairedPrefs.getInt(CubacelSyncWorker.KEY_LAST_SYNC_ACCEPTED, 0)
         val rejected = pairedPrefs.getInt(CubacelSyncWorker.KEY_LAST_SYNC_REJECTED, 0)
         val pendingLocal = runCatching { CubacelLocalStore(this).countPendingEvents() }.getOrDefault(-1)
@@ -299,6 +300,8 @@ class MainActivity : Activity() {
             append(smsLabel)
             append("\nDispositivo emparejado: ")
             append(if (paired) "SÍ" else "NO")
+            append("\nÚltimo contacto validado por el servidor: ")
+            append(if (lastHeartbeatAt > 0L) formatDate(lastHeartbeatAt) else "Todavía no verificado")
             append("\nAvisos pendientes de envío: ")
             append(if (pendingLocal >= 0) pendingLocal else "No disponible")
             append("\nHuella de clave del teléfono: ")
@@ -333,7 +336,9 @@ class MainActivity : Activity() {
             rejected > 0 ->
                 "El servidor rechazó $rejected evento(s). Se conservaron en el teléfono para revisión; no se eliminaron."
             lastSyncAt > 0L ->
-                "Última comunicación con el servidor: " + formatDate(lastSyncAt) +
+                "Último intento de sincronización local: " + formatDate(lastSyncAt) +
+                    ".\nÚltimo contacto validado por el servidor: " +
+                    (if (lastHeartbeatAt > 0L) formatDate(lastHeartbeatAt) else "Todavía no verificado") +
                     ".\nEventos aceptados en la última ejecución: " + synced +
                     ".\nEventos que aún esperan sincronización: " +
                     (if (pendingLocal >= 0) pendingLocal.toString() else "No disponible") +
@@ -420,7 +425,9 @@ class MainActivity : Activity() {
 
     private fun syncStatusLabel(status: String?): String = when (status) {
         "sin_sincronizacion" -> "Aún no se ha realizado ninguna sincronización."
-        "sin_eventos_pendientes" -> "Cola local vacía; no hay avisos pendientes de envío."
+        "dispositivo_no_autorizado" -> "El servidor no autorizó este lector. No se enviaron avisos; revisa el emparejamiento."
+        "error_contacto_servidor" -> "No se pudo verificar el contacto con el servidor; se reintentará."
+        "sin_eventos_pendientes" -> "Cola local vacía y contacto con el servidor verificado."
         "eventos_enviados" -> "El servidor recibió los avisos de la última ejecución."
         "cola_pendiente_reintento" -> "Quedan más avisos en cola; se continuará automáticamente."
         "eventos_rechazados_revisar" -> "Hay avisos rechazados que requieren revisión."

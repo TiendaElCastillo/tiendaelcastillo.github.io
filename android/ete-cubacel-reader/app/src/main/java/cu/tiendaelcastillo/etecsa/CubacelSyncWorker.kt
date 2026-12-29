@@ -28,6 +28,43 @@ class CubacelSyncWorker(
             return Result.retry()
         }
 
+        // Verify the signed production connection even when no payment notices
+        // are waiting to upload. The heartbeat never creates or confirms a payment.
+        var heartbeatOk = false
+        var heartbeatUnauthorized = false
+        val lastHeartbeatAt = preferences.getLong(KEY_LAST_HEARTBEAT_AT, 0L)
+        if (lastHeartbeatAt > 0L &&
+            System.currentTimeMillis() - lastHeartbeatAt < HEARTBEAT_INTERVAL_MS) {
+            heartbeatOk = true
+        } else {
+            try {
+                val identity = CubacelDeviceIdentity(applicationContext)
+                val request = JSONObject()
+                    .put("action", "device_heartbeat")
+                    .put("envelope", identity.signHeartbeat())
+                val response = CubacelApiClient.post(applicationContext, request)
+                heartbeatOk = response.statusCode in 200..299 &&
+                    response.body.optBoolean("ok") &&
+                    response.body.optBoolean("active")
+                heartbeatUnauthorized = response.statusCode == 401 || response.statusCode == 403
+                if (heartbeatOk) {
+                    preferences.edit()
+                        .putLong(KEY_LAST_HEARTBEAT_AT, System.currentTimeMillis())
+                        .apply()
+                }
+            } catch (_: Exception) {
+                heartbeatOk = false
+            }
+        }
+
+        if (heartbeatUnauthorized) {
+            preferences.edit()
+                .putString(KEY_SYNC_STATUS, "dispositivo_no_autorizado")
+                .putLong(KEY_LAST_SYNC_AT, System.currentTimeMillis())
+                .apply()
+            return Result.success()
+        }
+
         var accepted = 0
         var rejected = 0
         var batchesProcessed = 0
@@ -140,7 +177,8 @@ class CubacelSyncWorker(
                     morePending -> "cola_pendiente_reintento"
                     rejected > 0 -> "eventos_rechazados_revisar"
                     accepted > 0 -> "eventos_enviados"
-                    else -> "sin_eventos_pendientes"
+                    heartbeatOk -> "sin_eventos_pendientes"
+                    else -> "error_contacto_servidor"
                 }
             )
             .putInt(KEY_LAST_SYNC_ACCEPTED, accepted)
@@ -156,6 +194,7 @@ class CubacelSyncWorker(
                 Result.retry()
             }
         }
+        if (!heartbeatOk && accepted == 0 && rejected == 0) return Result.retry()
         return Result.success()
     }
 
@@ -164,6 +203,8 @@ class CubacelSyncWorker(
         const val KEY_PAIRED = "device_paired"
         const val KEY_SYNC_STATUS = "sync_status"
         const val KEY_LAST_SYNC_AT = "last_sync_at"
+        const val KEY_LAST_HEARTBEAT_AT = "last_heartbeat_at"
+        const val HEARTBEAT_INTERVAL_MS = 4 * 60 * 1000L
         const val KEY_LAST_SYNC_ACCEPTED = "last_sync_accepted"
         const val KEY_LAST_SYNC_REJECTED = "last_sync_rejected"
         const val BATCH_SIZE = 25
