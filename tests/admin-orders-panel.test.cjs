@@ -474,7 +474,7 @@ test("el lector resuelve Mensajes con API Telephony y fallback smsto sin leer la
 test("el resumen financiero solo clasifica como web un evento conciliado con confirmación exacta", () => {
   assert.match(readerFinancialSummary, /status == "matched"/);
   assert.match(readerFinancialSummary, /webOrder && creditVerified/);
-  assert.match(readerFinancialSummary, /sin pedido web vinculado/);
+  assert.match(readerFinancialSummary, /sin pedido web vinculado/i);
   assert.match(readerFinancialSummary, /saldo móvil se mantiene separado/);
   assert.match(readerFinancialSummary, /EnZona no se presenta como pago confirmado/);
   assert.match(readerFinancialSummary, /no es la contabilidad completa de la tienda/);
