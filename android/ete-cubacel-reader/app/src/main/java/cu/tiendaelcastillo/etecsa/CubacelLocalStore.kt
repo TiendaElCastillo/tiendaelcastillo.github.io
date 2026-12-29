@@ -83,6 +83,32 @@ class CubacelLocalStore(context: Context) {
         }
     }
 
+    /** Counts server-rejected records retained locally for owner review. */
+    fun countRejectedEvents(): Int = synchronized(PROCESS_LOCK) {
+        database.readableDatabase.rawQuery(
+            "SELECT COUNT(*) FROM $TABLE_EVENTS WHERE $COLUMN_SYNC_STATE = ?",
+            arrayOf(STATE_REJECTED)
+        ).use { cursor ->
+            if (cursor.moveToFirst()) cursor.getInt(0) else 0
+        }
+    }
+
+    /**
+     * Requeues rejected records only after an explicit owner action.
+     * The payload stays encrypted; the worker creates a fresh signed request nonce.
+     */
+    fun retryRejectedEvents(): Int = synchronized(PROCESS_LOCK) {
+        val statement = database.writableDatabase.compileStatement(
+            "UPDATE $TABLE_EVENTS SET $COLUMN_SYNC_STATE = ?, " +
+                "$COLUMN_ATTEMPTS = $COLUMN_ATTEMPTS + 1, $COLUMN_LAST_ATTEMPT_AT = ? " +
+                "WHERE $COLUMN_SYNC_STATE = ?"
+        )
+        statement.bindString(1, STATE_PENDING)
+        statement.bindLong(2, System.currentTimeMillis())
+        statement.bindString(3, STATE_REJECTED)
+        statement.executeUpdateDelete()
+    }
+
     /** Reads only encrypted events still awaiting server acknowledgement. */
     fun readPendingEvents(limit: Int = SYNC_BATCH_LIMIT): JSONArray = synchronized(PROCESS_LOCK) {
         val safeLimit = limit.coerceIn(1, MAX_SYNC_BATCH_LIMIT)
@@ -133,6 +159,8 @@ class CubacelLocalStore(context: Context) {
         val event = JSONObject(String(decrypt(encryptedPayload), StandardCharsets.UTF_8))
         event.put("serverStatus", serverStatus.take(80))
         event.put("creditVerified", creditVerified)
+        event.remove("localRejectionHttpStatus")
+        event.remove("localRejectionMessage")
         if (!serverReason.isNullOrBlank()) event.put("serverReason", serverReason.take(120))
         if (!serverMessage.isNullOrBlank()) event.put("serverMessage", serverMessage.take(300))
         val values = ContentValues().apply {
@@ -144,8 +172,39 @@ class CubacelLocalStore(context: Context) {
 
     fun markPending(eventId: String) = updateState(eventId, STATE_PENDING)
 
-    /** Permanently rejected by the server; kept locally for owner review, never auto-deleted. */
-    fun markRejected(eventId: String) = updateState(eventId, STATE_REJECTED)
+    /**
+     * Permanently rejected by the server; keep the payload encrypted and retain
+     * the HTTP status/message so the owner can diagnose it before a manual retry.
+     */
+    fun markRejected(eventId: String, httpStatus: Int? = null, serverMessage: String? = null) =
+        synchronized(PROCESS_LOCK) {
+            val db = database.writableDatabase
+            val encryptedPayload = db.query(
+                TABLE_EVENTS,
+                arrayOf(COLUMN_PAYLOAD),
+                "$COLUMN_EVENT_ID = ?",
+                arrayOf(eventId),
+                null,
+                null,
+                null,
+                "1"
+            ).use { cursor ->
+                if (cursor.moveToFirst()) cursor.getBlob(0) else null
+            } ?: return@synchronized
+
+            val event = JSONObject(String(decrypt(encryptedPayload), StandardCharsets.UTF_8))
+            if (httpStatus != null && httpStatus > 0) {
+                event.put("localRejectionHttpStatus", httpStatus)
+            }
+            if (!serverMessage.isNullOrBlank()) {
+                event.put("localRejectionMessage", serverMessage.take(300))
+            }
+            val values = ContentValues().apply {
+                put(COLUMN_PAYLOAD, encrypt(event.toString().toByteArray(StandardCharsets.UTF_8)))
+                put(COLUMN_SYNC_STATE, STATE_REJECTED)
+            }
+            db.update(TABLE_EVENTS, values, "$COLUMN_EVENT_ID = ?", arrayOf(eventId))
+        }
 
     fun markRetry(eventId: String) = synchronized(PROCESS_LOCK) {
         database.writableDatabase.execSQL(
