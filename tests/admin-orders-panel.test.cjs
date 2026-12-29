@@ -415,11 +415,15 @@ test("el lector resuelve Mensajes con API Telephony y fallback smsto sin leer la
   assert.match(readerResolver, /contains\("chooser"\)/);
   assert.match(readerMain, /SmsNotificationSourceResolver\.resolve\(this\)/);
   assert.match(readerListener, /SmsNotificationSourceResolver\.resolve\(this\)/);
+  assert.match(readerMain, /Reintentar conexión del lector/);
+  assert.match(readerMain, /NotificationListenerService\.requestRebind/);
+  assert.match(readerListener, /requestRebind\(ComponentName\(this, EtecsaNotificationListener::class\.java\)\)/);
+  assert.match(readerMain, /Avisos pendientes de envío:/);
   assert.doesNotMatch(readerManifest, /android\.permission\.(READ_SMS|RECEIVE_SMS)/);
   assert.match(readerManifest, /android\.provider\.Telephony\.SMS_DELIVER/);
   assert.match(readerManifest, /android\.intent\.action\.SENDTO[\s\S]*android:scheme="smsto"/);
   assert.match(readerGradle, /versionCode = 9/);
-  assert.match(readerGradle, /versionName = "0\.6\.0"/);
+  assert.match(readerGradle, /versionName = "0\.6\.1"/);
 });
 
 test("la bandeja administrativa explica los avisos Transfermóvil que no pueden autoacreditarse", () => {
