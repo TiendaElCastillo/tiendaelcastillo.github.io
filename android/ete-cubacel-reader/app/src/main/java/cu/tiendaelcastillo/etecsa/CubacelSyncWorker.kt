@@ -154,8 +154,8 @@ class CubacelSyncWorker(
                         response.body.optBoolean("accepted")) {
                         val serverStatus = response.body.optString("status", "accepted")
                         val eventType = pending.optJSONObject(index)?.optString("eventType").orEmpty()
-                        val creditVerified = response.body.optBoolean("credit_verified") ||
-                            (serverStatus == "matched" && eventType != "enzona_cup")
+                        val creditVerified = eventType != "enzona_cup" &&
+                            (response.body.optBoolean("credit_verified") || serverStatus == "matched")
                         val serverReason = response.body.optString("reason").takeIf { it.isNotBlank() }
                         val serverMessage = response.body.optString("message").takeIf { it.isNotBlank() }
                         val serverOrderId = response.body.optString("order_id")

@@ -453,7 +453,7 @@ test("el lector resuelve Mensajes con API Telephony y fallback smsto sin leer la
   assert.match(readerListener, /override fun onLost\(network: Network\)/);
   assert.match(readerListener, /NETWORK_LOSS_ALERT_DELAY_MS/);
   assert.match(readerWorker, /ReaderAlertManager\.serverUnavailable/);
-  assert.match(readerWorker, /eventType != "enzona_cup"/);
+  assert.match(readerWorker, /val creditVerified = eventType != "enzona_cup"/);
   assert.match(readerFinancialSummary, /source != "enzona_cup"/);
   assert.match(readerFinancialSummaryTest, /enzonaIsNeverCountedAsAutomaticallyConfirmedWebPayment/);
   assert.match(readerAlertManager, /Se perdió Internet/);
