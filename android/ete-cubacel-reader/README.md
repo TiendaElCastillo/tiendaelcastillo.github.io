@@ -136,10 +136,12 @@ La gestión del lector queda integrada en **Admin > Pagos > Lector ETECSA y Tran
 El endpoint valida la sesión del administrador y el rol en el servidor; el navegador no usa service_role ni conoce claves secretas.
 
 
-## Identidad visual del lector — propuesta 0.6.1
+## Identidad visual y recuperación de eventos — versión 0.6.2
 
 - El icono Android utiliza el sello de Tienda El Castillo: corona dorada y letra C sobre azul real.
 - Recursos nativos adaptativos para Android 8.0 o superior: `res/mipmap-anydpi-v26/ic_launcher.xml` y `ic_launcher_round.xml`, con foreground vectorial.
 - El manifiesto declara `android:icon` y `android:roundIcon`.
-- El siguiente paquete propuesto aumenta a `versionCode=9` y `versionName=0.6.1`, para diferenciarlo del ProductionRelease 0.6.0 que ya se generó.
-- Este cambio está en la rama `feature/android-reader-launcher-icon`; no está publicado en `main`. Se debe compilar y validar antes de integrarlo. No instalarlo ni migrar el lector antiguo hasta cerrar la verificación de la cola local 0.5.0.
+- El paquete propuesto aumenta a `versionCode=10` y `versionName=0.6.2`, para actualizar la instalación 0.6.1 sin desinstalarla.
+- Los rechazos HTTP se conservan cifrados junto al código y mensaje del servidor para que el propietario pueda diagnosticar la causa.
+- El botón «Reintentar avisos rechazados» solo reencola registros después de una acción manual del propietario. No crea pedidos, no confirma pagos ni ejecuta recargas.
+- Los cambios siguen en la rama `feature/android-reader-launcher-icon`; no se han fusionado en `main`.
