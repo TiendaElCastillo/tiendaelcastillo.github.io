@@ -40,6 +40,30 @@ class CubacelDeviceIdentity(context: Context) {
         return digest.joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
     }
 
+    /** Signed device check-in used even when no payment events are pending. */
+    fun signHeartbeat(): JSONObject {
+        val id = deviceId()
+        val nonce = UUID.randomUUID().toString()
+        val createdAt = System.currentTimeMillis().toString()
+        val canonical = listOf(
+            DEVICE_HEARTBEAT_SIGNING_VERSION,
+            id,
+            nonce,
+            createdAt
+        ).joinToString("\n")
+        val signature = Signature.getInstance(SIGNATURE_ALGORITHM).apply {
+            initSign(getOrCreateKeyPair().private)
+            update(canonical.toByteArray(Charsets.UTF_8))
+        }.sign()
+        return JSONObject().apply {
+            put("deviceId", id)
+            put("nonce", nonce)
+            put("createdAt", createdAt)
+            put("signatureAlgorithm", SIGNATURE_ALGORITHM)
+            put("signature", Base64.encodeToString(signature, Base64.NO_WRAP))
+        }
+    }
+
     /**
      * Creates an envelope whose canonical fields are shared with core.mjs.
      * The event's postedAt is its original Android notification time; createdAt
@@ -363,6 +387,7 @@ class CubacelDeviceIdentity(context: Context) {
             NotificationMessageTimeResolver.SOURCE_NOTIFICATION_POSTED
         )
         const val ENZONA_CUP_SIGNING_VERSION = "ENZONA_CUP_EVENT_V1"
+        const val DEVICE_HEARTBEAT_SIGNING_VERSION = "ETE_CUBACEL_DEVICE_HEARTBEAT_V1"
 
         private fun sha256Fingerprint(parts: List<String>): String {
             return java.security.MessageDigest.getInstance("SHA-256")
