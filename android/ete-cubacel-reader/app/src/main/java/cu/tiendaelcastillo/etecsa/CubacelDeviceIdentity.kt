@@ -64,6 +64,36 @@ class CubacelDeviceIdentity(context: Context) {
         }
     }
 
+    /** Signs a read-only financial-summary query for this paired device. */
+    fun signFinancialSummary(fromMs: Long, toMs: Long, limit: Int = 100): JSONObject {
+        require(fromMs >= 0L && toMs > fromMs) { "El período del resumen no es válido." }
+        require(limit in 1..200) { "El límite del resumen no es válido." }
+        val id = deviceId()
+        val nonce = UUID.randomUUID().toString()
+        val createdAt = System.currentTimeMillis().toString()
+        val fromValue = fromMs.toString()
+        val toValue = toMs.toString()
+        val limitValue = limit.toString()
+        val canonical = listOf(
+            FINANCIAL_SUMMARY_SIGNING_VERSION, id, nonce, createdAt,
+            fromValue, toValue, limitValue
+        ).joinToString("\n")
+        val signature = Signature.getInstance(SIGNATURE_ALGORITHM).apply {
+            initSign(getOrCreateKeyPair().private)
+            update(canonical.toByteArray(Charsets.UTF_8))
+        }.sign()
+        return JSONObject().apply {
+            put("deviceId", id)
+            put("nonce", nonce)
+            put("createdAt", createdAt)
+            put("fromMs", fromValue)
+            put("toMs", toValue)
+            put("limit", limit)
+            put("signatureAlgorithm", SIGNATURE_ALGORITHM)
+            put("signature", Base64.encodeToString(signature, Base64.NO_WRAP))
+        }
+    }
+
     /**
      * Creates an envelope whose canonical fields are shared with core.mjs.
      * The event's postedAt is its original Android notification time; createdAt
@@ -388,6 +418,7 @@ class CubacelDeviceIdentity(context: Context) {
         )
         const val ENZONA_CUP_SIGNING_VERSION = "ENZONA_CUP_EVENT_V1"
         const val DEVICE_HEARTBEAT_SIGNING_VERSION = "ETE_CUBACEL_DEVICE_HEARTBEAT_V1"
+        const val FINANCIAL_SUMMARY_SIGNING_VERSION = "ETE_CUBACEL_FINANCIAL_SUMMARY_V1"
 
         private fun sha256Fingerprint(parts: List<String>): String {
             return java.security.MessageDigest.getInstance("SHA-256")

@@ -73,6 +73,67 @@ class CubacelLocalStore(context: Context) {
         result
     }
 
+    /**
+     * Searches all locally stored captured notices while keeping their payloads encrypted
+     * at rest. Only normalized payment fields are compared; original SMS bodies are never stored.
+     */
+    fun searchEvents(query: String, limit: Int = SEARCH_RESULTS_LIMIT): JSONArray =
+        synchronized(PROCESS_LOCK) {
+            val safeLimit = limit.coerceIn(1, MAX_SEARCH_RESULTS)
+            val result = JSONArray()
+            val trimmedQuery = query.trim()
+            if (trimmedQuery.isBlank()) return@synchronized result
+
+            database.readableDatabase.query(
+                TABLE_EVENTS,
+                arrayOf(COLUMN_PAYLOAD, COLUMN_SYNC_STATE),
+                null,
+                null,
+                null,
+                null,
+                "$COLUMN_POSTED_AT DESC, $COLUMN_CREATED_AT DESC",
+                null
+            ).use { cursor ->
+                while (cursor.moveToNext() && result.length() < safeLimit) {
+                    val event = JSONObject(
+                        String(decrypt(cursor.getBlob(0)), StandardCharsets.UTF_8)
+                    )
+                    event.put("localState", cursor.getString(1))
+
+                    val searchableValues = arrayListOf<String>()
+                    searchableValues.addAll(
+                        PaymentEventSearch.typeSearchTerms(
+                            event.optString("eventType"),
+                            event.optString("sender")
+                        )
+                    )
+                    listOf(
+                        "amount",
+                        "currency",
+                        "senderPhone",
+                        "transactionReference",
+                        "operationDate",
+                        "postedAtLabel",
+                        "recipientAccountLast4",
+                        "serverStatus",
+                        "serverReason",
+                        "serverMessage",
+                        "localRejectionMessage",
+                        "localState",
+                        "packageName",
+                        "messageTimeSource"
+                    ).forEach { key ->
+                        searchableValues.add(event.optString(key))
+                    }
+
+                    if (PaymentEventSearch.matches(trimmedQuery, searchableValues)) {
+                        result.put(event)
+                    }
+                }
+            }
+            result
+        }
+
     /** Counts unsent local records without decrypting or exposing their payloads. */
     fun countPendingEvents(): Int = synchronized(PROCESS_LOCK) {
         database.readableDatabase.rawQuery(
@@ -81,6 +142,32 @@ class CubacelLocalStore(context: Context) {
         ).use { cursor ->
             if (cursor.moveToFirst()) cursor.getInt(0) else 0
         }
+    }
+
+    /** Counts server-rejected records retained locally for owner review. */
+    fun countRejectedEvents(): Int = synchronized(PROCESS_LOCK) {
+        database.readableDatabase.rawQuery(
+            "SELECT COUNT(*) FROM $TABLE_EVENTS WHERE $COLUMN_SYNC_STATE = ?",
+            arrayOf(STATE_REJECTED)
+        ).use { cursor ->
+            if (cursor.moveToFirst()) cursor.getInt(0) else 0
+        }
+    }
+
+    /**
+     * Requeues rejected records only after an explicit owner action.
+     * The payload stays encrypted; the worker creates a fresh signed request nonce.
+     */
+    fun retryRejectedEvents(): Int = synchronized(PROCESS_LOCK) {
+        val statement = database.writableDatabase.compileStatement(
+            "UPDATE $TABLE_EVENTS SET $COLUMN_SYNC_STATE = ?, " +
+                "$COLUMN_ATTEMPTS = $COLUMN_ATTEMPTS + 1, $COLUMN_LAST_ATTEMPT_AT = ? " +
+                "WHERE $COLUMN_SYNC_STATE = ?"
+        )
+        statement.bindString(1, STATE_PENDING)
+        statement.bindLong(2, System.currentTimeMillis())
+        statement.bindString(3, STATE_REJECTED)
+        statement.executeUpdateDelete()
     }
 
     /** Reads only encrypted events still awaiting server acknowledgement. */
@@ -114,7 +201,8 @@ class CubacelLocalStore(context: Context) {
         serverStatus: String,
         creditVerified: Boolean,
         serverReason: String? = null,
-        serverMessage: String? = null
+        serverMessage: String? = null,
+        serverOrderId: String? = null
     ) = synchronized(PROCESS_LOCK) {
         val db = database.writableDatabase
         val encryptedPayload = db.query(
@@ -133,6 +221,13 @@ class CubacelLocalStore(context: Context) {
         val event = JSONObject(String(decrypt(encryptedPayload), StandardCharsets.UTF_8))
         event.put("serverStatus", serverStatus.take(80))
         event.put("creditVerified", creditVerified)
+        if (!serverOrderId.isNullOrBlank() && serverOrderId.matches(Regex("[0-9a-fA-F-]{36}"))) {
+            event.put("serverOrderId", serverOrderId)
+        } else {
+            event.remove("serverOrderId")
+        }
+        event.remove("localRejectionHttpStatus")
+        event.remove("localRejectionMessage")
         if (!serverReason.isNullOrBlank()) event.put("serverReason", serverReason.take(120))
         if (!serverMessage.isNullOrBlank()) event.put("serverMessage", serverMessage.take(300))
         val values = ContentValues().apply {
@@ -144,8 +239,39 @@ class CubacelLocalStore(context: Context) {
 
     fun markPending(eventId: String) = updateState(eventId, STATE_PENDING)
 
-    /** Permanently rejected by the server; kept locally for owner review, never auto-deleted. */
-    fun markRejected(eventId: String) = updateState(eventId, STATE_REJECTED)
+    /**
+     * Permanently rejected by the server; keep the payload encrypted and retain
+     * the HTTP status/message so the owner can diagnose it before a manual retry.
+     */
+    fun markRejected(eventId: String, httpStatus: Int? = null, serverMessage: String? = null) =
+        synchronized(PROCESS_LOCK) {
+            val db = database.writableDatabase
+            val encryptedPayload = db.query(
+                TABLE_EVENTS,
+                arrayOf(COLUMN_PAYLOAD),
+                "$COLUMN_EVENT_ID = ?",
+                arrayOf(eventId),
+                null,
+                null,
+                null,
+                "1"
+            ).use { cursor ->
+                if (cursor.moveToFirst()) cursor.getBlob(0) else null
+            } ?: return@synchronized
+
+            val event = JSONObject(String(decrypt(encryptedPayload), StandardCharsets.UTF_8))
+            if (httpStatus != null && httpStatus > 0) {
+                event.put("localRejectionHttpStatus", httpStatus)
+            }
+            if (!serverMessage.isNullOrBlank()) {
+                event.put("localRejectionMessage", serverMessage.take(300))
+            }
+            val values = ContentValues().apply {
+                put(COLUMN_PAYLOAD, encrypt(event.toString().toByteArray(StandardCharsets.UTF_8)))
+                put(COLUMN_SYNC_STATE, STATE_REJECTED)
+            }
+            db.update(TABLE_EVENTS, values, "$COLUMN_EVENT_ID = ?", arrayOf(eventId))
+        }
 
     fun markRetry(eventId: String) = synchronized(PROCESS_LOCK) {
         database.writableDatabase.execSQL(
@@ -284,6 +410,8 @@ class CubacelLocalStore(context: Context) {
 
         private const val DISPLAY_LIMIT = 100
         private const val MAX_READ_LIMIT = 500
+        private const val SEARCH_RESULTS_LIMIT = 200
+        private const val MAX_SEARCH_RESULTS = 500
         private const val SYNC_BATCH_LIMIT = 50
         private const val MAX_SYNC_BATCH_LIMIT = 100
     }

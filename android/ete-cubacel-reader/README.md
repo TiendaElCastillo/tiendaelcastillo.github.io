@@ -1,9 +1,25 @@
 # Lector de pagos — Cubacel y Transfermóvil en pruebas
 
-**Versión del prototipo:** 0.5.0  
+**Versión candidata:** 0.7.0 / versionCode 12
 **Estado:** lector Android con perfiles separados de staging y producción. El build staging es de diagnóstico; no confirma pagos por sí mismo y nunca contiene service_role ni credenciales Central One.
 
 La automatización de pagos solo puede activarse después de que el servidor valide la firma del dispositivo y encuentre una coincidencia única con un pedido elegible. La versión de pruebas apunta al proyecto Supabase de pruebas y no a producción.
+
+## Resumen financiero y avisos de conexión — candidato 0.7.0
+
+La pantalla principal incorpora un resumen consultado al servidor con períodos Hoy, últimos 7 días, últimos 30 días y todo el historial. Se muestran por separado:
+
+- Transfermóvil: CUP bancario reconocido por PAGOxMOVIL.
+- ETECSA/Cubacel: saldo móvil recibido, separado de los CUP bancarios.
+- EnZona: avisos guardados que siguen pendientes de verificación independiente del abono.
+
+Cada origen presenta avisos detectados, pagos web confirmados, movimientos sin pedido web vinculado, pendientes y casos para revisar. Los movimientos más recientes muestran fecha y hora local. Un aviso sin pedido vinculado no se clasifica automáticamente como venta externa: pudo llegar antes de que el cliente terminara de crear el pedido. EnZona nunca se presenta como pago web confirmado solo por el SMS.
+
+Este resumen cubre únicamente los avisos ETECSA, Transfermóvil y EnZona que reconoce el lector. No es la contabilidad completa: no incluye ventas en efectivo, métodos aún no reconocidos ni compras pagadas con Coronas. El lector presenta los avisos locales que esperan sincronización por separado de los totales que ya están en el servidor.
+
+La consulta financiera se firma con la clave RSA protegida en Android Keystore. El servidor comprueba que el dispositivo emparejado siga activo, limita la consulta a los eventos de ese teléfono y devuelve únicamente los últimos cuatro dígitos del remitente/cuenta cuando corresponda; no expone la clave service_role, números completos ni cuerpos de SMS.
+
+Los avisos del teléfono notifican pérdida de Internet (tras una comprobación demorada y validación de la conexión activa), desconexión del lector, falta de respuesta del servidor o revocación del dispositivo. Los avisos se deduplican y desaparecen al recuperarse la condición. La cola cifrada local sigue conservando sus registros cuando no hay Internet. En Android 13 o superior es necesario conceder el permiso de notificaciones.
 
 ## Qué comprueba
 
@@ -134,3 +150,18 @@ La gestión del lector queda integrada en **Admin > Pagos > Lector ETECSA y Tran
 - Revocar un teléfono perdido o sustituido.
 
 El endpoint valida la sesión del administrador y el rol en el servidor; el navegador no usa service_role ni conoce claves secretas.
+
+
+## Identidad visual, recuperación y búsqueda de ingresos — versión 0.6.3
+
+- El icono Android utiliza el sello de Tienda El Castillo: corona dorada y letra C sobre azul real.
+- Recursos nativos adaptativos para Android 8.0 o superior: `res/mipmap-anydpi-v26/ic_launcher.xml` y `ic_launcher_round.xml`, con foreground vectorial.
+- El manifiesto declara `android:icon` y `android:roundIcon`.
+- El paquete propuesto aumenta a `versionCode=11` y `versionName=0.6.3`, para actualizar la instalación 0.6.2 sin desinstalarla.
+- Los rechazos HTTP se conservan cifrados junto al código y mensaje del servidor para que el propietario pueda diagnosticar la causa.
+- El botón «Reintentar avisos rechazados» solo reencola registros después de una acción manual del propietario. No crea pedidos, no confirma pagos ni ejecuta recargas.
+- El buscador consulta el historial local cifrado de todos los avisos que el lector haya reconocido, incluyendo PAGOxMOVIL, EnZona y ETECSA. Permite buscar por teléfono remitente, fecha, importe, referencia, método y otros campos normalizados.
+- El historial incluye ingresos externos a la web, por ejemplo ventas de perfumes; aparecer en el lector no los convierte en pagos de pedidos ni activa conciliaciones o recargas.
+- El buscador no lee la bandeja SMS ni añade permisos `READ_SMS` o `RECEIVE_SMS`; tampoco conserva el cuerpo íntegro del mensaje.
+- Los avisos de aplicaciones o métodos todavía no reconocidos no se inventan ni se capturan indiscriminadamente: se incorporarán cuando su formato real se valide y tenga un parser explícito.
+- Los cambios siguen en la rama `feature/android-reader-launcher-icon`; no se han fusionado en `main`.

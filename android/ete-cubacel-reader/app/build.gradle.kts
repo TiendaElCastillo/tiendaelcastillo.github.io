@@ -39,8 +39,8 @@ android {
         applicationId = "cu.tiendaelcastillo.etecsa"
         minSdk = 26
         targetSdk = 35
-        versionCode = 8
-        versionName = "0.6.0"
+        versionCode = 12
+        versionName = "0.7.0"
     }
 
     flavorDimensions += "environment"
@@ -126,4 +126,5 @@ tasks.configureEach {
 dependencies {
     implementation("androidx.work:work-runtime-ktx:2.12.0")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }

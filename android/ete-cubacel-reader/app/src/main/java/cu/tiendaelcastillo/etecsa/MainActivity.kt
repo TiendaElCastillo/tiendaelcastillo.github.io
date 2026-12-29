@@ -9,8 +9,11 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.provider.Telephony
+import android.service.notification.NotificationListenerService
 import android.text.InputType
 import android.view.View
 import android.view.ViewGroup
@@ -21,6 +24,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import org.json.JSONObject
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -31,16 +35,34 @@ class MainActivity : Activity() {
     private lateinit var pairingCodeInput: EditText
     private lateinit var pairButton: Button
     private lateinit var syncButton: Button
+    private lateinit var reconnectButton: Button
+    private lateinit var retryRejectedButton: Button
+    private lateinit var eventSearchInput: EditText
+    private lateinit var searchEventsButton: Button
+    private lateinit var showRecentEventsButton: Button
+    private lateinit var financialSummaryView: TextView
+    private lateinit var financialRefreshButton: Button
+    private lateinit var notificationPermissionButton: Button
+    private var selectedFinancialPeriod: String = PERIOD_30_DAYS
+    private var financialSummaryGeneration: Int = 0
+    private val financialRefreshHandler = Handler(Looper.getMainLooper())
+    private val financialRefreshRunnable = Runnable { refreshFinancialSummary() }
+    private var activeEventSearch: String? = null
+    private var eventSearchGeneration: Int = 0
 
     private val updateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             renderStatus()
             renderEvents()
+            if (intent?.action == EtecsaNotificationListener.ACTION_FINANCIAL_REFRESH) {
+                scheduleFinancialSummaryRefresh()
+            }
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ReaderAlertManager.ensureChannels(this)
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -73,12 +95,69 @@ class MainActivity : Activity() {
         }
         content.addView(statusView, marginParams(bottom = 12))
 
+        content.addView(TextView(this).apply {
+            text = "Resumen financiero"
+            textSize = 20f
+            setTextColor(0xFF12345A.toInt())
+            setPadding(0, dp(12), 0, dp(6))
+        }, marginParams(bottom = 4))
+        content.addView(TextView(this).apply {
+            text = "Consulta los avisos ETECSA, Transfermóvil y EnZona capturados por este teléfono y cuáles se vincularon a pedidos web. No es la contabilidad completa: no incluye ventas en efectivo, métodos no reconocidos ni compras pagadas con Coronas."
+            textSize = 13f
+            setTextColor(0xFF526274.toInt())
+            setPadding(0, 0, 0, dp(8))
+        }, marginParams(bottom = 4))
+        val periodRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        listOf(
+            "Hoy" to PERIOD_TODAY,
+            "7 días" to PERIOD_7_DAYS,
+            "30 días" to PERIOD_30_DAYS,
+            "Todo" to PERIOD_ALL
+        ).forEach { (label, period) ->
+            periodRow.addView(Button(this).apply {
+                text = label
+                textSize = 12f
+                setPadding(dp(3), 0, dp(3), 0)
+                setOnClickListener {
+                    selectedFinancialPeriod = period
+                    scheduleFinancialSummaryRefresh(0L)
+                }
+            }, LinearLayout.LayoutParams(0, dp(44), 1f))
+        }
+        content.addView(periodRow, marginParams(bottom = 8))
+        financialSummaryView = TextView(this).apply {
+            text = "El resumen se consulta al servidor cuando este teléfono está conectado. El historial local sigue disponible sin Internet."
+            textSize = 14f
+            setTextColor(0xFF25364A.toInt())
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            setBackgroundColor(0xFFF4F7FA.toInt())
+        }
+        content.addView(financialSummaryView, marginParams(bottom = 8))
+        financialRefreshButton = Button(this).apply {
+            text = "Actualizar resumen financiero"
+            setOnClickListener { refreshFinancialSummary() }
+        }
+        content.addView(financialRefreshButton, marginParams(bottom = 12))
+        notificationPermissionButton = Button(this).apply {
+            text = "Activar avisos del lector"
+            setOnClickListener { requestNotificationPermission() }
+        }
+        content.addView(notificationPermissionButton, marginParams(bottom = 12))
+
         content.addView(Button(this).apply {
             text = "Abrir acceso a notificaciones"
             setOnClickListener {
                 startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
             }
         }, marginParams(bottom = 8))
+
+        reconnectButton = Button(this).apply {
+            text = "Reintentar conexión del lector"
+            setOnClickListener { retryNotificationListenerBinding() }
+        }
+        content.addView(reconnectButton, marginParams(bottom = 8))
 
         content.addView(Button(this).apply {
             text = "Elegir aplicación SMS predeterminada"
@@ -118,7 +197,28 @@ class MainActivity : Activity() {
                 detailView.text = "Se ha priorizado la sincronización. Se ejecutará cuando Android tenga Internet; el servidor evitará duplicar eventos ya recibidos."
             }
         }
-        content.addView(syncButton, marginParams(bottom = 16))
+        content.addView(syncButton, marginParams(bottom = 8))
+
+        retryRejectedButton = Button(this).apply {
+            text = "Reintentar avisos rechazados"
+            setOnClickListener {
+                val retryCount = try {
+                    CubacelLocalStore(this@MainActivity).retryRejectedEvents()
+                } catch (_: Exception) {
+                    detailView.text = "No se pudo preparar la cola cifrada para reintentar. Los avisos se conservaron."
+                    return@setOnClickListener
+                }
+                renderStatus()
+                renderEvents()
+                if (retryCount > 0) {
+                    CubacelSyncScheduler.enqueueNow(this@MainActivity)
+                    detailView.text = "Se reencolaron $retryCount aviso(s) rechazado(s). Se enviarán de nuevo con una firma nueva. Esta acción no crea pedidos ni acredita pagos."
+                } else {
+                    detailView.text = "No hay avisos rechazados que necesiten reintento."
+                }
+            }
+        }
+        content.addView(retryRejectedButton, marginParams(bottom = 16))
 
         content.addView(TextView(this).apply {
             text = "Estado de conexión y sincronización"
@@ -133,6 +233,51 @@ class MainActivity : Activity() {
             setBackgroundColor(0xFFF4F7FA.toInt())
         }
         content.addView(detailView, marginParams(bottom = 16))
+
+        content.addView(TextView(this).apply {
+            text = "Buscar en el historial de ingresos"
+            textSize = 18f
+            setTextColor(0xFF12345A.toInt())
+            setPadding(0, dp(4), 0, dp(8))
+        })
+        content.addView(TextView(this).apply {
+            text = "Busca cobros de la web y también ingresos de perfumes u otras ventas: teléfono, fecha, importe o referencia. Solo aparecen avisos que este lector haya reconocido y guardado."
+            textSize = 13f
+            setTextColor(0xFF526274.toInt())
+            setPadding(0, 0, 0, dp(8))
+        })
+        eventSearchInput = EditText(this).apply {
+            hint = "Teléfono, fecha, importe o referencia"
+            inputType = InputType.TYPE_CLASS_TEXT
+            setSingleLine(true)
+            textSize = 15f
+            filters = arrayOf(android.text.InputFilter.LengthFilter(100))
+        }
+        content.addView(eventSearchInput, marginParams(bottom = 8))
+
+        searchEventsButton = Button(this).apply {
+            text = "Buscar en todos los avisos"
+            setOnClickListener {
+                val query = eventSearchInput.text?.toString()?.trim().orEmpty()
+                if (query.isBlank()) {
+                    detailView.text = "Escribe un teléfono, fecha, importe o referencia para buscar en el historial."
+                    return@setOnClickListener
+                }
+                activeEventSearch = query
+                renderEvents()
+            }
+        }
+        content.addView(searchEventsButton, marginParams(bottom = 8))
+
+        showRecentEventsButton = Button(this).apply {
+            text = "Mostrar avisos recientes"
+            setOnClickListener {
+                activeEventSearch = null
+                eventSearchInput.setText("")
+                renderEvents()
+            }
+        }
+        content.addView(showRecentEventsButton, marginParams(bottom = 16))
 
         content.addView(TextView(this).apply {
             text = "Avisos de pago guardados en este teléfono"
@@ -161,11 +306,15 @@ class MainActivity : Activity() {
         CubacelSyncScheduler.ensurePeriodic(this)
         renderStatus()
         renderEvents()
+        updateNotificationPermissionControl()
+        scheduleFinancialSummaryRefresh(800L)
     }
 
     override fun onStart() {
         super.onStart()
-        val filter = IntentFilter(EtecsaNotificationListener.ACTION_SMS_UPDATED)
+        val filter = IntentFilter(EtecsaNotificationListener.ACTION_SMS_UPDATED).apply {
+            addAction(EtecsaNotificationListener.ACTION_FINANCIAL_REFRESH)
+        }
         if (Build.VERSION.SDK_INT >= 33) {
             registerReceiver(updateReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
         } else {
@@ -175,6 +324,7 @@ class MainActivity : Activity() {
     }
 
     override fun onStop() {
+        financialRefreshHandler.removeCallbacks(financialRefreshRunnable)
         runCatching { unregisterReceiver(updateReceiver) }
         super.onStop()
     }
@@ -184,6 +334,152 @@ class MainActivity : Activity() {
         if (isPaired()) CubacelSyncScheduler.enqueue(this)
         renderStatus()
         renderEvents()
+        updateNotificationPermissionControl()
+        scheduleFinancialSummaryRefresh(400L)
+    }
+
+    @Deprecated("Deprecated in Android API 33")
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_POST_NOTIFICATIONS) {
+            updateNotificationPermissionControl()
+            renderStatus()
+        }
+    }
+
+    private fun requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            !ReaderAlertManager.hasNotificationPermission(this)) {
+            requestPermissions(
+                arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),
+                REQUEST_POST_NOTIFICATIONS
+            )
+        }
+    }
+
+    private fun updateNotificationPermissionControl() {
+        if (!::notificationPermissionButton.isInitialized) return
+        notificationPermissionButton.visibility =
+            if (Build.VERSION.SDK_INT >= 33 && !ReaderAlertManager.hasNotificationPermission(this)) {
+                View.VISIBLE
+            } else {
+                View.GONE
+            }
+    }
+
+    private fun scheduleFinancialSummaryRefresh(delayMs: Long = 1200L) {
+        if (!::financialSummaryView.isInitialized) return
+        financialRefreshHandler.removeCallbacks(financialRefreshRunnable)
+        financialRefreshHandler.postDelayed(financialRefreshRunnable, delayMs)
+    }
+
+    private fun financialPeriodRange(): Pair<Long, Long> {
+        val now = System.currentTimeMillis()
+        val upperBound = now + 1L
+        if (selectedFinancialPeriod == PERIOD_ALL) return 0L to upperBound
+        val calendar = Calendar.getInstance().apply {
+            timeInMillis = now
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        when (selectedFinancialPeriod) {
+            PERIOD_7_DAYS -> calendar.add(Calendar.DAY_OF_YEAR, -6)
+            PERIOD_30_DAYS -> calendar.add(Calendar.DAY_OF_YEAR, -29)
+        }
+        return calendar.timeInMillis to upperBound
+    }
+
+    private fun financialPeriodLabel(): String = when (selectedFinancialPeriod) {
+        PERIOD_TODAY -> "Hoy"
+        PERIOD_7_DAYS -> "Últimos 7 días"
+        PERIOD_ALL -> "Todo el historial"
+        else -> "Últimos 30 días"
+    }
+
+    private fun refreshFinancialSummary() {
+        if (!::financialSummaryView.isInitialized || !::financialRefreshButton.isInitialized) return
+        if (!isPaired()) {
+            financialSummaryView.text = "Empareja primero este teléfono para consultar los ingresos del lector."
+            financialRefreshButton.isEnabled = false
+            return
+        }
+        if (!ReaderAlertManager.hasValidatedInternet(this)) {
+            financialSummaryView.text = "Sin Internet validado. El lector conserva los avisos localmente; el resumen se actualizará cuando vuelva la conexión. No se ha borrado ningún movimiento."
+            financialRefreshButton.isEnabled = true
+            return
+        }
+        val generation = ++financialSummaryGeneration
+        val (fromMs, toMs) = financialPeriodRange()
+        financialRefreshButton.isEnabled = false
+        financialSummaryView.text = "Consultando los movimientos recibidos por este teléfono…"
+        Thread {
+            val result = runCatching {
+                val identity = CubacelDeviceIdentity(this@MainActivity)
+                val envelope = identity.signFinancialSummary(fromMs, toMs, 100)
+                CubacelApiClient.post(
+                    this@MainActivity,
+                    JSONObject().put("action", "device_financial_summary").put("envelope", envelope)
+                )
+            }
+            runOnUiThread {
+                if (generation != financialSummaryGeneration) return@runOnUiThread
+                financialRefreshButton.isEnabled = true
+                result.onSuccess { response ->
+                    val summary = response.body.optJSONObject("summary")
+                    if (response.statusCode in 200..299 && response.body.optBoolean("ok") && summary != null) {
+                        val localStore = CubacelLocalStore(this@MainActivity)
+                        val localPending = runCatching { localStore.countPendingEvents() }.getOrDefault(0)
+                        val localRejected = runCatching { localStore.countRejectedEvents() }.getOrDefault(0)
+                        financialSummaryView.text = PaymentFinancialSummary.formatServerResponse(
+                            summary, financialPeriodLabel(), localPending, localRejected
+                        )
+                    } else {
+                        val message = response.body.optString("message").takeUnless { it.isBlank() || it == "null" }
+                            ?: "El servidor no devolvió un resumen válido."
+                        financialSummaryView.text =
+                            "No se pudo actualizar el resumen: $message\n\nEl historial local se mantiene disponible. Los avisos sin pedido asociado no se clasifican como ventas externas."
+                    }
+                }.onFailure { error ->
+                    financialSummaryView.text =
+                        "No se pudo consultar el resumen: " + (error.message ?: "error de conexión") +
+                            ". Los avisos capturados permanecen guardados en el teléfono."
+                }
+            }
+        }.start()
+    }
+
+    private fun retryNotificationListenerBinding() {
+        val listenerSettings = Settings.Secure
+            .getString(contentResolver, "enabled_notification_listeners")
+            .orEmpty()
+        val enabled = listenerSettings.split(':').any { flat ->
+            ComponentName.unflattenFromString(flat)?.packageName == packageName
+        }
+        if (!enabled) {
+            detailView.text = "Primero concede el acceso a notificaciones al Lector de pagos. No cambies la aplicación SMS predeterminada."
+            return
+        }
+
+        reconnectButton.isEnabled = false
+        detailView.text = "Solicitando a Android que vuelva a conectar el servicio lector…"
+        runCatching {
+            NotificationListenerService.requestRebind(
+                ComponentName(this, EtecsaNotificationListener::class.java)
+            )
+        }.onFailure {
+            detailView.text = "Android no aceptó el reintento. Conserva los datos y revisaremos los ajustes del teléfono."
+        }
+
+        Handler(Looper.getMainLooper()).postDelayed({
+            renderStatus()
+            renderEvents()
+        }, 2500L)
     }
 
     private fun pairDevice() {
@@ -288,8 +584,10 @@ class MainActivity : Activity() {
         val lastSyncAt = pairedPrefs.getLong(CubacelSyncWorker.KEY_LAST_SYNC_AT, 0L)
         val lastHeartbeatAt = pairedPrefs.getLong(CubacelSyncWorker.KEY_LAST_HEARTBEAT_AT, 0L)
         val synced = pairedPrefs.getInt(CubacelSyncWorker.KEY_LAST_SYNC_ACCEPTED, 0)
-        val rejected = pairedPrefs.getInt(CubacelSyncWorker.KEY_LAST_SYNC_REJECTED, 0)
-        val pendingLocal = runCatching { CubacelLocalStore(this).countPendingEvents() }.getOrDefault(-1)
+        val localStore = runCatching { CubacelLocalStore(this) }.getOrNull()
+        val pendingLocal = runCatching { localStore?.countPendingEvents() ?: -1 }.getOrDefault(-1)
+        val rejectedLocal = runCatching { localStore?.countRejectedEvents() ?: -1 }.getOrDefault(-1)
+        val notificationPermissionGranted = ReaderAlertManager.hasNotificationPermission(this)
 
         statusView.text = buildString {
             append("Acceso a notificaciones: ")
@@ -300,10 +598,14 @@ class MainActivity : Activity() {
             append(smsLabel)
             append("\nDispositivo emparejado: ")
             append(if (paired) "SÍ" else "NO")
+            append("\nAvisos de conexión: ")
+            append(if (notificationPermissionGranted) "ACTIVADOS" else "PERMISO PENDIENTE")
             append("\nÚltimo contacto validado por el servidor: ")
             append(if (lastHeartbeatAt > 0L) formatDate(lastHeartbeatAt) else "Todavía no verificado")
             append("\nAvisos pendientes de envío: ")
             append(if (pendingLocal >= 0) pendingLocal else "No disponible")
+            append("\nAvisos rechazados conservados: ")
+            append(if (rejectedLocal >= 0) rejectedLocal else "No disponible")
             append("\nHuella de clave del teléfono: ")
             append(identityStatus)
             append("\nVersión instalada: ")
@@ -320,21 +622,27 @@ class MainActivity : Activity() {
 
         pairingCodeInput.visibility = if (paired) View.GONE else View.VISIBLE
         pairButton.visibility = if (paired) View.GONE else View.VISIBLE
+        notificationPermissionButton.visibility =
+            if (Build.VERSION.SDK_INT >= 33 && !notificationPermissionGranted) View.VISIBLE else View.GONE
+        reconnectButton.isEnabled = enabled && !serviceConnected
         val listenerReady = enabled && serviceConnected
         pairButton.isEnabled = !paired && listenerReady && !defaultSmsPackage.isNullOrBlank()
         syncButton.isEnabled = paired
+        retryRejectedButton.visibility = if (paired && rejectedLocal > 0) View.VISIBLE else View.GONE
+        retryRejectedButton.isEnabled = paired && rejectedLocal > 0
 
         detailView.text = when {
             !enabled ->
                 "Paso 1: activa «Lector de pagos · Pruebas» en el acceso a notificaciones de Android. Mantén Mensajes como app SMS predeterminada; no selecciones este lector como app SMS. Sin el permiso de notificaciones no podemos recibir avisos de Mensajes."
             !serviceConnected ->
-                "El permiso está concedido, pero Android aún no ha conectado el servicio. Deja esta app sin restricciones de batería y vuelve a abrirla. En Xiaomi también revisaremos el autoinicio si sigue desconectándose."
+                "El permiso está concedido, pero Android aún no ha conectado el servicio. Deja esta app sin restricciones de batería y activa el autoinicio en Xiaomi. Después pulsa «Reintentar conexión del lector».\\nAvisos pendientes de envío: " +
+                    (if (pendingLocal >= 0) pendingLocal.toString() else "No disponible")
             defaultSmsPackage.isNullOrBlank() ->
                 "Android no ha devuelto un manejador SMS predeterminado. En Ajustes > Aplicaciones > Apps predeterminadas > SMS, selecciona Mensajes. Este lector nunca debe ser la app SMS predeterminada. La app inspecciona notificaciones de Mensajes; no lee la bandeja SMS."
             !paired ->
                 "El lector ya puede recibir notificaciones. En el panel administrador abre Pagos > Lector ETECSA, genera un código de un solo uso y escríbelo aquí para vincular este teléfono a producción."
-            rejected > 0 ->
-                "El servidor rechazó $rejected evento(s). Se conservaron en el teléfono para revisión; no se eliminaron."
+            rejectedLocal > 0 ->
+                "El servidor rechazó $rejectedLocal aviso(s). Se conservaron cifrados en este teléfono. Revisa el motivo de cada aviso antes de volver a enviarlo."
             lastSyncAt > 0L ->
                 "Último intento de sincronización local: " + formatDate(lastSyncAt) +
                     ".\nÚltimo contacto validado por el servidor: " +
@@ -349,55 +657,124 @@ class MainActivity : Activity() {
     }
 
     private fun renderEvents() {
+        val query = activeEventSearch?.trim().orEmpty()
+        val requestGeneration = ++eventSearchGeneration
+        val store = try {
+            CubacelLocalStore(this)
+        } catch (_: Exception) {
+            eventsView.text = "No se pudo abrir el historial cifrado. No se borró ni se envió ningún registro."
+            return
+        }
+
+        if (query.isNotBlank()) {
+            eventsView.text = "Buscando en todos los avisos guardados…"
+            Thread {
+                val result = runCatching { store.searchEvents(query, SEARCH_RESULT_LIMIT) }
+                runOnUiThread {
+                    if (requestGeneration != eventSearchGeneration) return@runOnUiThread
+                    result.onSuccess { events ->
+                        renderEventList(events, query)
+                    }.onFailure {
+                        eventsView.text = "No se pudo buscar en el historial cifrado. Los avisos se conservaron."
+                    }
+                }
+            }.start()
+            return
+        }
+
         val events = try {
-            CubacelLocalStore(this).readEvents()
+            store.readEvents()
         } catch (_: Exception) {
             eventsView.text = "No se pudo descifrar la cola local. No se borró ni se envió ningún registro."
             return
         }
+        renderEventList(events, null)
+    }
+
+    private fun renderEventList(events: org.json.JSONArray, query: String?) {
         if (events.length() == 0) {
-            eventsView.text = "Todavía no se ha guardado ningún aviso de pago ETECSA o Transfermóvil."
+            eventsView.text = if (query.isNullOrBlank()) {
+                "Todavía no se ha guardado ningún aviso reconocido."
+            } else {
+                "No se encontraron avisos guardados que coincidan con «$query». Prueba con el teléfono completo, otra forma de escribir la fecha o la referencia."
+            }
             return
         }
 
         eventsView.text = buildString {
+            if (query.isNullOrBlank()) {
+                append("Avisos recientes guardados en este teléfono.\n")
+            } else {
+                append("Resultados para «$query»: ")
+                append(events.length())
+                append(if (events.length() == SEARCH_RESULT_LIMIT) " o más coincidencias (se muestran las más recientes).\n" else " coincidencia(s).\n")
+            }
+            append("Estos ingresos pueden pertenecer a pedidos web o a ventas externas; aparecer aquí no los convierte en pagos de un pedido.\n\n")
+
             for (index in 0 until events.length()) {
                 val event = events.optJSONObject(index) ?: continue
                 if (index > 0) append("\n\n──────────────\n\n")
-                if (event.optString("eventType") == "transfer_cup") {
-                    append("Transferencia bancaria · PAGOxMOVIL\n")
-                    append("Importe: ")
-                    append(event.optString("amount"))
-                    append(" CUP\n")
-                    append("Nro. Transacción: ")
-                    append(event.optString("transactionReference"))
-                    append("\nCuenta receptora: •••• ")
-                    append(event.optString("recipientAccountLast4"))
-                    append("\nMóvil del remitente: ")
-                    append(event.optString("senderPhone").takeUnless { it == "null" || it.isBlank() }
-                        ?: "No incluido en el aviso")
-                    append("\nFecha de operación: ")
-                    append(event.optString("operationDate"))
-                    append("\nNotificación: ")
-                    append(event.optString("postedAtLabel"))
-                    append("\nEstado: ")
-                    append(transferCupStateLabel(event))
-                } else {
-                    append("Remitente: ETECSA\n")
-                    append("Importe recibido: ")
-                    append(event.optString("amount"))
-                    append(" CUP\n")
-                    append("Número remitente: ")
-                    append(event.optString("senderPhone"))
-                    append("\nNotificación: ")
-                    append(event.optString("postedAtLabel"))
-                    append("\nEstado local: ")
-                    append(etecsaStateLabel(event))
+
+                when (event.optString("eventType")) {
+                    "transfer_cup" -> {
+                        append("Transferencia CUP · PAGOxMOVIL\n")
+                        append("Importe: ")
+                        append(event.optString("amount"))
+                        append(" CUP\n")
+                        append("Nro. Transacción: ")
+                        append(event.optString("transactionReference"))
+                        append("\nMóvil del remitente: ")
+                        append(event.optString("senderPhone").takeUnless { it == "null" || it.isBlank() }
+                            ?: "No incluido en el aviso")
+                        append("\nCuenta receptora: •••• ")
+                        append(event.optString("recipientAccountLast4"))
+                        append("\nFecha de operación: ")
+                        append(event.optString("operationDate"))
+                        append("\nNotificación: ")
+                        append(event.optString("postedAtLabel"))
+                        append("\nEstado: ")
+                        append(transferCupStateLabel(event))
+                    }
+                    "enzona_cup" -> {
+                        append("Transferencia CUP · EnZona\n")
+                        append("Importe: ")
+                        append(event.optString("amount"))
+                        append(" CUP\n")
+                        append("Nro. Transacción: ")
+                        append(event.optString("transactionReference"))
+                        append("\nNotificación: ")
+                        append(event.optString("postedAtLabel"))
+                        append("\nEstado: ")
+                        append(enzonaStateLabel(event))
+                    }
+                    else -> {
+                        append("Saldo móvil · ")
+                        append(event.optString("sender").takeUnless { it.isBlank() || it == "null" } ?: "ETECSA")
+                        append("\nImporte recibido: ")
+                        append(event.optString("amount"))
+                        append(" CUP\n")
+                        append("Número remitente: ")
+                        append(event.optString("senderPhone").takeUnless { it == "null" || it.isBlank() }
+                            ?: "No incluido en el aviso")
+                        append("\nNotificación: ")
+                        append(event.optString("postedAtLabel"))
+                        append("\nEstado: ")
+                        append(etecsaStateLabel(event))
+                    }
                 }
                 append("\nID: ")
                 append(event.optString("eventId").take(16))
                 append("…")
             }
+        }
+    }
+
+    private fun enzonaStateLabel(event: JSONObject): String {
+        return when (event.optString("localState")) {
+            "rejected" -> serverRejectionLabel(event)
+                ?: "Aviso rechazado; se conserva cifrado para revisión. No se acreditó ningún pedido."
+            "accepted" -> "Aviso recibido y guardado; requiere comprobación independiente del abono. No confirma pedidos ni autoriza recargas."
+            else -> "Aviso guardado cifrado; pendiente de sincronización y comprobación independiente. No confirma pedidos."
         }
     }
 
@@ -467,7 +844,8 @@ class MainActivity : Activity() {
             "local_only", "pending", "retry" ->
                 "Guardado cifrado en el teléfono; pendiente de sincronización."
             "rejected" ->
-                "El servidor rechazó el aviso. Se conserva en el teléfono para revisión."
+                serverRejectionLabel(event)
+                    ?: "El servidor rechazó el aviso. Se conserva cifrado en el teléfono para revisión."
             else -> "Estado del aviso no identificado; el registro local se conserva."
         }
     }
@@ -518,7 +896,8 @@ class MainActivity : Activity() {
         }
 
         return when (event.optString("localState")) {
-            "rejected" -> "Evento rechazado por el servidor; requiere revisión."
+            "rejected" -> serverRejectionLabel(event)
+                ?: "Evento rechazado por el servidor; se conserva cifrado para revisión."
             "local_only", "pending", "retry" -> "Pendiente de sincronización segura."
             else -> if (hasSender) {
                 "Esperando sincronización y conciliación segura del pago."
@@ -526,6 +905,16 @@ class MainActivity : Activity() {
                 "Esperando sincronización segura. Si el aviso no incluye el móvil remitente obligatorio, quedará para revisión manual."
             }
         }
+    }
+
+    private fun serverRejectionLabel(event: JSONObject): String? {
+        val message = event.optString("localRejectionMessage")
+            .takeIf { it.isNotBlank() && it != "null" }
+        val httpStatus = event.optInt("localRejectionHttpStatus", 0)
+        if (message == null && httpStatus <= 0) return null
+        val statusLabel = if (httpStatus > 0) "HTTP $httpStatus: " else ""
+        val reason = message ?: "El servidor no devolvió un detalle del rechazo."
+        return "Servidor rechazó el aviso ($statusLabel$reason). Se conserva cifrado en el teléfono; no se acreditó ningún pedido."
     }
 
     private fun localStateLabel(state: String): String = when (state) {
@@ -551,5 +940,11 @@ class MainActivity : Activity() {
 
     companion object {
         private const val KEY_DEVICE_FINGERPRINT = "device_fingerprint"
+        private const val REQUEST_POST_NOTIFICATIONS = 7406
+        private const val PERIOD_TODAY = "today"
+        private const val PERIOD_7_DAYS = "7d"
+        private const val PERIOD_30_DAYS = "30d"
+        private const val PERIOD_ALL = "all"
+        private const val SEARCH_RESULT_LIMIT = 200
     }
 }

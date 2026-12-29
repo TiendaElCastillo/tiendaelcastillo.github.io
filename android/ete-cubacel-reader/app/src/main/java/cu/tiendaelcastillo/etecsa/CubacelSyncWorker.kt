@@ -1,6 +1,7 @@
 package cu.tiendaelcastillo.etecsa
 
 import android.content.Context
+import android.content.Intent
 import android.os.SystemClock
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
@@ -30,13 +31,33 @@ class CubacelSyncWorker(
 
         // Verify the signed production connection even when no payment notices
         // are waiting to upload. The heartbeat never creates or confirms a payment.
+        if (!ReaderAlertManager.hasValidatedInternet(applicationContext)) {
+            preferences.edit().putString(KEY_SYNC_STATUS, "sin_internet_validado").apply()
+            return Result.retry()
+        }
+
+        val readerDiagnostics = applicationContext.getSharedPreferences(
+            EtecsaNotificationListener.PREFS_NAME, Context.MODE_PRIVATE
+        )
+        val lastListenerConnectedAt = readerDiagnostics.getLong(
+            EtecsaNotificationListener.KEY_LAST_LISTENER_CONNECTED_AT, 0L
+        )
+        if (!EtecsaNotificationListener.isConnected && lastListenerConnectedAt > 0L &&
+            System.currentTimeMillis() - lastListenerConnectedAt >= READER_CONNECTION_STALE_MS) {
+            ReaderAlertManager.readerDisconnected(applicationContext)
+        } else if (EtecsaNotificationListener.isConnected) {
+            ReaderAlertManager.readerConnected(applicationContext)
+        }
+
         var heartbeatOk = false
         var heartbeatUnauthorized = false
+        var heartbeatAttempted = false
         val lastHeartbeatAt = preferences.getLong(KEY_LAST_HEARTBEAT_AT, 0L)
         if (lastHeartbeatAt > 0L &&
             System.currentTimeMillis() - lastHeartbeatAt < HEARTBEAT_INTERVAL_MS) {
             heartbeatOk = true
         } else {
+            heartbeatAttempted = true
             try {
                 val identity = CubacelDeviceIdentity(applicationContext)
                 val request = JSONObject()
@@ -58,11 +79,26 @@ class CubacelSyncWorker(
         }
 
         if (heartbeatUnauthorized) {
+            ReaderAlertManager.deviceRevoked(applicationContext)
             preferences.edit()
                 .putString(KEY_SYNC_STATUS, "dispositivo_no_autorizado")
                 .putLong(KEY_LAST_SYNC_AT, System.currentTimeMillis())
                 .apply()
             return Result.success()
+        }
+
+        if (heartbeatAttempted) {
+            if (heartbeatOk) {
+                preferences.edit().putInt(KEY_HEARTBEAT_FAILURE_COUNT, 0).apply()
+                ReaderAlertManager.serverAvailable(applicationContext)
+                ReaderAlertManager.deviceAuthorized(applicationContext)
+            } else {
+                val failures = preferences.getInt(KEY_HEARTBEAT_FAILURE_COUNT, 0) + 1
+                preferences.edit().putInt(KEY_HEARTBEAT_FAILURE_COUNT, failures).apply()
+                if (failures >= 2 && ReaderAlertManager.hasValidatedInternet(applicationContext)) {
+                    ReaderAlertManager.serverUnavailable(applicationContext)
+                }
+            }
         }
 
         var accepted = 0
@@ -117,16 +153,16 @@ class CubacelSyncWorker(
                         response.body.optBoolean("ok") &&
                         response.body.optBoolean("accepted")) {
                         val serverStatus = response.body.optString("status", "accepted")
-                        val creditVerified = response.body.optBoolean("credit_verified") ||
-                            serverStatus == "matched"
+                        val eventType = pending.optJSONObject(index)?.optString("eventType").orEmpty()
+                        val creditVerified = eventType != "enzona_cup" &&
+                            (response.body.optBoolean("credit_verified") || serverStatus == "matched")
                         val serverReason = response.body.optString("reason").takeIf { it.isNotBlank() }
                         val serverMessage = response.body.optString("message").takeIf { it.isNotBlank() }
+                        val serverOrderId = response.body.optString("order_id")
+                            .takeIf { it.matches(Regex("[0-9a-fA-F-]{36}")) }
                         store.markAccepted(
-                            eventId,
-                            serverStatus,
-                            creditVerified,
-                            serverReason,
-                            serverMessage
+                            eventId, serverStatus, creditVerified,
+                            serverReason, serverMessage, serverOrderId
                         )
                         accepted++
                     } else if (
@@ -135,7 +171,11 @@ class CubacelSyncWorker(
                     ) {
                         // Authentication/validation/conflict failures are permanent for this
                         // event. Transient 408/425/429 responses must stay queued for retry.
-                        store.markRejected(eventId)
+                        val serverMessage = response.body.optString("message")
+                            .takeIf { it.isNotBlank() && it != "null" }
+                            ?: response.body.optString("error")
+                                .takeIf { it.isNotBlank() && it != "null" }
+                        store.markRejected(eventId, response.statusCode, serverMessage)
                         rejected++
                     } else {
                         store.markRetry(eventId)
@@ -170,6 +210,9 @@ class CubacelSyncWorker(
         }
         if (isStopped) return Result.success()
 
+        val rejectedLocalCount = runCatching { store.countRejectedEvents() }.getOrDefault(0)
+        ReaderAlertManager.rejectedPayments(applicationContext, rejectedLocalCount)
+
         preferences.edit()
             .putString(
                 KEY_SYNC_STATUS,
@@ -185,6 +228,11 @@ class CubacelSyncWorker(
             .putInt(KEY_LAST_SYNC_REJECTED, rejected)
             .putLong(KEY_LAST_SYNC_AT, System.currentTimeMillis())
             .apply()
+
+        // Refresh the foreground screen after the server has ingested/reconciled events.
+        applicationContext.sendBroadcast(
+            Intent(EtecsaNotificationListener.ACTION_FINANCIAL_REFRESH).setPackage(applicationContext.packageName)
+        )
 
         if (morePending) {
             return try {
@@ -204,7 +252,9 @@ class CubacelSyncWorker(
         const val KEY_SYNC_STATUS = "sync_status"
         const val KEY_LAST_SYNC_AT = "last_sync_at"
         const val KEY_LAST_HEARTBEAT_AT = "last_heartbeat_at"
+        const val KEY_HEARTBEAT_FAILURE_COUNT = "heartbeat_failure_count"
         const val HEARTBEAT_INTERVAL_MS = 4 * 60 * 1000L
+        const val READER_CONNECTION_STALE_MS = 20 * 60 * 1000L
         const val KEY_LAST_SYNC_ACCEPTED = "last_sync_accepted"
         const val KEY_LAST_SYNC_REJECTED = "last_sync_rejected"
         const val BATCH_SIZE = 25
