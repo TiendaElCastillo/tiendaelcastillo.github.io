@@ -123,7 +123,8 @@ object TransfermovilSmsParser {
         amount: String,
         senderPhone: String?,
         operationDate: String,
-        messageTimeMs: Long
+        messageTimeMs: Long,
+        messageTimeSource: String
     ): String {
         require(packageName.matches(Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")))
         require(accountHash.matches(Regex("[a-f0-9]{64}")))
@@ -132,6 +133,12 @@ object TransfermovilSmsParser {
         require(senderPhone == null || senderPhone.matches(Regex("[56]\\d{7}")))
         require(operationDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}")))
         require(messageTimeMs > 0L)
+        require(messageTimeSource in setOf(
+            "messaging_style_arrival",
+            "notification_when",
+            "notification_posted",
+            "legacy_unknown"
+        ))
         val value = listOf(
             packageName,
             accountHash,
@@ -139,7 +146,8 @@ object TransfermovilSmsParser {
             reference,
             amount,
             senderPhone.orEmpty(),
-            messageTimeMs.toString()
+            messageTimeMs.toString(),
+            messageTimeSource
         ).joinToString("|")
         return MessageDigest.getInstance("SHA-256")
             .digest(value.toByteArray(Charsets.UTF_8))
