@@ -116,7 +116,12 @@ jobs:
           with open(path, "wb") as stream:
               stream.write(keystore)
           os.chmod(path, 0o600)
-          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
+          # Values from the signing bundle are not automatically masked by GitHub.
+           # Register each password before writing it to GITHUB_ENV so later
+           # step environment summaries cannot reveal the derived credentials.
+           for key in ("ANDROID_KEYSTORE_PASSWORD", "ANDROID_KEY_PASSWORD"):
+               print("::add-mask::" + values[key], flush=True)
+           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
               env.write("ANDROID_KEYSTORE_PATH=" + path + "\n")
               env.write("ANDROID_KEYSTORE_PASSWORD=" + values["ANDROID_KEYSTORE_PASSWORD"] + "\n")
               env.write("ANDROID_KEY_ALIAS=" + values["ANDROID_KEY_ALIAS"] + "\n")
