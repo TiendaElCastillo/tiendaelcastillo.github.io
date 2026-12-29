@@ -213,7 +213,7 @@ class CubacelSyncWorker(
         const val KEY_LAST_SYNC_REJECTED = "last_sync_rejected"
         const val KEY_LAST_HEARTBEAT_AT = "last_heartbeat_at"
         const val KEY_LAST_HEARTBEAT_STATUS = "last_heartbeat_status"
-        const val HEARTBEAT_INTERVAL_MS = 5 * 60 * 1000L
+        const val HEARTBEAT_INTERVAL_MS = 15 * 60 * 1000L
         const val BATCH_SIZE = 25
         const val MAX_BATCHES_PER_RUN = 4
         const val MAX_RUN_TIME_MS = 7 * 60 * 1000L
