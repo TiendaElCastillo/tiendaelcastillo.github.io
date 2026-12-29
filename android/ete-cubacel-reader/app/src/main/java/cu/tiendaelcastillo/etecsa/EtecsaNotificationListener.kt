@@ -2,6 +2,7 @@ package cu.tiendaelcastillo.etecsa
 
 import android.app.Notification
 import android.content.Context
+import android.content.ComponentName
 import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.Network
@@ -102,6 +103,12 @@ class EtecsaNotificationListener : NotificationListenerService() {
             .apply()
         notifyUi()
         super.onListenerDisconnected()
+
+        // Android permits requestRebind from this callback after a disconnect.
+        // Keep the notification listener ready to resume without user data loss.
+        runCatching {
+            requestRebind(ComponentName(this, EtecsaNotificationListener::class.java))
+        }
     }
 
     private data class NotificationMessageCandidate(
