@@ -50,8 +50,9 @@ test("the trusted message time is enforced during ETECSA reconciliation, while m
   assert.match(eteReconcile, /IF v_payment_at IS NULL THEN/);
   assert.match(migration, /private\.ete_cubacel_arrival_match_at\(\s*e\.message_time_ms, e\.message_time_source, e\.posted_at\s*\)/);
   const eteClaimStart = migration.indexOf("CREATE OR REPLACE FUNCTION public.claim_central_one_ete_cubacel_order");
-  const eteClaimEnd = migration.indexOf("\\n;", eteClaimStart);
-  const eteClaim = migration.slice(eteClaimStart, eteClaimEnd);
+  const eteClaimBodyStart = migration.indexOf("$function$", eteClaimStart) + "$function$".length;
+  const eteClaimEnd = migration.indexOf("$function$", eteClaimBodyStart);
+  const eteClaim = migration.slice(eteClaimBodyStart, eteClaimEnd);
   assert.match(eteClaim, /status = 'matched'/);
   assert.match(eteClaim, /matched_order_id = p_order_id/);
   assert.doesNotMatch(eteClaim, /ete_cubacel_arrival_match_at/);
