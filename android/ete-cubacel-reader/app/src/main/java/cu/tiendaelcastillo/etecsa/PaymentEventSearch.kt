@@ -55,7 +55,7 @@ internal object PaymentEventSearch {
 
     private fun dateVariants(query: String): Set<String> {
         val variants = linkedSetOf<String>()
-        val dayFirst = Regex("""^(\\d{1,2})[/.-](\\d{1,2})[/.-](\\d{4})$""")
+        val dayFirst = Regex("""^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$""")
             .matchEntire(query)
         if (dayFirst != null) {
             val day = dayFirst.groupValues[1].padStart(2, '0')
@@ -65,7 +65,7 @@ internal object PaymentEventSearch {
             variants.add("$day/$month/$year")
         }
 
-        val iso = Regex("""^(\\d{4})-(\\d{2})-(\\d{2})$""").matchEntire(query)
+        val iso = Regex("""^(\d{4})-(\d{2})-(\d{2})$""").matchEntire(query)
         if (iso != null) {
             variants.add("${iso.groupValues[3]}/${iso.groupValues[2]}/${iso.groupValues[1]}")
         }
