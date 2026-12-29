@@ -2451,7 +2451,7 @@ body{min-width:0}
    <p class="proof-upload-reassurance">El pedido solo se registrará cuando el servidor confirme que recibió la captura.</p>
   </div></div>
   <div class="privacy-consent"><label for="privacyConsent"><input id="privacyConsent" type="checkbox" value="yes"><span>He leído y acepto la <a href="#privacidad" onclick="showView('privacy');return false">Política de privacidad</a> y los <a href="#condiciones" onclick="showView('terms');return false">Términos de compra</a>.</span></label></div>
-  <div class="notice checkout-safety-note"><strong>Importante:</strong> la captura por sí sola no confirma que el dinero haya llegado. En Transfermóvil, la confirmación automática solo se produce si PAGOxMOVIL coincide exactamente con la tarjeta BANDEC receptora, el importe, el Nro. de Transacción y el móvil remitente que escribiste. Si el aviso no incluye ese móvil o no coincide, el pedido queda en revisión manual y no se envía la recarga. En EnZona, MiTransfer y Banca Remota, la comprobación es manual.</div>
+  <div class="notice checkout-safety-note"><strong>Importante:</strong> <span id="checkoutSafetyCopy">El método elegido indicará si el pago puede confirmarse automáticamente o requiere revisión manual. La captura por sí sola no confirma que el dinero haya llegado. No repitas el pago ni crees otro pedido mientras se verifica.</span></div>
   <div class="checkout-stage-actions"><button class="secondary-btn" type="button" onclick="updateCheckoutStage('player')">← Volver a datos</button><button id="placeOrderBtn" class="primary-btn" type="button" onclick="placeOrder()" disabled>Completa los datos de pago</button></div>
   <p id="ordermsg" class="msg" role="status" aria-live="polite"></p>
   </div>
@@ -3550,6 +3550,32 @@ function paymentMethodGuidance(name){
  if(name==="USDT")return "Captura y verificación manual del envío";
  if(name==="Saldo de Tienda El Castillo")return "Compra automática con tu saldo en Coronas";
  return "Consulta las instrucciones antes de pagar";
+}
+function updateCheckoutSafetyNote(){
+ const copy=$("checkoutSafetyCopy");
+ if(!copy)return;
+ const method=String(checkoutLockedPaymentMethod||$("payment")?.value||"");
+ const submethod=method==="Transferencia CUP"?String(checkoutPaymentSubmethod||""):"";
+ const messages={
+  "Saldo móvil":"Confirmación automática: el sistema cotejará el importe exacto del paquete y tu móvil remitente con el SMS ETECSA recibido por la tienda. Si ambos coinciden con un único pedido, se confirma; si falta o difiere algún dato, pasa a revisión manual. La captura por sí sola no confirma el pago. No repitas el envío ni crees otro pedido.",
+  "USDT":"Revisión manual: adjunta el comprobante y espera a que verifiquemos la transacción en la red indicada. La captura por sí sola no confirma el pago. No repitas el envío ni crees otro pedido.",
+  "Saldo de Tienda El Castillo":"Compra automática con Coronas: el servidor comprobará tu saldo y los datos del jugador. No necesitas realizar una transferencia; el pedido se enviará al proveedor cuando pase las validaciones."
+ };
+ if(method==="Transferencia CUP"){
+  if(submethod==="transfermovil"){
+   copy.textContent="Confirmación automática: PAGOxMOVIL debe coincidir exactamente con la tarjeta BANDEC receptora, el importe, el Nro. de Transacción y el móvil remitente que escribiste en el formulario. Si el aviso no incluye ese móvil o no coincide, el pago queda en revisión manual y no se envía la recarga. La captura por sí sola no confirma el abono. No repitas la transferencia ni crees otro pedido.";
+  }else if(submethod==="enzona"){
+   copy.textContent="Revisión manual: adjunta la captura sin recortar con la tarjeta receptora, el importe y el número de transferencia. Espera a que la tienda verifique la recepción. No repitas el pago ni crees otro pedido.";
+  }else if(submethod==="mitransfer"){
+   copy.textContent="Revisión manual: la captura debe mostrar el móvil destinatario, el importe exacto y el número de transferencia. Espera a que la tienda revise los datos. No repitas el pago ni crees otro pedido.";
+  }else if(submethod==="banca_remota"){
+   copy.textContent="Revisión manual: paga a la tarjeta indicada el importe exacto y adjunta una captura sin recortar donde se vea la tarjeta y el importe. No se solicita móvil remitente ni número de transferencia. No repitas el pago ni crees otro pedido.";
+  }else{
+   copy.textContent="Selecciona el método CUP exacto y sigue sus instrucciones. Transfermóvil puede confirmarse automáticamente solo si el aviso coincide en todos los datos exigidos; EnZona, MiTransfer y Banca Remota requieren revisión manual. No repitas el pago ni crees otro pedido.";
+  }
+  return;
+ }
+ copy.textContent=messages[method]||"La captura acredita que enviaste un comprobante, no que el dinero llegó. La confirmación dependerá del método de pago seleccionado. No repitas el pago ni crees otro pedido mientras se verifica.";
 }
 function gameFor(name){return gameCatalog.find(item=>fold(item.name)===fold(name))||gameCatalog.find(item=>(item.match||[]).some(word=>fold(name).includes(fold(word))||fold(word).includes(fold(name))))}
 function isLevelUpPackage(p){return /paquete\s+de\s+(?:mejora|subida)\s+de\s+nivel|level\s*up/i.test(fold(String(p.name||"")));}
@@ -4881,6 +4907,7 @@ function chooseTransferCupSubmethod(value){
  return true;
 }
 function updateCheckoutSummary(){
+ updateCheckoutSafetyNote();
  const p=products.find(item=>String(item.id)===$("product").value);if(!p)return;
  updateCheckoutPaymentDetailsVisibility();
  const select=$("payment"),method=String(checkoutLockedPaymentMethod||"");
