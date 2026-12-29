@@ -101,9 +101,13 @@ class CubacelLocalStore(context: Context) {
                     event.put("localState", cursor.getString(1))
 
                     val searchableValues = arrayListOf<String>()
+                    searchableValues.addAll(
+                        PaymentEventSearch.typeSearchTerms(
+                            event.optString("eventType"),
+                            event.optString("sender")
+                        )
+                    )
                     listOf(
-                        "eventType",
-                        "sender",
                         "amount",
                         "currency",
                         "senderPhone",
