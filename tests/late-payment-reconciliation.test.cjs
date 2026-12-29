@@ -236,6 +236,25 @@ test("resending after WorkManager replacement is idempotent and returns accepted
   assert.ok(scheduler.includes("ExistingWorkPolicy.REPLACE"));
 });
 
+test("signed heartbeat verifies the paired reader without creating any payment event", () => {
+  assert.match(identity, /fun signHeartbeat\(\)/);
+  assert.match(identity, /DEVICE_HEARTBEAT_SIGNING_VERSION/);
+  assert.match(edge, /async function verifyDeviceHeartbeat\(envelope: any\)/);
+  assert.match(edge, /case "device_heartbeat"/);
+  assert.match(edge, /ete_cubacel_get_device_key/);
+  assert.match(edge, /ete_cubacel_device_heartbeat/);
+  const heartbeat = edge.slice(
+    edge.indexOf("async function verifyDeviceHeartbeat"),
+    edge.indexOf("async function verifyAndStoreTransferEvent")
+  );
+  assert.doesNotMatch(heartbeat, /ete_cubacel_ingest_event|transfer_cup_ingest_event|central_one/);
+  assert.match(migration, /CREATE OR REPLACE FUNCTION public\.ete_cubacel_device_heartbeat/);
+  assert.match(migration, /UPDATE private\.ete_cubacel_devices[\s\S]*?SET last_seen_at = v_now/);
+  assert.match(worker, /"device_heartbeat"/);
+  assert.match(worker, /KEY_LAST_HEARTBEAT_AT/);
+  assert.match(activity, /Último contacto validado por el servidor/);
+});
+
 test("server dispatch rotates priority every 20-second tick so retryable queues cannot starve", () => {
   assert.match(order, /function fairDispatchStatusOrder\(now = Date\.now\(\)\)/);
   assert.equal((order.match(/for \(const expectedStatus of fairDispatchStatusOrder\(now\)\)/g) || []).length, 4);
