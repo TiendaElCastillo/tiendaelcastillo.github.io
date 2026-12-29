@@ -28,6 +28,7 @@ jobs:
       CUBACEL_PRODUCTION_PUBLISHABLE_KEY: sb_publishable_pDt0-wcwx7CBljuafRCwAw_j-GJYh3U
       ANDROID_HOME: /usr/local/lib/android/sdk
       ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+      ANDROID_READER_SIGNING_BUNDLE_BASE64: ${{ secrets.ANDROID_READER_SIGNING_BUNDLE_BASE64 }}
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -58,22 +59,80 @@ jobs:
         with:
           gradle-version: "9.6.0"
 
-      - name: Preparar keystore persistente cuando estén configurados los secretos
-        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' && env.ANDROID_KEY_ALIAS != '' && env.ANDROID_KEY_PASSWORD != '' }}
+      - name: Preparar keystore persistente (paquete móvil o secretos individuales)
+        id: prepare-signing
+        if: ${{ env.ANDROID_READER_SIGNING_BUNDLE_BASE64 != '' || (env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' && env.ANDROID_KEY_ALIAS != '' && env.ANDROID_KEY_PASSWORD != '') }}
         shell: bash
         run: |
           python3 - <<'PY'
-          import base64, os
-          raw = base64.b64decode(os.environ["ANDROID_KEYSTORE_BASE64"], validate=True)
-          if len(raw) < 1024:
+          import base64, io, os, zipfile
+
+          bundle_b64 = os.environ.get("ANDROID_READER_SIGNING_BUNDLE_BASE64", "").strip()
+          values = {}
+          if bundle_b64:
+              raw_bundle = base64.b64decode("".join(bundle_b64.split()), validate=True)
+              if len(raw_bundle) > 48 * 1024:
+                  raise SystemExit("El paquete de firma excede el tamaño permitido.")
+              with zipfile.ZipFile(io.BytesIO(raw_bundle)) as archive:
+                  files = {item.filename for item in archive.infolist() if not item.is_dir()}
+                  required = {
+                      "tienda-el-castillo-reader-signing.jks",
+                      "passwords.env",
+                      "public-certificate.pem",
+                      "README.txt",
+                  }
+                  if not required.issubset(files) or any("/" in name or "\\\\" in name for name in files):
+                      raise SystemExit("El paquete móvil de firma no tiene la estructura esperada.")
+                  keystore = archive.read("tienda-el-castillo-reader-signing.jks")
+                  password_text = archive.read("passwords.env").decode("utf-8")
+              for line in password_text.splitlines():
+                  line = line.strip()
+                  if not line or line.startswith("#"):
+                      continue
+                  key, separator, value = line.partition("=")
+                  if not separator:
+                      raise SystemExit("El archivo privado de configuración de firma no es válido.")
+                  values[key.strip()] = value
+              for key in ("ANDROID_KEYSTORE_PASSWORD", "ANDROID_KEY_ALIAS", "ANDROID_KEY_PASSWORD"):
+                  if not values.get(key):
+                      raise SystemExit("Falta un dato requerido dentro del paquete privado.")
+          else:
+              keystore = base64.b64decode(os.environ["ANDROID_KEYSTORE_BASE64"], validate=True)
+              values = {
+                  "ANDROID_KEYSTORE_PASSWORD": os.environ["ANDROID_KEYSTORE_PASSWORD"],
+                  "ANDROID_KEY_ALIAS": os.environ["ANDROID_KEY_ALIAS"],
+                  "ANDROID_KEY_PASSWORD": os.environ["ANDROID_KEY_PASSWORD"],
+              }
+
+          expected_alias = "tiendaelcastillo_reader_2026"
+          if values.get("ANDROID_KEY_ALIAS") != expected_alias:
+              raise SystemExit("El alias del certificado persistente no coincide.")
+          if len(keystore) < 1024:
               raise SystemExit("El keystore Android no parece válido.")
+          if any("\\n" in value or "\\r" in value for value in values.values()):
+              raise SystemExit("La configuración de firma contiene un valor no válido.")
+
           path = os.path.join(os.environ["RUNNER_TEMP"], "tienda-el-castillo-reader.jks")
           with open(path, "wb") as stream:
-              stream.write(raw)
+              stream.write(keystore)
           os.chmod(path, 0o600)
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
-              env.write("ANDROID_KEYSTORE_PATH=" + path + "\n")
+              env.write("ANDROID_KEYSTORE_PATH=" + path + "\\n")
+              env.write("ANDROID_KEYSTORE_PASSWORD=" + values["ANDROID_KEYSTORE_PASSWORD"] + "\\n")
+              env.write("ANDROID_KEY_ALIAS=" + values["ANDROID_KEY_ALIAS"] + "\\n")
+              env.write("ANDROID_KEY_PASSWORD=" + values["ANDROID_KEY_PASSWORD"] + "\\n")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write("signing_configured=true\\n")
+          print("Paquete de firma validado y preparado sin mostrar sus credenciales.")
           PY
+
+      - name: Verificar certificado persistente
+        if: ${{ steps.prepare-signing.outputs.signing_configured == 'true' }}
+        shell: bash
+        run: |
+          keytool -list -keystore "$ANDROID_KEYSTORE_PATH" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" -v > "$RUNNER_TEMP/reader-signing-certificate.txt"
+          grep -F "SHA256: DA:6C:BB:AF:5F:65:39:08:67:69:01:08:E3:E2:89:5A:0C:C7:01:FA:61:08:C6:F6:8B:86:5C:7B:5F:B3:BB:B9" "$RUNNER_TEMP/reader-signing-certificate.txt"
+          grep -F "PrivateKeyEntry" "$RUNNER_TEMP/reader-signing-certificate.txt"
 
       - name: Ejecutar pruebas de la variante de producción
         run: gradle -p android/ete-cubacel-reader testProductionDebugUnitTest
@@ -99,11 +158,11 @@ jobs:
           retention-days: 14
 
       - name: Compilar APK ProductionRelease firmado de forma persistente
-        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' && env.ANDROID_KEY_ALIAS != '' && env.ANDROID_KEY_PASSWORD != '' }}
+        if: ${{ steps.prepare-signing.outputs.signing_configured == 'true' }}
         run: gradle -p android/ete-cubacel-reader assembleProductionRelease
 
       - name: Verificar y publicar APK ProductionRelease firmado
-        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' && env.ANDROID_KEY_ALIAS != '' && env.ANDROID_KEY_PASSWORD != '' }}
+        if: ${{ steps.prepare-signing.outputs.signing_configured == 'true' }}
         shell: bash
         run: |
           APK="android/ete-cubacel-reader/app/build/outputs/apk/production/release/app-production-release.apk"
@@ -116,7 +175,7 @@ jobs:
           sha256sum "$APK"
 
       - name: Guardar APK ProductionRelease firmado
-        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' && env.ANDROID_KEY_ALIAS != '' && env.ANDROID_KEY_PASSWORD != '' }}
+        if: ${{ steps.prepare-signing.outputs.signing_configured == 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: lector-pagos-production-release-firmado
@@ -125,5 +184,5 @@ jobs:
           retention-days: 14
 
       - name: Indicar que falta configurar la firma persistente
-        if: ${{ env.ANDROID_KEYSTORE_BASE64 == '' || env.ANDROID_KEYSTORE_PASSWORD == '' || env.ANDROID_KEY_ALIAS == '' || env.ANDROID_KEY_PASSWORD == '' }}
+        if: ${{ steps.prepare-signing.outputs.signing_configured != 'true' }}
         run: echo "Se generó el APK de diagnóstico. El APK instalable requiere configurar los cuatro secretos ANDROID_KEYSTORE_* en GitHub."
