@@ -23,6 +23,7 @@ const readerFinancialSummaryTest = fs.readFileSync(path.join(root, "android/ete-
 const readerAlertManager = fs.readFileSync(path.join(root, "android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/ReaderAlertManager.kt"), "utf8");
 const readerIdentity = fs.readFileSync(path.join(root, "android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/CubacelDeviceIdentity.kt"), "utf8");
 const readerFinancialMigration = fs.readFileSync(path.join(root, "supabase/migrations/20261229202022_reader_financial_summary_and_heartbeat.sql"), "utf8");
+const readerFinancialCountsMigration = fs.readFileSync(path.join(root, "supabase/migrations/20261229205044_fix_reader_financial_summary_counts.sql"), "utf8");
 const cubacelApi = fs.readFileSync(path.join(root, "supabase/functions/ete-cubacel-api/index.ts"), "utf8");
 const readerPairingMigration = fs.readFileSync(path.join(root, "supabase/migrations/20261224205622_ete_cubacel_secure_automatic_payments.sql"), "utf8");
 const enzonaReceiverMigration = fs.readFileSync(path.join(root, "supabase/migrations/20261226140000_require_valid_enzona_receiver_details.sql"), "utf8");
@@ -463,6 +464,8 @@ test("el lector resuelve Mensajes con API Telephony y fallback smsto sin leer la
   assert.match(cubacelApi, /ete_cubacel_device_financial_summary/);
   assert.match(readerFinancialMigration, /SECURITY DEFINER/);
   assert.match(readerFinancialMigration, /REVOKE ALL ON FUNCTION public\.ete_cubacel_device_financial_summary/);
+  assert.match(readerFinancialCountsMigration, /count\(\*\) FILTER\(WHERE e\.status='pending'\)::integer AS pending_count/);
+  assert.doesNotMatch(readerFinancialCountsMigration, /status IN \('pending','awaiting_credit_verification'\)/);
   assert.doesNotMatch(readerManifest, /android\.permission\.(READ_SMS|RECEIVE_SMS)/);
   assert.match(readerManifest, /android\.provider\.Telephony\.SMS_DELIVER/);
   assert.match(readerManifest, /android\.intent\.action\.SENDTO[\s\S]*android:scheme="smsto"/);
