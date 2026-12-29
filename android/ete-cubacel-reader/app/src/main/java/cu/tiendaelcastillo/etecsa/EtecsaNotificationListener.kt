@@ -139,6 +139,30 @@ class EtecsaNotificationListener : NotificationListenerService() {
             return
         }
 
+        // A PAGOxMOVIL "Últimas Operaciones" notification is an account-history
+        // view, not a new incoming payment. Exclude only the historical item so
+        // a different real SMS grouped alongside it can still be processed.
+        val bankHistoryCandidates = messageCandidates.filter { candidate ->
+            candidate.titleCandidates.any {
+                it.toString().trim().equals("PAGOxMOVIL", ignoreCase = true)
+            } && (
+                candidate.body.toString().contains("Ultimas Operaciones", ignoreCase = true) ||
+                candidate.body.toString().contains("Últimas Operaciones", ignoreCase = true)
+            )
+        }
+        val bankHistoryNotice = bankHistoryCandidates.isNotEmpty()
+        val paymentMessageCandidates = messageCandidates.filterNot { it in bankHistoryCandidates }
+        if (bankHistoryNotice) {
+            diagnostics().edit()
+                .putLong(KEY_LAST_EVENT_AT, sbn.postTime)
+                .putString(KEY_LAST_STATUS, "historial_págoxmovil_detectado_revision_muestra")
+                .apply()
+        }
+        if (paymentMessageCandidates.isEmpty()) {
+            notifyUi()
+            return
+        }
+
         val store = try {
             CubacelLocalStore(this)
         } catch (_: Exception) {
@@ -151,7 +175,7 @@ class EtecsaNotificationListener : NotificationListenerService() {
         var duplicateCount = 0
         var storageFailed = false
 
-        val transferEvents = messageCandidates.mapNotNull { candidate ->
+        val transferEvents = paymentMessageCandidates.mapNotNull { candidate ->
             val parsed = candidate.titleCandidates.asSequence()
                 .mapNotNull { title -> TransfermovilSmsParser.parse(title, candidate.body) }
                 .firstOrNull()
@@ -209,7 +233,7 @@ class EtecsaNotificationListener : NotificationListenerService() {
             }
         }
 
-        val enZonaMessages = messageCandidates.mapNotNull { candidate ->
+        val enZonaMessages = paymentMessageCandidates.mapNotNull { candidate ->
             val title = candidate.titleCandidates.firstOrNull {
                 it.toString().trim().equals("EnZona", ignoreCase = true)
             } ?: return@mapNotNull null
@@ -242,7 +266,7 @@ class EtecsaNotificationListener : NotificationListenerService() {
             }
         }
 
-        val etecsaEvents = messageCandidates.mapNotNull { candidate ->
+        val etecsaEvents = paymentMessageCandidates.mapNotNull { candidate ->
             val parsed = candidate.titleCandidates.asSequence()
                 .mapNotNull { title -> CubacelSmsParser.parse(title, candidate.body) }
                 .firstOrNull()
@@ -288,16 +312,6 @@ class EtecsaNotificationListener : NotificationListenerService() {
             }
         }
 
-        // A PAGOxMOVIL operation-history screen is diagnostic-only. It does not
-        // include the same signed recipient alert semantics and is not ingested.
-        val bankHistoryNotice = titleCandidates.any {
-            it.toString().trim().equals("PAGOxMOVIL", ignoreCase = true)
-        } && messageCandidates.any { candidate ->
-            candidate.body.toString().contains("Número de Transacción", ignoreCase = true) ||
-                candidate.body.toString().contains("Ultimas Operaciones", ignoreCase = true) ||
-                candidate.body.toString().contains("Últimas Operaciones", ignoreCase = true)
-        }
-
         if (insertedCount > 0 && getSharedPreferences(CubacelSyncWorker.PREFS_NAME, MODE_PRIVATE)
                 .getBoolean(CubacelSyncWorker.KEY_PAIRED, false)) {
             CubacelSyncScheduler.enqueue(this)
@@ -308,7 +322,7 @@ class EtecsaNotificationListener : NotificationListenerService() {
             insertedCount > 0 -> "avisos_agrupados_guardados_$insertedCount"
             duplicateCount > 0 -> "avisos_agrupados_duplicados_ignorados"
             bankHistoryNotice -> "historial_págoxmovil_detectado_revision_muestra"
-            messageCandidates.any { candidate ->
+            paymentMessageCandidates.any { candidate ->
                 candidate.titleCandidates.any { it.toString().trim().equals("EnZona", true) }
             } -> "aviso_enzona_no_reconocido_revision_manual"
             else -> "aviso_sms_no_reconocido"
