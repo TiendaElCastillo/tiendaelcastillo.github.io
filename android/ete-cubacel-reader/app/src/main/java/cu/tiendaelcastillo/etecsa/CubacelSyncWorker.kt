@@ -135,7 +135,11 @@ class CubacelSyncWorker(
                     ) {
                         // Authentication/validation/conflict failures are permanent for this
                         // event. Transient 408/425/429 responses must stay queued for retry.
-                        store.markRejected(eventId)
+                        val serverMessage = response.body.optString("message")
+                            .takeIf { it.isNotBlank() && it != "null" }
+                            ?: response.body.optString("error")
+                                .takeIf { it.isNotBlank() && it != "null" }
+                        store.markRejected(eventId, response.statusCode, serverMessage)
                         rejected++
                     } else {
                         store.markRetry(eventId)
