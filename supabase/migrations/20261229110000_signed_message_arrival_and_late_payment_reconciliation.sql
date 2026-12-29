@@ -825,7 +825,7 @@ BEGIN
     SELECT e.id
     FROM private.ete_cubacel_events e
     WHERE e.status = 'pending'
-      AND private.ete_cubacel_arrival_match_at(e.message_time_ms,e.message_time_source,e.posted_at)
+      AND private.ete_cubacel_arrival_match_at(e.message_time_ms, e.message_time_source, e.posted_at)
         BETWEEN NEW.created_at - interval '60 minutes'
             AND NEW.created_at + interval '60 minutes'
       AND e.amount = round(NEW.price, 2)
