@@ -126,3 +126,4 @@ jobs:
           bash tests/referral-volume-rpc-security.integration.sh
           bash tests/payment-operations-controls.integration.sh
           bash tests/late-payment-reconciliation.integration.sh
+          bash tests/device-heartbeat.integration.sh
