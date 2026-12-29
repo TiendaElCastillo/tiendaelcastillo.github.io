@@ -35,6 +35,7 @@ class MainActivity : Activity() {
     private lateinit var pairButton: Button
     private lateinit var syncButton: Button
     private lateinit var reconnectButton: Button
+    private lateinit var retryRejectedButton: Button
 
     private val updateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -128,7 +129,28 @@ class MainActivity : Activity() {
                 detailView.text = "Se ha priorizado la sincronización. Se ejecutará cuando Android tenga Internet; el servidor evitará duplicar eventos ya recibidos."
             }
         }
-        content.addView(syncButton, marginParams(bottom = 16))
+        content.addView(syncButton, marginParams(bottom = 8))
+
+        retryRejectedButton = Button(this).apply {
+            text = "Reintentar avisos rechazados"
+            setOnClickListener {
+                val retryCount = try {
+                    CubacelLocalStore(this@MainActivity).retryRejectedEvents()
+                } catch (_: Exception) {
+                    detailView.text = "No se pudo preparar la cola cifrada para reintentar. Los avisos se conservaron."
+                    return@setOnClickListener
+                }
+                renderStatus()
+                renderEvents()
+                if (retryCount > 0) {
+                    CubacelSyncScheduler.enqueueNow(this@MainActivity)
+                    detailView.text = "Se reencolaron $retryCount aviso(s) rechazado(s). Se enviarán de nuevo con una firma nueva. Esta acción no crea pedidos ni acredita pagos."
+                } else {
+                    detailView.text = "No hay avisos rechazados que necesiten reintento."
+                }
+            }
+        }
+        content.addView(retryRejectedButton, marginParams(bottom = 16))
 
         content.addView(TextView(this).apply {
             text = "Estado de conexión y sincronización"
@@ -326,8 +348,9 @@ class MainActivity : Activity() {
         val lastSyncAt = pairedPrefs.getLong(CubacelSyncWorker.KEY_LAST_SYNC_AT, 0L)
         val lastHeartbeatAt = pairedPrefs.getLong(CubacelSyncWorker.KEY_LAST_HEARTBEAT_AT, 0L)
         val synced = pairedPrefs.getInt(CubacelSyncWorker.KEY_LAST_SYNC_ACCEPTED, 0)
-        val rejected = pairedPrefs.getInt(CubacelSyncWorker.KEY_LAST_SYNC_REJECTED, 0)
-        val pendingLocal = runCatching { CubacelLocalStore(this).countPendingEvents() }.getOrDefault(-1)
+        val localStore = runCatching { CubacelLocalStore(this) }.getOrNull()
+        val pendingLocal = runCatching { localStore?.countPendingEvents() ?: -1 }.getOrDefault(-1)
+        val rejectedLocal = runCatching { localStore?.countRejectedEvents() ?: -1 }.getOrDefault(-1)
 
         statusView.text = buildString {
             append("Acceso a notificaciones: ")
@@ -342,6 +365,8 @@ class MainActivity : Activity() {
             append(if (lastHeartbeatAt > 0L) formatDate(lastHeartbeatAt) else "Todavía no verificado")
             append("\nAvisos pendientes de envío: ")
             append(if (pendingLocal >= 0) pendingLocal else "No disponible")
+            append("\nAvisos rechazados conservados: ")
+            append(if (rejectedLocal >= 0) rejectedLocal else "No disponible")
             append("\nHuella de clave del teléfono: ")
             append(identityStatus)
             append("\nVersión instalada: ")
@@ -362,6 +387,8 @@ class MainActivity : Activity() {
         val listenerReady = enabled && serviceConnected
         pairButton.isEnabled = !paired && listenerReady && !defaultSmsPackage.isNullOrBlank()
         syncButton.isEnabled = paired
+        retryRejectedButton.visibility = if (paired && rejectedLocal > 0) View.VISIBLE else View.GONE
+        retryRejectedButton.isEnabled = paired && rejectedLocal > 0
 
         detailView.text = when {
             !enabled ->
@@ -373,8 +400,8 @@ class MainActivity : Activity() {
                 "Android no ha devuelto un manejador SMS predeterminado. En Ajustes > Aplicaciones > Apps predeterminadas > SMS, selecciona Mensajes. Este lector nunca debe ser la app SMS predeterminada. La app inspecciona notificaciones de Mensajes; no lee la bandeja SMS."
             !paired ->
                 "El lector ya puede recibir notificaciones. En el panel administrador abre Pagos > Lector ETECSA, genera un código de un solo uso y escríbelo aquí para vincular este teléfono a producción."
-            rejected > 0 ->
-                "El servidor rechazó $rejected evento(s). Se conservaron en el teléfono para revisión; no se eliminaron."
+            rejectedLocal > 0 ->
+                "El servidor rechazó $rejectedLocal aviso(s). Se conservaron cifrados en este teléfono. Revisa el motivo de cada aviso antes de volver a enviarlo."
             lastSyncAt > 0L ->
                 "Último intento de sincronización local: " + formatDate(lastSyncAt) +
                     ".\nÚltimo contacto validado por el servidor: " +
@@ -507,7 +534,8 @@ class MainActivity : Activity() {
             "local_only", "pending", "retry" ->
                 "Guardado cifrado en el teléfono; pendiente de sincronización."
             "rejected" ->
-                "El servidor rechazó el aviso. Se conserva en el teléfono para revisión."
+                serverRejectionLabel(event)
+                    ?: "El servidor rechazó el aviso. Se conserva cifrado en el teléfono para revisión."
             else -> "Estado del aviso no identificado; el registro local se conserva."
         }
     }
@@ -558,7 +586,8 @@ class MainActivity : Activity() {
         }
 
         return when (event.optString("localState")) {
-            "rejected" -> "Evento rechazado por el servidor; requiere revisión."
+            "rejected" -> serverRejectionLabel(event)
+                ?: "Evento rechazado por el servidor; se conserva cifrado para revisión."
             "local_only", "pending", "retry" -> "Pendiente de sincronización segura."
             else -> if (hasSender) {
                 "Esperando sincronización y conciliación segura del pago."
@@ -566,6 +595,16 @@ class MainActivity : Activity() {
                 "Esperando sincronización segura. Si el aviso no incluye el móvil remitente obligatorio, quedará para revisión manual."
             }
         }
+    }
+
+    private fun serverRejectionLabel(event: JSONObject): String? {
+        val message = event.optString("localRejectionMessage")
+            .takeIf { it.isNotBlank() && it != "null" }
+        val httpStatus = event.optInt("localRejectionHttpStatus", 0)
+        if (message == null && httpStatus <= 0) return null
+        val statusLabel = if (httpStatus > 0) "HTTP $httpStatus: " else ""
+        val reason = message ?: "El servidor no devolvió un detalle del rechazo."
+        return "Servidor rechazó el aviso ($statusLabel$reason). Se conserva cifrado en el teléfono; no se acreditó ningún pedido."
     }
 
     private fun localStateLabel(state: String): String = when (state) {
