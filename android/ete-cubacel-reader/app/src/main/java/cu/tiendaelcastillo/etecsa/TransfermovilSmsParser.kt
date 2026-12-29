@@ -124,7 +124,7 @@ object TransfermovilSmsParser {
         senderPhone: String?,
         operationDate: String,
         messageTimeMs: Long,
-        messageTimeSource: String
+        messageTimeSource: String = "legacy_unknown"
     ): String {
         require(packageName.matches(Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")))
         require(accountHash.matches(Regex("[a-f0-9]{64}")))
