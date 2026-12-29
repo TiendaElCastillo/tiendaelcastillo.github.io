@@ -227,8 +227,8 @@ async function verifyAndReadFinancialSummary(envelope: any) {
   const limit = Number(envelope?.limit ?? 100);
   const signature = String(envelope?.signature ?? "");
 
-  if (!isUuid(deviceId) || !isUuid(nonce) || !/^\\d{13}$/.test(createdAt) ||
-      !/^\\d{1,13}$/.test(fromMs) || !/^\\d{13}$/.test(toMs) ||
+  if (!isUuid(deviceId) || !isUuid(nonce) || !/^\d{13}$/.test(createdAt) ||
+      !/^\d{1,13}$/.test(fromMs) || !/^\d{13}$/.test(toMs) ||
       !Number.isSafeInteger(limit) || limit < 1 || limit > 200 ||
       envelope?.signatureAlgorithm !== "SHA256withRSA" ||
       !/^[A-Za-z0-9+/]+={0,2}$/.test(signature) || signature.length > 2048) {
