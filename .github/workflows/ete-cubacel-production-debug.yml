@@ -81,7 +81,7 @@ jobs:
                       "public-certificate.pem",
                       "README.txt",
                   }
-                  if not required.issubset(files) or any("/" in name or "\\\\" in name for name in files):
+                  if files != required:
                       raise SystemExit("El paquete móvil de firma no tiene la estructura esperada.")
                   keystore = archive.read("tienda-el-castillo-reader-signing.jks")
                   password_text = archive.read("passwords.env").decode("utf-8")
@@ -109,7 +109,7 @@ jobs:
               raise SystemExit("El alias del certificado persistente no coincide.")
           if len(keystore) < 1024:
               raise SystemExit("El keystore Android no parece válido.")
-          if any("\\n" in value or "\\r" in value for value in values.values()):
+          if any("\n" in value or "\r" in value for value in values.values()):
               raise SystemExit("La configuración de firma contiene un valor no válido.")
 
           path = os.path.join(os.environ["RUNNER_TEMP"], "tienda-el-castillo-reader.jks")
@@ -117,10 +117,10 @@ jobs:
               stream.write(keystore)
           os.chmod(path, 0o600)
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
-              env.write("ANDROID_KEYSTORE_PATH=" + path + "\\n")
-              env.write("ANDROID_KEYSTORE_PASSWORD=" + values["ANDROID_KEYSTORE_PASSWORD"] + "\\n")
-              env.write("ANDROID_KEY_ALIAS=" + values["ANDROID_KEY_ALIAS"] + "\\n")
-              env.write("ANDROID_KEY_PASSWORD=" + values["ANDROID_KEY_PASSWORD"] + "\\n")
+              env.write("ANDROID_KEYSTORE_PATH=" + path + "\n")
+              env.write("ANDROID_KEYSTORE_PASSWORD=" + values["ANDROID_KEYSTORE_PASSWORD"] + "\n")
+              env.write("ANDROID_KEY_ALIAS=" + values["ANDROID_KEY_ALIAS"] + "\n")
+              env.write("ANDROID_KEY_PASSWORD=" + values["ANDROID_KEY_PASSWORD"] + "\n")
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               output.write("signing_configured=true\\n")
           print("Paquete de firma validado y preparado sin mostrar sus credenciales.")
