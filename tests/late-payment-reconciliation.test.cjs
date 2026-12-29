@@ -7,6 +7,7 @@ const path = require("node:path");
 const root = path.join(__dirname, "..");
 const read = (p) => fs.readFileSync(path.join(root, p), "utf8");
 const migration = read("supabase/migrations/20261229110000_signed_message_arrival_and_late_payment_reconciliation.sql");
+const heartbeatMigration = read("supabase/migrations/20261229155000_signed_device_heartbeat.sql");
 const listener = read("android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/EtecsaNotificationListener.kt");
 const manifest = read("android/ete-cubacel-reader/app/src/main/AndroidManifest.xml");
 const timestampResolver = read("android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/NotificationMessageTimeResolver.kt");
@@ -18,6 +19,24 @@ const worker = read("android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcas
 const localStore = read("android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/CubacelLocalStore.kt");
 const scheduler = read("android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/CubacelSyncScheduler.kt");
 const activity = read("android/ete-cubacel-reader/app/src/main/java/cu/tiendaelcastillo/etecsa/MainActivity.kt");
+
+test("signed device heartbeat updates liveness without creating or crediting a payment", () => {
+  assert.match(heartbeatMigration, /CREATE TABLE IF NOT EXISTS private\.ete_cubacel_heartbeat_nonces/);
+  assert.match(heartbeatMigration, /PRIMARY KEY \(device_id, nonce\)/);
+  assert.match(heartbeatMigration, /DELETE FROM private\.ete_cubacel_heartbeat_nonces/);
+  assert.match(heartbeatMigration, /UPDATE private\.ete_cubacel_devices\s+SET last_seen_at = now\(\)/);
+  assert.match(heartbeatMigration, /'device_heartbeat'/);
+  assert.match(heartbeatMigration, /signed_device_presence/);
+  assert.match(heartbeatMigration, /REVOKE ALL ON FUNCTION public\.ete_cubacel_record_device_heartbeat/);
+  assert.match(edge, /async function verifyAndRecordDeviceHeartbeat/);
+  assert.match(edge, /ETE_CUBACEL_DEVICE_HEARTBEAT_V1/);
+  assert.match(edge, /case "device_heartbeat"/);
+  assert.match(identity, /fun signHeartbeat\(\)/);
+  assert.match(worker, /HEARTBEAT_INTERVAL_MS = 5 \* 60 \* 1000L/);
+  assert.match(worker, /"device_heartbeat"/);
+  assert.match(activity, /Último pulso firmado con el servidor/);
+  assert.match(activity, /Conexión autenticada/);
+});
 
 test("the event schema preserves the timestamp source and marks old events as legacy", () => {
   assert.match(migration, /ADD COLUMN IF NOT EXISTS message_time_source text NOT NULL DEFAULT 'legacy_unknown'/);
