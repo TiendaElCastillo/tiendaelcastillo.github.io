@@ -10,6 +10,27 @@ import java.util.Locale
  * it never reads the SMS inbox or stores the original message body.
  */
 internal object PaymentEventSearch {
+    /**
+     * Human-readable aliases let the owner search by the way an income is
+     * described in the app, not by an internal enum stored with the event.
+     */
+    fun typeSearchTerms(eventType: String, sender: String): List<String> {
+        val terms = linkedSetOf<String>()
+        if (eventType.isNotBlank()) terms.add(eventType)
+        if (sender.isNotBlank()) terms.add(sender)
+
+        when {
+            eventType == "transfer_cup" -> terms.addAll(
+                listOf("Transferencia CUP", "Transfermóvil", "Transfermovil", "PAGOxMOVIL", "BANDEC")
+            )
+            eventType == "enzona_cup" || sender.equals("EnZona", ignoreCase = true) ->
+                terms.addAll(listOf("Transferencia CUP", "EnZona"))
+            sender.equals("ETECSA", ignoreCase = true) ->
+                terms.addAll(listOf("Saldo móvil", "Saldo movil", "Cubacel", "ETECSA"))
+        }
+        return terms.toList()
+    }
+
     fun matches(query: String, searchableValues: List<String>): Boolean {
         val normalizedQuery = normalizeText(query)
         if (normalizedQuery.isBlank()) return true
