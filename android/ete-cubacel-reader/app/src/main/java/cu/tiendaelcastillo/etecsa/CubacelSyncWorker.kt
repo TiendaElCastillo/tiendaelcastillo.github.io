@@ -232,7 +232,7 @@ class CubacelSyncWorker(
 
         // Refresh the foreground screen after the server has ingested/reconciled events.
         applicationContext.sendBroadcast(
-            Intent(EtecsaNotificationListener.ACTION_SMS_UPDATED).setPackage(applicationContext.packageName)
+            Intent(EtecsaNotificationListener.ACTION_FINANCIAL_REFRESH).setPackage(applicationContext.packageName)
         )
 
         if (morePending) {

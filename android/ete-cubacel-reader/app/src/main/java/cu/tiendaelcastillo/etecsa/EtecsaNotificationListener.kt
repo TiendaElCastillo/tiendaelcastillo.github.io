@@ -41,7 +41,7 @@ class EtecsaNotificationListener : NotificationListenerService() {
             val paired = getSharedPreferences(CubacelSyncWorker.PREFS_NAME, MODE_PRIVATE)
                 .getBoolean(CubacelSyncWorker.KEY_PAIRED, false)
             if (paired) CubacelSyncScheduler.enqueueNow(this)
-            notifyUi()
+            notifyFinancialSummary()
         } else {
             scheduleNetworkLossAlert()
         }
@@ -471,12 +471,17 @@ class EtecsaNotificationListener : NotificationListenerService() {
         sendBroadcast(Intent(ACTION_SMS_UPDATED).setPackage(packageName))
     }
 
+    private fun notifyFinancialSummary() {
+        sendBroadcast(Intent(ACTION_FINANCIAL_REFRESH).setPackage(packageName))
+    }
+
     companion object {
         @Volatile
         var isConnected: Boolean = false
             private set
 
         const val ACTION_SMS_UPDATED = "cu.tiendaelcastillo.etecsa.SMS_UPDATED"
+        const val ACTION_FINANCIAL_REFRESH = "cu.tiendaelcastillo.etecsa.FINANCIAL_REFRESH"
         const val PREFS_NAME = "ete_cubacel_diagnostic"
         const val KEY_EVENTS = "accepted_events"
         const val KEY_LISTENER_CONNECTED = "listener_connected"

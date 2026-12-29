@@ -54,7 +54,9 @@ class MainActivity : Activity() {
         override fun onReceive(context: Context?, intent: Intent?) {
             renderStatus()
             renderEvents()
-            scheduleFinancialSummaryRefresh()
+            if (intent?.action == EtecsaNotificationListener.ACTION_FINANCIAL_REFRESH) {
+                scheduleFinancialSummaryRefresh()
+            }
         }
     }
 
@@ -310,7 +312,9 @@ class MainActivity : Activity() {
 
     override fun onStart() {
         super.onStart()
-        val filter = IntentFilter(EtecsaNotificationListener.ACTION_SMS_UPDATED)
+        val filter = IntentFilter(EtecsaNotificationListener.ACTION_SMS_UPDATED).apply {
+            addAction(EtecsaNotificationListener.ACTION_FINANCIAL_REFRESH)
+        }
         if (Build.VERSION.SDK_INT >= 33) {
             registerReceiver(updateReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
         } else {
