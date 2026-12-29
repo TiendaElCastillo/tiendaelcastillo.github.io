@@ -7,7 +7,7 @@ class NotificationMessageTimeResolverTest {
     @Test
     fun preservesMessagingStyleArrivalTimeWhenSyncOccursFiveHoursLater() {
         val arrivalTime = 1_798_467_000_000L
-        val notificationPostedAt = arrivalTime + 5 * 60 * 1000L
+        val notificationPostedAt = arrivalTime + 5 * 60 * 60 * 1000L
 
         val resolved = NotificationMessageTimeResolver.resolve(
             messageTimestamps = listOf(arrivalTime),
@@ -22,7 +22,7 @@ class NotificationMessageTimeResolverTest {
     @Test
     fun preservesMessagingStyleArrivalTimeWhenSyncOccursTwelveHoursLater() {
         val arrivalTime = 1_798_467_000_000L
-        val notificationPostedAt = arrivalTime + 5 * 60 * 1000L
+        val notificationPostedAt = arrivalTime + 12 * 60 * 60 * 1000L
 
         val resolved = NotificationMessageTimeResolver.resolve(
             messageTimestamps = listOf(arrivalTime),
