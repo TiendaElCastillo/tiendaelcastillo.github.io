@@ -463,9 +463,9 @@ test("el lector resuelve Mensajes con API Telephony y fallback smsto sin leer la
   assert.match(readerFinancialSummaryTest, /enzonaIsNeverCountedAsAutomaticallyConfirmedWebPayment/);
   assert.match(readerAlertManager, /Se perdió Internet/);
   assert.match(cubacelApi, /case "device_financial_summary"/);
-  assert.match(cubacelApi, /!\/^\\d\{13\}\$\/.test\(createdAt\)/);
-  assert.match(cubacelApi, /!\/^\\d\{1,13\}\$\/.test\(fromMs\)/);
-  assert.match(cubacelApi, /!\/^\\d\{13\}\$\/.test\(toMs\)/);
+  assert.match(cubacelApi, /!\/\^\\d\{13\}\$\/\.test\(createdAt\)/);
+  assert.match(cubacelApi, /!\/\^\\d\{1,13\}\$\/\.test\(fromMs\)/);
+  assert.match(cubacelApi, /!\/\^\\d\{13\}\$\/\.test\(toMs\)/);
   assert.match(cubacelApi, /ete_cubacel_device_financial_summary/);
   assert.match(readerFinancialMigration, /SECURITY DEFINER/);
   assert.match(readerFinancialMigration, /REVOKE ALL ON FUNCTION public\.ete_cubacel_device_financial_summary/);
