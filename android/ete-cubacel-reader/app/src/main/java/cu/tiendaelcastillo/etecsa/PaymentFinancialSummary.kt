@@ -3,6 +3,10 @@ package cu.tiendaelcastillo.etecsa
 import org.json.JSONArray
 import org.json.JSONObject
 import java.math.BigDecimal
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /** Server-calculated totals; never conflates bank CUP transfers with mobile balance. */
 object PaymentFinancialSummary {
@@ -12,6 +16,7 @@ object PaymentFinancialSummary {
         SourceLabel("ete_cubacel", "ETECSA · Saldo móvil", "CUP de saldo"),
         SourceLabel("enzona_cup", "EnZona · Avisos pendientes", "CUP")
     )
+    private val eventDateFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm", Locale.ROOT)
 
     fun isConfirmedWebEvent(source: String, status: String, webOrder: Boolean, creditVerified: Boolean, orderCode: String): Boolean =
         source != "enzona_cup" && status == "matched" && webOrder && creditVerified && orderCode.isNotBlank()
@@ -62,6 +67,12 @@ object PaymentFinancialSummary {
                     if (index > 0) append("\n")
                     append("• ").append(sourceName(event.optString("source")))
                         .append(" · ").append(amount(event.optString("amount"))).append(" CUP")
+                    val postedAt = runCatching {
+                        Instant.parse(event.optString("posted_at"))
+                            .atZone(ZoneId.systemDefault())
+                            .format(eventDateFormatter)
+                    }.getOrNull()
+                    if (!postedAt.isNullOrBlank()) append(" · ").append(postedAt)
                     if (isConfirmedWebEvent(event)) {
                         append(" · Web: ").append(event.optString("order_code")).append(" (pago confirmado)")
                     } else if (event.optString("source") == "enzona_cup") {
@@ -76,7 +87,7 @@ object PaymentFinancialSummary {
                 }
                 if (events.length() > count) append("\nSe muestran los ").append(count).append(" movimientos más recientes.")
             }
-            append("\n\nImportante: «sin pedido web vinculado» no significa automáticamente venta externa; el pedido podría crearse después. EnZona no se presenta como pago confirmado sin la verificación independiente del abono. El saldo móvil se mantiene separado de las transferencias bancarias.")
+            append("\n\nImportante: este resumen cubre solo avisos ETECSA, Transfermóvil y EnZona reconocidos por este lector; no es la contabilidad completa de la tienda. No incluye ventas en efectivo, métodos que el lector todavía no reconoce ni compras pagadas con Coronas. «Sin pedido web vinculado» no significa automáticamente venta externa; el pedido podría crearse después. EnZona no se presenta como pago confirmado sin la verificación independiente del abono. El saldo móvil se mantiene separado de las transferencias bancarias.")
         }
     }
 

@@ -475,6 +475,8 @@ test("el resumen financiero solo clasifica como web un evento conciliado con con
   assert.match(readerFinancialSummary, /sin pedido web vinculado/);
   assert.match(readerFinancialSummary, /saldo móvil se mantiene separado/);
   assert.match(readerFinancialSummary, /EnZona no se presenta como pago confirmado/);
+  assert.match(readerFinancialSummary, /no es la contabilidad completa de la tienda/);
+  assert.match(readerFinancialSummary, /Avisos pendientes solo en este teléfono/);
 });
 
 test("la bandeja administrativa explica los avisos Transfermóvil que no pueden autoacreditarse", () => {

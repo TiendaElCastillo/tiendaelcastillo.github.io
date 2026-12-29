@@ -100,7 +100,7 @@ class MainActivity : Activity() {
             setPadding(0, dp(12), 0, dp(6))
         }, marginParams(bottom = 4))
         content.addView(TextView(this).apply {
-            text = "Consulta cuánto representan los avisos capturados y cuáles están vinculados a pedidos web. Los ingresos sin pedido asociado no se etiquetan automáticamente como ventas externas."
+            text = "Consulta los avisos ETECSA, Transfermóvil y EnZona capturados por este teléfono y cuáles se vincularon a pedidos web. No es la contabilidad completa: no incluye ventas en efectivo, métodos no reconocidos ni compras pagadas con Coronas."
             textSize = 13f
             setTextColor(0xFF526274.toInt())
             setPadding(0, 0, 0, dp(8))

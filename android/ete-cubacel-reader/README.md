@@ -13,7 +13,9 @@ La pantalla principal incorpora un resumen consultado al servidor con períodos 
 - ETECSA/Cubacel: saldo móvil recibido, separado de los CUP bancarios.
 - EnZona: avisos guardados que siguen pendientes de verificación independiente del abono.
 
-Cada origen presenta avisos detectados, pagos web confirmados, movimientos sin pedido web vinculado, pendientes y casos para revisar. Un aviso sin pedido vinculado no se clasifica automáticamente como venta externa: pudo llegar antes de que el cliente terminara de crear el pedido. EnZona nunca se presenta como pago web confirmado solo por el SMS.
+Cada origen presenta avisos detectados, pagos web confirmados, movimientos sin pedido web vinculado, pendientes y casos para revisar. Los movimientos más recientes muestran fecha y hora local. Un aviso sin pedido vinculado no se clasifica automáticamente como venta externa: pudo llegar antes de que el cliente terminara de crear el pedido. EnZona nunca se presenta como pago web confirmado solo por el SMS.
+
+Este resumen cubre únicamente los avisos ETECSA, Transfermóvil y EnZona que reconoce el lector. No es la contabilidad completa: no incluye ventas en efectivo, métodos aún no reconocidos ni compras pagadas con Coronas. El lector presenta los avisos locales que esperan sincronización por separado de los totales que ya están en el servidor.
 
 La consulta financiera se firma con la clave RSA protegida en Android Keystore. El servidor comprueba que el dispositivo emparejado siga activo, limita la consulta a los eventos de ese teléfono y devuelve únicamente los últimos cuatro dígitos del remitente/cuenta cuando corresponda; no expone la clave service_role, números completos ni cuerpos de SMS.
 
