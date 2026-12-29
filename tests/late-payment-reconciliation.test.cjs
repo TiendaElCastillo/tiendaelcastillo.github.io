@@ -278,9 +278,9 @@ test("a validated network recovery automatically accelerates the queued reader s
 test("reader release signing supports one private mobile bundle secret without exposing credentials", () => {
   const signingWorkflow = read(".github/workflows/ete-cubacel-production-debug.yml");
   assert.match(signingWorkflow, /ANDROID_READER_SIGNING_BUNDLE_BASE64/);
-  assert.match(signingWorkflow, /zipfile\\.ZipFile/);
-  assert.match(signingWorkflow, /tienda-el-castillo-reader-signing\\.jks/);
-  assert.match(signingWorkflow, /steps\\.prepare-signing\\.outputs\\.signing_configured == 'true'/);
+  assert.match(signingWorkflow, /zipfile\.ZipFile/);
+  assert.match(signingWorkflow, /tienda-el-castillo-reader-signing\.jks/);
+  assert.match(signingWorkflow, /steps\.prepare-signing\.outputs\.signing_configured == 'true'/);
   assert.match(signingWorkflow, /SHA256: DA:6C:BB:AF:5F:65:39:08:67:69:01:08:E3:E2:89:5A:0C:C7:01:FA:61:08:C6:F6:8B:86:5C:7B:5F:B3:BB:B9/);
   assert.match(signingWorkflow, /lector-pagos-production-release-firmado/);
   assert.doesNotMatch(signingWorkflow, /echo .*ANDROID_KEYSTORE_PASSWORD/);
