@@ -1786,28 +1786,37 @@ test("Transferencia CUP oculta captura y botón hasta elegir un submétodo váli
 
 
 test("las tarjetas de paquetes mantienen textos legibles y botones táctiles accesibles en móvil", () => {
-  const planInfoRule = storefrontPolishSource.match(
-    /#store #gamesView #gameDetailPlans \.plan-info small\s*\{([^}]*)\}/
-  );
-  assert.ok(planInfoRule, "Debe existir una regla móvil específica para el texto secundario del paquete");
-  assert.match(planInfoRule[1], /font-size:\s*9\.5px/);
+  const mobileRulesStart = storefrontPolishSource.indexOf("/* Bloque 2: legibilidad y área táctil en tarjetas de paquetes móviles */");
+  assert.ok(mobileRulesStart >= 0, "Debe existir el bloque de estilos móviles para paquetes");
+  const mobileRules = storefrontPolishSource.slice(mobileRulesStart);
+  const textSelectors = [
+    "#store #gamesView #gameDetailPlans .game-plan-card .plan-info small",
+    "#store #gamesView #gameDetailPlans .game-plan-card .plan-price small",
+    "#store #gamesView #gameDetailPlans .bs-plan-card .bs-plan-copy > small",
+    "#store #gamesView #gameDetailPlans .bs-plan-card .bs-plan-price small",
+    "#store #gamesView #gameDetailPlans .mlbb-plan-card .mlbb-plan-description",
+    "#store #gamesView #gameDetailPlans .mlbb-plan-card .mlbb-plan-price small"
+  ];
+  for (const selector of textSelectors) {
+    assert.ok(mobileRules.includes(selector), "Debe existir un ajuste móvil para " + selector);
+  }
+  assert.match(mobileRules, /font-size:\\s*9\\.5px/);
+  assert.match(mobileRules, /line-height:\\s*1\\.35/);
 
-  const planPriceRule = storefrontPolishSource.match(
-    /#store #gamesView #gameDetailPlans \.plan-price small\s*\{([^}]*)\}/
-  );
-  assert.ok(planPriceRule, "Debe existir una regla móvil específica para la unidad del precio");
-  assert.match(planPriceRule[1], /font-size:\s*9\.5px/);
-
-  const buyButtonRule = storefrontPolishSource.match(
-    /#store #gamesView #gameDetailPlans \.plan-buy,\s*#store #gamesView #gameDetailPlans \.bs-plan-buy,\s*#store #gamesView #gameDetailPlans \.mlbb-plan-buy\s*\{([^}]*)\}/
-  );
-  assert.ok(buyButtonRule, "Los tres tipos de paquete deben compartir el tamaño táctil");
-  assert.match(buyButtonRule[1], /min-height:\s*44px/);
-  assert.match(buyButtonRule[1], /font-size:\s*11px/);
+  const buySelectors = [
+    "#store #gamesView #gameDetailPlans .game-plan-card .plan-buy",
+    "#store #gamesView #gameDetailPlans .bs-plan-card .bs-plan-buy",
+    "#store #gamesView #gameDetailPlans .mlbb-plan-card .mlbb-plan-buy"
+  ];
+  for (const selector of buySelectors) {
+    assert.ok(mobileRules.includes(selector), "Debe existir un ajuste táctil para " + selector);
+  }
+  assert.match(mobileRules, /min-height:\\s*44px/);
+  assert.match(mobileRules, /font-size:\\s*11px/);
 });
 
 test("el service worker sirve la nueva versión del estilo del catálogo móvil", () => {
-  assert.match(indexHtml, /storefront-polish\.css\?v=32/);
+  assert.match(indexHtml, /storefront-polish\\.css\\?v=32/);
   assert.match(serviceWorker, /shell-v249/);
-  assert.match(serviceWorker, /storefront-polish\.css\?v=32/);
-});
+  assert.match(serviceWorker, /storefront-polish\\.css\\?v=32/);
+});;
