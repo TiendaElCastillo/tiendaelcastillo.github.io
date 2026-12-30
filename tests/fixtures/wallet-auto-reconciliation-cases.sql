@@ -238,8 +238,8 @@ BEGIN
   v_result:=private.transfer_cup_reconcile_event(
     '50000000-0000-4000-8000-000000000001'
   );
-  IF v_result IS NOT NULL THEN
-    RAISE EXCEPTION 'EnZona incorrectly entered the automatic Transfermóvil wallet path: %',v_result;
+  IF v_result->>'status' IS DISTINCT FROM 'pending' THEN
+    RAISE EXCEPTION 'EnZona must remain pending in the manual Transfermóvil isolation path: %',v_result;
   END IF;
   IF (SELECT status FROM private.transfer_cup_events
       WHERE id='50000000-0000-4000-8000-000000000001')<>'pending'
