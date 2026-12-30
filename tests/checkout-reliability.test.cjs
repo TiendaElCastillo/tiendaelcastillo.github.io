@@ -1857,10 +1857,8 @@ test("las tarjetas de método forman una composición premium accesible en móvi
   assert.match(rules, /#gamesView #gameDetailPanel \.game-payment-choices[\s\S]*?grid-template-columns:\s*repeat\(4,minmax\(0,1fr\)\)/);
   assert.match(rules, /@media\s*\(max-width:\s*760px\)[\s\S]*?grid-template-columns:\s*repeat\(2,minmax\(0,1fr\)\)/);
   assert.match(rules, /min-height:\s*104px/);
-  assert.match(rules, /\.free-fire-category-tab\.active::after[\s\S]*?content:\s*["']{2}/);
-  assert.match(rules, /\.free-fire-category-tab\.active::before[\s\S]*?border-width:\s*0 2px 2px 0/);
-  assert.doesNotMatch(rules, /content:\s*["']✓["']/);
-  assert.match(rules, /\.free-fire-category-tab:focus-visible[\s\S]*?outline:\s*3px solid #4776ad/);
+  assert.match(rules, /\.game-method\.active::after[\s\S]*?content:\s*["']✓["']/);
+  assert.match(rules, /\.game-method:focus-visible/);
   assert.match(rules, /\.game-method:disabled/);
   assert.match(rules, /prefers-reduced-motion:\s*reduce/);
 });
@@ -1889,8 +1887,10 @@ test("las categorías y tarjetas de paquetes mantienen una jerarquía clara y ac
 
   assert.match(rules, /\.free-fire-category-tab\.active[\s\S]*?\.mlbb-category-tab\.active[\s\S]*?\.bs-category-tab\.active[\s\S]*?\.additional-game-tab\.active/);
   assert.match(rules, /flex-direction:\s*row/);
-  assert.match(rules, /\.free-fire-category-tab\.active::after[\s\S]*?content:\s*["']✓["']/);
-  assert.match(rules, /\.free-fire-category-tab:focus-visible[\s\S]*?outline:/);
+  assert.match(rules, /\.free-fire-category-tab\.active::after[\s\S]*?content:\s*["']{2}/);
+  assert.match(rules, /\.free-fire-category-tab\.active::before[\s\S]*?border-width:\s*0 2px 2px 0/);
+  assert.doesNotMatch(rules, /content:\s*["']✓["']/);
+  assert.match(rules, /\.free-fire-category-tab:focus-visible[\s\S]*?outline:\s*3px solid #4776ad/);
   assert.match(rules, /min-height:\s*(?:52|54|56|58|60)px/);
 
   const packageButtons = [
