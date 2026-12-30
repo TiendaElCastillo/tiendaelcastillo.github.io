@@ -21,6 +21,8 @@ from visual_audit.interactive_checkout import (
 ROOT = Path(__file__).resolve().parents[1]
 EXPECTED_BEFORE = "Pagué, pero no aparece mi pedido"
 EXPECTED_AFTER = "Pagué, pero no aparece mi pedido"
+EXPECTED_REFERENCE_BEFORE = "Folio EC-XXXXXXXX o referencia del pago (opcional)"
+EXPECTED_REFERENCE_AFTER = "Ej. EC-XXXXXXXX / ref. bancaria"
 
 
 def _font(size: int, bold: bool = False):
@@ -165,6 +167,11 @@ def _capture_one(browser, root: Path, snapshot: str, viewport: dict[str, Any], o
               };
             }"""
         )
+        expected_reference = EXPECTED_REFERENCE_BEFORE if snapshot.startswith("ANTES") else EXPECTED_REFERENCE_AFTER
+        if layout_metrics["referencePlaceholder"] != expected_reference:
+            raise RuntimeError(
+                f"Placeholder dinámico inesperado en {snapshot}: {layout_metrics['referencePlaceholder']!r}"
+            )
         if not snapshot.startswith("ANTES") and not layout_metrics["referencePlaceholderFits"]:
             raise RuntimeError(f"El placeholder de referencia se corta en móvil: {layout_metrics}")
         if not layout_metrics["allSupportContentCanClearNavigation"]:
@@ -262,6 +269,10 @@ def run_audit(baseline: Path, output: Path) -> Path:
         "expected_selected_labels": {
             "before": EXPECTED_BEFORE,
             "after": EXPECTED_AFTER,
+        },
+        "expected_reference_placeholders": {
+            "before": EXPECTED_REFERENCE_BEFORE,
+            "after": EXPECTED_REFERENCE_AFTER,
         },
         "no_support_ticket_submitted": True,
         "no_synthetic_orders_created": True,
