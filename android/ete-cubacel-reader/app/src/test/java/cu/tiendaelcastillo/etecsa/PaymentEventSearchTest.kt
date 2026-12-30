@@ -56,6 +56,19 @@ class PaymentEventSearchTest {
     }
 
     @Test
+    fun findsWebOrderCodeAndServerOrderIdAfterLateReconciliation() {
+        val linkedNotice = listOf(
+            "ETECSA",
+            "56527286",
+            "120.00",
+            "TEC-10482",
+            "4f3d91d2-9b7c-4d54-a6f7-6deba5c2d0f1"
+        )
+        assertTrue(PaymentEventSearch.matches("TEC-10482", linkedNotice))
+        assertTrue(PaymentEventSearch.matches("4f3d91d2-9b7c-4d54-a6f7-6deba5c2d0f1", linkedNotice))
+    }
+
+    @Test
     fun searchesRecognizedIncomeSourcesByTheirHumanReadableMethodNames() {
         val transferTerms = PaymentEventSearch.typeSearchTerms("transfer_cup", "PAGOxMOVIL")
         val enzonaTerms = PaymentEventSearch.typeSearchTerms("enzona_cup", "EnZona")
