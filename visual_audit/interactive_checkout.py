@@ -917,6 +917,28 @@ def _run_one_viewport(
                 _capture_state(page, screenshot_dir, snapshot, viewport, *group_pay,
                                "Checkout · selector de submétodos de Transferencia CUP",
                                capture_index, captures, diagnostics)
+                expected_submethods = [
+                    ("transfermovil", "Automático en pocos segundos"),
+                    ("enzona", "Aprobación manual · menos de 10 minutos"),
+                    ("mitransfer", "Aprobación manual · menos de 10 minutos"),
+                    ("banca_remota", "Aprobación manual · menos de 10 minutos"),
+                ]
+                for submethod_id, expected_status in expected_submethods:
+                    choice = page.locator(
+                        f'#transferCupSubmethods [data-transfer-cup-submethod="{submethod_id}"]'
+                    )
+                    choice.wait_for(state="visible", timeout=10000)
+                    if choice.is_disabled():
+                        raise RuntimeError(
+                            f"El fixture sintético no habilitó {submethod_id}; "
+                            "revisa las instrucciones de prueba locales."
+                        )
+                    if expected_status not in choice.inner_text():
+                        raise AssertionError(
+                            f"{submethod_id} no muestra el estado esperado: {expected_status}"
+                        )
+                    if submethod_id == "transfermovil" and "Recomendado" not in choice.inner_text():
+                        raise AssertionError("Transfermóvil no muestra la etiqueta Recomendado.")
                 transfermovil = page.locator(
                     '#transferCupSubmethods [data-transfer-cup-submethod="transfermovil"]'
                 )
