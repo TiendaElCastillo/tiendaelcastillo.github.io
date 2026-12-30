@@ -9,6 +9,7 @@ on:
       - feature/transfer-cup-bandec-auto-confirm-v1
       - feature/bandec-reference-amount-without-sender
       - feature/enzona-mitransfer-diagnostic-v1
+      - feat/coronas-reader-auto-reconciliation-20261230
     paths:
       - "tools/cubacel-automation/**"
       - "tests/cubacel-automation.test.mjs"
