@@ -1,3 +1,5 @@
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
 -- Minimal PostgreSQL 17 schema fixture matching the production contracts
 -- required by wallet-auto-reconciliation.sql. This file is for a fresh CI DB only.
 
@@ -449,6 +451,7 @@ DECLARE
   v_event private.transfer_cup_events%rowtype;
   v_duplicate record;
   v_count integer:=0;
+  v_current jsonb;
 BEGIN
   SELECT * INTO v_event FROM private.transfer_cup_events WHERE id=p_event_id FOR UPDATE;
   IF v_event.status <> 'pending' THEN
@@ -459,6 +462,7 @@ BEGIN
     );
   END IF;
   PERFORM 1 FROM private.ete_cubacel_devices WHERE id=v_event.device_id AND status='active';
+  v_current := private.transfer_cup_current_receiver_account();
   PERFORM 1 FROM private.transfer_cup_recipient_accounts WHERE false;
   UPDATE private.transfer_cup_events
   SET last_attempt_at = now(), match_reason = NULL
@@ -542,9 +546,10 @@ SELECT jsonb_build_object(
     ),
     enriched AS (
       SELECT e.*,o.order_code,o.status AS order_status,o.central_one_status,
+        false AS web_order_confirmed
       FROM event_rows e LEFT JOIN public.orders o ON o.id=e.linked_order_id
     )
-    SELECT coalesce(jsonb_agg(jsonb_build_object('order_code',e.order_code,'order_status',e.order_status,'central_one_status',e.central_one_status)),'[]'::jsonb)
+    SELECT coalesce(jsonb_agg(jsonb_build_object('order_code',e.order_code,'order_status',e.order_status,'central_one_status',e.central_one_status,'web_order',false)),'[]'::jsonb)
     FROM enriched e
   ),
   'events',(
@@ -564,9 +569,10 @@ SELECT jsonb_build_object(
     ),
     enriched AS (
       SELECT e.*,o.order_code,o.status AS order_status,o.central_one_status,
+        false AS web_order_confirmed
       FROM event_rows e LEFT JOIN public.orders o ON o.id=e.linked_order_id
     )
-    SELECT coalesce(jsonb_agg(jsonb_build_object('order_code',e.order_code,'order_status',e.order_status,'central_one_status',e.central_one_status)),'[]'::jsonb)
+    SELECT coalesce(jsonb_agg(jsonb_build_object('order_code',e.order_code,'order_status',e.order_status,'central_one_status',e.central_one_status,'web_order',false)),'[]'::jsonb)
     FROM enriched e
   )
 );
