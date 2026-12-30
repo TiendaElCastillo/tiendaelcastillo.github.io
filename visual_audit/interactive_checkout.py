@@ -90,7 +90,7 @@ def _audit_product(suffix: int, game: str, name: str, amount: int = 0, *, region
 PRODUCTS = [
     PRODUCT,
     _audit_product(20, "Free Fire", "Fragmentos de arma Evo"),
-    _audit_product(21, "Free Fire", "Mejora de nivel"),
+    _audit_product(21, "Free Fire", "Paquete de mejora de nivel"),
     _audit_product(22, "Free Fire", "Pase semanal"),
     _audit_product(23, "Free Fire", "Pase Booyah Premium"),
     _audit_product(30, "Mobile Legends: Bang Bang", "Mobile Legends · 55 Diamantes", 55, mobile_legends=True),
@@ -811,6 +811,16 @@ def _navigate_store_view(page: Page, name: str, timeout: int = 10000) -> None:
     _wait_visible(page, f"#{view_ids[name]}", timeout=timeout)
 
 
+def _return_to_game_catalog(page: Page) -> None:
+    """Use the customer's visible back control so the game grid is truly restored."""
+    back = page.locator("#gameDetailPanel .text-link").filter(has_text="Todos los juegos").first
+    back.wait_for(state="visible", timeout=15000)
+    back.click()
+    page.locator("#gamesTiles .game-tile:not([disabled])").first.wait_for(
+        state="visible", timeout=15000
+    )
+
+
 def _capture_all_game_package_categories(
     page: Page,
     snapshot: str,
@@ -830,6 +840,8 @@ def _capture_all_game_package_categories(
         ("Arena Breakout", ".additional-game-tab"),
     ]
     for game_name, selector in games:
+        if page.locator("#gameDetailPanel").is_visible():
+            _return_to_game_catalog(page)
         _navigate_store_view(page, "games")
         tile = page.locator("#gamesTiles .game-tile:not([disabled])").filter(has_text=game_name).first
         tile.wait_for(state="visible", timeout=15000)
@@ -861,7 +873,8 @@ def _capture_all_game_package_categories(
                 captures,
                 diagnostics,
             )
-    _navigate_store_view(page, "games")
+    if page.locator("#gameDetailPanel").is_visible():
+        _return_to_game_catalog(page)
     return capture_index
 
 
