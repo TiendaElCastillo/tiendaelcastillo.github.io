@@ -6,6 +6,7 @@ from visual_audit.interactive_checkout import (
     _wait_for_admin_section,
     _capture_filename,
     classify_supabase_write,
+    classify_central_one_admin_action,
     prepare_local_audit_html,
 )
 
@@ -157,3 +158,70 @@ def test_local_audit_copy_fails_closed_if_maintenance_guard_remains():
         assert "aislar el modo mantenimiento" in str(error)
     else:
         raise AssertionError("El auditor debe fallar si el guard de mantenimiento permanece.")
+
+
+def test_only_dispatch_control_get_is_a_mocked_read_only_central_one_admin_action():
+    assert classify_central_one_admin_action("dispatch_control_get") == "synthetic-read-only-control"
+    assert classify_central_one_admin_action("submit") == "blocked-central-one-dispatch"
+    assert classify_central_one_admin_action("refresh") == "blocked-central-one-dispatch"
+    assert classify_central_one_admin_action("dispatch_control_set") == "blocked-central-one-dispatch"
+    assert classify_central_one_admin_action("unknown") == "blocked-central-one-dispatch"
+    # The generic endpoint rule remains deny-by-default; only the route handler
+    # may grant the exact allowlisted read action after inspecting its JSON body.
+    assert classify_supabase_write("POST", "/functions/v1/central-one-order") == "blocked-central-one-dispatch"
+
+
+def test_dispatch_control_get_is_fulfilled_locally_and_never_counted_as_dispatch():
+    import json
+
+    class FakeRequest:
+        method = "POST"
+        url = "https://example-project.supabase.co/functions/v1/central-one-order"
+        post_data = json.dumps({"action": "dispatch_control_get"})
+
+    class FakeRoute:
+        request = FakeRequest()
+
+        def __init__(self):
+            self.response = None
+
+        def fulfill(self, **kwargs):
+            self.response = kwargs
+
+    backend = SyntheticBackend()
+    route = FakeRoute()
+    backend._route_supabase(route)
+
+    assert route.response["status"] == 200
+    body = json.loads(route.response["body"])
+    assert body["ok"] is True
+    assert body["paused"] is True
+    assert body["synthetic"] is True
+    assert "SIMULACIÓN" in body["reason"]
+    assert backend.central_one_control_reads == ["dispatch_control_get"]
+    assert backend.central_one_attempts == []
+
+
+def test_submit_refresh_and_pause_actions_remain_blocked_without_provider_dispatch():
+    import json
+
+    class FakeRoute:
+        def __init__(self, action):
+            class Request:
+                method = "POST"
+                url = "https://example-project.supabase.co/functions/v1/central-one-order"
+                post_data = json.dumps({"action": action})
+            self.request = Request()
+            self.response = None
+
+        def fulfill(self, **kwargs):
+            self.response = kwargs
+
+    backend = SyntheticBackend()
+    for action in ("submit", "refresh", "dispatch_control_set"):
+        route = FakeRoute(action)
+        backend._route_supabase(route)
+        assert route.response["status"] == 403
+
+    assert backend.central_one_control_reads == []
+    assert backend.central_one_attempts == ["/functions/v1/central-one-order"] * 3
