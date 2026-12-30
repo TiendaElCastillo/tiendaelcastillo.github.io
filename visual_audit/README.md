@@ -144,3 +144,16 @@ Se está preparando una variante CSS-only sobre la rama aislada del auditor para
 ### Actualización de caché PWA para la propuesta móvil
 
 La hoja `brand-identity.css` pasa a `?v=6` tanto en `index.html` como en el precaché de `sw.js`; el nombre del shell cambia de `shell-v247` a `shell-v248`. Esta invalidación permite que clientes móviles existentes reciban la hoja actualizada. Los tests de versión de estilos, precaché y guías CUP se ajustaron a las nuevas referencias; no cambia la lógica ni el listado de otros recursos.
+
+
+## Expectativas de pruebas actualizadas para shell-v248 — 30-12-2026
+
+Se actualizaron las referencias históricas `shell-v247` a `shell-v248` en:
+- `tests/checkout-reliability.test.cjs`
+- `tests/direct-proof-staging.test.cjs`
+- `tests/maintenance-mode.test.cjs`
+- `tests/payment-operations-controls.test.cjs`
+- `tests/seo-cuba-pages.test.cjs`
+- `tests/turnstile-mobile-performance.test.cjs`
+
+Motivo: la propuesta móvil entrega `brand-identity.css?v=6` a clientes PWA mediante `shell-v248`. Las pruebas deben exigir la versión que se está publicando en la rama candidata; no se modifican aserciones de lógica de pago, validación o despacho.
