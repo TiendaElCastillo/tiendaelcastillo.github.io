@@ -814,7 +814,9 @@ def _run_one_viewport(
         "player_id_validations": 0,
         "payment_methods_previewed": [],
         "payment_brand_icons_loaded": False,
+        "payment_brand_icon_status": [],
         "coronas_icon_loaded": False,
+        "coronas_icon_status": {},
         "synthetic_order_created": False,
         "synthetic_order_status": None,
         "synthetic_proof_uploaded": False,
@@ -889,16 +891,26 @@ def _run_one_viewport(
         page.locator("#gamesTiles .game-tile:not([disabled])").filter(has_text="Free Fire").first.click()
         page.locator("#gamePaymentChoices .game-method").first.wait_for(state="visible", timeout=15000)
         page.locator("#gameDetailHero").wait_for(state="visible", timeout=15000)
+        candidate_snapshot = "DESPUÉS" in snapshot or "candidato" in snapshot.casefold()
         coronas_icon = page.locator("#gamePaymentChoices img.method-icon-coronas")
         coronas_icon.wait_for(state="attached", timeout=10000)
-        page.wait_for_function(
-            """() => {
-                const icon = document.querySelector('#gamePaymentChoices img.method-icon-coronas');
-                return Boolean(icon && icon.complete && icon.naturalWidth > 0);
-            }""",
-            timeout=10000,
+        if candidate_snapshot:
+            page.wait_for_function(
+                """() => {
+                    const icon = document.querySelector('#gamePaymentChoices img.method-icon-coronas');
+                    return Boolean(icon && icon.complete && icon.naturalWidth > 0);
+                }""",
+                timeout=10000,
+            )
+        result["coronas_icon_status"] = coronas_icon.evaluate(
+            """icon => ({
+                src: icon.getAttribute('src'),
+                complete: icon.complete,
+                naturalWidth: icon.naturalWidth,
+                naturalHeight: icon.naturalHeight
+            })"""
         )
-        result["coronas_icon_loaded"] = True
+        result["coronas_icon_loaded"] = bool(result["coronas_icon_status"].get("naturalWidth"))
         capture_index += 1
         _capture_state(page, screenshot_dir, snapshot, viewport, *group_ff,
                        "Free Fire · selección de pago", capture_index, captures, diagnostics)
@@ -925,24 +937,24 @@ def _run_one_viewport(
             result["payment_methods_previewed"].append(method)
 
             if method == "Transferencia CUP":
-                capture_index += 1
-                _capture_state(page, screenshot_dir, snapshot, viewport, *group_pay,
-                               "Checkout · selector de submétodos de Transferencia CUP",
-                               capture_index, captures, diagnostics)
-                page.wait_for_function(
-                    """() => {
-                        const logos = Array.from(document.querySelectorAll(
-                            '#transferCupSubmethods img.payment-brand-logo'
-                        ));
-                        return logos.length === 4 && logos.every(
-                            logo => logo.complete && logo.naturalWidth > 0
-                        );
-                    }""",
-                    timeout=10000,
+                candidate_snapshot = "DESPUÉS" in snapshot or "candidato" in snapshot.casefold()
+                logo_selector = "#transferCupSubmethods img.payment-brand-logo"
+                page.locator("#transferCupSubmethods [data-transfer-cup-submethod]").first.wait_for(
+                    state="visible", timeout=10000
                 )
-                logo_status = page.locator(
-                    "#transferCupSubmethods img.payment-brand-logo"
-                ).evaluate_all(
+                if candidate_snapshot:
+                    page.wait_for_function(
+                        """() => {
+                            const logos = Array.from(document.querySelectorAll(
+                                '#transferCupSubmethods img.payment-brand-logo'
+                            ));
+                            return logos.length === 4 && logos.every(
+                                logo => logo.complete && logo.naturalWidth > 0
+                            );
+                        }""",
+                        timeout=10000,
+                    )
+                logo_status = page.locator(logo_selector).evaluate_all(
                     """logos => logos.map(logo => ({
                         src: logo.getAttribute('src'),
                         complete: logo.complete,
@@ -950,11 +962,17 @@ def _run_one_viewport(
                         naturalHeight: logo.naturalHeight
                     }))"""
                 )
-                if len(logo_status) != 4 or any(not logo["naturalWidth"] for logo in logo_status):
-                    raise AssertionError(f"{snapshot}: faltan recursos gráficos CUP: {logo_status}")
-                result["payment_brand_icons_loaded"] = True
                 result["payment_brand_icon_status"] = logo_status
-                candidate_snapshot = "DESPUÉS" in snapshot or "candidato" in snapshot.casefold()
+                result["payment_brand_icons_loaded"] = (
+                    len(logo_status) == 4
+                    and all(logo.get("naturalWidth", 0) > 0 for logo in logo_status)
+                )
+                if candidate_snapshot and not result["payment_brand_icons_loaded"]:
+                    raise AssertionError(f"{snapshot}: faltan recursos gráficos CUP: {logo_status}")
+                capture_index += 1
+                _capture_state(page, screenshot_dir, snapshot, viewport, *group_pay,
+                               "Checkout · selector de submétodos de Transferencia CUP",
+                               capture_index, captures, diagnostics)
                 expected_submethods = [
                     (
                         "transfermovil",
