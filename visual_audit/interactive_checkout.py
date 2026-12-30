@@ -917,12 +917,35 @@ def _run_one_viewport(
                 _capture_state(page, screenshot_dir, snapshot, viewport, *group_pay,
                                "Checkout · selector de submétodos de Transferencia CUP",
                                capture_index, captures, diagnostics)
+                candidate_snapshot = "DESPUÉS" in snapshot or "candidato" in snapshot.casefold()
                 expected_submethods = [
-                    ("transfermovil", "Automático en pocos segundos"),
-                    ("enzona", "Aprobación manual · menos de 10 minutos"),
-                    ("mitransfer", "Aprobación manual · menos de 10 minutos"),
-                    ("banca_remota", "Aprobación manual · menos de 10 minutos"),
+                    (
+                        "transfermovil",
+                        "Automático en pocos segundos"
+                        if candidate_snapshot
+                        else "Automático · confirmación con aviso PAGOxMOVIL",
+                    ),
+                    (
+                        "enzona",
+                        "Aprobación manual · menos de 10 minutos"
+                        if candidate_snapshot
+                        else "Revisión manual · menos de 10 minutos",
+                    ),
+                    (
+                        "mitransfer",
+                        "Aprobación manual · menos de 10 minutos"
+                        if candidate_snapshot
+                        else "Revisión manual · menos de 10 minutos",
+                    ),
+                    (
+                        "banca_remota",
+                        "Aprobación manual · menos de 10 minutos"
+                        if candidate_snapshot
+                        else "Revisión manual · menos de 10 minutos",
+                    ),
                 ]
+                result["transfer_submethods_previewed"] = []
+                result["transfer_submethod_statuses"] = {}
                 for submethod_id, expected_status in expected_submethods:
                     choice = page.locator(
                         f'#transferCupSubmethods [data-transfer-cup-submethod="{submethod_id}"]'
@@ -933,12 +956,50 @@ def _run_one_viewport(
                             f"El fixture sintético no habilitó {submethod_id}; "
                             "revisa las instrucciones de prueba locales."
                         )
-                    if expected_status not in choice.inner_text():
+                    choice_text = " ".join(choice.inner_text().split())
+                    if expected_status not in choice_text:
                         raise AssertionError(
-                            f"{submethod_id} no muestra el estado esperado: {expected_status}"
+                            f"{snapshot}: {submethod_id} no muestra el estado esperado "
+                            f"«{expected_status}». Texto real: «{choice_text}»"
                         )
-                    if submethod_id == "transfermovil" and "Recomendado" not in choice.inner_text():
-                        raise AssertionError("Transfermóvil no muestra la etiqueta Recomendado.")
+                    if candidate_snapshot:
+                        status_badge = choice.locator(".checkout-method-status")
+                        if not status_badge.is_visible():
+                            raise AssertionError(
+                                f"{snapshot}: {submethod_id} no muestra su badge de estado."
+                            )
+                        if expected_status not in status_badge.inner_text():
+                            raise AssertionError(
+                                f"{snapshot}: el badge de {submethod_id} no coincide con {expected_status}."
+                            )
+                        if submethod_id == "transfermovil":
+                            if "Recomendado" not in choice_text:
+                                raise AssertionError("Transfermóvil no muestra la etiqueta Recomendado.")
+                            if not choice.locator(".checkout-method-recommended").is_visible():
+                                raise AssertionError("La etiqueta Recomendado no está visible en Transfermóvil.")
+                    result["transfer_submethods_previewed"].append(submethod_id)
+                    result["transfer_submethod_statuses"][submethod_id] = expected_status
+
+                    # Capturar también cada estado activo. La selección solo cambia estado
+                    # local de la interfaz y nunca envía el formulario ni crea un pedido.
+                    choice.click()
+                    page.wait_for_function(
+                        """id => {
+                            const button = document.querySelector(
+                                '#transferCupSubmethods [data-transfer-cup-submethod="' + id + '"]'
+                            );
+                            return button && button.getAttribute('aria-pressed') === 'true';
+                        }""",
+                        arg=submethod_id,
+                        timeout=10000,
+                    )
+                    page.locator("#checkoutPaymentDetails").wait_for(state="visible", timeout=10000)
+                    capture_index += 1
+                    _capture_state(
+                        page, screenshot_dir, snapshot, viewport, *group_pay,
+                        f"Checkout · submétodo seleccionado · {submethod_id}",
+                        capture_index, captures, diagnostics,
+                    )
                 transfermovil = page.locator(
                     '#transferCupSubmethods [data-transfer-cup-submethod="transfermovil"]'
                 )
