@@ -1987,6 +1987,21 @@ test("los métodos de pago muestran tiempos claros y destacan Transfermóvil sin
   assert.match(rules, /@media\(max-width:680px\)[\s\S]*?grid-template-columns:1fr/);
 });
 
+test("el placeholder de referencia de soporte es breve y conserva la etiqueta y el límite", () => {
+  const start = indexHtml.indexOf('<div class="field" id="supportReferenceWrap"');
+  const end = indexHtml.indexOf("</div>", start);
+  assert.ok(start >= 0 && end > start, "Debe existir el campo opcional de referencia del soporte");
+  const field = indexHtml.slice(start, end);
+
+  const placeholder = field.match(/placeholder="([^"]*)"/)?.[1] || "";
+  assert.ok(placeholder.length > 0 && placeholder.length <= 31,
+    "El ejemplo de referencia debe caber en el campo móvil sin cambiar su significado");
+  assert.match(field, /<label for="supportReference">Folio del pedido o referencia del pago \(si la tienes\)<\/label>/,
+    "La etiqueta explicativa debe permanecer completa");
+  assert.match(field, /maxlength="100"/,
+    "El límite de referencia debe mantenerse en 100 caracteres");
+});
+
 test("el selector de soporte usa motivos breves sin cambiar las categorías internas", () => {
   const selectStart = indexHtml.indexOf('<select id="supportIssue"');
   const selectEnd = indexHtml.indexOf("</select>", selectStart);
