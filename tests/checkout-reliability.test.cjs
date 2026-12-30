@@ -2014,6 +2014,10 @@ test("el placeholder de referencia de soporte es breve y conserva la etiqueta y 
     "No deben reaparecer los placeholders extensos al elegir el motivo");
 
   assert.doesNotMatch(field, new RegExp("\\brequired\\b"), "La referencia debe seguir siendo opcional");
+  assert.ok(indexHtml.includes("./assets/customer-center.js?v=7"),
+    "La página debe solicitar la versión nueva de los textos dinámicos de soporte");
+  assert.ok(serviceWorker.includes("./assets/customer-center.js?v=7"),
+    "La caché PWA debe precargar la misma versión de los textos de soporte");
 });
 
 test("el selector de soporte usa motivos breves sin cambiar las categorías internas", () => {
