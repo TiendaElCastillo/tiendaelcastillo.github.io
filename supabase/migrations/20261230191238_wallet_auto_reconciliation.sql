@@ -379,7 +379,11 @@ BEGIN
         select 1
         from public.orders o
         where o.payment_method=v_deposit.payment_method
-          and o.payment_submethod IS NOT DISTINCT FROM v_deposit.payment_submethod
+          and CASE
+            WHEN coalesce(v_deposit.payment_submethod,'legacy') IN ('transfermovil','legacy')
+              THEN coalesce(o.payment_submethod,'transfermovil')='transfermovil'
+            ELSE o.payment_submethod IS NOT DISTINCT FROM v_deposit.payment_submethod
+          END
           and upper(regexp_replace(coalesce(o.payment_reference,''),'[[:space:]]+','','g'))=v_reference
           and o.status in ('payment_review','processing','completed','rejected')
       ) then
