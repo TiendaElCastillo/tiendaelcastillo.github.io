@@ -1331,8 +1331,12 @@ def run_interactive_checkout_audit(
     baseline_dir: Path,
     candidate_dir: Path,
     screenshot_dir: Path,
+    include_admin: bool = True,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
-    """Compare main (before) and candidate (after) checkout using mock-only data."""
+    """Compare main (before) and candidate (after) checkout using mock-only data.
+
+    The admin journey can be omitted for a focused customer-flow audit.
+    """
     baseline_dir = Path(baseline_dir)
     candidate_dir = Path(candidate_dir)
     if not (baseline_dir / "index.html").is_file():
@@ -1383,27 +1387,28 @@ def run_interactive_checkout_audit(
                                 "diagnostics": capture.get("diagnostics", []),
                             })
 
-                        admin_captures, admin_result = _run_admin_viewport(
-                            browser,
-                            root,
-                            snapshot,
-                            viewport,
-                            screenshot_dir,
-                        )
-                        all_captures.extend(admin_captures)
-                        admin_viewport_results.append(admin_result)
-                        for capture in admin_captures:
-                            page_results.append({
-                                "group_id": capture["group_id"],
-                                "page_name": capture["page_name"],
-                                "path": capture["requested_path"],
-                                "viewport": capture["viewport_name"],
-                                "http_status": capture["http_status"],
-                                "navigation_error": None,
-                                "screenshot_count": 1,
-                                "truncated": False,
-                                "diagnostics": capture.get("diagnostics", []),
-                            })
+                        if include_admin:
+                            admin_captures, admin_result = _run_admin_viewport(
+                                browser,
+                                root,
+                                snapshot,
+                                viewport,
+                                screenshot_dir,
+                            )
+                            all_captures.extend(admin_captures)
+                            admin_viewport_results.append(admin_result)
+                            for capture in admin_captures:
+                                page_results.append({
+                                    "group_id": capture["group_id"],
+                                    "page_name": capture["page_name"],
+                                    "path": capture["requested_path"],
+                                    "viewport": capture["viewport_name"],
+                                    "http_status": capture["http_status"],
+                                    "navigation_error": None,
+                                    "screenshot_count": 1,
+                                    "truncated": False,
+                                    "diagnostics": capture.get("diagnostics", []),
+                                })
             finally:
                 browser.close()
 
@@ -1421,10 +1426,19 @@ def run_interactive_checkout_audit(
         "all_supabase_requests_intercepted": True,
         "synthetic_order_count": total_synthetic_orders,
         "synthetic_order_status": "payment_review",
-        "admin_pages_accessed": True,
-        "synthetic_admin_authentication_completed": all(item.get("synthetic_admin_login_completed") for item in admin_viewport_results),
-        "admin_sections_visited": ["overview", "orders", "wallet", "products", "payments", "pricing", "central", "support"],
-        "wallet_admin_sections_visited": ["deposits", "referrals", "purchases", "settings"],
+        "admin_pages_accessed": include_admin,
+        "admin_audit_skipped": not include_admin,
+        "synthetic_admin_authentication_completed": (
+            all(item.get("synthetic_admin_login_completed") for item in admin_viewport_results)
+            if include_admin else None
+        ),
+        "admin_sections_visited": (
+            ["overview", "orders", "wallet", "products", "payments", "pricing", "central", "support"]
+            if include_admin else []
+        ),
+        "wallet_admin_sections_visited": (
+            ["deposits", "referrals", "purchases", "settings"] if include_admin else []
+        ),
         "central_one_read_calls_mocked": [call for item in admin_viewport_results for call in item.get("central_one_read_calls_mocked", [])],
         "admin_central_one_dispatch_attempts": sum(int(item.get("central_one_dispatch_attempts", 0)) for item in admin_viewport_results),
         "admin_unexpected_write_attempts": sum(len(item.get("unexpected_write_attempts", [])) for item in admin_viewport_results),
@@ -1436,7 +1450,11 @@ def run_interactive_checkout_audit(
         "unexpected_supabase_write_attempts": total_unexpected_writes,
         "viewports": [f"{item['width']}x{item['height']}" for item in viewports],
         "per_snapshot": viewport_results,
-        "note": "Todas las respuestas de Auth, PostgREST, RPC, validación de jugador y Storage son ficticias e interceptadas localmente. Los pedidos demo existen solo en memoria y desaparecen al cerrar el navegador.",
+        "note": (
+            "Todas las respuestas de Auth, PostgREST, RPC, validación de jugador y Storage son ficticias e interceptadas localmente. "
+            "Los pedidos demo existen solo en memoria y desaparecen al cerrar el navegador. "
+            + ("La navegación administrativa se omitió deliberadamente en esta auditoría focalizada." if not include_admin else "")
+        ),
     }
     if total_central_attempts != 0 or total_unexpected_writes != 0:
         raise RuntimeError("La auditoría interactiva no superó el control de seguridad.")
