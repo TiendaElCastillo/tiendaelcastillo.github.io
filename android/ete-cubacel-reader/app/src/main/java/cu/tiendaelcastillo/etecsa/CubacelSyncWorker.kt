@@ -162,9 +162,11 @@ class CubacelSyncWorker(
                             .takeIf { it.matches(Regex("[0-9a-fA-F-]{36}")) }
                         val serverOrderCode = response.body.optString("order_code")
                             .takeIf { it.isNotBlank() && it != "null" }
+                        val serverDepositId = response.body.optString("deposit_id")
+                            .takeIf { it.matches(Regex("[0-9a-fA-F-]{36}")) }
                         store.markAccepted(
                             eventId, serverStatus, creditVerified,
-                            serverReason, serverMessage, serverOrderId, serverOrderCode
+                            serverReason, serverMessage, serverOrderId, serverOrderCode, serverDepositId
                         )
                         accepted++
                     } else if (
