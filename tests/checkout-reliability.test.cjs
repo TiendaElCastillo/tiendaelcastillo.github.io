@@ -245,11 +245,11 @@ test("los juegos que usan un solo ID conservan la validación sin Zone ID", () =
 
 test("la actualización de los bloqueos se descarga también en teléfonos con caché anterior", () => {
   assert.ok(indexHtml.includes("./assets/offline-guard.js?v=3"));
-  assert.ok(indexHtml.includes("./assets/admin-panel.js?v=33"));
+  assert.ok(indexHtml.includes("./assets/admin-panel.js?v=34"));
   assert.ok(serviceWorker.includes("shell-v254"));
   assert.ok(serviceWorker.includes('./assets/coronas-promotions.css?v=6'));
   assert.ok(serviceWorker.includes("./assets/offline-guard.js?v=3"));
-  assert.ok(serviceWorker.includes("./assets/admin-panel.js?v=33"));
+  assert.ok(serviceWorker.includes("./assets/admin-panel.js?v=34"));
   assert.match(serviceWorker, /keys\.filter\(key =>[\s\S]*key !== CACHE_NAME[\s\S]*key.startsWith\(CACHE_PREFIX\)/);
   assert.ok(indexHtml.includes("./assets/checkout-reliability.js?v=7"));
   assert.ok(indexHtml.includes("./assets/customer-orders-view.js?v=4"));
@@ -1265,9 +1265,9 @@ test("las miniaturas conservan el escudo pequeño y la cartera muestra una sola 
   assert.doesNotMatch(indexHtml, /cuando tú lo apruebes|hasta que revises y apruebes la recepción real del pago/i);
   assert.ok(serviceWorker.includes("shell-v254"));
   assert.match(storefrontPolishSource, /\.coronas-referral-share/);
-  assert.ok(indexHtml.includes("./assets/storefront-polish.css?v=34"));
+  assert.ok(indexHtml.includes("./assets/storefront-polish.css?v=35"));
   assert.ok(serviceWorker.includes("shell-v254"));
-  assert.ok(serviceWorker.includes("./assets/storefront-polish.css?v=34"));
+  assert.ok(serviceWorker.includes("./assets/storefront-polish.css?v=35"));
   assert.ok(serviceWorker.includes("./assets/el-castillo-icon.webp"));
 });
 
@@ -1295,7 +1295,7 @@ test("Gestión de Coronas se separa en apartados y solo carga la pestaña abiert
   assert.match(adminPanelSource, /if\(loadData&&activeWalletAdminSection==="purchases"/);
   assert.ok(serviceWorker.includes("shell-v254"));
   assert.ok(indexHtml.includes("./assets/admin-panel.css?v=37"));
-  assert.ok(indexHtml.includes("./assets/admin-panel.js?v=33"));
+  assert.ok(indexHtml.includes("./assets/admin-panel.js?v=34"));
 });
 
 test("las recargas de Coronas se muestran resumidas y permiten abrir cada captura en el visor ampliado", () => {
