@@ -160,9 +160,11 @@ class CubacelSyncWorker(
                         val serverMessage = response.body.optString("message").takeIf { it.isNotBlank() }
                         val serverOrderId = response.body.optString("order_id")
                             .takeIf { it.matches(Regex("[0-9a-fA-F-]{36}")) }
+                        val serverOrderCode = response.body.optString("order_code")
+                            .takeIf { it.isNotBlank() && it != "null" }
                         store.markAccepted(
                             eventId, serverStatus, creditVerified,
-                            serverReason, serverMessage, serverOrderId
+                            serverReason, serverMessage, serverOrderId, serverOrderCode
                         )
                         accepted++
                     } else if (
