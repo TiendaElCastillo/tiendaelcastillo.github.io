@@ -150,7 +150,7 @@ def test_local_audit_copy_removes_only_the_maintenance_gate():
 
 
 def test_local_audit_copy_fails_closed_if_maintenance_guard_remains():
-    html = '<html><body><script src="./assets/maintenance-mode.js?v=2" defer></script></body></html>'
+    html = '<html><body><script src="./assets/maintenance-mode.js?v=2"></script></body></html>'
     try:
         prepare_local_audit_html(html)
     except RuntimeError as error:
