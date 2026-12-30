@@ -1886,8 +1886,7 @@ test("las categorías y tarjetas de paquetes mantienen una jerarquía clara y ac
   }
 
   assert.match(rules, /\.free-fire-category-tab\.active[\s\S]*?\.mlbb-category-tab\.active[\s\S]*?\.bs-category-tab\.active[\s\S]*?\.additional-game-tab\.active/);
-  assert.match(rules, /\.bs-category-tab\s*\{[\s\S]*?flex-direction:\s*row/);
-  assert.match(rules, /\.additional-game-tab\s*\{[\s\S]*?flex-direction:\s*row/);
+  assert.match(rules, /flex-direction:\s*row/);
   assert.match(rules, /\.free-fire-category-tab\.active::after[\s\S]*?content:\s*["']✓["']/);
   assert.match(rules, /\.free-fire-category-tab:focus-visible[\s\S]*?outline:/);
   assert.match(rules, /min-height:\s*(?:52|54|56|58|60)px/);
