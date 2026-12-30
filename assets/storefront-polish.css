@@ -2861,3 +2861,369 @@ button:not(:disabled):active:not(.game-tile):not(.gift-tile):not(.nav-item):not(
   #gamesView #gameDetailPanel .game-method{transition:none!important}
   #gamesView #gameDetailPanel .game-method:not(:disabled):hover{transform:none!important}
 }
+
+
+/* Bloque 4: familias, categorías y tarjetas de paquetes */
+#store #gamesView #gameDetailPanel #gameDetailPlans .ff-browser-head,
+#store #gamesView #gameDetailPanel #gameDetailPlans .bs-catalog-head,
+#store #gamesView #gameDetailPanel #gameDetailPlans .mlbb-offer-head,
+#store #gamesView #gameDetailPanel #gameDetailPlans .additional-game-heading{
+  min-width:0;
+}
+#store #gamesView #gameDetailPanel #gameDetailPlans .ff-browser-head,
+#store #gamesView #gameDetailPanel #gameDetailPlans .bs-catalog-head{
+  align-items:center;
+  gap:12px;
+  margin:0 0 15px;
+}
+#store #gamesView #gameDetailPanel #gameDetailPlans .ff-browser-head h2,
+#store #gamesView #gameDetailPanel #gameDetailPlans .bs-catalog-head h2,
+#store #gamesView #gameDetailPanel #gameDetailPlans .mlbb-offer-head strong,
+#store #gamesView #gameDetailPanel #gameDetailPlans .additional-game-heading h3{
+  color:#192f4e;
+  font-size:clamp(17px,2.2vw,20px);
+  font-weight:900;
+  line-height:1.2;
+  letter-spacing:-.035em;
+}
+#store #gamesView #gameDetailPanel #gameDetailPlans .bs-catalog-head p,
+#store #gamesView #gameDetailPanel #gameDetailPlans .mlbb-offer-head small,
+#store #gamesView #gameDetailPanel #gameDetailPlans .additional-game-heading p{
+  color:#63758e;
+  font-size:11px;
+  line-height:1.45;
+}
+#store #gamesView #gameDetailPanel #gameDetailPlans .ff-total,
+#store #gamesView #gameDetailPanel #gameDetailPlans .bs-total,
+#store #gamesView #gameDetailPanel #gameDetailPlans .mlbb-offer-head>b{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-height:29px;
+  padding:6px 10px;
+  border:1px solid #dce6f3;
+  border-radius:999px;
+  background:#f3f7fd;
+  color:#405d82;
+  font-size:10px;
+  font-weight:900;
+  font-variant-numeric:tabular-nums;
+  white-space:nowrap;
+}
+#store #gamesView #gameDetailPanel #gameDetailPlans .free-fire-category-tabs,
+#store #gamesView #gameDetailPanel #gameDetailPlans .mlbb-category-tabs,
+#store #gamesView #gameDetailPanel #gameDetailPlans .bs-category-tabs,
+#store #gamesView #gameDetailPanel #gameDetailPlans .additional-game-tabs{
+  align-items:stretch;
+  gap:9px;
+  margin:13px 0 17px;
+}
+#store #gamesView #gameDetailPanel #gameDetailPlans .free-fire-category-tab,
+#store #gamesView #gameDetailPanel #gameDetailPlans .mlbb-category-tab,
+#store #gamesView #gameDetailPanel #gameDetailPlans .bs-category-tab,
+#store #gamesView #gameDetailPanel #gameDetailPlans .additional-game-tab{
+  position:relative;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  min-width:0;
+  min-height:56px;
+  padding:10px 31px 10px 10px;
+  border:1px solid #dce5f1;
+  border-radius:15px;
+  background:linear-gradient(160deg,#fff 0%,#f7faff 100%);
+  color:#405875;
+  font-size:11px;
+  font-weight:850;
+  line-height:1.3;
+  text-align:center;
+  box-shadow:0 4px 11px rgba(19,48,86,.045),inset 0 1px 0 #fff;
+  cursor:pointer;
+  touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent;
+  transition:background .16s ease,border-color .16s ease,color .16s ease,box-shadow .16s ease,transform .16s ease;
+}
+#store #gamesView #gameDetailPanel #gameDetailPlans .free-fire-category-tab span,
+#store #gamesView #gameDetailPanel #gameDetailPlans .mlbb-category-tab span,
+#store #gamesView #gameDetailPanel #gameDetailPlans .bs-category-tab span,
+#store #gamesView #gameDetailPanel #gameDetailPlans .additional-game-tab span{
+  min-width:0;
+  overflow-wrap:anywhere;
+}
+#store #gamesView #gameDetailPanel #gameDetailPlans .free-fire-category-tab b,
+#store #gamesView #gameDetailPanel #gameDetailPlans .mlbb-category-tab b,
+#store #gamesView #gameDetailPanel #gameDetailPlans .bs-category-tab b,
+#store #gamesView #gameDetailPanel #gameDetailPlans .additional-game-tab b{
+  display:grid;
+  place-items:center;
+  flex:0 0 auto;
+  min-width:23px;
+  height:23px;
+  padding:0 6px;
+  border:1px solid #e0e8f3;
+  border-radius:999px;
+  background:#edf3fb;
+  color:#496689;
+  font-size:10px;
+  font-weight:900;
+  line-height:1;
+  font-variant-numeric:tabular-nums;
+}
+#store #gamesView #gameDetailPanel #gameDetailPlans .free-fire-category-tab.active,
+#store #gamesView #gameDetailPanel #gameDetailPlans .mlbb-category-tab.active,
+#store #gamesView #gameDetailPanel #gameDetailPlans .bs-category-tab.active,
+#store #gamesView #gameDetailPanel #gameDetailPlans .additional-game-tab.active{
+  border-color:#12345e!important;
+  background:linear-gradient(145deg,#12345e 0%,#1d4b7c 100%)!important;
+  color:#fff!important;
+  box-shadow:0 8px 18px rgba(16,48,88,.17),inset 0 1px 0 rgba(255,255,255,.13)!important;
+}
+#store #gamesView #gameDetailPanel #gameDetailPlans .free-fire-category-tab.active b,
+#store #gamesView #gameDetailPanel #gameDetailPlans .mlbb-category-tab.active b,
+#store #gamesView #gameDetailPanel #gameDetailPlans .bs-category-tab.active b,
+#store #gamesView #gameDetailPanel #gameDetailPlans .additional-game-tab.active b{
+  border-color:rgba(255,255,255,.25);
+  background:#e7bd70;
+  color:#173556!important;
+}
+#store #gamesView #gameDetailPanel #gameDetailPlans .free-fire-category-tab.active::after,
+#store #gamesView #gameDetailPanel #gameDetailPlans .mlbb-category-tab.active::after,
+#store #gamesView #gameDetailPanel #gameDetailPlans .bs-category-tab.active::after,
+#store #gamesView #gameDetailPanel #gameDetailPlans .additional-game-tab.active::after{
+  content:"✓";
+  position:absolute;
+  top:7px;
+  right:7px;
+  display:grid;
+  place-items:center;
+  width:18px;
+  height:18px;
+  border-radius:50%;
+  background:#e7bd70;
+  color:#173556;
+  font-size:11px;
+  font-weight:950;
+  line-height:1;
+}
+#store #gamesView #gameDetailPanel #gameDetailPlans .free-fire-category-tab.active b,
+#store #gamesView #gameDetailPanel #gameDetailPlans .mlbb-category-tab.active b,
+#store #gamesView #gameDetailPanel #gameDetailPlans .bs-category-tab.active b,
+#store #gamesView #gameDetailPanel #gameDetailPlans .additional-game-tab.active b{
+  background:rgba(255,255,255,.12);
+  border-color:rgba(255,255,255,.22);
+  color:#fff!important;
+}
+#store #gamesView #gameDetailPanel #gameDetailPlans .free-fire-category-tab:focus-visible,
+#store #gamesView #gameDetailPanel #gameDetailPlans .mlbb-category-tab:focus-visible,
+#store #gamesView #gameDetailPanel #gameDetailPlans .bs-category-tab:focus-visible,
+#store #gamesView #gameDetailPanel #gameDetailPlans .additional-game-tab:focus-visible{
+  z-index:2;
+  outline:3px solid #78a9e7!important;
+  outline-offset:3px;
+}
+#store #gamesView #gameDetailPanel #gameDetailPlans .ff-compartment,
+#store #gamesView #gameDetailPanel #gameDetailPlans .mlbb-offer-section,
+#store #gamesView #gameDetailPanel #gameDetailPlans .additional-game-section{
+  margin:15px 0 18px;
+}
+#store #gamesView #gameDetailPanel #gameDetailPlans .ff-compartment-head{
+  gap:11px;
+  margin-bottom:12px;
+}
+#store #gamesView #gameDetailPanel #gameDetailPlans .ff-compartment-icon{
+  width:38px;
+  height:38px;
+  flex-basis:38px;
+  border-radius:12px;
+  background:linear-gradient(145deg,#edf4ff,#e5effd);
+  color:#205fc5;
+}
+#store #gamesView #gameDetailPanel #gameDetailPlans .ff-compartment-copy h3,
+#store #gamesView #gameDetailPanel #gameDetailPlans .bs-category-title,
+#store #gamesView #gameDetailPanel #gameDetailPlans .additional-game-heading h3{
+  color:#213b5e;
+  font-size:15px;
+  font-weight:900;
+  letter-spacing:-.025em;
+}
+#store #gamesView #gameDetailPanel #gameDetailPlans .ff-compartment-count{
+  min-width:30px;
+  padding:6px 9px;
+  border:1px solid #dce7f5;
+  border-radius:999px;
+  background:#f1f6fd;
+  color:#355a86;
+  font-size:10px;
+  font-weight:900;
+  font-variant-numeric:tabular-nums;
+}
+#store #gamesView #gameDetailPanel #gameDetailPlans .ff-subgroup h4{
+  margin:0 0 10px;
+  color:#526b89;
+  font-size:12px;
+  font-weight:850;
+  line-height:1.35;
+}
+#store #gamesView #gameDetailPanel #gameDetailPlans .ff-package-list,
+#store #gamesView #gameDetailPanel #gameDetailPlans .bs-package-list,
+#store #gamesView #gameDetailPanel #gameDetailPlans .mlbb-product-grid,
+#store #gamesView #gameDetailPanel #gameDetailPlans .additional-game-package-list{
+  align-items:stretch;
+  gap:11px;
+}
+#store #gamesView #gameDetailPanel #gameDetailPlans .game-plan-card,
+#store #gamesView #gameDetailPanel #gameDetailPlans .bs-plan-card,
+#store #gamesView #gameDetailPanel #gameDetailPlans .mlbb-plan-card{
+  min-width:0;
+  border-color:#dfe7f2;
+  border-radius:17px;
+  background:#fff;
+  box-shadow:0 6px 17px rgba(19,48,86,.055);
+  transition:border-color .16s ease,box-shadow .16s ease,transform .16s ease;
+}
+#store #gamesView #gameDetailPanel #gameDetailPlans .plan-info strong,
+#store #gamesView #gameDetailPanel #gameDetailPlans .bs-plan-copy>strong,
+#store #gamesView #gameDetailPanel #gameDetailPlans .mlbb-plan-name{
+  color:#1c3454;
+  font-weight:900;
+  line-height:1.3;
+}
+#store #gamesView #gameDetailPanel #gameDetailPlans .plan-price strong,
+#store #gamesView #gameDetailPanel #gameDetailPlans .bs-plan-price b,
+#store #gamesView #gameDetailPanel #gameDetailPlans .mlbb-plan-price{
+  color:#165bc9;
+  font-size:clamp(15px,3.7vw,19px);
+  font-weight:950;
+  line-height:1.15;
+  letter-spacing:-.035em;
+  font-variant-numeric:tabular-nums;
+  white-space:nowrap;
+}
+#store #gamesView #gameDetailPanel #gameDetailPlans .plan-price small,
+#store #gamesView #gameDetailPanel #gameDetailPlans .bs-plan-price small,
+#store #gamesView #gameDetailPanel #gameDetailPlans .mlbb-plan-price small{
+  color:#61748f;
+  font-size:10px;
+  font-weight:750;
+  line-height:1.3;
+}
+#store #gamesView #gameDetailPanel #gameDetailPlans .game-plan-card .plan-buy,
+#store #gamesView #gameDetailPanel #gameDetailPlans .bs-plan-card .bs-plan-buy,
+#store #gamesView #gameDetailPanel #gameDetailPlans .mlbb-plan-card .mlbb-plan-buy{
+  min-height:44px;
+  border-radius:12px;
+  font-size:12px;
+  font-weight:900;
+  touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent;
+}
+#store #gamesView #gameDetailPanel #gameDetailPlans .game-empty-state{
+  border:1px dashed #d8e3f1;
+  border-radius:16px;
+  background:linear-gradient(150deg,#f8fbff,#f2f6fc);
+  color:#294563;
+}
+@media(hover:hover) and (pointer:fine){
+  #store #gamesView #gameDetailPanel #gameDetailPlans .free-fire-category-tab:not(.active):hover,
+  #store #gamesView #gameDetailPanel #gameDetailPlans .mlbb-category-tab:not(.active):hover,
+  #store #gamesView #gameDetailPanel #gameDetailPlans .bs-category-tab:not(.active):hover,
+  #store #gamesView #gameDetailPanel #gameDetailPlans .additional-game-tab:not(.active):hover{
+    border-color:#aec7e6;
+    background:#f8fbff;
+    color:#245b9f;
+    box-shadow:0 7px 15px rgba(19,48,86,.075);
+    transform:translateY(-1px);
+  }
+  #store #gamesView #gameDetailPanel #gameDetailPlans .game-plan-card:hover,
+  #store #gamesView #gameDetailPanel #gameDetailPlans .bs-plan-card:hover,
+  #store #gamesView #gameDetailPanel #gameDetailPlans .mlbb-plan-card:hover{
+    border-color:#b6cbe5;
+    box-shadow:0 10px 22px rgba(19,48,86,.085);
+    transform:translateY(-2px);
+  }
+}
+@media(max-width:760px){
+  #store #gamesView #gameDetailPanel #gameDetailPlans .ff-browser-head h2,
+  #store #gamesView #gameDetailPanel #gameDetailPlans .bs-catalog-head h2,
+  #store #gamesView #gameDetailPanel #gameDetailPlans .mlbb-offer-head strong,
+  #store #gamesView #gameDetailPanel #gameDetailPlans .additional-game-heading h3{
+    font-size:17px;
+  }
+  #store #gamesView #gameDetailPanel #gameDetailPlans .free-fire-category-tabs{
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:7px;
+  }
+  #store #gamesView #gameDetailPanel #gameDetailPlans .mlbb-category-tabs{
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:7px;
+  }
+  #store #gamesView #gameDetailPanel #gameDetailPlans .bs-category-tabs,
+  #store #gamesView #gameDetailPanel #gameDetailPlans .additional-game-tabs{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:7px;
+  }
+  #store #gamesView #gameDetailPanel #gameDetailPlans .free-fire-category-tab,
+  #store #gamesView #gameDetailPanel #gameDetailPlans .mlbb-category-tab,
+  #store #gamesView #gameDetailPanel #gameDetailPlans .bs-category-tab,
+  #store #gamesView #gameDetailPanel #gameDetailPlans .additional-game-tab{
+    min-height:56px;
+    padding:9px 28px 9px 7px;
+    font-size:10px;
+  }
+  #store #gamesView #gameDetailPanel #gameDetailPlans .ff-package-list,
+  #store #gamesView #gameDetailPanel #gameDetailPlans .bs-package-list,
+  #store #gamesView #gameDetailPanel #gameDetailPlans .mlbb-product-grid,
+  #store #gamesView #gameDetailPanel #gameDetailPlans .additional-game-package-list{
+    gap:9px;
+  }
+  #store #gamesView #gameDetailPanel #gameDetailPlans .game-plan-card .plan-buy,
+  #store #gamesView #gameDetailPanel #gameDetailPlans .bs-plan-card .bs-plan-buy,
+  #store #gamesView #gameDetailPanel #gameDetailPlans .mlbb-plan-card .mlbb-plan-buy{
+    min-height:44px;
+    font-size:11px;
+  }
+}
+@media(max-width:380px){
+  #store #gamesView #gameDetailPanel #gameDetailPlans .free-fire-category-tabs,
+  #store #gamesView #gameDetailPanel #gameDetailPlans .mlbb-category-tabs{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+  #store #gamesView #gameDetailPanel #gameDetailPlans .free-fire-category-tab,
+  #store #gamesView #gameDetailPanel #gameDetailPlans .mlbb-category-tab,
+  #store #gamesView #gameDetailPanel #gameDetailPlans .bs-category-tab,
+  #store #gamesView #gameDetailPanel #gameDetailPlans .additional-game-tab{
+    min-height:54px;
+    font-size:9.5px;
+  }
+  #store #gamesView #gameDetailPanel #gameDetailPlans .free-fire-category-tab.active::after,
+  #store #gamesView #gameDetailPanel #gameDetailPlans .mlbb-category-tab.active::after,
+  #store #gamesView #gameDetailPanel #gameDetailPlans .bs-category-tab.active::after,
+  #store #gamesView #gameDetailPanel #gameDetailPlans .additional-game-tab.active::after{
+    top:5px;
+    right:5px;
+    width:16px;
+    height:16px;
+    font-size:10px;
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  #store #gamesView #gameDetailPanel #gameDetailPlans .free-fire-category-tab,
+  #store #gamesView #gameDetailPanel #gameDetailPlans .mlbb-category-tab,
+  #store #gamesView #gameDetailPanel #gameDetailPlans .bs-category-tab,
+  #store #gamesView #gameDetailPanel #gameDetailPlans .additional-game-tab,
+  #store #gamesView #gameDetailPanel #gameDetailPlans .game-plan-card,
+  #store #gamesView #gameDetailPanel #gameDetailPlans .bs-plan-card,
+  #store #gamesView #gameDetailPanel #gameDetailPlans .mlbb-plan-card{
+    transition:none!important;
+  }
+  #store #gamesView #gameDetailPanel #gameDetailPlans .free-fire-category-tab:active,
+  #store #gamesView #gameDetailPanel #gameDetailPlans .mlbb-category-tab:active,
+  #store #gamesView #gameDetailPanel #gameDetailPlans .bs-category-tab:active,
+  #store #gamesView #gameDetailPanel #gameDetailPlans .additional-game-tab:active,
+  #store #gamesView #gameDetailPanel #gameDetailPlans .game-plan-card:hover,
+  #store #gamesView #gameDetailPanel #gameDetailPlans .bs-plan-card:hover,
+  #store #gamesView #gameDetailPanel #gameDetailPlans .mlbb-plan-card:hover{
+    transform:none!important;
+  }
+}
