@@ -43,14 +43,14 @@
 - [x] Bump `storefront-polish.css?v=33` to `v=34` and PWA `shell-v250` to `shell-v251` exactly once.
 - [x] Update cache-version expectations in the relevant tests.
 - [x] Run the checkout-reliability Node suite, inline JavaScript syntax checks and PostgreSQL 17 integration; see CI #1069 / `52777698353`.
-- [ ] Inspect Playwright/Chromium screenshots for real game-detail and payment-selector states with synthetic fixtures and blocked network mutations.
-- [ ] Inspect the new Playwright/Chromium screenshots for real game-detail states where safe, using synthetic fixtures and with network mutations blocked.
+- [x] Inspect Playwright/Chromium screenshots with synthetic fixtures and blocked network mutations; final audit #13 / `52783677540`: 174 captures across 1365×900, 390×844 and 360×800.
 
 ## Task 4 — Review and record
 
 - [x] Review the complete PR diff, verify only scoped CSS/markup presentation, explanatory copy, asset versions and tests changed; no payment configuration or reconciliation logic is changed.
-- [ ] Integrate only after all required CI and visual checks succeed under the existing main-branch authorization.
-- [ ] Verify post-merge CI and GitHub Pages; update Obsidian state, plan, task list and index with exact SHAs, workflow evidence and any capture limitations.
+- [x] Integrate PR #186 into `main`: merge commit `060fbde9f0c59f3672d0b04843b6603e6bc00c54`.
+- [x] Verify post-merge CI #1084 / `52784324230` and GitHub Pages #393 / `52784321675`: both SUCCESS, including PostgreSQL 17 and deployment.
+- [x] Update Obsidian progress/task notes with exact merge SHA, workflow evidence, visual audit and safety evidence.
 
 
 ## Bloque 5 — selector de métodos de pago e identidad violeta
@@ -74,3 +74,20 @@
 - Integración PostgreSQL 17 del workflow #1069 estaba todavía en ejecución al actualizar esta nota; completar lectura del resultado antes de cerrar CI.
 - El acceso a la pestaña Browser conectada no estuvo disponible en la sesión; la inspección visual de capturas reales del candidato (390 px, móvil estrecho y escritorio) sigue abierta. No declarar esta puerta pasada.
 - PR #186 permanece OPEN y sin merge. No se ha desplegado este rediseño en GitHub Pages ni se ha tocado Supabase producción.
+
+
+## Cierre final — producción (30-12-2026)
+
+- PR #186 merged en `main`: `060fbde9f0c59f3672d0b04843b6603e6bc00c54`.
+- HEAD de código probado antes del merge: `17919bd78efe479c7f2f9d89bc4ce0b01aae60cd`.
+- CI previo al merge #1083 / `52783836791`: SUCCESS; 237/237 Node tests PASS, mantenimiento y 4 scripts inline con sintaxis válida, PostgreSQL 17 SUCCESS.
+- CI post-merge #1084 / `52784324230`: SUCCESS; ambos jobs SUCCESS y PostgreSQL 17 SUCCESS.
+- GitHub Pages #393 / `52784321675`: build y deploy SUCCESS.
+- Modo mantenimiento sigue activo; `storefront-polish.css?v=34`, `shell-v251`.
+- Auditoría visual final #13 / `52783677540`: SUCCESS, 174 capturas/vistas, ANTES y DESPUÉS en 1365×900, 390×844 y 360×800.
+- Los cuatro logotipos CUP y la corona de Coronas cargan en todos los viewports candidatos, cada SVG CUP con naturalWidth=150.
+- El badge compacto «Transfermóvil recomendado» cabe sin overflow: 186/186 px desktop, 167/167 px en 390 y 360 px.
+- Los cuatro submétodos y sus estados se inspeccionaron en los seis recorridos; se capturaron también estados seleccionados.
+- Seguridad: 6 pedidos ficticios, todos payment_review; Supabase real no contactado; 0 escrituras no simuladas; 0 despacho/contacto Central One; 0 mutaciones externas.
+- No hubo cambios a configuración/lógica de pagos, validación, precios, checkout, pedidos, wallet, Supabase, RPC ni Edge Functions.
+- La publicación no abrió la tienda al público: maintenance sigue activo.
