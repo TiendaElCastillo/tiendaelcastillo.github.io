@@ -330,7 +330,8 @@ test("MiTransfer se habilita con móvil receptor, número de transferencia y cap
 
 test("el cliente distingue confirmación automática de métodos manuales y muestra el plazo de revisión", () => {
   assert.match(html, /Verificación automática · Saldo móvil/);
-  assert.match(html, /status:"Automático en pocos segundos"/);\n  assert.match(html, /description:"Recomendado\. PAGOxMOVIL debe coincidir/);
+  assert.match(html, /status:"Automático en pocos segundos"/);
+  assert.match(html, /description:"Recomendado\. PAGOxMOVIL debe coincidir/);
   assert.match(html, /Revisión manual · menos de 10 minutos/);
   assert.match(html, /Revisión en menos de 10 minutos/);
   assert.match(html, /Móvil a confirmar/);
