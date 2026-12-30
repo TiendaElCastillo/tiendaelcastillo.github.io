@@ -111,12 +111,72 @@ def _capture_one(browser, root: Path, snapshot: str, viewport: dict[str, Any], o
         if page_errors:
             raise RuntimeError(f"Errores JavaScript en soporte: {page_errors[:5]}")
 
-        page.locator("#supportView").screenshot(path=str(output), animations="disabled")
+        layout_metrics = page.evaluate(
+            """() => {
+              const input = document.querySelector("#supportReference");
+              const style = input ? getComputedStyle(input) : null;
+              const canvas = document.createElement("canvas");
+              const context = canvas.getContext("2d");
+              if (input && style && context) context.font = style.font;
+              const placeholder = input?.placeholder || "";
+              const availableWidth = input && style
+                ? Math.max(0, input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight))
+                : 0;
+              const measuredWidth = context ? context.measureText(placeholder).width : Number.POSITIVE_INFINITY;
+
+              const nav = document.querySelector("#bottomNav");
+              const navStyle = nav ? getComputedStyle(nav) : null;
+              const navVisible = !!nav && navStyle.display !== "none" && !nav.classList.contains("hidden");
+              const clearance = [];
+              if (navVisible) {
+                for (const selector of ["#supportGuidance", "#supportSubmitButton"]) {
+                  const target = document.querySelector(selector);
+                  if (!target || target.hidden) {
+                    clearance.push({ selector, present: false, clear: false });
+                    continue;
+                  }
+                  const before = target.getBoundingClientRect();
+                  const navTop = nav.getBoundingClientRect().top;
+                  const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+                  const neededScroll = Math.max(0, before.bottom - (navTop - 12));
+                  window.scrollTo({ top: Math.min(maxScroll, window.scrollY + neededScroll), behavior: "instant" });
+                  const after = target.getBoundingClientRect();
+                  clearance.push({
+                    selector,
+                    present: true,
+                    beforeBottom: Math.round(before.bottom),
+                    afterBottom: Math.round(after.bottom),
+                    navTop: Math.round(nav.getBoundingClientRect().top),
+                    scrollY: Math.round(window.scrollY),
+                    clear: after.bottom <= nav.getBoundingClientRect().top - 8
+                  });
+                }
+              }
+              return {
+                referencePlaceholder: placeholder,
+                referencePlaceholderLength: placeholder.length,
+                referencePlaceholderMeasuredWidth: Math.round(measuredWidth),
+                referenceInputAvailableWidth: Math.round(availableWidth),
+                referencePlaceholderFits: measuredWidth <= availableWidth,
+                bottomNavigationVisible: navVisible,
+                bottomNavigationHeight: nav ? Math.round(nav.getBoundingClientRect().height) : 0,
+                supportContentClearance: clearance,
+                allSupportContentCanClearNavigation: navVisible && clearance.length === 2 && clearance.every(item => item.clear)
+              };
+            }"""
+        )
+        if not snapshot.startswith("ANTES") and not layout_metrics["referencePlaceholderFits"]:
+            raise RuntimeError(f"El placeholder de referencia se corta en móvil: {layout_metrics}")
+        if not layout_metrics["allSupportContentCanClearNavigation"]:
+            raise RuntimeError(f"El contenido del soporte no puede desplazarse completamente por encima de la navegación fija: {layout_metrics}")
+
+        page.screenshot(path=str(output), full_page=True, animations="disabled")
         result = {
             "snapshot": snapshot,
             "viewport": f"{viewport['width']}x{viewport['height']}",
             "http_status": response.status,
             **metrics,
+            **layout_metrics,
             "synthetic_login": True,
             "real_supabase_contacted": False,
             "supabase_requests_intercepted": backend.supabase_intercept_count,
