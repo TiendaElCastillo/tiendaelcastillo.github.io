@@ -4929,7 +4929,7 @@ function renderTransferCupSubmethods(){
   const statusTone=item.automation==="automatic"?"automatic":"manual";
   const statusHtml=ready?'<span class="checkout-method-status checkout-method-status--'+statusTone+'">'+clean(statusText)+'</span>':"";
   const recommendationHtml=ready&&item.recommended?'<span class="checkout-method-recommended">Recomendado</span>':"";
-  const unavailableText=item.id==="banca_remota"?"En preparación · falta validar Banca Remota/USSD y su comprobante":item.id==="mitransfer"?"En preparación · falta validar el proceso":"Pendiente de configurar por la tienda";
+  const unavailableText=item.id==="banca_remota"?"No disponible · revisa la tarjeta y el comprobante configurados":item.id==="mitransfer"?"No disponible · revisa el móvil receptor y la referencia configurados":"Pendiente de configurar por la tienda";
   const detailText=ready?item.description:unavailableText;
   const classNames="checkout-method-choice"+(active?" active":"")+(ready?"":" is-unavailable")+(ready&&item.recommended?" is-recommended":"")+(ready&&item.automation==="automatic"?" is-automatic":"")+(ready&&item.automation==="manual"?" is-manual":"");
   const accessibleLabel=item.label+(statusText?". "+statusText:"")+(item.recommended?". Recomendado":"")+". "+detailText;
@@ -5176,10 +5176,36 @@ function updatePaymentFields(){
  $("proofHelp").textContent=isUsdt?"La captura debe mostrar la red, la dirección receptora, el importe y el hash de la transacción. La tienda comprobará el pago manualmente. JPG, PNG o WEBP; máximo 5 MB.":isMobile?"Adjunta una captura de la confirmación de la transferencia desde tu teléfono. Debe verse el envío realizado y el importe. La tienda comprobará el ingreso con el SMS recibido en su línea, comparando la cantidad esperada y tu número remitente. No se pide número de transacción. JPG, PNG o WEBP; máximo 5 MB.":submethod==="banca_remota"?"Adjunta una captura que demuestre que realizaste el pago. No exigimos un número de transferencia ni un móvil remitente. JPG, PNG o WEBP; máximo 5 MB.":submethod==="mitransfer"?"Adjunta una captura completa y sin recortar en la que se vea la confirmación y los datos que permitan comprobar que la transferencia se realizó. JPG, PNG o WEBP; máximo 5 MB.":submethod==="enzona"?"Adjunta una captura completa y sin recortar del mensaje de confirmación. Deben verse la tarjeta a la que transferiste, el importe y el número de transferencia. JPG, PNG o WEBP; máximo 5 MB.":"La captura debe mostrar la confirmación de la transferencia, el importe, la fecha, la tarjeta destinataria y el N.º de transacción. JPG, PNG o WEBP; máximo 5 MB.";
  window.updateCheckoutSubmitState?.();
 }
+function paymentMethodAdminReadiness(method){
+  const name=method?.name==="Hipone"?"iPhone":String(method?.name||"");
+  if(!method?.active)return {ready:false,label:"Desactivado",kind:"off"};
+  if(name==="Transferencia CUP")return isTransferCupSubmethodReady("transfermovil")
+    ?{ready:true,label:"Configuración válida · Transfermóvil automático",kind:"ready"}
+    :{ready:false,label:"Revisar tarjeta y móvil de confirmación",kind:"warning"};
+  if(name==="EnZona")return isTransferCupSubmethodReady("enzona")
+    ?{ready:true,label:"Configuración válida · revisión manual",kind:"ready"}
+    :{ready:false,label:"Revisar tarjeta, móvil, referencia y captura",kind:"warning"};
+  if(name==="Bolsa MiTransfer")return isTransferCupSubmethodReady("mitransfer")
+    ?{ready:true,label:"Configuración válida · revisión manual",kind:"ready"}
+    :{ready:false,label:"Revisar móvil receptor, referencia y captura",kind:"warning"};
+  if(name==="iPhone")return isTransferCupSubmethodReady("banca_remota")
+    ?{ready:true,label:"Configuración válida · revisión manual",kind:"ready"}
+    :{ready:false,label:"Revisar tarjeta y comprobante",kind:"warning"};
+  if(name==="Saldo móvil")return walletDepositMethodIsReady("Saldo móvil")
+    ?{ready:true,label:"Configuración válida · ETECSA automático cuando coincide el SMS",kind:"ready"}
+    :{ready:false,label:"Revisar número receptor y tasa móvil",kind:"warning"};
+  if(name==="USDT")return isWalletUsdtConfigured()
+    ?{ready:true,label:"Configuración válida · revisión manual",kind:"ready"}
+    :{ready:false,label:"Revisar red BEP20 y dirección",kind:"warning"};
+  return {ready:Boolean(String(method?.instructions||"").trim()),label:"Instrucciones configuradas",kind:"neutral"};
+}
 function renderPaymentMethodAdmin(){
- const list=$("paymentAdminList");if(!list)return;
- if(currentProfile?.role!=="admin"){list.innerHTML="";return}
- list.innerHTML=paymentMethods.length?paymentMethods.map(m=>"<div class=\"order-card\"><strong>"+clean(m.name==="Hipone"?"iPhone":m.name)+"</strong><p class=\"subtle\">"+(m.active?"Activo":"Desactivado")+"</p><p class=\"order-detail\">"+clean(m.instructions||"Sin instrucciones configuradas")+"</p><button class=\"secondary-btn\" type=\"button\" onclick=\"editPaymentMethod(\u0027"+clean(m.id)+"\u0027)\">Editar</button> <button class=\"secondary-btn\" type=\"button\" onclick=\"togglePaymentMethod(\u0027"+clean(m.id)+"\u0027,"+(!m.active)+")\">"+(m.active?"Desactivar":"Activar")+"</button></div>").join(""):"<p class=\"empty-note\">Todavía no hay instrucciones de pago configuradas.</p>";
+  const list=$("paymentAdminList");if(!list)return;
+  if(currentProfile?.role!=="admin"){list.innerHTML="";return}
+  list.innerHTML=paymentMethods.length?paymentMethods.map(m=>{
+    const readiness=paymentMethodAdminReadiness(m);
+    return "<div class=\"order-card\"><strong>"+clean(m.name==="Hipone"?"iPhone":m.name)+"</strong><p class=\"subtle\">"+(m.active?"Activo":"Desactivado")+"</p><p class=\"payment-method-readiness payment-method-readiness--"+readiness.kind+"\" role=\"status\">"+clean(readiness.label)+"</p><p class=\"order-detail\">"+clean(m.instructions||"Sin instrucciones configuradas")+"</p><button class=\"secondary-btn\" type=\"button\" onclick=\"editPaymentMethod(\u0027"+clean(m.id)+"\u0027)\">Editar</button> <button class=\"secondary-btn\" type=\"button\" onclick=\"togglePaymentMethod(\u0027"+clean(m.id)+"\u0027,"+(!m.active)+")\">"+(m.active?"Desactivar":"Activar")+"</button></div>";
+  }).join(""):"<p class=\"empty-note\">Todavía no hay instrucciones de pago configuradas.</p>";
 }
 function editPaymentMethod(id){
  const method=paymentMethods.find(item=>String(item.id)===String(id));if(!method)return;
