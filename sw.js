@@ -45,7 +45,7 @@ const APP_SHELL = [
   "./assets/games/blood-strike-cover.webp?v=1",
   "./assets/games/arena-breakout.webp?v=1",
   "./assets/games/pubg-mobile.webp?v=1",
-  "./assets/customer-center.js?v=6",
+  "./assets/customer-center.js?v=7",
   "./assets/customer-orders-view.js?v=4",
   "./assets/games/store-offers-sprite.webp",
 
