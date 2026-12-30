@@ -8,6 +8,7 @@ const root = path.join(__dirname, "..");
 const offlineGuardSource = fs.readFileSync(path.join(root, "assets/offline-guard.js"), "utf8");
 const adminPanelSource = fs.readFileSync(path.join(root, "assets/admin-panel.js"), "utf8");
 const indexHtml = fs.readFileSync(path.join(root, "index.html"), "utf8");
+const customerCenterSource = fs.readFileSync(path.join(root, "assets/customer-center.js"), "utf8");
 const paymentGuideHtml = fs.readFileSync(path.join(root, "como-pagar-recargas-juegos-cuba.html"), "utf8");
 const gamesGuideHtml = fs.readFileSync(path.join(root, "recargas-juegos-cuba.html"), "utf8");
 const aboutGuideHtml = fs.readFileSync(path.join(root, "sobre-tienda-el-castillo.html"), "utf8");
@@ -1985,3 +1986,35 @@ test("los métodos de pago muestran tiempos claros y destacan Transfermóvil sin
   assert.match(rules, /grid-template-columns:\s*repeat\(2,minmax\(0,1fr\)\)/);
   assert.match(rules, /@media\(max-width:680px\)[\s\S]*?grid-template-columns:1fr/);
 });
+
+test("el selector de soporte usa motivos breves sin cambiar las categorías internas", () => {
+  const selectStart = indexHtml.indexOf('<select id="supportIssue"');
+  const selectEnd = indexHtml.indexOf("</select>", selectStart);
+  assert.ok(selectStart >= 0 && selectEnd > selectStart, "Debe existir el selector de incidencias de soporte");
+
+  const markup = indexHtml.slice(selectStart, selectEnd);
+  const options = Array.from(markup.matchAll(/<option value="([^"]*)">([^<]*)<\\/option>/g))
+    .map(match => ({ value: match[1], label: match[2] }));
+  assert.deepEqual(options, [
+    { value: "", label: "Selecciona el motivo" },
+    { value: "pending", label: "Mi pedido sigue pendiente" },
+    { value: "payment", label: "Pagué, pero no aparece mi pedido" },
+    { value: "duplicate", label: "Pagué dos veces una compra" },
+    { value: "rejected", label: "Rechazaron mi pedido, pero pagué" },
+    { value: "delivered", label: "Figura entregado, pero no lo recibí" },
+    { value: "wallet_pending", label: "Depósito de Coronas pendiente" },
+    { value: "wallet", label: "Saldo o movimiento de Coronas" }
+  ]);
+  for (const option of options.slice(1)) {
+    assert.ok(option.label.length <= 34, `La opción ${option.value} debe caber en móvil sin una frase excesivamente larga.`);
+  }
+
+  const caseStart = customerCenterSource.indexOf("var SUPPORT_CASES = {");
+  const caseEnd = customerCenterSource.indexOf("\\n  };", caseStart);
+  assert.ok(caseStart >= 0 && caseEnd > caseStart, "Deben conservarse las categorías que explican cada incidencia");
+  const cases = customerCenterSource.slice(caseStart, caseEnd);
+  for (const key of ["pending", "payment", "duplicate", "rejected", "delivered", "wallet_pending", "wallet"]) {
+    assert.match(cases, new RegExp(`\\\\b${key}: \\\\{`), `Debe conservarse la guía interna de ${key}`);
+  }
+});
+
