@@ -513,6 +513,11 @@ def run_audit(
                     "title": "Administración · navegación de solo lectura",
                     "pages": [],
                 },
+                {
+                    "id": "09-familias-y-paquetes",
+                    "title": "Familias y paquetes · cinco juegos",
+                    "pages": [],
+                },
             ])
         reports = build_reports(all_captures, report_groups, output_dir, generated_at, results)
         write_summary(
