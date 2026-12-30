@@ -6943,8 +6943,8 @@ function updateWalletDepositMethod(resetFields=false){
  updateWalletDepositInstructions();
  previewWalletDeposit();
 
- renderWalletDepositMethodChoices();
- renderWalletDepositRateSummary();
+ if(typeof renderWalletDepositMethodChoices==="function")renderWalletDepositMethodChoices();
+ if(typeof renderWalletDepositRateSummary==="function")renderWalletDepositRateSummary();
 }
 function updateWalletDepositInstructions(){
  const box=$("walletDepositInstructions");if(!box)return;
