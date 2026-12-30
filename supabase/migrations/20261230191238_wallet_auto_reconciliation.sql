@@ -261,7 +261,7 @@ BEGIN
 
   v_def := replace(v_def,v_anchor,v_new);
 
-  v_old := 'where pm.name = new.payment_method';
+  v_old := 'WHERE pm.name = NEW.payment_method';
   v_new := $replacement$where pm.name = CASE
       WHEN new.payment_method='Transferencia CUP' AND new.payment_submethod='enzona' THEN 'EnZona'
       WHEN new.payment_method='Transferencia CUP' AND new.payment_submethod='mitransfer' THEN 'Bolsa MiTransfer'
@@ -274,6 +274,14 @@ BEGIN
   END IF;
 
   v_def := replace(v_def,v_old,v_new);
+
+  v_old := '  NEW.reviewed_by := NULL;';
+  v_new := '  NEW.reviewed_by := NULL;'||E'\n  NEW.payment_confirmation_source := NULL;\n  NEW.payment_confirmation_ete_event_id := NULL;\n  NEW.payment_confirmation_transfer_event_id := NULL;';
+  IF position(v_old IN v_def)=0 THEN
+    RAISE EXCEPTION 'No se encontró el reinicio de metadatos de pago en validate_wallet_deposit_request().';
+  END IF;
+  v_def := replace(v_def,v_old,v_new);
+
   EXECUTE v_def;
 END
 $patch_validator$;
