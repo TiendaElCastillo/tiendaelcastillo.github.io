@@ -2641,7 +2641,7 @@ body{min-width:0}
        <p id="walletDepositUploadMessage" class="proof-upload-message">Comprobando los datos antes de enviar.</p>
       </div>
      </div>
-     <div class="notice checkout-safety-note wallet-deposit-safety-note"><strong>Importante:</strong> adjuntar el comprobante no acredita el saldo automáticamente. La tienda comprobará que el dinero haya llegado y después aprobará la recarga de Coronas. No repitas el pago mientras la solicitud esté en revisión.</div>
+     <div class="notice checkout-safety-note wallet-deposit-safety-note"><strong>Importante:</strong> la captura no demuestra por sí sola que el dinero haya llegado. Saldo móvil y Transfermóvil pueden acreditarse automáticamente únicamente cuando el aviso firmado coincide de forma exacta con esta única solicitud. Si falta el aviso, hay datos distintos o aparecen varios candidatos, la recarga queda pendiente para revisión manual del administrador. EnZona, Bolsa MiTransfer, iPhone/Banca Remota y USDT también requieren revisión manual. No repitas el pago mientras la solicitud esté pendiente.</div>
      <div class="checkout-stage-actions"><button class="secondary-btn" type="button" onclick="goWalletDepositStep(1)">← Cambiar importe</button><button id="walletDepositSubmit" class="primary-btn" type="button" onclick="requestWalletDeposit()">Enviar solicitud para revisión</button></div>
     </div>
     <div id="walletDepositStep3" class="wallet-deposit-stage hidden">
