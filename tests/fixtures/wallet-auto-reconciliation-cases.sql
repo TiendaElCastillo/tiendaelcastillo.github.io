@@ -348,4 +348,150 @@ BEGIN
 END;
 $single_target$;
 
+-- Event arrives before the customer creates/submits the wallet deposit.
+-- The deposit proof trigger must retry the pending event and link it afterwards.
+SELECT set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000001',false);
+
+INSERT INTO private.ete_cubacel_events(
+  id,device_id,fingerprint,sender,amount,currency,sender_phone,
+  package_name,message_time_ms,posted_at,status,message_time_source
+) VALUES (
+  '40000000-0000-4000-8000-000000000004',
+  '10000000-0000-4000-8000-000000000001',
+  repeat('6',64),'ETECSA',510,'CUP','50000006',
+  'com.android.messaging',(extract(epoch FROM now())*1000)::bigint,
+  now(),'pending','messaging_style_arrival'
+);
+
+DO $ete_event_first$
+DECLARE v_result jsonb;
+BEGIN
+  v_result:=private.ete_cubacel_reconcile_event(
+    '40000000-0000-4000-8000-000000000004'
+  );
+  IF v_result->>'status' IS DISTINCT FROM 'pending' THEN
+    RAISE EXCEPTION 'An ETECSA event without a submitted deposit must remain pending: %',v_result;
+  END IF;
+END;
+$ete_event_first$;
+
+INSERT INTO public.wallet_deposits(
+  id,user_id,amount,currency,payment_method,status,created_at
+) VALUES (
+  '20000000-0000-4000-8000-000000000007',
+  '30000000-0000-4000-8000-000000000001',
+  510,'MOBILE','Saldo móvil','pending',now()
+);
+INSERT INTO storage.objects(bucket_id,name) VALUES ('payment-proofs','proofs/ete-event-first.webp');
+INSERT INTO public.wallet_deposit_proofs(deposit_id,user_id,proof_path)
+VALUES (
+  '20000000-0000-4000-8000-000000000007',
+  '30000000-0000-4000-8000-000000000001',
+  'proofs/ete-event-first.webp'
+);
+UPDATE public.wallet_deposits
+SET status='payment_review',sender_phone='+5350000006'
+WHERE id='20000000-0000-4000-8000-000000000007';
+
+DO $ete_deposit_second$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.wallet_deposits
+    WHERE id='20000000-0000-4000-8000-000000000007'
+      AND status='approved'
+      AND payment_confirmation_source='ete_cubacel'
+      AND payment_confirmation_ete_event_id='40000000-0000-4000-8000-000000000004'
+      AND welcome_bonus_amount=0
+  ) THEN
+    RAISE EXCEPTION 'The event-first ETECSA deposit was not retried or reused the 3%% bonus';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.wallet_transactions
+    WHERE deposit_id='20000000-0000-4000-8000-000000000007'
+      AND amount=2 AND kind='deposit'
+  ) THEN
+    RAISE EXCEPTION 'The event-first ETECSA wallet deposit has the wrong credited amount';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM private.ete_cubacel_events
+    WHERE id='40000000-0000-4000-8000-000000000004'
+      AND status='matched'
+      AND matched_deposit_id='20000000-0000-4000-8000-000000000007'
+  ) THEN
+    RAISE EXCEPTION 'The deposit trigger did not reconcile the earlier ETECSA event';
+  END IF;
+END;
+$ete_deposit_second$;
+
+-- Transfermóvil event-first path: a newly submitted proof causes a pending
+-- signed bank notice to be reconciled and credited exactly once.
+SELECT set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000006',false);
+
+INSERT INTO private.transfer_cup_events(
+  id,device_id,fingerprint,amount,currency,sender_phone,
+  recipient_account_hash,recipient_account_last4,transaction_reference,
+  operation_date,package_name,message_time_ms,posted_at,status
+) VALUES (
+  '50000000-0000-4000-8000-000000000003',
+  '10000000-0000-4000-8000-000000000001',
+  repeat('7',64),1200,'CUP','50000007',
+  repeat('a',64),'1234','BANDEC999999',CURRENT_DATE,
+  'cu.transfermovil',(extract(epoch FROM now())*1000)::bigint,now(),'pending'
+);
+
+DO $transfer_event_first$
+DECLARE v_result jsonb;
+BEGIN
+  v_result:=private.transfer_cup_reconcile_event(
+    '50000000-0000-4000-8000-000000000003'
+  );
+  IF v_result->>'status' IS DISTINCT FROM 'pending' THEN
+    RAISE EXCEPTION 'A PAGOxMOVIL event without a submitted deposit must remain pending: %',v_result;
+  END IF;
+END;
+$transfer_event_first$;
+
+INSERT INTO public.wallet_deposits(
+  id,user_id,amount,currency,payment_method,payment_submethod,status,created_at
+) VALUES (
+  '20000000-0000-4000-8000-000000000008',
+  '30000000-0000-4000-8000-000000000006',
+  1200,'CUP','Transferencia CUP','transfermovil','pending',now()
+);
+INSERT INTO storage.objects(bucket_id,name) VALUES ('payment-proofs','proofs/transfer-event-first.webp');
+INSERT INTO public.wallet_deposit_proofs(deposit_id,user_id,proof_path)
+VALUES (
+  '20000000-0000-4000-8000-000000000008',
+  '30000000-0000-4000-8000-000000000006',
+  'proofs/transfer-event-first.webp'
+);
+UPDATE public.wallet_deposits
+SET status='payment_review',payment_reference='BANDEC999999',sender_phone='+5350000007'
+WHERE id='20000000-0000-4000-8000-000000000008';
+
+DO $transfer_deposit_second$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.wallet_deposits
+    WHERE id='20000000-0000-4000-8000-000000000008'
+      AND status='approved'
+      AND payment_confirmation_source='transfermovil'
+      AND payment_confirmation_transfer_event_id='50000000-0000-4000-8000-000000000003'
+      AND welcome_bonus_amount=0.03
+  ) THEN
+    RAISE EXCEPTION 'The event-first Transfermóvil deposit was not auto-approved';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM private.transfer_cup_events
+    WHERE id='50000000-0000-4000-8000-000000000003'
+      AND status='matched'
+      AND candidate_deposit_id='20000000-0000-4000-8000-000000000008'
+      AND candidate_order_id IS NULL
+      AND credit_verified_at IS NOT NULL
+  ) THEN
+    RAISE EXCEPTION 'The wallet deposit proof trigger did not reconcile the earlier PAGOxMOVIL event';
+  END IF;
+END;
+$transfer_deposit_second$;
+
 SELECT 'PASS: automatic Coronas deposits, one-time bonus, ambiguity, manual isolation and exclusive event links' AS integration_test;
