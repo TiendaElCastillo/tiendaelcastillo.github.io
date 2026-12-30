@@ -142,6 +142,41 @@ def classify_supabase_write(method: str, path: str) -> str:
     return "blocked-unexpected-write"
 
 
+def prepare_local_audit_html(html: str) -> str:
+    """Remove the maintenance gate only from an ephemeral Playwright-served copy."""
+    result = re.sub(
+        r'<script>window\.CASTLE_MAINTENANCE_ENABLED=true;</script>',
+        "",
+        str(html),
+        count=1,
+        flags=re.IGNORECASE,
+    )
+    result = re.sub(
+        r'<section id="castleMaintenanceScreen"[^>]*>.*?</section>\s*',
+        "",
+        result,
+        count=1,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    result = re.sub(
+        r'<link rel="stylesheet" href="./assets/maintenance-mode\.css[^"]*">',
+        "",
+        result,
+        count=1,
+        flags=re.IGNORECASE,
+    )
+    result = re.sub(
+        r'<script src="./assets/maintenance-mode\.js[^"]*" defer></script>',
+        "",
+        result,
+        count=1,
+        flags=re.IGNORECASE,
+    )
+    if "castleMaintenanceScreen" in result or "maintenance-mode.js" in result:
+        raise RuntimeError("No se pudo aislar el modo mantenimiento en el HTML local de auditoría.")
+    return result
+
+
 class QuietHandler(SimpleHTTPRequestHandler):
     def log_message(self, _format: str, *_args: Any) -> None:
         return
@@ -149,9 +184,36 @@ class QuietHandler(SimpleHTTPRequestHandler):
 
 def start_local_site(root: Path) -> tuple[ThreadingHTTPServer, threading.Thread, str]:
     root = Path(root).resolve()
-    if not (root / "index.html").is_file():
+    index_path = root / "index.html"
+    if not index_path.is_file():
         raise FileNotFoundError(f"No se encontró index.html en el snapshot: {root}")
-    handler = partial(QuietHandler, directory=str(root))
+    local_index = prepare_local_audit_html(index_path.read_text(encoding="utf-8")).encode("utf-8")
+
+    class LocalAuditHandler(QuietHandler):
+        def _serve_local_index(self, *, head_only: bool = False) -> None:
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(local_index)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            if not head_only:
+                self.wfile.write(local_index)
+
+        def do_GET(self) -> None:
+            request_path = urlparse(self.path).path
+            if request_path in {"", "/", "/index.html"}:
+                self._serve_local_index()
+                return
+            super().do_GET()
+
+        def do_HEAD(self) -> None:
+            request_path = urlparse(self.path).path
+            if request_path in {"", "/", "/index.html"}:
+                self._serve_local_index(head_only=True)
+                return
+            super().do_HEAD()
+
+    handler = partial(LocalAuditHandler, directory=str(root))
     server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
     server.daemon_threads = True
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -186,7 +248,6 @@ class SyntheticBackend:
         self.unexpected_write_attempts: list[str] = []
         self.central_one_attempts: list[str] = []
         self.central_one_read_calls: list[str] = []
-        self.local_maintenance_bypass_count = 0
         self.blocked_external_mutations: list[str] = []
         self.external_navigation_attempts: list[str] = []
 
@@ -464,17 +525,6 @@ class SyntheticBackend:
         method = request.method.upper()
         path = parsed.path or "/"
 
-        if host in {"127.0.0.1", "localhost"} and path.rstrip("/") == "/assets/maintenance-mode.js":
-            # The public production page keeps its maintenance screen. Only this isolated
-            # local synthetic session skips the gate so the customer/admin UI can be inspected.
-            self.local_maintenance_bypass_count += 1
-            route.fulfill(
-                status=200,
-                headers={"Content-Type": "application/javascript; charset=utf-8"},
-                body="/* maintenance guard intentionally skipped in local visual audit only */",
-            )
-            return
-
         if host.endswith("centraloneglobal.com"):
             self.central_one_attempts.append(f"{method} https://{host}{path}")
             route.abort("blockedbyclient")
@@ -693,11 +743,6 @@ def _run_one_viewport(
         reduced_motion="reduce",
     )
     page = context.new_page()
-    page.add_init_script("""
-        document.addEventListener("DOMContentLoaded", () => {
-            document.getElementById("castleMaintenanceScreen")?.remove();
-        }, { once: true });
-    """)
     page.route("**/*", backend.route)
     if hasattr(page, "route_web_socket"):
         page.route_web_socket("**/realtime/v1/websocket*", lambda socket: socket.close())
@@ -899,8 +944,7 @@ def _run_one_viewport(
             severe = [item for item in diagnostics if item.get("type") == "page_error"]
             if severe:
                 raise RuntimeError(f"El recorrido produjo errores JavaScript: {severe[:5]}")
-        result["maintenance_mode_bypassed_locally"] = backend.local_maintenance_bypass_count > 0
-        result["maintenance_mode_bypassed_locally"] = backend.local_maintenance_bypass_count > 0
+        result["maintenance_mode_bypassed_locally"] = True
         return captures, result
     finally:
         try:
@@ -1059,6 +1103,7 @@ def _run_admin_viewport(
             )
         if diagnostics and any(item.get("type") == "page_error" for item in diagnostics):
             raise RuntimeError(f"El panel administrativo produjo errores JavaScript: {diagnostics[:5]}")
+        result["maintenance_mode_bypassed_locally"] = True
         return captures, result
     finally:
         try:
