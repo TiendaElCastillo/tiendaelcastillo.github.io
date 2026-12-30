@@ -1175,7 +1175,7 @@ BEGIN
   v_def:=replace(
     v_def,
     '''order_id'', v_event.candidate_order_id,',
-    '''order_id'', v_event.candidate_order_id,\n      ''deposit_id'',v_event.candidate_deposit_id,'
+    '''order_id'', v_event.candidate_order_id,' || E'\n      ''deposit_id'',v_event.candidate_deposit_id,'
   );
 
   IF position('private.transfer_cup_reconcile_wallet_deposit(p_event_id,v_count)' IN v_def)=0
