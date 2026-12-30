@@ -3663,3 +3663,10 @@ button:not(:disabled):active:not(.game-tile):not(.gift-tile):not(.nav-item):not(
   #gamesView #gameDetailPanel .game-method .game-method-copy>span{font-size:13px}
   #gamesView #gameDetailPanel .game-method .game-method-copy>small{font-size:11px}
 }
+
+
+/* Estado administrativo de los métodos: activo no equivale a configuración válida. */
+.payment-method-readiness{display:block;margin:6px 0 9px;padding:8px 10px;border:1px solid #dce5ef;border-radius:10px;background:#f7f9fc;color:#435775;font-size:13px;font-weight:800;line-height:1.4}
+.payment-method-readiness--ready{border-color:#bfe5ce;background:#eff9f3;color:#246b45}
+.payment-method-readiness--warning{border-color:#f0d7a5;background:#fff8e8;color:#805d1d}
+.payment-method-readiness--off{border-color:#e4e7ec;background:#f4f5f7;color:#697586}
