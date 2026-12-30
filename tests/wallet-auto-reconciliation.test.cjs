@@ -60,7 +60,9 @@ test("el historial local permite buscar el pedido vinculado sin ocultar ingresos
   assert.match(localStore, /serverOrderId/);
   assert.match(localStore, /"serverOrderCode"/);
   assert.match(localStore, /"serverOrderId"/);
+  assert.match(localStore, /"serverDepositId"/);
   assert.match(paymentSearch, /fun matches/);
   assert.match(financialSummary, /order_code/);
   assert.match(financialSummary, /sin pedido web vinculado/i);
+  assert.match(financialSummary, /Recarga de Coronas acreditada en la cartera/);
 });
