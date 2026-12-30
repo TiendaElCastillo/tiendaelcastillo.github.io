@@ -69,9 +69,9 @@ def _capture_one(browser, root: Path, snapshot: str, viewport: dict[str, Any], o
         )
 
         _navigate_store_view(page, "profile")
-        page.locator('#profileView [onclick="showView(\\'help\\')"]').click()
+        page.locator("#profileView [onclick=\"showView('help')\"]").click()
         page.locator("#helpView").wait_for(state="visible", timeout=10000)
-        page.locator('#helpView [onclick="showView(\\'support\\')"]').first.click()
+        page.locator("#helpView [onclick=\"showView('support')\"]").first.click()
         page.locator("#supportView").wait_for(state="visible", timeout=10000)
         selector = page.locator("#supportIssue")
         selector.wait_for(state="visible", timeout=10000)
