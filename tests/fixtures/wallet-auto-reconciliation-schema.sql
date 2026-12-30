@@ -243,6 +243,20 @@ INSERT INTO public.payment_methods(name,active,instructions) VALUES
   ('Saldo móvil',true,'Número: +5350000000'),
   ('USDT',true,'Red BNB Smart Chain (BEP20) y dirección configuradas');
 
+CREATE OR REPLACE FUNCTION private.guard_customer_wallet_deposit_after_review()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path TO ''
+AS $function$
+BEGIN
+  IF OLD.status = 'payment_review'
+     AND (SELECT auth.uid()) = OLD.user_id THEN
+    RAISE EXCEPTION 'Esta recarga ya fue enviada a revisión y no admite cambios ni comprobantes adicionales.';
+  END IF;
+  RETURN NEW;
+END;
+$function$;
+
 CREATE OR REPLACE FUNCTION private.is_admin()
 RETURNS boolean LANGUAGE sql STABLE
 AS $function$
@@ -592,6 +606,10 @@ $function$;
 CREATE TRIGGER validate_wallet_deposit_before_insert
 BEFORE INSERT ON public.wallet_deposits
 FOR EACH ROW EXECUTE FUNCTION public.validate_wallet_deposit_request();
+
+CREATE TRIGGER wallet_deposit_customer_review_lock
+BEFORE UPDATE ON public.wallet_deposits
+FOR EACH ROW EXECUTE FUNCTION private.guard_customer_wallet_deposit_after_review();
 
 CREATE UNIQUE INDEX wallet_deposits_transfer_reference_unique
   ON public.wallet_deposits(upper(regexp_replace(trim(payment_reference),'[[:space:]]+','','g')))
