@@ -129,3 +129,8 @@ python -m visual_audit.run_audit \
 ## Refresco de capturas — 29-12-2026
 
 La rama de este auditor se ha actualizado sobre el snapshot productivo `main` `38ac17254e3510b3c7e83468715b6ba5d1d33500` para que la siguiente ejecución represente el código vigente. Este cambio documental no modifica el sitio ni la lógica de negocio.
+
+
+## Modo de mantenimiento durante la simulación local
+
+Las capturas públicas conservan el comportamiento real de producción: la portada muestra el aviso de mantenimiento cuando está activado. Para poder inspeccionar el diseño de la tienda detrás del aviso, el recorrido interactivo de cliente y administración omite `assets/maintenance-mode.js` únicamente en los servidores efímeros de Playwright (`127.0.0.1`). La pantalla de mantenimiento se retira solo del DOM de esa sesión sintética. El archivo, la configuración y el comportamiento de `main` no se modifican. Las llamadas a Supabase siguen interceptadas por fixtures; no se contacta la base real ni se ejecutan acciones financieras o despachos.
