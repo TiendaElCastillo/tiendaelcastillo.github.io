@@ -6775,8 +6775,8 @@ function updateWalletDepositMethod(resetFields=false){
  const cup=selected==="Transferencia CUP",mobile=selected==="Saldo móvil",usdt=selected==="USDT";
  if(cup&&typeof updateWalletDepositSubmethod==="function")updateWalletDepositSubmethod(false);
  else $("walletDepositSubmethodWrap")?.classList.add("hidden");
- const code=cup?walletDepositSubmethodCode():"";
- const methodTitle=cup?walletDepositSubmethodName(code):mobile?"saldo móvil":"USDT";
+ const code=cup?(typeof walletDepositSubmethodCode==="function"?walletDepositSubmethodCode():"transfermovil"):"";
+ const methodTitle=cup?(typeof walletDepositSubmethodName==="function"?walletDepositSubmethodName(code):"Transferencia CUP"):mobile?"saldo móvil":"USDT";
  const stepOneTitle=$("walletDepositStep1Title");
  if(stepOneTitle)stepOneTitle.textContent=cup?"1. ¿Cuánto vas a transferir?":mobile?"1. ¿Cuánto saldo móvil enviarás?":"1. ¿Cuánto USDT enviarás?";
  const stepOneHelp=$("walletDepositStep1Help");
@@ -6789,7 +6789,7 @@ function updateWalletDepositMethod(resetFields=false){
  if(introTitle)introTitle.textContent=cup?"Cuando hayas realizado el pago con "+methodTitle:mobile?"Cuando hayas enviado el saldo móvil":"Cuando hayas enviado los USDT";
  const introHelp=$("walletDepositFormIntroHelp");
  if(introHelp)introHelp.textContent=cup&&code==="transfermovil"
-  ?"Escribe el teléfono remitente, el Nro. de Transacción y adjunta el comprobante. El lector buscará el aviso PAGOxMOVIL, pero solo acreditará si existe una coincidencia única."
+  ?"Escribe el teléfono remitente, el Nro. de Transacción y adjunta la confirmación bancaria. El lector buscará el aviso PAGOxMOVIL, pero solo acreditará si existe una coincidencia única."
   :cup?"Completa solo los datos que solicita "+methodTitle+" y adjunta el comprobante. Este método requiere revisión manual."
    :mobile?"Escribe el número desde el que enviaste el saldo y adjunta la captura de la confirmación desde tu teléfono. El lector comparará el SMS ETECSA con esta solicitud."
     :"Pega el TxID completo y adjunta el comprobante. La tienda verificará la llegada antes de acreditar.";
@@ -6813,7 +6813,7 @@ function updateWalletDepositMethod(resetFields=false){
  if(referenceLabel)referenceLabel.textContent="Código o referencia de la operación";
  const referenceHelp=$("walletDepositReferenceHelp");
  if(referenceHelp)referenceHelp.textContent="Copia el código que aparece en la confirmación. No introduzcas el número de tarjeta receptora.";
- const automatic=mobile||(cup&&walletDepositSubmethodIsAutomatic(code));
+ const automatic=mobile||(cup&&typeof walletDepositSubmethodIsAutomatic==="function"&&walletDepositSubmethodIsAutomatic(code));
  $("walletDepositMethodHint").textContent=methods.length?(automatic?"Acreditación automática únicamente si el aviso firmado coincide de forma exacta y única; si no, revisión.":"Este método requiere revisión manual antes de acreditar Coronas."):"Los métodos de recarga todavía no están configurados. No envíes dinero.";
  const submit=$("walletDepositSubmit");
  if(submit){submit.disabled=methods.length===0;submit.textContent=automatic?"Enviar solicitud de recarga":"Enviar solicitud para revisión";}
