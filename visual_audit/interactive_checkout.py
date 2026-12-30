@@ -83,6 +83,24 @@ PAYMENT_METHODS = [
         "instructions": "Red: BNB Smart Chain (BEP20)\nDirección: 0x1111111111111111111111111111111111111111",
         "active": True,
     },
+    {
+        "id": "00000000-0000-4000-8000-000000000013",
+        "name": "EnZona",
+        "instructions": "Cuenta o tarjeta: 1234567890123456\nMóvil a confirmar: +5350000000\nNúmero de transferencia: AUDITENZ123\nCaptura completa y sin recortar",
+        "active": True,
+    },
+    {
+        "id": "00000000-0000-4000-8000-000000000014",
+        "name": "Bolsa MiTransfer",
+        "instructions": "Número de teléfono de destino: +5350000000\nNúmero de transferencia: AUDITMIT123\nCaptura de confirmación",
+        "active": True,
+    },
+    {
+        "id": "00000000-0000-4000-8000-000000000015",
+        "name": "iPhone",
+        "instructions": "Cuenta o tarjeta: 1234567890123456\nCaptura de confirmación",
+        "active": True,
+    },
 ]
 
 WALLET_SETTINGS = {
