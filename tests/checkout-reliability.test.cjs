@@ -246,7 +246,7 @@ test("los juegos que usan un solo ID conservan la validación sin Zone ID", () =
 test("la actualización de los bloqueos se descarga también en teléfonos con caché anterior", () => {
   assert.ok(indexHtml.includes("./assets/offline-guard.js?v=3"));
   assert.ok(indexHtml.includes("./assets/admin-panel.js?v=33"));
-  assert.ok(serviceWorker.includes("shell-v252"));
+  assert.ok(serviceWorker.includes("shell-v253"));
   assert.ok(serviceWorker.includes('./assets/coronas-promotions.css?v=6'));
   assert.ok(serviceWorker.includes("./assets/offline-guard.js?v=3"));
   assert.ok(serviceWorker.includes("./assets/admin-panel.js?v=33"));
@@ -1263,10 +1263,10 @@ test("las miniaturas conservan el escudo pequeño y la cartera muestra una sola 
   assert.match(indexHtml, /Tu solicitud quedará pendiente mientras la tienda verifica que el pago se haya recibido correctamente/);
   assert.match(indexHtml, /Cuando confirmemos la recepción del dinero, acreditaremos las Coronas en tu cartera/);
   assert.doesNotMatch(indexHtml, /cuando tú lo apruebes|hasta que revises y apruebes la recepción real del pago/i);
-  assert.ok(serviceWorker.includes("shell-v252"));
+  assert.ok(serviceWorker.includes("shell-v253"));
   assert.match(storefrontPolishSource, /\.coronas-referral-share/);
   assert.ok(indexHtml.includes("./assets/storefront-polish.css?v=34"));
-  assert.ok(serviceWorker.includes("shell-v252"));
+  assert.ok(serviceWorker.includes("shell-v253"));
   assert.ok(serviceWorker.includes("./assets/storefront-polish.css?v=34"));
   assert.ok(serviceWorker.includes("./assets/el-castillo-icon.webp"));
 });
@@ -1293,7 +1293,7 @@ test("Gestión de Coronas se separa en apartados y solo carga la pestaña abiert
   assert.match(adminPanelSource, /if\(loadData&&activeWalletAdminSection==="deposits"/);
   assert.match(adminPanelSource, /if\(loadData&&activeWalletAdminSection==="referrals"/);
   assert.match(adminPanelSource, /if\(loadData&&activeWalletAdminSection==="purchases"/);
-  assert.ok(serviceWorker.includes("shell-v252"));
+  assert.ok(serviceWorker.includes("shell-v253"));
   assert.ok(indexHtml.includes("./assets/admin-panel.css?v=37"));
   assert.ok(indexHtml.includes("./assets/admin-panel.js?v=33"));
 });
@@ -1368,7 +1368,7 @@ test("el historial de recargas del cliente usa tarjetas desplegables ligeras", (
   assert.match(coronasPromoCssSource, /\.wallet-customer-deposit-list/);
   assert.match(coronasPromoCssSource, /\.wallet-customer-deposit-card\[open\]/);
   assert.ok(indexHtml.includes("./assets/coronas-promotions.css?v=6"));
-  assert.ok(serviceWorker.includes("shell-v252"));
+  assert.ok(serviceWorker.includes("shell-v253"));
   assert.ok(serviceWorker.includes("./assets/coronas-promotions.css?v=6"));
 });
 
@@ -1513,8 +1513,8 @@ test("los avisos de pedidos se entregan por Realtime y se recuperan al volver a 
   assert.ok(indexHtml.includes('table:"user_notifications",filter:"user_id=eq."+userId'));
   assert.ok(indexHtml.includes('event:"INSERT"'));
   assert.ok(indexHtml.includes('Promise.resolve(loadNotifications())'));
-  assert.ok(indexHtml.includes("shell-v252") || serviceWorker.includes("shell-v252"));
-  assert.ok(serviceWorker.includes("shell-v252"));
+  assert.ok(indexHtml.includes("shell-v253") || serviceWorker.includes("shell-v253"));
+  assert.ok(serviceWorker.includes("shell-v253"));
 });
 
 
@@ -1601,9 +1601,9 @@ test("la defensa de registros limita por dispositivo sin bloquear una IP compart
 });
 
 test("la caché de la tienda se renueva para distribuir el acceso sin CAPTCHA", () => {
-  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v252"'));
+  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v253"'));
   assert.ok(serviceWorker.includes("./index.html"));
-  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v252"'));
+  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v253"'));
 });
 
 test("el cambio entre secciones es fluido, ligero y respeta movimiento reducido", () => {
@@ -1735,7 +1735,7 @@ test("cambiar de Transferencia CUP a USDT no deja minLength mayor que maxLength"
 
 test("the locked checkout payment choice spans the full grid", () => {
   assert.ok(indexHtml.includes("#checkoutView .checkout-method-choice.checkout-method-locked{grid-column:1 / -1}"));
-  assert.ok(serviceWorker.includes("shell-v252"));
+  assert.ok(serviceWorker.includes("shell-v253"));
 });
 
 
@@ -1818,7 +1818,7 @@ test("las tarjetas de paquetes mantienen textos legibles y botones táctiles acc
 
 test("el service worker sirve la nueva versión del estilo del catálogo móvil", () => {
   assert.match(indexHtml, /storefront-polish\.css\?v=34/);
-  assert.match(serviceWorker, /shell-v252/);
+  assert.match(serviceWorker, /shell-v253/);
   assert.match(serviceWorker, /storefront-polish\.css\?v=34/);
 });
 
@@ -1866,7 +1866,7 @@ test("las tarjetas de método forman una composición premium accesible en móvi
 
 test("el selector de métodos se sirve con la nueva versión de CSS y caché PWA", () => {
   assert.match(indexHtml, /storefront-polish\.css\?v=34/);
-  assert.match(serviceWorker, /shell-v252/);
+  assert.match(serviceWorker, /shell-v253/);
   assert.match(serviceWorker, /storefront-polish\.css\?v=34/);
 });
 
@@ -1985,6 +1985,39 @@ test("los métodos de pago muestran tiempos claros y destacan Transfermóvil sin
   assert.match(rules, /prefers-reduced-motion:\s*reduce/);
   assert.match(rules, /grid-template-columns:\s*repeat\(2,minmax\(0,1fr\)\)/);
   assert.match(rules, /@media\(max-width:680px\)[\s\S]*?grid-template-columns:1fr/);
+});
+
+test("el placeholder de referencia de soporte es breve y conserva la etiqueta y el límite", () => {
+  const start = indexHtml.indexOf('<div class="field" id="supportReferenceWrap"');
+  const end = indexHtml.indexOf("</div>", start);
+  assert.ok(start >= 0 && end > start, "Debe existir el campo opcional de referencia del soporte");
+  const field = indexHtml.slice(start, end);
+
+  const placeholder = field.match(/placeholder="([^"]*)"/)?.[1] || "";
+  assert.equal(placeholder, "Ej. EC-XXXXXXXX / ref. bancaria");
+  assert.ok(placeholder.length > 0 && placeholder.length <= 31,
+    "El ejemplo de referencia debe caber en el campo móvil sin cambiar su significado");
+  assert.match(field, /<label for="supportReference">Folio del pedido o referencia del pago \(si la tienes\)<\/label>/,
+    "La etiqueta explicativa debe permanecer completa");
+  assert.match(field, /maxlength="100"/,
+    "El límite de referencia debe mantenerse en 100 caracteres");
+  const guidanceStart = customerCenterSource.indexOf("function updateSupportGuidance()");
+  const guidanceEnd = customerCenterSource.indexOf("async function submitSupportTicket()", guidanceStart);
+  assert.ok(guidanceStart >= 0 && guidanceEnd > guidanceStart, "Debe existir la guía que actualiza el formulario de soporte");
+  const guidanceSource = customerCenterSource.slice(guidanceStart, guidanceEnd);
+  for (const dynamicPlaceholder of ["Folio de depósito / referencia", "Ej. EC-XXXXXXXX / ref. bancaria"]) {
+    assert.ok(guidanceSource.includes(JSON.stringify(dynamicPlaceholder)),
+      "El placeholder dinámico debe ser breve para todos los tipos de referencia");
+    assert.ok(dynamicPlaceholder.length <= 31);
+  }
+  assert.doesNotMatch(guidanceSource, /Folio del depósito o referencia, si la tienes|Folio EC-XXXXXXXX o referencia del pago/,
+    "No deben reaparecer los placeholders extensos al elegir el motivo");
+
+  assert.doesNotMatch(field, new RegExp("\\brequired\\b"), "La referencia debe seguir siendo opcional");
+  assert.ok(indexHtml.includes("./assets/customer-center.js?v=7"),
+    "La página debe solicitar la versión nueva de los textos dinámicos de soporte");
+  assert.ok(serviceWorker.includes("./assets/customer-center.js?v=7"),
+    "La caché PWA debe precargar la misma versión de los textos de soporte");
 });
 
 test("el selector de soporte usa motivos breves sin cambiar las categorías internas", () => {

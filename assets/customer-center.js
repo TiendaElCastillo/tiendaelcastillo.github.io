@@ -289,8 +289,8 @@
     if (key === "wallet_pending") message += " Si ya pasó el plazo de revisión o el estado no coincide con tu historial, puedes consultarnos desde aquí.";
     guidance.innerHTML = "<strong>" + escapeHtml(issue.title) + "</strong><p>" + escapeHtml(message) + "</p>";
     if (referenceInput) referenceInput.placeholder = key.indexOf("wallet") === 0
-      ? "Folio del depósito o referencia, si la tienes"
-      : "Folio EC-XXXXXXXX o referencia del pago (opcional)";
+      ? "Folio de depósito / referencia"
+      : "Ej. EC-XXXXXXXX / ref. bancaria";
     if (detailsInput) detailsInput.required = true;
   }
 
