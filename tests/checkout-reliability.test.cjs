@@ -1340,7 +1340,7 @@ test("Wallet conserva las solicitudes visibles y limita las consultas de adminis
 
 test("el historial de recargas del cliente no expone enlaces ni datos internos del comprobante", () => {
   const history = extractNamedFunction(indexHtml, "loadMyWalletDeposits");
-  assert.ok(history.includes('select("id,status,amount,currency,payment_method,credited_amount,welcome_bonus_amount,created_at,proof_path,payment_reference,sender_phone,txid,network")'));
+  assert.ok(history.includes('select("id,status,amount,currency,payment_method,payment_submethod,credited_amount,welcome_bonus_amount,created_at,proof_path,payment_reference,sender_phone,txid,network")'));
   assert.ok(history.includes('select("deposit_id")'));
   assert.ok(history.includes('node("details","wallet-customer-deposit-card")'));
   assert.ok(history.includes("wallet-customer-deposit-card"));
