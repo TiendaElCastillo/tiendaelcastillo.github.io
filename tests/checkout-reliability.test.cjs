@@ -2001,7 +2001,7 @@ test("el placeholder de referencia de soporte es breve y conserva la etiqueta y 
     "La etiqueta explicativa debe permanecer completa");
   assert.match(field, /maxlength="100"/,
     "El límite de referencia debe mantenerse en 100 caracteres");
-  assert.doesNotMatch(field, /\\brequired\\b/, "La referencia debe seguir siendo opcional");
+  assert.doesNotMatch(field, new RegExp("\\brequired\\b"), "La referencia debe seguir siendo opcional");
 });
 
 test("el selector de soporte usa motivos breves sin cambiar las categorías internas", () => {
