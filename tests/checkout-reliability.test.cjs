@@ -1816,9 +1816,9 @@ test("las tarjetas de paquetes mantienen textos legibles y botones táctiles acc
 });
 
 test("el service worker sirve la nueva versión del estilo del catálogo móvil", () => {
-  assert.match(indexHtml, /storefront-polish\.css\?v=32/);
+  assert.match(indexHtml, /storefront-polish\.css\?v=33/);
   assert.match(serviceWorker, /shell-v250/);
-  assert.match(serviceWorker, /storefront-polish\.css\?v=32/);
+  assert.match(serviceWorker, /storefront-polish\.css\?v=33/);
 });
 
 
@@ -1856,7 +1856,7 @@ test("las tarjetas de método forman una composición premium accesible en móvi
   const rules = storefrontPolishSource.slice(blockStart);
   assert.match(rules, /#gamesView #gameDetailPanel \.game-payment-choices[\s\S]*?grid-template-columns:\s*repeat\(4,minmax\(0,1fr\)\)/);
   assert.match(rules, /@media\s*\(max-width:\s*760px\)[\s\S]*?grid-template-columns:\s*repeat\(2,minmax\(0,1fr\)\)/);
-  assert.match(rules, /min-height:\s*92px/);
+  assert.match(rules, /min-height:\s*104px/);
   assert.match(rules, /\.game-method\.active::after[\s\S]*?content:\s*["\']✓["\']/);
   assert.match(rules, /\.game-method:focus-visible/);
   assert.match(rules, /\.game-method:disabled/);
