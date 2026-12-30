@@ -241,12 +241,13 @@ BEGIN
   SELECT pg_get_functiondef('public.validate_wallet_deposit_request()'::regprocedure)
   INTO v_def;
 
-  v_anchor := E'BEGIN\n  IF auth.uid() IS NULL OR NEW.user_id IS DISTINCT FROM auth.uid() THEN';
+  v_anchor := E'  IF auth.uid() IS NULL OR NEW.user_id IS DISTINCT FROM auth.uid() THEN';
   IF position(v_anchor IN v_def)=0 THEN
     RAISE EXCEPTION 'No se encontró el guard de identidad de validate_wallet_deposit_request().';
   END IF;
 
   v_new :=
+    E'BEGIN\n' ||
     E'  IF NEW.payment_method=''Transferencia CUP'' THEN\n' ||
     E'    IF NEW.currency IS DISTINCT FROM ''CUP'' OR\n' ||
     E'       (NEW.payment_submethod IS NOT NULL AND NEW.payment_submethod NOT IN (''transfermovil'',''enzona'',''mitransfer'',''banca_remota'')) THEN\n' ||
