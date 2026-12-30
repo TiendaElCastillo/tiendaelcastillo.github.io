@@ -1,0 +1,48 @@
+name: Generar migración de Coronas desde Supabase CLI
+
+on:
+  push:
+    branches:
+      - feat/coronas-reader-auto-reconciliation-20261230
+    paths:
+      - ".github/workflows/generate-wallet-migration.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  generate-migration:
+    name: Crear archivo con supabase migration new
+    runs-on: ubuntu-latest
+    steps:
+      - name: Obtener la rama de desarrollo
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          persist-credentials: true
+
+      - name: Instalar Supabase CLI oficial
+        uses: supabase/setup-cli@v3
+        with:
+          version: v2.stable
+
+      - name: Generar el nombre de migración desde el CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          if compgen -G "supabase/migrations/*_wallet_auto_reconciliation.sql" > /dev/null; then
+            echo "La migración ya existe; no se genera un duplicado."
+            exit 0
+          fi
+          supabase migration new wallet_auto_reconciliation
+          migration_file="$(find supabase/migrations -maxdepth 1 -type f -name '*_wallet_auto_reconciliation.sql' -print | sort | tail -n 1)"
+          test -n "$migration_file"
+          cat > "$migration_file" <<'SQL'
+          -- The production-safe wallet auto-reconciliation migration will be
+          -- authored and tested on this development branch before any apply.
+          SQL
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$migration_file"
+          git commit -m "chore(db): generate wallet auto reconciliation migration"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
