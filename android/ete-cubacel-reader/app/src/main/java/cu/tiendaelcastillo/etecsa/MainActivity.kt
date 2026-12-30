@@ -434,6 +434,9 @@ class MainActivity : Activity() {
                     val summary = response.body.optJSONObject("summary")
                     if (response.statusCode in 200..299 && response.body.optBoolean("ok") && summary != null) {
                         val localStore = CubacelLocalStore(this@MainActivity)
+                        // The customer may create the web order after the SMS was first stored.
+                        // Refresh its local searchable link from the signed, device-scoped server summary.
+                        runCatching { localStore.refreshServerOrderLinks(summary.optJSONArray("events") ?: org.json.JSONArray()) }
                         val localPending = runCatching { localStore.countPendingEvents() }.getOrDefault(0)
                         val localRejected = runCatching { localStore.countRejectedEvents() }.getOrDefault(0)
                         financialSummaryView.text = PaymentFinancialSummary.formatServerResponse(
