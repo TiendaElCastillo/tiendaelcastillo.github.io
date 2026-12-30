@@ -14,7 +14,7 @@ test("every public sitemap page is covered by the maintenance screen", () => {
     const filename = publicPath === "index.html" ? "index.html" : publicPath;
     const html = fs.readFileSync(path.join(root, filename), "utf8");
     assert.match(html, /id="castleMaintenanceScreen"/, filename + " must contain the maintenance screen");
-    assert.match(html, /maintenance-mode\.css\?v=1/, filename + " must load maintenance styles");
+    assert.match(html, /maintenance-mode\.css\?v=2/, filename + " must load maintenance styles");
     assert.match(html, /Pedidos durante el mantenimiento/, filename + " must explain WhatsApp ordering");
     assert.match(html, /whatsapp\.com\/channel\/0029Vb8tq5vGufJ4yLhEcS0X/, filename + " must link the official channel");
   }
@@ -48,7 +48,7 @@ test("maintenance gate reappears when the browser restores the page from history
 
 test("PWA cache is refreshed and includes the maintenance gate assets", () => {
   const sw = fs.readFileSync(path.join(root, "sw.js"), "utf8");
-  assert.match(sw, /shell-v247/);
-  assert.match(sw, /maintenance-mode\.css\?v=1/);
+  assert.match(sw, /shell-v248/);
+  assert.match(sw, /maintenance-mode\.css\?v=2/);
   assert.match(sw, /maintenance-mode\.js\?v=2/);
 });
