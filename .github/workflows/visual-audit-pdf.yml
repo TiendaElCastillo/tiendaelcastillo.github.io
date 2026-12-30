@@ -1,0 +1,66 @@
+name: Auditoría visual de fichas de juego (Playwright + Chromium)
+
+on:
+  push:
+    branches:
+      - audit/support-compact-mobile-20261230
+    paths:
+      - ".github/workflows/visual-audit-pdf.yml"
+      - "visual_audit/**"
+      - "tests/visual_audit/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: visual-audit-game-detail-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  capture-public-site:
+    name: Capturar tienda y categorías con datos sintéticos
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Obtener el candidato
+        uses: actions/checkout@v4
+
+      - name: Descargar snapshot de main para el antes
+        run: |
+          git fetch --no-tags --depth=1 origin main
+          mkdir -p "$RUNNER_TEMP/visual-audit-baseline"
+          git archive FETCH_HEAD | tar -x -C "$RUNNER_TEMP/visual-audit-baseline"
+
+      - name: Preparar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: visual_audit/requirements.txt
+
+      - name: Instalar dependencias fijadas
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r visual_audit/requirements.txt
+
+      - name: Ejecutar pruebas de seguridad y de captura
+        run: python -m pytest -q tests/visual_audit
+
+      - name: Instalar Chromium para Playwright
+        run: python -m playwright install --with-deps chromium
+
+      - name: Capturar sitio real y recorrer categorías sintéticas
+        run: |
+          python -m visual_audit.run_audit \
+            --baseline "$RUNNER_TEMP/visual-audit-baseline" \
+            --output visual-audit-output
+
+      - name: Subir PDF consolidado y resumen técnico
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-audit-game-detail-${{ github.run_number }}
+          path: visual-audit-output/
+          if-no-files-found: warn
+          retention-days: 14
+          compression-level: 1
