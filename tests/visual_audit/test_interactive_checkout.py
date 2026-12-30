@@ -322,3 +322,22 @@ def test_customer_package_fixtures_do_not_expand_admin_dashboard_fixture_data():
 
     assert customer_backend.products is PRODUCTS
     assert admin_backend.products == [PRODUCT]
+
+
+def test_package_category_visual_candidate_is_scoped_and_horizontal():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    css = (root / "assets" / "storefront-polish.css").read_text(encoding="utf-8")
+    marker = "/* Bloque 4: familias, categorías y tarjetas de paquetes */"
+    assert marker in css
+    rules = css[css.index(marker):]
+    assert "#store #gamesView #gameDetailPanel #gameDetailPlans" in rules
+    assert "flex-direction:row;" in rules
+    for selector in (
+        ".free-fire-category-tab",
+        ".mlbb-category-tab",
+        ".bs-category-tab",
+        ".additional-game-tab",
+    ):
+        assert selector in rules
