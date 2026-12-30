@@ -860,6 +860,9 @@ class MainActivity : Activity() {
         val hasSender = !event.isNull("senderPhone") && event.optString("senderPhone").isNotBlank()
         val serverStatus = event.optString("serverStatus")
         val serverReason = event.optString("serverReason")
+        if (!event.optString("serverDepositId").isNullOrBlank() && event.optString("serverDepositId") != "null") {
+            return "Recarga de Coronas acreditada automáticamente en la cartera."
+        }
         if (event.optBoolean("creditVerified") || serverStatus == "matched") {
             return "Pago confirmado por el servidor; el pedido pasó a la cola protegida de recarga."
         }
