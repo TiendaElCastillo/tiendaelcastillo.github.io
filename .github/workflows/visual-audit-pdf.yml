@@ -51,10 +51,9 @@ jobs:
 
       - name: Capturar sitio real y recorrer categorías sintéticas
         run: |
-          python -m visual_audit.run_audit \
+          python -m visual_audit.support_form_audit \
             --baseline "$RUNNER_TEMP/visual-audit-baseline" \
-            --output visual-audit-output \
-            --skip-admin
+            --output visual-audit-output
 
       - name: Subir PDF consolidado y resumen técnico
         if: always()
