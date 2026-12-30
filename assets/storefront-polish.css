@@ -3293,8 +3293,13 @@ button:not(:disabled):active:not(.game-tile):not(.gift-tile):not(.nav-item):not(
   width:42px;
   height:42px;
   margin:0;
-  border:1px solid #e2dafa;
+  border:1px solid #dce7f6;
   border-radius:13px;
+  background:linear-gradient(145deg,#f0f6ff,#e5efff);
+  color:#2868cf;
+}
+#gamesView #gameDetailPanel .game-method--recommended .method-icon{
+  border-color:var(--castle-violet-line);
   background:linear-gradient(145deg,#f5f1ff,#ece6ff);
   color:var(--castle-violet-strong);
 }
