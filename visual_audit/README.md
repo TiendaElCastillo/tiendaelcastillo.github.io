@@ -139,3 +139,8 @@ Las capturas públicas conservan el comportamiento real de producción: la porta
 ## Captura candidata móvil — 30-12-2026
 
 Se está preparando una variante CSS-only sobre la rama aislada del auditor para medir el impacto de una composición más compacta en pantallas pequeñas. Los ajustes se limitan a tamaños, márgenes, padding, tipografía y dimensiones de imagen en el acceso, hero de inicio, carrusel Coronas e historial real de entregas. No se cambian los textos, los porcentajes 3 %/5 %, el valor del historial, los enlaces, precios, juegos, campos, IDs ni handlers. Esta rama contiene también los archivos del auditor y sirve únicamente como entorno de comparación; no se debe fusionar como rama de producto.
+
+
+### Actualización de caché PWA para la propuesta móvil
+
+La hoja `brand-identity.css` pasa a `?v=6` tanto en `index.html` como en el precaché de `sw.js`; el nombre del shell cambia de `shell-v247` a `shell-v248`. Esta invalidación permite que clientes móviles existentes reciban la hoja actualizada. Los tests de versión de estilos, precaché y guías CUP se ajustaron a las nuevas referencias; no cambia la lógica ni el listado de otros recursos.
