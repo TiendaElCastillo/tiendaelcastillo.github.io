@@ -300,3 +300,15 @@ def test_ete_cubacel_pairing_and_revocation_actions_remain_blocked():
         "/functions/v1/ete-cubacel-api",
         "/functions/v1/ete-cubacel-api",
     ]
+
+
+def test_game_category_audit_returns_to_catalog_with_the_visible_back_control():
+    import inspect
+    from visual_audit import interactive_checkout
+
+    source = inspect.getsource(interactive_checkout._capture_all_game_package_categories)
+    back_helper = inspect.getsource(interactive_checkout._return_to_game_catalog)
+
+    assert "_return_to_game_catalog(page)" in source
+    assert '#gameDetailPanel .text-link' in back_helper
+    assert 'has_text="Todos los juegos"' in back_helper
