@@ -6,7 +6,7 @@ const CACHE_NAME = CACHE_PREFIX + "shell-v248";
 const APP_SHELL = [
   "./",
   "./index.html",
-  "./assets/maintenance-mode.css?v=1",
+  "./assets/maintenance-mode.css?v=2",
   "./assets/maintenance-mode.js?v=2",
   "./manifest.webmanifest",
   "./castle-icon.svg",
