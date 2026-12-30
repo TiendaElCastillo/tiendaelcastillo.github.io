@@ -1,0 +1,76 @@
+name: Auditoría visual - informe comparativo
+
+on:
+  push:
+    branches:
+      - feature/visual-audit-pdf
+    paths:
+      - ".github/workflows/visual-audit-pdf.yml"
+      - "visual_audit/**"
+      - "tests/visual_audit/**"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/visual-audit-pdf.yml"
+      - "visual_audit/**"
+      - "tests/visual_audit/**"
+  workflow_dispatch:
+  schedule:
+    - cron: "0 10 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: visual-audit-pdf-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  capture-public-site:
+    name: Comparar web pública y checkout aislado
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Obtener el candidato
+        uses: actions/checkout@v4
+
+      - name: Descargar snapshot de main para el antes
+        run: |
+          git fetch --no-tags --depth=1 origin main
+          mkdir -p "$RUNNER_TEMP/visual-audit-baseline"
+          git archive FETCH_HEAD | tar -x -C "$RUNNER_TEMP/visual-audit-baseline"
+
+      - name: Preparar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: visual_audit/requirements.txt
+
+      - name: Instalar dependencias fijadas
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r visual_audit/requirements.txt
+
+      - name: Ejecutar pruebas de seguridad y del informe
+        run: python -m pytest -q tests/visual_audit
+
+      - name: Instalar Chromium para Playwright
+        run: python -m playwright install --with-deps chromium
+
+      - name: Capturar páginas públicas y comparar checkout antes/después
+        run: |
+          python -m visual_audit.run_audit \
+            --baseline "$RUNNER_TEMP/visual-audit-baseline" \
+            --output visual-audit-output
+
+      - name: Subir el PDF consolidado y el resumen técnico
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-audit-pdf-${{ github.run_number }}
+          path: visual-audit-output/
+          if-no-files-found: warn
+          retention-days: 14
+          compression-level: 1
