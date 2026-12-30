@@ -2634,7 +2634,7 @@ body{min-width:0}
        <div><small>Coronas previstas</small><strong id="walletDepositDoneCoronas">—</strong></div>
        <div><small>Referencia de solicitud</small><strong id="walletDepositDoneId">—</strong></div>
       </div>
-      <p class="checkout-done-note">La solicitud queda en revisión. Si es tu primera recarga aprobada, recibirás además el bono del 3 %. No necesitas enviar otro pago ni crear otra solicitud.</p>
+      <p id="walletDepositDoneNote" class="checkout-done-note">El sistema intentará conciliar automáticamente los métodos compatibles. Si no puede demostrar una coincidencia exacta y única, la solicitud pasará a revisión manual. El bono inicial del 3 % se acredita una sola vez cuando corresponda. No repitas el pago ni crees otra solicitud.</p>
       <button class="primary-btn block-btn" type="button" onclick="scrollWalletDepositHistory()">Ver historial de recargas</button>
       <button class="secondary-btn block-btn" type="button" onclick="resetWalletDepositWizard()">Nueva recarga</button>
      </div>
@@ -7379,6 +7379,10 @@ async function requestWalletDeposit(){
   $("walletDepositDoneMessage").textContent=automatic
    ?"Recibimos tu solicitud. El sistema buscará el aviso firmado correspondiente; solo acreditará tus Coronas si coincide exactamente con esta solicitud y no hay otro candidato. Si no puede demostrarlo, quedará para revisión."
    :"Recibimos tu solicitud. Este método requiere que la tienda compruebe el abono antes de acreditar tus Coronas.";
+  const doneNote=$("walletDepositDoneNote");
+  if(doneNote)doneNote.textContent=automatic
+   ?"El sistema intentará conciliar el aviso firmado con esta solicitud. Si coincide exactamente y es el único candidato, acreditará las Coronas; si no, quedará para revisión manual. El bono inicial del 3 % se aplica una sola vez cuando corresponde. No repitas el pago ni crees otra solicitud."
+   :"Esta solicitud requiere revisión manual; la tienda comprobará el abono antes de acreditar las Coronas. Si corresponde, recibirás el bono inicial del 3 % una sola vez. No repitas el pago ni crees otra solicitud.";
   $("walletDepositAmount").value="";
   $("walletDepositSenderPhone").value="";
   $("walletDepositReference").value="";
