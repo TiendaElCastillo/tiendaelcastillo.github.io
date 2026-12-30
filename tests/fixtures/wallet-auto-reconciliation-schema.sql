@@ -611,6 +611,10 @@ CREATE TRIGGER wallet_deposit_customer_review_lock
 BEFORE UPDATE ON public.wallet_deposits
 FOR EACH ROW EXECUTE FUNCTION private.guard_customer_wallet_deposit_after_review();
 
+GRANT USAGE ON SCHEMA private TO authenticated;
+GRANT EXECUTE ON FUNCTION private.submit_wallet_deposit_proofs(uuid,text[],text,text,text,text) TO authenticated;
+GRANT SELECT,UPDATE ON public.wallet_deposits TO authenticated;
+
 CREATE UNIQUE INDEX wallet_deposits_transfer_reference_unique
   ON public.wallet_deposits(upper(regexp_replace(trim(payment_reference),'[[:space:]]+','','g')))
   WHERE payment_method='Transferencia CUP' AND payment_reference IS NOT NULL AND trim(payment_reference)<>'';
