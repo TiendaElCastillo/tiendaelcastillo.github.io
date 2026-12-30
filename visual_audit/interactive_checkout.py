@@ -676,7 +676,7 @@ def _capture_filename(snapshot: str, viewport_name: str, group_id: str, index: i
     """Build a deterministic filename that cannot collide across report groups."""
     if index < 1:
         raise ValueError("capture index must be a positive integer")
-    if viewport_name not in {"desktop", "mobile"}:
+    if viewport_name not in {"desktop", "mobile", "mobile-narrow"}:
         raise ValueError("unsupported capture viewport")
     if not re.fullmatch(r"[a-z0-9-]+", group_id):
         raise ValueError("capture group id must be a lowercase slug")
@@ -813,6 +813,8 @@ def _run_one_viewport(
         "synthetic_login_completed": False,
         "player_id_validations": 0,
         "payment_methods_previewed": [],
+        "payment_brand_icons_loaded": False,
+        "coronas_icon_loaded": False,
         "synthetic_order_created": False,
         "synthetic_order_status": None,
         "synthetic_proof_uploaded": False,
@@ -887,6 +889,16 @@ def _run_one_viewport(
         page.locator("#gamesTiles .game-tile:not([disabled])").filter(has_text="Free Fire").first.click()
         page.locator("#gamePaymentChoices .game-method").first.wait_for(state="visible", timeout=15000)
         page.locator("#gameDetailHero").wait_for(state="visible", timeout=15000)
+        coronas_icon = page.locator("#gamePaymentChoices img.method-icon-coronas")
+        coronas_icon.wait_for(state="attached", timeout=10000)
+        page.wait_for_function(
+            """() => {
+                const icon = document.querySelector('#gamePaymentChoices img.method-icon-coronas');
+                return Boolean(icon && icon.complete && icon.naturalWidth > 0);
+            }""",
+            timeout=10000,
+        )
+        result["coronas_icon_loaded"] = True
         capture_index += 1
         _capture_state(page, screenshot_dir, snapshot, viewport, *group_ff,
                        "Free Fire · selección de pago", capture_index, captures, diagnostics)
@@ -917,6 +929,31 @@ def _run_one_viewport(
                 _capture_state(page, screenshot_dir, snapshot, viewport, *group_pay,
                                "Checkout · selector de submétodos de Transferencia CUP",
                                capture_index, captures, diagnostics)
+                page.wait_for_function(
+                    """() => {
+                        const logos = Array.from(document.querySelectorAll(
+                            '#transferCupSubmethods img.payment-brand-logo'
+                        ));
+                        return logos.length === 4 && logos.every(
+                            logo => logo.complete && logo.naturalWidth > 0
+                        );
+                    }""",
+                    timeout=10000,
+                )
+                logo_status = page.locator(
+                    "#transferCupSubmethods img.payment-brand-logo"
+                ).evaluate_all(
+                    """logos => logos.map(logo => ({
+                        src: logo.getAttribute('src'),
+                        complete: logo.complete,
+                        naturalWidth: logo.naturalWidth,
+                        naturalHeight: logo.naturalHeight
+                    }))"""
+                )
+                if len(logo_status) != 4 or any(not logo["naturalWidth"] for logo in logo_status):
+                    raise AssertionError(f"{snapshot}: faltan recursos gráficos CUP: {logo_status}")
+                result["payment_brand_icons_loaded"] = True
+                result["payment_brand_icon_status"] = logo_status
                 candidate_snapshot = "DESPUÉS" in snapshot or "candidato" in snapshot.casefold()
                 expected_submethods = [
                     (
