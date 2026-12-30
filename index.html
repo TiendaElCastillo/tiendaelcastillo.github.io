@@ -266,7 +266,7 @@ window.addEventListener("DOMContentLoaded",function(){
   }
  },6000);
  if("serviceWorker" in navigator){
-  navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).catch(function(){});
+  navigator.serviceWorker.register("./sw.js?v=254",{updateViaCache:"none"}).catch(function(){});
  }
 },{once:true});
 </script>
@@ -8888,7 +8888,7 @@ captureWalletReferralFromUrl();
 const launchCastleStore=()=>{
  // En mantenimiento no iniciar Auth, catálogo, pedidos ni ninguna vista de cliente.
  $("brandLoader")?.classList.add("done");
- if("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(()=>{});
+ if("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js?v=254").catch(()=>{});
  if(window.CASTLE_MAINTENANCE_ENABLED===true)return;
  $("auth").classList.remove("hidden");
  bootstrapCastleStore().catch(error=>{
