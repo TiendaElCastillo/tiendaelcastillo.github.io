@@ -312,3 +312,13 @@ def test_game_category_audit_returns_to_catalog_with_the_visible_back_control():
     assert "_return_to_game_catalog(page)" in source
     assert '#gameDetailPanel .text-link' in back_helper
     assert 'has_text="Todos los juegos"' in back_helper
+
+
+def test_customer_package_fixtures_do_not_expand_admin_dashboard_fixture_data():
+    from visual_audit.interactive_checkout import ADMIN_PROFILE, PRODUCTS, PRODUCT, SyntheticBackend
+
+    customer_backend = SyntheticBackend()
+    admin_backend = SyntheticBackend(profile=ADMIN_PROFILE, products=[PRODUCT])
+
+    assert customer_backend.products is PRODUCTS
+    assert admin_backend.products == [PRODUCT]
