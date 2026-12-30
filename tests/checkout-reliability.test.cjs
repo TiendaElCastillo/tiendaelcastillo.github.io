@@ -1783,3 +1783,31 @@ test("Transferencia CUP oculta captura y botón hasta elegir un submétodo váli
   assert.ok(submethodGuard >= 0 && proofGuard > submethodGuard,
     "El servidor de checkout debe validar el submétodo CUP antes de exigir una captura");
 });
+
+
+test("las tarjetas de paquetes mantienen textos legibles y botones táctiles accesibles en móvil", () => {
+  const planInfoRule = storefrontPolishSource.match(
+    /#store #gamesView #gameDetailPlans \.plan-info small\s*\{([^}]*)\}/
+  );
+  assert.ok(planInfoRule, "Debe existir una regla móvil específica para el texto secundario del paquete");
+  assert.match(planInfoRule[1], /font-size:\s*9\.5px/);
+
+  const planPriceRule = storefrontPolishSource.match(
+    /#store #gamesView #gameDetailPlans \.plan-price small\s*\{([^}]*)\}/
+  );
+  assert.ok(planPriceRule, "Debe existir una regla móvil específica para la unidad del precio");
+  assert.match(planPriceRule[1], /font-size:\s*9\.5px/);
+
+  const buyButtonRule = storefrontPolishSource.match(
+    /#store #gamesView #gameDetailPlans \.plan-buy,\s*#store #gamesView #gameDetailPlans \.bs-plan-buy,\s*#store #gamesView #gameDetailPlans \.mlbb-plan-buy\s*\{([^}]*)\}/
+  );
+  assert.ok(buyButtonRule, "Los tres tipos de paquete deben compartir el tamaño táctil");
+  assert.match(buyButtonRule[1], /min-height:\s*44px/);
+  assert.match(buyButtonRule[1], /font-size:\s*11px/);
+});
+
+test("el service worker sirve la nueva versión del estilo del catálogo móvil", () => {
+  assert.match(indexHtml, /storefront-polish\.css\?v=32/);
+  assert.match(serviceWorker, /shell-v249/);
+  assert.match(serviceWorker, /storefront-polish\.css\?v=32/);
+});
