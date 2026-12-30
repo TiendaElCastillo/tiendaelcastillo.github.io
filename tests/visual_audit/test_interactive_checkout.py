@@ -6,6 +6,7 @@ from visual_audit.interactive_checkout import (
     _wait_for_admin_section,
     _capture_filename,
     classify_supabase_write,
+    prepare_local_audit_html,
 )
 
 
@@ -122,3 +123,37 @@ def test_capture_filename_is_safe_deterministic_and_unique_by_viewport_and_index
     assert first != other_index
     assert first.endswith(".jpg")
     assert all(char.islower() or char.isdigit() or char in "-." for char in first)
+
+
+def test_local_audit_copy_removes_only_the_maintenance_gate():
+    html = """<!doctype html>
+<html><head>
+<script>window.CASTLE_MAINTENANCE_ENABLED=true;</script>
+<link rel="stylesheet" href="./assets/maintenance-mode.css?v=1">
+</head><body>
+<section id="castleMaintenanceScreen"><div>Maintenance message</div></section>
+<section id="auth">Login view</section>
+<section id="store">Customer store</section>
+<script src="./assets/maintenance-mode.js?v=2" defer></script>
+<script src="./assets/admin-panel.js?v=33" defer></script>
+</body></html>"""
+
+    prepared = prepare_local_audit_html(html)
+
+    assert "castleMaintenanceScreen" not in prepared
+    assert "maintenance-mode.js" not in prepared
+    assert "maintenance-mode.css" not in prepared
+    assert "CASTLE_MAINTENANCE_ENABLED" not in prepared
+    assert 'id="auth"' in prepared
+    assert 'id="store"' in prepared
+    assert 'assets/admin-panel.js?v=33' in prepared
+
+
+def test_local_audit_copy_fails_closed_if_maintenance_guard_remains():
+    html = '<html><body><script src="./assets/maintenance-mode.js?v=2" defer></script></body></html>'
+    try:
+        prepare_local_audit_html(html)
+    except RuntimeError as error:
+        assert "aislar el modo mantenimiento" in str(error)
+    else:
+        raise AssertionError("El auditor debe fallar si el guard de mantenimiento permanece.")
