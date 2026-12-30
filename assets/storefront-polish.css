@@ -3609,3 +3609,55 @@ button:not(:disabled):active:not(.game-tile):not(.gift-tile):not(.nav-item):not(
     transform:none!important;
   }
 }
+
+
+/* 2026-12-30 · Legibilidad y selector de pago compacto */
+#store{font-size:16px}
+#store .section-head p,
+#store .subtle,
+#store .home-access-note span,
+#store .store-delivery-copy p,
+#store .customer-community-copy p{font-size:14px;line-height:1.55}
+#homeGames .tile-title{font-size:15px;line-height:1.35}
+#homeGames .tile-meta{font-size:12px;line-height:1.45;min-height:0}
+#store .home-announcement-copy>span{font-size:10px}
+#store .home-announcement-copy>strong{font-size:15px;line-height:1.4}
+#store .home-announcement-copy p{font-size:13px;line-height:1.55}
+#store .home-announcement-copy small,
+#store .customer-community-copy small{font-size:12px;line-height:1.5}
+#gamesView #gameDetailPanel .game-method-section{padding:12px;margin:0 0 12px}
+#gamesView #gameDetailPanel .game-method-section .section-head{margin-bottom:9px}
+#gamesView #gameDetailPanel .game-method-section .section-head h2{font-size:19px}
+#gamesView #gameDetailPanel .game-method-section .section-head p{font-size:13px;line-height:1.45}
+#gamesView #gameDetailPanel .game-payment-choices{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#gamesView #gameDetailPanel .game-method{
+  min-height:66px;flex-direction:row;justify-content:flex-start;gap:9px;
+  padding:9px 10px;font-size:14px;line-height:1.3;text-align:left
+}
+#gamesView #gameDetailPanel .game-method .method-icon{width:34px;height:34px;flex:0 0 34px;font-size:18px}
+#gamesView #gameDetailPanel .game-method .game-method-copy{min-width:0;align-items:flex-start;text-align:left}
+#gamesView #gameDetailPanel .game-method .game-method-copy>span{font-size:14px;line-height:1.3}
+#gamesView #gameDetailPanel .game-method .game-method-copy>small{font-size:12px;line-height:1.35}
+#gamesView #gameDetailPanel .game-method.active .game-method-copy>span{color:#20365a}
+#gamesView #gameDetailPanel .game-method.active .game-method-copy>small{color:#405675}
+#gamesView #gameDetailPanel .game-method.active .game-method-status{color:#284f8d}
+#gameDetailPlans .plan-info strong{font-size:14px;line-height:1.35}
+#gameDetailPlans .plan-info small{font-size:11px;line-height:1.4}
+#gameDetailPlans .plan-price strong{font-size:17px}
+#gameDetailPlans .plan-price small{font-size:10px}
+#gameDetailPlans .plan-buy{min-height:42px;font-size:13px}
+#gameDetailPlans .ff-subgroup h4,
+#gameDetailPlans .mlbb-offer-head small,
+#gameDetailPlans .bs-category-tab{font-size:13px}
+#checkoutView .checkout-method-choice.active .checkout-method-copy strong,
+#checkoutView .checkout-method-choice.active .checkout-method-copy>span{color:#20365a}
+#checkoutView .checkout-method-choice.active .checkout-method-copy small{color:#405675}
+#checkoutView #transferCupSubmethods .checkout-method-choice.active strong,
+#checkoutView #transferCupSubmethods .checkout-method-choice.active small{color:#20365a}
+#checkoutView .checkout-method-choice.active{border-color:#7da5ed;background:#edf4ff}
+@media(max-width:380px){
+  #gamesView #gameDetailPanel .game-payment-choices{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  #gamesView #gameDetailPanel .game-method{min-height:64px;padding:8px 7px;gap:7px}
+  #gamesView #gameDetailPanel .game-method .game-method-copy>span{font-size:13px}
+  #gamesView #gameDetailPanel .game-method .game-method-copy>small{font-size:11px}
+}
