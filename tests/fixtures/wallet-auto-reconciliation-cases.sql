@@ -128,6 +128,26 @@ INSERT INTO private.ete_cubacel_events(
   now(),'pending','messaging_style_arrival'
 );
 
+-- A customer may not alter a deposit once it has reached payment_review.
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000002',false);
+DO $customer_lock$
+DECLARE v_rejected boolean:=false;
+BEGIN
+  BEGIN
+    UPDATE public.wallet_deposits
+    SET amount=999
+    WHERE id='20000000-0000-4000-8000-000000000002';
+  EXCEPTION WHEN raise_exception THEN
+    v_rejected:=true;
+  END;
+  IF NOT v_rejected THEN
+    RAISE EXCEPTION 'Customer was able to modify a wallet deposit after proof submission';
+  END IF;
+END;
+$customer_lock$;
+RESET ROLE;
+
 DO $ete_ambiguous$
 DECLARE v_result jsonb;
 BEGIN
@@ -389,9 +409,17 @@ VALUES (
   '30000000-0000-4000-8000-000000000001',
   'proofs/ete-event-first.webp'
 );
-UPDATE public.wallet_deposits
-SET status='payment_review',sender_phone='+5350000006'
-WHERE id='20000000-0000-4000-8000-000000000007';
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000001',false);
+SELECT private.submit_wallet_deposit_proofs(
+  '20000000-0000-4000-8000-000000000007',
+  ARRAY['proofs/ete-event-first.webp'],
+  NULL,
+  '+5350000006',
+  NULL,
+  NULL
+);
+RESET ROLE;
 
 DO $ete_deposit_second$
 BEGIN
