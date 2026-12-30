@@ -129,6 +129,16 @@ def run_review(baseline: Path, candidate: Path, output: Path) -> list[Path]:
         "synthetic_order_status": "payment_review",
         "synthetic_proof_uploads": sum(1 for item in viewport_results if item.get("synthetic_proof_uploaded")),
         "payment_methods_previewed": ["Transferencia CUP", "USDT", "Saldo móvil"],
+        "brand_asset_load_results": [
+            {
+                "snapshot": item.get("snapshot"),
+                "viewport": item.get("viewport"),
+                "coronas_icon_loaded": item.get("coronas_icon_loaded", False),
+                "payment_brand_icons_loaded": item.get("payment_brand_icons_loaded", False),
+                "payment_brand_icons": item.get("payment_brand_icon_status", []),
+            }
+            for item in viewport_results
+        ],
         "payment_brand_icons_loaded_in_all_snapshots": all(
             item.get("payment_brand_icons_loaded") for item in viewport_results
         ),
