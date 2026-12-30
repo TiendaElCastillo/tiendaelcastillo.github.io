@@ -1954,7 +1954,7 @@ test("los métodos de pago muestran tiempos claros y destacan Transfermóvil sin
   const renderer = indexHtml.slice(renderStart, renderEnd);
   assert.match(renderer, /checkout-method-status/);
   assert.match(renderer, /Recomendado/);
-  assert.match(renderer, /Aprobación manual/);
+  assert.match(renderer, /item\\.status/);\n  assert.match(renderer, /item\\.recommended/);
 
   const blockStart = storefrontPolishSource.indexOf("/* Bloque 5: selector de pagos con identidad violeta */");
   assert.ok(blockStart >= 0, "Debe existir el bloque visual refinado del selector");
