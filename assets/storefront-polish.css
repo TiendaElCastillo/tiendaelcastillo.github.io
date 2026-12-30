@@ -3024,7 +3024,7 @@ button:not(:disabled):active:not(.game-tile):not(.gift-tile):not(.nav-item):not(
 #store #gamesView #gameDetailPanel #gameDetailPlans .bs-category-tab:focus-visible,
 #store #gamesView #gameDetailPanel #gameDetailPlans .additional-game-tab:focus-visible{
   z-index:2;
-  outline:3px solid #78a9e7!important;
+  outline:3px solid #4776ad!important;
   outline-offset:3px;
 }
 #store #gamesView #gameDetailPanel #gameDetailPlans .ff-compartment,
