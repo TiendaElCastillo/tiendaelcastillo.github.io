@@ -1847,7 +1847,7 @@ body{min-width:0}
 
 
 
-  <link rel="stylesheet" href="./assets/storefront-polish.css?v=35">
+  <link rel="stylesheet" href="./assets/storefront-polish.css?v=36">
 <link rel="stylesheet" href="./assets/coronas-promotions.css?v=6">
 <script src="./assets/posthog.js?v=4" defer></script>
 
@@ -2401,7 +2401,7 @@ body{min-width:0}
   <div class="panel game-detail-panel hidden" id="gameDetailPanel">
    <button class="text-link" type="button" onclick="clearGameFilter()">← Todos los juegos</button>
    <div id="gameDetailHero"></div>
-   <div class="game-method-section"><div class="section-head"><div><h2>¿Cómo quieres pagar?</h2><p>Empezamos por el método recomendado; puedes cambiarlo y los precios se actualizarán.</p></div></div><div id="gamePaymentChoices" class="game-payment-choices"></div></div>
+   <div class="game-method-section"><div class="section-head"><div><h2>¿Cómo quieres pagar?</h2><p>Elige una forma de pago; las ofertas aparecerán justo debajo.</p></div></div><div id="gamePaymentChoices" class="game-payment-choices" role="group" aria-label="Método de pago"></div><div id="gamePaymentSummary" class="game-payment-summary" aria-live="polite"></div></div>
    <div class="section-head"><div><h2 id="gamePlansTitle">Planes disponibles</h2><p id="gamePlansSubtitle">Elige la cantidad que necesitas</p></div></div>
    <div id="gameDetailPlans" class="free-fire-package-browser"></div>
   </div>
@@ -2555,53 +2555,19 @@ body{min-width:0}
 <section id="walletView" class="store-view hidden">
  <div class="wallet-shell">
   <section class="wallet-hero" aria-labelledby="walletTitle">
-   <div><span class="wallet-kicker">MONEDA DE LA TIENDA</span><h2 id="walletTitle">Coronas</h2><div id="walletBalance" class="wallet-balance" aria-live="polite">Cargando Coronas…</div><small>Valor de referencia: 1 Corona equivale a 1 USD al pagar paquetes en la tienda. Las Coronas no son efectivo ni se pueden retirar.</small></div>
+   <div><span class="wallet-kicker">MONEDA DE LA TIENDA</span><h2 id="walletTitle">Coronas</h2><div id="walletBalance" class="wallet-balance" aria-live="polite">Cargando Coronas…</div><small>Valor de referencia: 1 Corona equivale a 1 USD al pagar paquetes en la tienda. Las Coronas no son efectivo ni se pueden retirar.</small><button id="walletOpenDepositBtn" class="wallet-add-balance-btn" type="button" onclick="openWalletDepositDialog()">Añadir saldo</button></div>
    <div class="wallet-coin wallet-coin-art coronas-coin-mark" aria-hidden="true">
     <img src="./assets/corona-coin.svg?v=2" alt="" width="180" height="180" decoding="async">
    </div>
-  </section>
-  <section class="wallet-panel coronas-promotions" aria-labelledby="coronasPromotionsTitle">
-   <h3 id="coronasPromotionsTitle">Promociones de Coronas</h3>
-   <p>Consigue Coronas extra al recargar por primera vez o al invitar amigos.</p>
-   <div class="coronas-promo-grid">
-    <article id="walletFirstDepositPromoCard" class="coronas-promo-card" data-promo-state="available">
-     <span id="walletFirstDepositPromoTag" class="coronas-promo-tag">Primera recarga</span>
-     <strong id="walletFirstDepositPromoTitle">3 % extra</strong>
-     <p id="walletFirstDepositPromoDescription">Al aprobar tu primera recarga de Coronas, recibes automáticamente un 3 % adicional, sin límite de importe.</p>
-    </article>
-   </div>
-  </section>
-  <section class="wallet-panel coronas-referral-panel" aria-labelledby="coronasReferralTitle">
-   <div class="coronas-referral-offer">
-    <div class="coronas-referral-art" aria-hidden="true">
-     <img src="./assets/promo-invite-coronas.svg" alt="" width="144" height="112" loading="lazy" decoding="async">
+  </section><dialog id="walletDepositDialog" class="wallet-deposit-dialog" aria-labelledby="walletDepositDialogTitle" aria-describedby="walletDepositDialogDescription">
+   <div class="wallet-deposit-dialog-inner">
+    <div class="wallet-deposit-dialog-heading">
+     <div><h2 id="walletDepositDialogTitle">Añadir saldo a tu cartera</h2><p id="walletDepositDialogDescription">Elige cómo pagar y consulta la equivalencia antes de continuar.</p></div>
+     <button class="wallet-deposit-dialog-close" type="button" onclick="closeWalletDepositDialog()">Cerrar</button>
     </div>
-    <div class="coronas-referral-copy">
-     <span class="coronas-referral-kicker">INVITA Y GANA</span>
-     <h3 id="coronasReferralTitle">Invita a un amigo</h3>
-     <div class="coronas-referral-reward"><strong>5 %</strong><span>de su primera compra</span></div>
-     <p>Recibes esta recompensa cuando el proveedor confirme la entrega de su primera compra.</p>
-     <small>Tu amigo debe abrir tu enlace durante los primeros 7 días de su cuenta y antes de su primera compra.</small>
-    </div>
-   </div>
-   <button class="secondary-btn coronas-referral-share" type="button" onclick="shareWalletReferralLink()">Compartir invitación</button>
-   <div class="wallet-referral-stats-heading"><strong>Tu invitación en números</strong><span>Compras entregadas y recompensas confirmadas</span></div>
-   <div id="walletReferralStats" class="coronas-referral-stats wallet-referral-metrics" aria-label="Resultados de tus invitaciones">
-    <article><small>Amigos vinculados</small><strong>—</strong></article>
-    <article><small>Compras premiadas</small><strong>—</strong></article>
-    <article><small>Ganancia obtenida (5 %)</small><strong>—</strong></article>
-   </div>
-   <p class="wallet-referral-stats-note">Tu ganancia del 5 % se acredita automáticamente en Coronas cuando el proveedor confirma la entrega de la primera compra válida de cada amigo.</p>
-  </section>
-  <section class="wallet-information wallet-panel wallet-simple-info" aria-labelledby="walletInformationTitle">
-   <h3 id="walletInformationTitle">Cómo funciona tu saldo</h3>
-   <p>Usa tus Coronas para pagar paquetes dentro de la tienda. Las devoluciones que correspondan también se acreditarán aquí.</p>
-   <p>Puedes recargar con transferencia CUP, USDT o saldo móvil. Tu solicitud quedará pendiente mientras la tienda verifica que el pago se haya recibido correctamente. Cuando confirmemos la recepción del dinero, acreditaremos las Coronas en tu cartera. La recarga mínima es de 1 Corona (equivalente a 1 USD).</p>
-  </section>
-  <div class="wallet-content-grid">
-   <section class="wallet-panel wallet-deposit-wizard">
-    <h3>Recargar Coronas</h3>
-    <p>Elige cómo pagar. Tu solicitud quedará pendiente mientras la tienda verifica que el pago se haya recibido correctamente. Acreditaremos las Coronas después de confirmar la recepción.</p>
+    <section class="wallet-panel wallet-deposit-wizard">
+    <h3>Completa tu recarga</h3>
+    <p>Selecciona un método, revisa su tasa y calcula cuántas Coronas recibirás. La acreditación automática solo se realiza cuando el pago coincide de forma exacta y única; los demás casos pasan a revisión manual.</p>
     <div id="walletDepositPendingLock" class="wallet-warning hidden" role="status" aria-live="polite"></div>
     <ol id="walletDepositStepper" class="wallet-deposit-stepper" aria-label="Pasos para acreditar Coronas">
      <li class="active" data-step="1"><b>1</b><span>Importe</span></li>
@@ -2610,7 +2576,21 @@ body{min-width:0}
     </ol>
     <div id="walletDepositStep1" class="wallet-deposit-stage">
      <div class="checkout-stage-title"><strong id="walletDepositStep1Title">1. ¿Cuánto vas a transferir?</strong><small id="walletDepositStep1Help">Indica el importe exacto que enviarás. La unidad y el mínimo cambian según el método seleccionado.</small></div>
-     <div class="field"><label for="walletDepositMethod">Método para recargar Coronas</label><select id="walletDepositMethod" onchange="updateWalletDepositMethod(true)"><option value="">Comprobando métodos disponibles…</option></select><small id="walletDepositMethodHint" class="wallet-field-hint">La acreditación automática depende de que el aviso de pago coincida exactamente con una única solicitud.</small></div><div class="field hidden" id="walletDepositSubmethodWrap"><label for="walletDepositSubmethod">Cómo realizarás la transferencia CUP</label><select id="walletDepositSubmethod" onchange="updateWalletDepositSubmethod(true)"><option value="transfermovil">Transfermóvil</option><option value="enzona">EnZona</option><option value="mitransfer">Bolsa MiTransfer</option><option value="banca_remota">iPhone · Banca Remota</option></select><small id="walletDepositSubmethodHint" class="wallet-field-hint">Transfermóvil se acredita automáticamente solo cuando el aviso firmado coincide de forma exacta y única.</small></div>
+     <div class="field wallet-deposit-method-field">
+      <label>¿Cómo quieres añadir saldo?</label>
+      <div id="walletDepositMethodChoices" class="wallet-deposit-method-choices" role="group" aria-label="Métodos para recargar Coronas"></div>
+      <label class="wallet-deposit-hidden-label" for="walletDepositMethod">Método para recargar Coronas</label>
+      <select id="walletDepositMethod" class="hidden" aria-hidden="true" tabindex="-1" onchange="updateWalletDepositMethod(true)"><option value="">Comprobando métodos disponibles…</option></select>
+      <small id="walletDepositMethodHint" class="wallet-field-hint">La acreditación automática depende de que el aviso de pago coincida exactamente con una única solicitud.</small>
+     </div>
+     <div class="field hidden wallet-deposit-submethod-field" id="walletDepositSubmethodWrap">
+      <label>¿Con qué aplicación harás la transferencia CUP?</label>
+      <div id="walletDepositSubmethodChoices" class="wallet-deposit-submethod-choices" role="group" aria-label="Submétodos de transferencia CUP"></div>
+      <label class="wallet-deposit-hidden-label" for="walletDepositSubmethod">Cómo realizarás la transferencia CUP</label>
+      <select id="walletDepositSubmethod" class="hidden" aria-hidden="true" tabindex="-1" onchange="updateWalletDepositSubmethod(true)"><option value="transfermovil">Transfermóvil</option><option value="enzona">EnZona</option><option value="mitransfer">Bolsa MiTransfer</option><option value="banca_remota">iPhone · Banca Remota</option></select>
+      <small id="walletDepositSubmethodHint" class="wallet-field-hint">Transfermóvil se acredita automáticamente solo cuando el aviso firmado coincide de forma exacta y única.</small>
+     </div>
+     <div id="walletDepositRateSummary" class="wallet-deposit-rate-summary" role="status" aria-live="polite"></div>
      <div class="field"><label id="walletDepositAmountLabel" for="walletDepositAmount">Cantidad que vas a transferir (CUP)</label><input id="walletDepositAmount" type="number" inputmode="decimal" min="1" step="1" placeholder="Ej. 2000" oninput="previewWalletDeposit()"><small id="walletDepositAmountHint" class="wallet-field-hint">Mínimo inicial: 1200 CUP, equivalente a 1 Corona.</small></div>
      <div id="walletDepositPreview" class="wallet-preview"><small>Coronas base estimadas antes del posible bono</small><strong>0,00 Coronas</strong><small>Si esta es tu primera recarga aprobada, recibirás un 3 % adicional sin límite de importe. Las Coronas solo se acreditan después de la revisión y aprobación del administrador.</small></div>
      <div class="checkout-stage-actions"><span></span><button class="primary-btn" type="button" onclick="goWalletDepositStep(2)">Continuar →</button></div>
@@ -2654,13 +2634,55 @@ body{min-width:0}
        <div><small>Coronas previstas</small><strong id="walletDepositDoneCoronas">—</strong></div>
        <div><small>Referencia de solicitud</small><strong id="walletDepositDoneId">—</strong></div>
       </div>
-      <p class="checkout-done-note">La solicitud queda en revisión. Si es tu primera recarga aprobada, recibirás además el bono del 3 %. No necesitas enviar otro pago ni crear otra solicitud.</p>
+      <p id="walletDepositDoneNote" class="checkout-done-note">El sistema intentará conciliar automáticamente los métodos compatibles. Si no puede demostrar una coincidencia exacta y única, la solicitud pasará a revisión manual. El bono inicial del 3 % se acredita una sola vez cuando corresponda. No repitas el pago ni crees otra solicitud.</p>
       <button class="primary-btn block-btn" type="button" onclick="scrollWalletDepositHistory()">Ver historial de recargas</button>
       <button class="secondary-btn block-btn" type="button" onclick="resetWalletDepositWizard()">Nueva recarga</button>
      </div>
     </div>
     <p id="walletDepositMsg" class="msg" role="status" aria-live="polite"></p>
    </section>
+   </div>
+  </dialog>
+  <section class="wallet-panel coronas-promotions" aria-labelledby="coronasPromotionsTitle">
+   <h3 id="coronasPromotionsTitle">Promociones de Coronas</h3>
+   <p>Consigue Coronas extra al recargar por primera vez o al invitar amigos.</p>
+   <div class="coronas-promo-grid">
+    <article id="walletFirstDepositPromoCard" class="coronas-promo-card" data-promo-state="available">
+     <span id="walletFirstDepositPromoTag" class="coronas-promo-tag">Primera recarga</span>
+     <strong id="walletFirstDepositPromoTitle">3 % extra</strong>
+     <p id="walletFirstDepositPromoDescription">Al aprobar tu primera recarga de Coronas, recibes automáticamente un 3 % adicional, sin límite de importe.</p>
+    </article>
+   </div>
+  </section>
+  <section class="wallet-panel coronas-referral-panel" aria-labelledby="coronasReferralTitle">
+   <div class="coronas-referral-offer">
+    <div class="coronas-referral-art" aria-hidden="true">
+     <img src="./assets/promo-invite-coronas.svg" alt="" width="144" height="112" loading="lazy" decoding="async">
+    </div>
+    <div class="coronas-referral-copy">
+     <span class="coronas-referral-kicker">INVITA Y GANA</span>
+     <h3 id="coronasReferralTitle">Invita a un amigo</h3>
+     <div class="coronas-referral-reward"><strong>5 %</strong><span>de su primera compra</span></div>
+     <p>Recibes esta recompensa cuando el proveedor confirme la entrega de su primera compra.</p>
+     <small>Tu amigo debe abrir tu enlace durante los primeros 7 días de su cuenta y antes de su primera compra.</small>
+    </div>
+   </div>
+   <button class="secondary-btn coronas-referral-share" type="button" onclick="shareWalletReferralLink()">Compartir invitación</button>
+   <div class="wallet-referral-stats-heading"><strong>Tu invitación en números</strong><span>Compras entregadas y recompensas confirmadas</span></div>
+   <div id="walletReferralStats" class="coronas-referral-stats wallet-referral-metrics" aria-label="Resultados de tus invitaciones">
+    <article><small>Amigos vinculados</small><strong>—</strong></article>
+    <article><small>Compras premiadas</small><strong>—</strong></article>
+    <article><small>Ganancia obtenida (5 %)</small><strong>—</strong></article>
+   </div>
+   <p class="wallet-referral-stats-note">Tu ganancia del 5 % se acredita automáticamente en Coronas cuando el proveedor confirma la entrega de la primera compra válida de cada amigo.</p>
+  </section>
+  <section class="wallet-information wallet-panel wallet-simple-info" aria-labelledby="walletInformationTitle">
+   <h3 id="walletInformationTitle">Cómo funciona tu saldo</h3>
+   <p>Usa tus Coronas para pagar paquetes dentro de la tienda. Las devoluciones que correspondan también se acreditarán aquí.</p>
+   <p>Recarga desde el botón «Añadir saldo» de la tarjeta azul. Puedes usar Transferencia CUP (Transfermóvil, EnZona, Bolsa MiTransfer o iPhone), saldo móvil o USDT. Transfermóvil y saldo móvil pueden acreditarse automáticamente cuando el aviso firmado coincide exactamente con una única solicitud; EnZona, MiTransfer, iPhone y USDT requieren revisión manual. El mínimo es de 1 Corona y la tasa vigente aparecerá antes de continuar.</p>
+  </section>
+  <div class="wallet-content-grid">
+   
    <section class="wallet-panel">
     <h3>Movimientos de Coronas</h3>
     <p>Consulta tus compras, depósitos y reembolsos, con sus fechas e importes.</p>
@@ -3759,7 +3781,21 @@ function gamePaymentButton(method,rows){
  const enabled=isPaymentMethodReady(method.name)&&rows.some(p=>Number(priceForMethod(p,method.name))>0);
  const presentation=gamePaymentPresentation(method.name);
  const guidance=paymentMethodGuidance(method.name);
- return '<button type="button" class="game-method game-method--'+presentation.tone+' '+(gamePaymentMethod===method.name?'active':'')+'" '+(enabled?'':'disabled')+' aria-pressed="'+(gamePaymentMethod===method.name)+'" aria-label="'+clean(method.short+". "+presentation.status+". "+presentation.detail+" "+guidance)+'" onclick="selectGamePaymentMethod(&quot;'+clean(method.name)+'&quot;)"><span class="method-icon" aria-hidden="true">'+gamePaymentMethodIcon(method.name)+'</span><span class="game-method-copy"><strong class="game-method-title">'+clean(method.short)+'</strong><span class="game-method-status game-method-status--'+presentation.tone+'">'+clean(presentation.status)+'</span><small>'+clean(presentation.detail)+'</small></span></button>';
+ return '<button type="button" class="game-method game-method--'+presentation.tone+' '+(gamePaymentMethod===method.name?'active':'')+'" '+(enabled?'':'disabled')+' aria-pressed="'+(gamePaymentMethod===method.name)+'" aria-label="'+clean(method.short+". "+presentation.status+". "+presentation.detail+" "+guidance)+'" onclick="selectGamePaymentMethod(&quot;'+clean(method.name)+'&quot;)"><span class="method-icon" aria-hidden="true">'+gamePaymentMethodIcon(method.name)+'</span><span class="game-method-copy"><strong class="game-method-title">'+clean(method.short)+'</strong></span><span class="game-method-selected-mark" aria-hidden="true">✓</span></button>';
+}
+function renderGamePaymentSummary(){
+ const box=$("gamePaymentSummary");
+ if(!box)return;
+ const method=String(gamePaymentMethod||"");
+ const presentation=gamePaymentPresentation(method);
+ const detail={
+  "Transferencia CUP":"Transfermóvil puede confirmarse automáticamente si coincide de forma exacta. EnZona, MiTransfer e iPhone requieren revisión manual.",
+  "Saldo móvil":"Acreditación automática al coincidir el SMS ETECSA con una única solicitud; si no, revisión manual.",
+  "USDT":"Revisión manual de la transacción y de la red antes de completar la recarga.",
+  "Saldo de Tienda El Castillo":"Compra automática con las Coronas disponibles en tu cartera."
+ }[method]||presentation.detail;
+ box.innerHTML='<strong>'+clean(presentation.status)+'</strong><span>'+clean(detail)+'</span>';
+ box.classList.toggle("hidden",!method);
 }
 
 function additionalGamePlanIcon(src,alt,fallback){
@@ -4003,6 +4039,7 @@ function renderGameDetail(){
  const image=item.image?'<img class="game-detail-image" src="'+clean(item.image)+'" alt="'+clean(item.name)+'" loading="eager" fetchpriority="high" decoding="async"'+(item.fallbackImage?' data-fallback="'+clean(item.fallbackImage)+'" onerror="if(this.dataset.fallback){this.onerror=null;this.src=this.dataset.fallback}else{this.remove()}"':' onerror="this.onerror=null;this.remove()"')+'>':'<span>'+item.icon+'</span>';
  $("gameDetailHero").innerHTML='<div class="game-detail-hero"><div class="game-detail-art art-'+item.art+'">'+image+'</div><div class="game-detail-shade" aria-hidden="true"></div><div class="game-detail-copy"><span class="detail-eyebrow">'+clean(item.tag)+'</span><h2 class="page-view-title">'+clean(item.name)+'</h2><span class="game-recharge-mode"><span aria-hidden="true">↗</span> Recarga por ID</span>'+gameRegionBadge(rows)+'<button class="game-guide-cta" type="button" onclick="window.showGameGuide(&quot;'+clean(item.name)+'&quot;)"><span aria-hidden="true">?</span><span>¿No sabes cómo recargar? Ver guía paso a paso</span></button></div></div>';
  $("gamePaymentChoices").innerHTML=methods.length?methods.map(method=>gamePaymentButton(method,rows)).join(""):'<p class="empty-note">'+clean(paymentLoadError||"No hay métodos de pago activos para este juego en este momento.")+'</p>';
+ renderGamePaymentSummary();
  if(!gamePaymentMethod){
   $("gamePlansTitle").textContent="Elige primero la forma de pago";
   $("gamePlansSubtitle").textContent="Selecciona una forma de pago arriba. Después aparecerán los paquetes con el precio correspondiente.";
@@ -6652,6 +6689,86 @@ function walletDepositSubmethodCode(){
 function walletDepositSubmethodName(code){
  return ({transfermovil:"Transferencia CUP",enzona:"EnZona",mitransfer:"Bolsa MiTransfer",banca_remota:"iPhone"})[code]||"";
 }
+function walletDepositMethodLabel(name){
+ return ({ "Transferencia CUP":"Transferencia CUP", "Saldo móvil":"Saldo móvil", "USDT":"USDT" })[name]||name;
+}
+function renderWalletDepositMethodChoices(){
+ const box=$("walletDepositMethodChoices"),select=$("walletDepositMethod");
+ if(!box||!select)return;
+ const methods=walletDepositAvailableMethods(),selected=String(select.value||walletDepositMethodPrevious||"");
+ if(!methods.length){
+  box.innerHTML='<p class="wallet-method-empty">Ahora mismo no hay métodos de recarga configurados. No envíes dinero.</p>';
+  return;
+ }
+ const status={
+  "Transferencia CUP":"Transfermóvil automático · otros manuales",
+  "Saldo móvil":"Automático con SMS ETECSA",
+  "USDT":"Revisión manual"
+ };
+ box.innerHTML=methods.map(name=>{
+  const active=name===selected;
+  const label=walletDepositMethodLabel(name);
+  return '<button type="button" class="wallet-deposit-method-choice '+(active?'active':'')+'" data-wallet-method="'+clean(name)+'" aria-pressed="'+active+'" aria-label="'+clean(label+". "+(status[name]||"Consultar tasa y requisitos"))+'" onclick="selectWalletDepositMethod(&quot;'+clean(name)+'&quot;)"><strong>'+clean(label)+'</strong><small>'+clean(status[name]||"Consultar tasa")+'</small></button>';
+ }).join("");
+}
+function selectWalletDepositMethod(name){
+ const select=$("walletDepositMethod");
+ if(!select||!walletDepositAvailableMethods().includes(name))return;
+ if(select.value===name){renderWalletDepositMethodChoices();return;}
+ select.value=name;
+ updateWalletDepositMethod(true);
+ const active=document.querySelector('#walletDepositMethodChoices [data-wallet-method="'+String(name).replace(/"/g,"\\\"")+'"]');
+ active?.focus({preventScroll:true});
+}
+function renderWalletDepositSubmethodChoices(){
+ const box=$("walletDepositSubmethodChoices"),select=$("walletDepositSubmethod");
+ if(!box||!select)return;
+ const options=walletDepositSubmethodOptions(),selected=walletDepositSubmethodCode();
+ const status={transfermovil:"Automático si coincide",enzona:"Revisión manual",mitransfer:"Revisión manual",banca_remota:"Revisión manual"};
+ box.innerHTML=options.length?options.map(option=>{
+  const active=option.code===selected;
+  return '<button type="button" class="wallet-deposit-submethod-choice '+(active?'active':'')+'" data-wallet-submethod="'+clean(option.code)+'" aria-pressed="'+active+'" aria-label="'+clean(option.label+". "+status[option.code])+'" onclick="selectWalletDepositSubmethod(&quot;'+clean(option.code)+'&quot;)"><strong>'+clean(option.label)+'</strong><small>'+clean(status[option.code])+'</small></button>';
+ }).join(""):'<p class="wallet-method-empty">No hay submétodos CUP configurados.</p>';
+}
+function selectWalletDepositSubmethod(code){
+ const select=$("walletDepositSubmethod");
+ if(!select||!walletDepositSubmethodOptions().some(option=>option.code===code))return;
+ if(select.value===code){renderWalletDepositSubmethodChoices();return;}
+ select.value=code;
+ updateWalletDepositSubmethod(true);
+ const active=document.querySelector('#walletDepositSubmethodChoices [data-wallet-submethod="'+String(code).replace(/"/g,"\\\"")+'"]');
+ active?.focus({preventScroll:true});
+}
+function renderWalletDepositRateSummary(){
+ const box=$("walletDepositRateSummary");
+ if(!box)return;
+ const method=$("walletDepositMethod")?.value||walletDepositMethodPrevious||"";
+ const minimum=walletDepositMinimum(method);
+ let rate="",unit="",processing="";
+ if(method==="Transferencia CUP"){
+  const value=Number(walletSettings.cup_per_corona||0);
+  rate=value>0?"1 Corona = "+money(value)+" CUP":"Tasa CUP no disponible";
+  unit="CUP";
+  processing=walletDepositSubmethodIsAutomatic()
+   ?"Transfermóvil: automático solo con coincidencia exacta y única."
+   :"Este submétodo requiere revisión manual.";
+ }else if(method==="Saldo móvil"){
+  const value=walletMobileUnitsPerCorona();
+  rate=value>0?"1 Corona = "+money(value)+" unidades de saldo móvil":"Tasa de saldo móvil no disponible";
+  unit="unidades de saldo móvil";
+  processing="Automático al coincidir el SMS ETECSA con una única solicitud; si no, revisión manual.";
+ }else if(method==="USDT"){
+  rate="1 Corona = 1 USDT";
+  unit="USDT";
+  processing="Revisión manual de la transacción y la red antes de acreditar.";
+ }else{
+  box.innerHTML='<strong>Equivalencia pendiente</strong><small>Los métodos y tasas aparecerán cuando termine la carga de la configuración.</small>';
+  return;
+ }
+ const minimumText=Number.isFinite(minimum)?"Mínimo: "+money(minimum)+" "+unit+". ":"";
+ box.innerHTML='<strong>'+clean(rate)+'</strong><small>'+clean(minimumText+"Referencia: 1 Corona = 1 USD/USDT.")+'</small><span>'+clean(processing)+'</span>';
+}
+
 function walletDepositSubmethodOptions(){
  return [
   {code:"transfermovil",label:"Transfermóvil"},
@@ -6723,6 +6840,9 @@ function updateWalletDepositSubmethod(resetFields=false){
   ?"Copia el Nro. de Transacción que aparece en el comprobante de Transfermóvil."
   :"Copia el código que aparece en la confirmación. No introduzcas el número de tarjeta receptora.";
  previewWalletDeposit();
+
+ renderWalletDepositSubmethodChoices();
+ renderWalletDepositRateSummary();
 }
 function previewWalletDeposit(){
  const amount=Number($( "walletDepositAmount")?.value||0),box=$("walletDepositPreview");
@@ -6734,6 +6854,7 @@ function previewWalletDeposit(){
  if(!Number.isFinite(amount)||amount<=0){
   box.innerHTML='<small>Coronas estimadas después de aprobar tu pago</small><strong>— Coronas</strong><small>Escribe el importe para calcular cuánto recibirás.</small>';
   updateWalletDepositInstructions();
+  renderWalletDepositRateSummary();
   return;
  }
  let credited=0,unit="";
@@ -6755,6 +6876,8 @@ function previewWalletDeposit(){
   :"Este método requiere revisión manual. Adjuntar una captura no acredita el saldo: la tienda debe comprobar que el ingreso llegó.";
  box.innerHTML='<small>Coronas base estimadas '+(valid?"según el importe indicado":"si cumples el mínimo")+'</small><strong>'+moneyUSD(Math.max(0,credited))+' Coronas</strong><small>Importe: '+money(amount)+' '+unit+'. Mínimo: '+money(minimum)+' '+unit+'. 1 Corona = 1 USDT. '+bonusCopy+' '+processingCopy+'</small>';
  updateWalletDepositInstructions();
+
+ renderWalletDepositRateSummary();
 }
 function updateWalletDepositMethod(resetFields=false){
  const select=$("walletDepositMethod");
@@ -6819,6 +6942,9 @@ function updateWalletDepositMethod(resetFields=false){
  if(submit){submit.disabled=methods.length===0;submit.textContent=automatic?"Enviar solicitud de recarga":"Enviar solicitud para revisión";}
  updateWalletDepositInstructions();
  previewWalletDeposit();
+
+ if(typeof renderWalletDepositMethodChoices==="function")renderWalletDepositMethodChoices();
+ if(typeof renderWalletDepositRateSummary==="function")renderWalletDepositRateSummary();
 }
 function updateWalletDepositInstructions(){
  const box=$("walletDepositInstructions");if(!box)return;
@@ -6991,6 +7117,29 @@ function walletDepositCreditedAmount(method,amount){
  if(method==="Saldo móvil")return Math.floor((amount/Math.max(walletMobileUnitsPerCorona(),0.000001))*100)/100;
  return 0;
 }
+function openWalletDepositDialog(){
+ if(!currentUser){openAccount();return;}
+ const dialog=$("walletDepositDialog");
+ if(!dialog)return;
+ if(dialog.dataset.dismissBound!=="1"){
+  dialog.dataset.dismissBound="1";
+  dialog.addEventListener("click",event=>{
+   if(event.target===dialog)closeWalletDepositDialog();
+  });
+ }
+ if(typeof dialog.showModal==="function"){
+  if(!dialog.open)dialog.showModal();
+ }else{
+  dialog.setAttribute("open","");
+ }
+}
+function closeWalletDepositDialog(){
+ const dialog=$("walletDepositDialog");
+ if(!dialog)return;
+ if(typeof dialog.close==="function"&&dialog.open)dialog.close();
+ else dialog.removeAttribute("open");
+}
+
 function goWalletDepositStep(step){
  if(!currentUser){openAccount();return;}
  if(document.querySelector(".wallet-deposit-wizard")?.dataset.incompleteDeposit==="1"){
@@ -7038,6 +7187,7 @@ function goWalletDepositStep(step){
  if(target===3)$("walletDepositStep3")?.scrollIntoView({behavior:"smooth",block:"start"});
 }
 function scrollWalletDepositHistory(){
+ closeWalletDepositDialog();
  resetWalletDepositWizard({keepMessage:true});
  $("walletDepositsMine")?.scrollIntoView({behavior:"smooth",block:"start"});
 }
@@ -7229,6 +7379,10 @@ async function requestWalletDeposit(){
   $("walletDepositDoneMessage").textContent=automatic
    ?"Recibimos tu solicitud. El sistema buscará el aviso firmado correspondiente; solo acreditará tus Coronas si coincide exactamente con esta solicitud y no hay otro candidato. Si no puede demostrarlo, quedará para revisión."
    :"Recibimos tu solicitud. Este método requiere que la tienda compruebe el abono antes de acreditar tus Coronas.";
+  const doneNote=$("walletDepositDoneNote");
+  if(doneNote)doneNote.textContent=automatic
+   ?"El sistema intentará conciliar el aviso firmado con esta solicitud. Si coincide exactamente y es el único candidato, acreditará las Coronas; si no, quedará para revisión manual. El bono inicial del 3 % se aplica una sola vez cuando corresponde. No repitas el pago ni crees otra solicitud."
+   :"Esta solicitud requiere revisión manual; la tienda comprobará el abono antes de acreditar las Coronas. Si corresponde, recibirás el bono inicial del 3 % una sola vez. No repitas el pago ni crees otra solicitud.";
   $("walletDepositAmount").value="";
   $("walletDepositSenderPhone").value="";
   $("walletDepositReference").value="";
