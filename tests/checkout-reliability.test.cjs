@@ -1933,7 +1933,12 @@ test("los métodos de pago muestran tiempos claros y destacan Transfermóvil sin
   const paymentButtonEnd = indexHtml.indexOf("\nfunction additionalGamePlanIcon", paymentButtonStart);
   const paymentButton = indexHtml.slice(paymentButtonStart, paymentButtonEnd);
   assert.match(paymentButton, /gamePaymentPresentation\(method\.name\)/);
-  assert.match(paymentButton, /game-method-status/);
+  assert.doesNotMatch(paymentButton, /game-method-status/, "Los botones compactos no deben repetir párrafos de estado");
+  const summaryStart = indexHtml.indexOf("function renderGamePaymentSummary()");
+  const summaryEnd = indexHtml.indexOf("\nfunction additionalGamePlanIcon", summaryStart);
+  assert.ok(summaryStart >= 0 && summaryEnd > summaryStart, "El estado completo debe quedar en un resumen único debajo de los métodos");
+  assert.match(indexHtml.slice(summaryStart, summaryEnd), /gamePaymentSummary/);
+  assert.match(indexHtml.slice(summaryStart, summaryEnd), /EnZona, MiTransfer e iPhone requieren revisión manual/);
   assert.match(paymentButton, /aria-label=/);
   assert.match(paymentButton, /aria-pressed=/);
   assert.match(paymentButton, /isPaymentMethodReady\(method\.name\)/);
