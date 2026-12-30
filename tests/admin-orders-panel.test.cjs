@@ -333,7 +333,7 @@ test("el cliente distingue confirmación automática de métodos manuales y mues
   assert.match(html, /status:"Automático en pocos segundos"/);
   assert.match(html, /description:"Recomendado\. PAGOxMOVIL debe coincidir/);
   assert.match(html, /Aprobación manual · menos de 10 minutos/);
-  assert.match(html, /Revisión en menos de 10 minutos/);
+  assert.match(html, /Aprobación manual en menos de 10 minutos/);
   assert.match(html, /Móvil a confirmar/);
   assert.match(html, /No se solicita número de operación ni móvil remitente/);
 });
