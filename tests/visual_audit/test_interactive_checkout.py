@@ -7,6 +7,7 @@ from visual_audit.interactive_checkout import (
     _capture_filename,
     classify_supabase_write,
     classify_central_one_admin_action,
+    classify_ete_cubacel_admin_action,
     prepare_local_audit_html,
 )
 
@@ -225,3 +226,77 @@ def test_submit_refresh_and_pause_actions_remain_blocked_without_provider_dispat
 
     assert backend.central_one_control_reads == []
     assert backend.central_one_attempts == ["/functions/v1/central-one-order"] * 3
+
+
+def test_only_ete_cubacel_admin_list_actions_are_synthetic_read_only():
+    assert classify_ete_cubacel_admin_action("list_devices") == "synthetic-read-only-admin-query"
+    assert classify_ete_cubacel_admin_action("list_payment_events") == "synthetic-read-only-admin-query"
+    assert classify_ete_cubacel_admin_action("create_pairing_code") == "blocked-ete-cubacel-admin-mutation"
+    assert classify_ete_cubacel_admin_action("revoke_device") == "blocked-ete-cubacel-admin-mutation"
+    assert classify_ete_cubacel_admin_action("unknown") == "blocked-ete-cubacel-admin-mutation"
+    assert classify_supabase_write("POST", "/functions/v1/ete-cubacel-api") == "blocked-unexpected-write"
+
+
+def test_ete_cubacel_device_and_event_lists_are_answered_with_local_fixtures():
+    import json
+
+    class FakeRoute:
+        def __init__(self, action):
+            class Request:
+                method = "POST"
+                url = "https://example-project.supabase.co/functions/v1/ete-cubacel-api"
+                post_data = json.dumps({"action": action})
+            self.request = Request()
+            self.response = None
+
+        def fulfill(self, **kwargs):
+            self.response = kwargs
+
+    backend = SyntheticBackend()
+    devices = FakeRoute("list_devices")
+    events = FakeRoute("list_payment_events")
+
+    backend._route_supabase(devices)
+    backend._route_supabase(events)
+
+    device_body = json.loads(devices.response["body"])
+    event_body = json.loads(events.response["body"])
+    assert devices.response["status"] == 200
+    assert device_body == {"ok": True, "devices": [], "synthetic": True}
+    assert events.response["status"] == 200
+    assert event_body == {
+        "ok": True,
+        "ete_events": [],
+        "transfer_events": [],
+        "synthetic": True,
+    }
+    assert backend.ete_cubacel_admin_read_calls == ["list_devices", "list_payment_events"]
+    assert backend.unexpected_write_attempts == []
+
+
+def test_ete_cubacel_pairing_and_revocation_actions_remain_blocked():
+    import json
+
+    class FakeRoute:
+        def __init__(self, action):
+            class Request:
+                method = "POST"
+                url = "https://example-project.supabase.co/functions/v1/ete-cubacel-api"
+                post_data = json.dumps({"action": action})
+            self.request = Request()
+            self.response = None
+
+        def fulfill(self, **kwargs):
+            self.response = kwargs
+
+    backend = SyntheticBackend()
+    for action in ("create_pairing_code", "revoke_device"):
+        route = FakeRoute(action)
+        backend._route_supabase(route)
+        assert route.response["status"] == 403
+
+    assert backend.ete_cubacel_admin_read_calls == []
+    assert backend.unexpected_write_attempts == [
+        "/functions/v1/ete-cubacel-api",
+        "/functions/v1/ete-cubacel-api",
+    ]
