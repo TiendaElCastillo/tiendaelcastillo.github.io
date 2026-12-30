@@ -488,8 +488,8 @@ BEGIN
     AND o.created_at BETWEEN v_payment_at-interval '60 minutes'
                          AND v_payment_at+interval '60 minutes';
   UPDATE private.ete_cubacel_events
-  SET last_attempt_at=now(),match_reason=NULL
-  WHERE id=p_event_id;
+  SET last_attempt_at = now(), match_reason = NULL
+  WHERE id = p_event_id;
   RETURN jsonb_build_object('status','pending');
 END;
 $function$;
@@ -577,11 +577,11 @@ BEGIN
       RETURN jsonb_build_object('status','conflict','reason','payer_sender_phone_mismatch');
     END IF;
     UPDATE private.transfer_cup_events
-    SET match_reason='no_exact_order_yet'
-    WHERE id=p_event_id AND status='pending';
+    SET match_reason = 'no_exact_order_yet'
+    WHERE id = p_event_id AND status = 'pending';
     RETURN jsonb_build_object('status','pending','reason','no_exact_order_yet');
   END IF;
-  IF v_count>1 THEN
+  IF v_count > 1 THEN
     RETURN jsonb_build_object('status','ambiguous','reason','multiple_order_candidates');
   END IF;
   RETURN jsonb_build_object('status','pending');
