@@ -1,0 +1,322 @@
+-- End-to-end SQL assertions against the actual wallet auto-reconciliation migration.
+
+INSERT INTO private.ete_cubacel_devices(id,status)
+VALUES ('10000000-0000-4000-8000-000000000001','active');
+
+INSERT INTO private.transfer_cup_recipient_accounts(account_hash,bank_code,status)
+VALUES (repeat('a',64),'BANDEC','active');
+
+-- First ETECSA wallet deposit: exact signed amount + payer + one candidate.
+INSERT INTO public.wallet_deposits(
+  id,user_id,amount,currency,payment_method,status,created_at,
+  credited_amount,exchange_rate,sender_phone
+) VALUES (
+  '20000000-0000-4000-8000-000000000001',
+  '30000000-0000-4000-8000-000000000001',
+  255,'MOBILE','Saldo móvil','payment_review',now(),
+  1,255,'+5350000000'
+);
+INSERT INTO storage.objects(bucket_id,name)
+VALUES ('payment-proofs','proofs/ete-one.webp');
+INSERT INTO public.wallet_deposit_proofs(deposit_id,user_id,proof_path)
+VALUES (
+  '20000000-0000-4000-8000-000000000001',
+  '30000000-0000-4000-8000-000000000001',
+  'proofs/ete-one.webp'
+);
+INSERT INTO private.ete_cubacel_events(
+  id,device_id,fingerprint,sender,amount,currency,sender_phone,
+  package_name,message_time_ms,posted_at,status,message_time_source
+) VALUES (
+  '40000000-0000-4000-8000-000000000001',
+  '10000000-0000-4000-8000-000000000001',
+  repeat('1',64),'ETECSA',255,'CUP','50000000',
+  'com.android.messaging',
+  (extract(epoch FROM now())*1000)::bigint,
+  now(),'pending','messaging_style_arrival'
+);
+
+DO $ete_credit$
+DECLARE v_result jsonb;
+BEGIN
+  v_result:=private.ete_cubacel_reconcile_wallet_deposit(
+    '40000000-0000-4000-8000-000000000001',0
+  );
+  IF v_result->>'status' IS DISTINCT FROM 'matched'
+     OR v_result->>'deposit_id' IS DISTINCT FROM '20000000-0000-4000-8000-000000000001'
+     OR v_result->>'credit_verified' IS DISTINCT FROM 'true' THEN
+    RAISE EXCEPTION 'Unique ETECSA wallet deposit was not credited: %',v_result;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.wallet_deposits
+    WHERE id='20000000-0000-4000-8000-000000000001'
+      AND status='approved'
+      AND payment_confirmation_source='ete_cubacel'
+      AND payment_confirmation_ete_event_id='40000000-0000-4000-8000-000000000001'
+      AND welcome_bonus_amount=0.03
+  ) THEN
+    RAISE EXCEPTION 'ETECSA automatic deposit did not preserve the one-time 3%% bonus and event link';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.wallet_transactions
+    WHERE deposit_id='20000000-0000-4000-8000-000000000001'
+      AND kind='deposit' AND amount=1.03 AND currency='USD'
+  ) THEN
+    RAISE EXCEPTION 'ETECSA wallet credit was not inserted atomically with its 3%% bonus';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM private.ete_cubacel_events
+    WHERE id='40000000-0000-4000-8000-000000000001'
+      AND status='matched'
+      AND matched_deposit_id='20000000-0000-4000-8000-000000000001'
+      AND matched_order_id IS NULL
+  ) THEN
+    RAISE EXCEPTION 'ETECSA event did not link exclusively to the wallet deposit';
+  END IF;
+
+  -- A replay cannot credit the same deposit twice.
+  PERFORM private.ete_cubacel_reconcile_wallet_deposit(
+    '40000000-0000-4000-8000-000000000001',0
+  );
+  IF (SELECT count(*) FROM public.wallet_transactions
+      WHERE deposit_id='20000000-0000-4000-8000-000000000001')<>1 THEN
+    RAISE EXCEPTION 'Replayed ETECSA event credited the wallet twice';
+  END IF;
+END;
+$ete_credit$;
+
+-- A direct game order plus a matching wallet deposit is globally ambiguous:
+-- neither destination can consume the same signed event.
+INSERT INTO public.wallet_deposits(
+  id,user_id,amount,currency,payment_method,status,created_at,
+  credited_amount,exchange_rate,sender_phone
+) VALUES (
+  '20000000-0000-4000-8000-000000000002',
+  '30000000-0000-4000-8000-000000000002',
+  255,'MOBILE','Saldo móvil','payment_review',now(),
+  1,255,'+5350000001'
+);
+INSERT INTO storage.objects(bucket_id,name) VALUES ('payment-proofs','proofs/ete-ambiguous.webp');
+INSERT INTO public.wallet_deposit_proofs(deposit_id,user_id,proof_path)
+VALUES (
+  '20000000-0000-4000-8000-000000000002',
+  '30000000-0000-4000-8000-000000000002',
+  'proofs/ete-ambiguous.webp'
+);
+INSERT INTO private.ete_cubacel_events(
+  id,device_id,fingerprint,sender,amount,currency,sender_phone,
+  package_name,message_time_ms,posted_at,status,message_time_source
+) VALUES (
+  '40000000-0000-4000-8000-000000000002',
+  '10000000-0000-4000-8000-000000000001',
+  repeat('2',64),'ETECSA',255,'CUP','50000001',
+  'com.android.messaging',(extract(epoch FROM now())*1000)::bigint,
+  now(),'pending','messaging_style_arrival'
+);
+
+DO $ete_ambiguous$
+DECLARE v_result jsonb;
+BEGIN
+  v_result:=private.ete_cubacel_reconcile_wallet_deposit(
+    '40000000-0000-4000-8000-000000000002',1
+  );
+  IF v_result->>'status' IS DISTINCT FROM 'ambiguous' THEN
+    RAISE EXCEPTION 'A game-order + wallet-deposit collision was not marked ambiguous: %',v_result;
+  END IF;
+  IF (SELECT status FROM private.ete_cubacel_events
+      WHERE id='40000000-0000-4000-8000-000000000002')<>'ambiguous'
+     OR (SELECT status FROM public.wallet_deposits
+         WHERE id='20000000-0000-4000-8000-000000000002')<>'payment_review'
+     OR EXISTS (SELECT 1 FROM public.wallet_transactions
+                WHERE deposit_id='20000000-0000-4000-8000-000000000002') THEN
+    RAISE EXCEPTION 'Ambiguous ETECSA event credited or consumed one of its destinations';
+  END IF;
+END;
+$ete_ambiguous$;
+
+-- Multiple matching wallet deposits are also ambiguous, even for one customer.
+INSERT INTO public.wallet_deposits(
+  id,user_id,amount,currency,payment_method,status,created_at,
+  credited_amount,exchange_rate,sender_phone
+) VALUES
+  ('20000000-0000-4000-8000-000000000003','30000000-0000-4000-8000-000000000003',300,'MOBILE','Saldo móvil','payment_review',now(),1.17,255,'+5350000002'),
+  ('20000000-0000-4000-8000-000000000004','30000000-0000-4000-8000-000000000003',300,'MOBILE','Saldo móvil','payment_review',now(),1.17,255,'+5350000002');
+INSERT INTO storage.objects(bucket_id,name) VALUES
+  ('payment-proofs','proofs/ete-multi-a.webp'),
+  ('payment-proofs','proofs/ete-multi-b.webp');
+INSERT INTO public.wallet_deposit_proofs(deposit_id,user_id,proof_path) VALUES
+  ('20000000-0000-4000-8000-000000000003','30000000-0000-4000-8000-000000000003','proofs/ete-multi-a.webp'),
+  ('20000000-0000-4000-8000-000000000004','30000000-0000-4000-8000-000000000003','proofs/ete-multi-b.webp');
+INSERT INTO private.ete_cubacel_events(
+  id,device_id,fingerprint,sender,amount,currency,sender_phone,
+  package_name,message_time_ms,posted_at,status,message_time_source
+) VALUES (
+  '40000000-0000-4000-8000-000000000003',
+  '10000000-0000-4000-8000-000000000001',
+  repeat('3',64),'ETECSA',300,'CUP','50000002',
+  'com.android.messaging',(extract(epoch FROM now())*1000)::bigint,
+  now(),'pending','messaging_style_arrival'
+);
+
+DO $ete_multi$
+DECLARE v_result jsonb;
+BEGIN
+  v_result:=private.ete_cubacel_reconcile_wallet_deposit(
+    '40000000-0000-4000-8000-000000000003',0
+  );
+  IF v_result->>'status' IS DISTINCT FROM 'ambiguous' THEN
+    RAISE EXCEPTION 'Two wallet-deposit candidates were not marked ambiguous: %',v_result;
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM public.wallet_transactions
+    WHERE deposit_id IN (
+      '20000000-0000-4000-8000-000000000003',
+      '20000000-0000-4000-8000-000000000004'
+    )
+  ) THEN
+    RAISE EXCEPTION 'A multiple-candidate ETECSA event credited a wallet deposit';
+  END IF;
+END;
+$ete_multi$;
+
+-- PAGOxMOVIL may auto-credit only the transfermovil submethod. EnZona,
+-- MiTransfer and iPhone remain outside the candidate query.
+INSERT INTO public.wallet_deposits(
+  id,user_id,amount,currency,payment_method,payment_submethod,status,created_at,
+  credited_amount,exchange_rate,payment_reference
+) VALUES (
+  '20000000-0000-4000-8000-000000000005',
+  '30000000-0000-4000-8000-000000000004',
+  1200,'CUP','Transferencia CUP','enzona','payment_review',now(),
+  1,1200,'ENZONA777777'
+);
+INSERT INTO storage.objects(bucket_id,name) VALUES ('payment-proofs','proofs/enzona-manual.webp');
+INSERT INTO public.wallet_deposit_proofs(deposit_id,user_id,proof_path)
+VALUES ('20000000-0000-4000-8000-000000000005','30000000-0000-4000-8000-000000000004','proofs/enzona-manual.webp');
+INSERT INTO private.transfer_cup_events(
+  id,device_id,fingerprint,amount,currency,sender_phone,
+  recipient_account_hash,recipient_account_last4,transaction_reference,
+  operation_date,package_name,message_time_ms,posted_at,status
+) VALUES (
+  '50000000-0000-4000-8000-000000000001',
+  '10000000-0000-4000-8000-000000000001',
+  repeat('4',64),1200,'CUP','50000004',
+  repeat('a',64),'1234','ENZONA777777',CURRENT_DATE,
+  'cu.transfermovil',(extract(epoch FROM now())*1000)::bigint,now(),'pending'
+);
+
+DO $manual_isolation$
+DECLARE v_result jsonb;
+BEGIN
+  v_result:=private.transfer_cup_reconcile_wallet_deposit(
+    '50000000-0000-4000-8000-000000000001',0
+  );
+  IF v_result IS NOT NULL THEN
+    RAISE EXCEPTION 'EnZona incorrectly entered the automatic Transfermóvil wallet path: %',v_result;
+  END IF;
+  IF (SELECT status FROM private.transfer_cup_events
+      WHERE id='50000000-0000-4000-8000-000000000001')<>'pending'
+     OR (SELECT status FROM public.wallet_deposits
+         WHERE id='20000000-0000-4000-8000-000000000005')<>'payment_review'
+     OR EXISTS (SELECT 1 FROM public.wallet_transactions
+                WHERE deposit_id='20000000-0000-4000-8000-000000000005') THEN
+    RAISE EXCEPTION 'Manual EnZona deposit was modified by the automatic reconciler';
+  END IF;
+END;
+$manual_isolation$;
+
+-- Exact, signed PAGOxMOVIL recipient + amount + reference + payer phone
+-- credits one Transfermóvil wallet deposit and stores its unique event link.
+INSERT INTO public.wallet_deposits(
+  id,user_id,amount,currency,payment_method,payment_submethod,status,created_at,
+  credited_amount,exchange_rate,payment_reference,sender_phone
+) VALUES (
+  '20000000-0000-4000-8000-000000000006',
+  '30000000-0000-4000-8000-000000000005',
+  1200,'CUP','Transferencia CUP','transfermovil','payment_review',now(),
+  1,1200,'BANDEC888888','+5350000005'
+);
+INSERT INTO storage.objects(bucket_id,name) VALUES ('payment-proofs','proofs/transfer-auto.webp');
+INSERT INTO public.wallet_deposit_proofs(deposit_id,user_id,proof_path)
+VALUES ('20000000-0000-4000-8000-000000000006','30000000-0000-4000-8000-000000000005','proofs/transfer-auto.webp');
+INSERT INTO private.transfer_cup_events(
+  id,device_id,fingerprint,amount,currency,sender_phone,
+  recipient_account_hash,recipient_account_last4,transaction_reference,
+  operation_date,package_name,message_time_ms,posted_at,status
+) VALUES (
+  '50000000-0000-4000-8000-000000000002',
+  '10000000-0000-4000-8000-000000000001',
+  repeat('5',64),1200,'CUP','50000005',
+  repeat('a',64),'1234','BANDEC888888',CURRENT_DATE,
+  'cu.transfermovil',(extract(epoch FROM now())*1000)::bigint,now(),'pending'
+);
+
+DO $transfer_credit$
+DECLARE v_result jsonb;
+BEGIN
+  v_result:=private.transfer_cup_reconcile_wallet_deposit(
+    '50000000-0000-4000-8000-000000000002',0
+  );
+  IF v_result->>'status' IS DISTINCT FROM 'matched'
+     OR v_result->>'deposit_id' IS DISTINCT FROM '20000000-0000-4000-8000-000000000006'
+     OR v_result->>'credit_verified' IS DISTINCT FROM 'true' THEN
+    RAISE EXCEPTION 'Exact PAGOxMOVIL wallet deposit was not credited: %',v_result;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.wallet_deposits
+    WHERE id='20000000-0000-4000-8000-000000000006'
+      AND status='approved'
+      AND payment_confirmation_source='transfermovil'
+      AND payment_confirmation_transfer_event_id='50000000-0000-4000-8000-000000000002'
+      AND welcome_bonus_amount=0.03
+  ) THEN
+    RAISE EXCEPTION 'Transfermóvil deposit lost its one-time first-deposit bonus or event link';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM private.transfer_cup_events
+    WHERE id='50000000-0000-4000-8000-000000000002'
+      AND status='matched'
+      AND candidate_deposit_id='20000000-0000-4000-8000-000000000006'
+      AND candidate_order_id IS NULL
+      AND credit_verified_at IS NOT NULL
+  ) THEN
+    RAISE EXCEPTION 'PAGOxMOVIL event did not link exclusively to the wallet deposit';
+  END IF;
+END;
+$transfer_credit$;
+
+-- Automatic credit helpers cannot be called directly by browser or mobile roles.
+DO $permissions$
+BEGIN
+  IF has_function_privilege('authenticated','private.credit_wallet_deposit_from_signed_event(uuid,text,uuid)','EXECUTE')
+     OR has_function_privilege('anon','private.credit_wallet_deposit_from_signed_event(uuid,text,uuid)','EXECUTE')
+     OR has_function_privilege('service_role','private.credit_wallet_deposit_from_signed_event(uuid,text,uuid)','EXECUTE') THEN
+    RAISE EXCEPTION 'A client/service role can execute the privileged wallet credit helper directly';
+  END IF;
+END;
+$permissions$;
+
+-- One event cannot point to a game order and a wallet deposit at the same time.
+DO $single_target$
+DECLARE v_rejected boolean:=false;
+BEGIN
+  BEGIN
+    UPDATE private.ete_cubacel_events
+    SET matched_order_id='60000000-0000-4000-8000-000000000001',
+        matched_deposit_id='20000000-0000-4000-8000-000000000001'
+    WHERE id='40000000-0000-4000-8000-000000000001';
+  EXCEPTION WHEN check_violation THEN
+    v_rejected:=true;
+  END;
+  IF NOT v_rejected THEN
+    RAISE EXCEPTION 'A single ETECSA event accepted two payment destinations';
+  END IF;
+END;
+$single_target$;
+
+SELECT 'PASS: automatic Coronas deposits, one-time bonus, ambiguity, manual isolation and exclusive event links' AS integration_test;
