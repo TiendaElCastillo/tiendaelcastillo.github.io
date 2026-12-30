@@ -245,7 +245,7 @@ test("los juegos que usan un solo ID conservan la validación sin Zone ID", () =
 test("la actualización de los bloqueos se descarga también en teléfonos con caché anterior", () => {
   assert.ok(indexHtml.includes("./assets/offline-guard.js?v=3"));
   assert.ok(indexHtml.includes("./assets/admin-panel.js?v=33"));
-  assert.ok(serviceWorker.includes("shell-v248"));
+  assert.ok(serviceWorker.includes("shell-v249"));
   assert.ok(serviceWorker.includes('./assets/coronas-promotions.css?v=6'));
   assert.ok(serviceWorker.includes("./assets/offline-guard.js?v=3"));
   assert.ok(serviceWorker.includes("./assets/admin-panel.js?v=33"));
@@ -1262,11 +1262,11 @@ test("las miniaturas conservan el escudo pequeño y la cartera muestra una sola 
   assert.match(indexHtml, /Tu solicitud quedará pendiente mientras la tienda verifica que el pago se haya recibido correctamente/);
   assert.match(indexHtml, /Cuando confirmemos la recepción del dinero, acreditaremos las Coronas en tu cartera/);
   assert.doesNotMatch(indexHtml, /cuando tú lo apruebes|hasta que revises y apruebes la recepción real del pago/i);
-  assert.ok(serviceWorker.includes("shell-v248"));
+  assert.ok(serviceWorker.includes("shell-v249"));
   assert.match(storefrontPolishSource, /\.coronas-referral-share/);
-  assert.ok(indexHtml.includes("./assets/storefront-polish.css?v=31"));
-  assert.ok(serviceWorker.includes("shell-v248"));
-  assert.ok(serviceWorker.includes("./assets/storefront-polish.css?v=31"));
+  assert.ok(indexHtml.includes("./assets/storefront-polish.css?v=32"));
+  assert.ok(serviceWorker.includes("shell-v249"));
+  assert.ok(serviceWorker.includes("./assets/storefront-polish.css?v=32"));
   assert.ok(serviceWorker.includes("./assets/el-castillo-icon.webp"));
 });
 
@@ -1292,7 +1292,7 @@ test("Gestión de Coronas se separa en apartados y solo carga la pestaña abiert
   assert.match(adminPanelSource, /if\(loadData&&activeWalletAdminSection==="deposits"/);
   assert.match(adminPanelSource, /if\(loadData&&activeWalletAdminSection==="referrals"/);
   assert.match(adminPanelSource, /if\(loadData&&activeWalletAdminSection==="purchases"/);
-  assert.ok(serviceWorker.includes("shell-v248"));
+  assert.ok(serviceWorker.includes("shell-v249"));
   assert.ok(indexHtml.includes("./assets/admin-panel.css?v=37"));
   assert.ok(indexHtml.includes("./assets/admin-panel.js?v=33"));
 });
@@ -1367,7 +1367,7 @@ test("el historial de recargas del cliente usa tarjetas desplegables ligeras", (
   assert.match(coronasPromoCssSource, /\.wallet-customer-deposit-list/);
   assert.match(coronasPromoCssSource, /\.wallet-customer-deposit-card\[open\]/);
   assert.ok(indexHtml.includes("./assets/coronas-promotions.css?v=6"));
-  assert.ok(serviceWorker.includes("shell-v248"));
+  assert.ok(serviceWorker.includes("shell-v249"));
   assert.ok(serviceWorker.includes("./assets/coronas-promotions.css?v=6"));
 });
 
@@ -1512,8 +1512,8 @@ test("los avisos de pedidos se entregan por Realtime y se recuperan al volver a 
   assert.ok(indexHtml.includes('table:"user_notifications",filter:"user_id=eq."+userId'));
   assert.ok(indexHtml.includes('event:"INSERT"'));
   assert.ok(indexHtml.includes('Promise.resolve(loadNotifications())'));
-  assert.ok(indexHtml.includes("shell-v248") || serviceWorker.includes("shell-v248"));
-  assert.ok(serviceWorker.includes("shell-v248"));
+  assert.ok(indexHtml.includes("shell-v249") || serviceWorker.includes("shell-v249"));
+  assert.ok(serviceWorker.includes("shell-v249"));
 });
 
 
@@ -1600,9 +1600,9 @@ test("la defensa de registros limita por dispositivo sin bloquear una IP compart
 });
 
 test("la caché de la tienda se renueva para distribuir el acceso sin CAPTCHA", () => {
-  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v248"'));
+  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v249"'));
   assert.ok(serviceWorker.includes("./index.html"));
-  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v248"'));
+  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v249"'));
 });
 
 test("el cambio entre secciones es fluido, ligero y respeta movimiento reducido", () => {
@@ -1734,7 +1734,7 @@ test("cambiar de Transferencia CUP a USDT no deja minLength mayor que maxLength"
 
 test("the locked checkout payment choice spans the full grid", () => {
   assert.ok(indexHtml.includes("#checkoutView .checkout-method-choice.checkout-method-locked{grid-column:1 / -1}"));
-  assert.ok(serviceWorker.includes("shell-v248"));
+  assert.ok(serviceWorker.includes("shell-v249"));
 });
 
 
@@ -1782,4 +1782,41 @@ test("Transferencia CUP oculta captura y botón hasta elegir un submétodo váli
   const proofGuard = checkoutReliabilitySource.indexOf('const file=$("paymentProof")');
   assert.ok(submethodGuard >= 0 && proofGuard > submethodGuard,
     "El servidor de checkout debe validar el submétodo CUP antes de exigir una captura");
+});
+
+
+test("las tarjetas de paquetes mantienen textos legibles y botones táctiles accesibles en móvil", () => {
+  const mobileRulesStart = storefrontPolishSource.indexOf("/* Bloque 2: legibilidad y área táctil en tarjetas de paquetes móviles */");
+  assert.ok(mobileRulesStart >= 0, "Debe existir el bloque de estilos móviles para paquetes");
+  const mobileRules = storefrontPolishSource.slice(mobileRulesStart);
+  const textSelectors = [
+    "#store #gamesView #gameDetailPlans .game-plan-card .plan-info small",
+    "#store #gamesView #gameDetailPlans .game-plan-card .plan-price small",
+    "#store #gamesView #gameDetailPlans .bs-plan-card .bs-plan-copy > small",
+    "#store #gamesView #gameDetailPlans .bs-plan-card .bs-plan-price small",
+    "#store #gamesView #gameDetailPlans .mlbb-plan-card .mlbb-plan-description",
+    "#store #gamesView #gameDetailPlans .mlbb-plan-card .mlbb-plan-price small"
+  ];
+  for (const selector of textSelectors) {
+    assert.ok(mobileRules.includes(selector), "Debe existir un ajuste móvil para " + selector);
+  }
+  assert.match(mobileRules, /font-size:\s*9\.5px/);
+  assert.match(mobileRules, /line-height:\s*1\.35/);
+
+  const buySelectors = [
+    "#store #gamesView #gameDetailPlans .game-plan-card .plan-buy",
+    "#store #gamesView #gameDetailPlans .bs-plan-card .bs-plan-buy",
+    "#store #gamesView #gameDetailPlans .mlbb-plan-card .mlbb-plan-buy"
+  ];
+  for (const selector of buySelectors) {
+    assert.ok(mobileRules.includes(selector), "Debe existir un ajuste táctil para " + selector);
+  }
+  assert.match(mobileRules, /min-height:\s*44px/);
+  assert.match(mobileRules, /font-size:\s*11px/);
+});
+
+test("el service worker sirve la nueva versión del estilo del catálogo móvil", () => {
+  assert.match(indexHtml, /storefront-polish\.css\?v=32/);
+  assert.match(serviceWorker, /shell-v249/);
+  assert.match(serviceWorker, /storefront-polish\.css\?v=32/);
 });

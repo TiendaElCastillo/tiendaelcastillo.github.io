@@ -2572,3 +2572,25 @@ button:not(:disabled):active:not(.game-tile):not(.gift-tile):not(.nav-item):not(
   }
   #walletView .wallet-hero small{font-size:10px!important;line-height:1.55!important}
 }
+
+
+/* Bloque 2: legibilidad y área táctil en tarjetas de paquetes móviles */
+@media(max-width:560px){
+  #store #gamesView #gameDetailPlans .game-plan-card .plan-info small,
+  #store #gamesView #gameDetailPlans .game-plan-card .plan-price small,
+  #store #gamesView #gameDetailPlans .bs-plan-card .bs-plan-copy > small,
+  #store #gamesView #gameDetailPlans .bs-plan-card .bs-plan-price small,
+  #store #gamesView #gameDetailPlans .mlbb-plan-card .mlbb-plan-description,
+  #store #gamesView #gameDetailPlans .mlbb-plan-card .mlbb-plan-price small{
+    font-size:9.5px;
+    line-height:1.35;
+  }
+
+  #store #gamesView #gameDetailPlans .game-plan-card .plan-buy,
+  #store #gamesView #gameDetailPlans .bs-plan-card .bs-plan-buy,
+  #store #gamesView #gameDetailPlans .mlbb-plan-card .mlbb-plan-buy{
+    min-height:44px;
+    padding-block:10px;
+    font-size:11px;
+  }
+}
