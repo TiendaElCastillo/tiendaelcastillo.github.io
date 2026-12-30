@@ -6,6 +6,9 @@ VALUES ('10000000-0000-4000-8000-000000000001','active');
 INSERT INTO private.transfer_cup_recipient_accounts(account_hash,bank_code,status)
 VALUES (repeat('a',64),'BANDEC','active');
 
+-- Use a deterministic customer identity for the insert-validation trigger.
+SELECT set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000001',false);
+
 -- First ETECSA wallet deposit: exact signed amount + payer + one candidate.
 INSERT INTO public.wallet_deposits(
   id,user_id,amount,currency,payment_method,status,created_at,
@@ -24,6 +27,9 @@ VALUES (
   '30000000-0000-4000-8000-000000000001',
   'proofs/ete-one.webp'
 );
+UPDATE public.wallet_deposits
+SET status='payment_review',sender_phone='+5350000000'
+WHERE id='20000000-0000-4000-8000-000000000001';
 INSERT INTO private.ete_cubacel_events(
   id,device_id,fingerprint,sender,amount,currency,sender_phone,
   package_name,message_time_ms,posted_at,status,message_time_source
@@ -88,6 +94,8 @@ BEGIN
 END;
 $ete_credit$;
 
+SELECT set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000002',false);
+
 -- A direct game order plus a matching wallet deposit is globally ambiguous:
 -- neither destination can consume the same signed event.
 INSERT INTO public.wallet_deposits(
@@ -106,6 +114,9 @@ VALUES (
   '30000000-0000-4000-8000-000000000002',
   'proofs/ete-ambiguous.webp'
 );
+UPDATE public.wallet_deposits
+SET status='payment_review',sender_phone='+5350000001'
+WHERE id='20000000-0000-4000-8000-000000000002';
 INSERT INTO private.ete_cubacel_events(
   id,device_id,fingerprint,sender,amount,currency,sender_phone,
   package_name,message_time_ms,posted_at,status,message_time_source
@@ -137,6 +148,8 @@ BEGIN
 END;
 $ete_ambiguous$;
 
+SELECT set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000003',false);
+
 -- Multiple matching wallet deposits are also ambiguous, even for one customer.
 INSERT INTO public.wallet_deposits(
   id,user_id,amount,currency,payment_method,status,created_at,
@@ -150,6 +163,12 @@ INSERT INTO storage.objects(bucket_id,name) VALUES
 INSERT INTO public.wallet_deposit_proofs(deposit_id,user_id,proof_path) VALUES
   ('20000000-0000-4000-8000-000000000003','30000000-0000-4000-8000-000000000003','proofs/ete-multi-a.webp'),
   ('20000000-0000-4000-8000-000000000004','30000000-0000-4000-8000-000000000003','proofs/ete-multi-b.webp');
+UPDATE public.wallet_deposits
+SET status='payment_review',sender_phone='+5350000002'
+WHERE id IN (
+  '20000000-0000-4000-8000-000000000003',
+  '20000000-0000-4000-8000-000000000004'
+);
 INSERT INTO private.ete_cubacel_events(
   id,device_id,fingerprint,sender,amount,currency,sender_phone,
   package_name,message_time_ms,posted_at,status,message_time_source
@@ -182,6 +201,8 @@ BEGIN
 END;
 $ete_multi$;
 
+SELECT set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000004',false);
+
 -- PAGOxMOVIL may auto-credit only the transfermovil submethod. EnZona,
 -- MiTransfer and iPhone remain outside the candidate query.
 INSERT INTO public.wallet_deposits(
@@ -196,6 +217,9 @@ INSERT INTO public.wallet_deposits(
 INSERT INTO storage.objects(bucket_id,name) VALUES ('payment-proofs','proofs/enzona-manual.webp');
 INSERT INTO public.wallet_deposit_proofs(deposit_id,user_id,proof_path)
 VALUES ('20000000-0000-4000-8000-000000000005','30000000-0000-4000-8000-000000000004','proofs/enzona-manual.webp');
+UPDATE public.wallet_deposits
+SET status='payment_review',payment_reference='ENZONA777777'
+WHERE id='20000000-0000-4000-8000-000000000005';
 INSERT INTO private.transfer_cup_events(
   id,device_id,fingerprint,amount,currency,sender_phone,
   recipient_account_hash,recipient_account_last4,transaction_reference,
@@ -228,6 +252,8 @@ BEGIN
 END;
 $manual_isolation$;
 
+SELECT set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000005',false);
+
 -- Exact, signed PAGOxMOVIL recipient + amount + reference + payer phone
 -- credits one Transfermóvil wallet deposit and stores its unique event link.
 INSERT INTO public.wallet_deposits(
@@ -242,6 +268,9 @@ INSERT INTO public.wallet_deposits(
 INSERT INTO storage.objects(bucket_id,name) VALUES ('payment-proofs','proofs/transfer-auto.webp');
 INSERT INTO public.wallet_deposit_proofs(deposit_id,user_id,proof_path)
 VALUES ('20000000-0000-4000-8000-000000000006','30000000-0000-4000-8000-000000000005','proofs/transfer-auto.webp');
+UPDATE public.wallet_deposits
+SET status='payment_review',payment_reference='BANDEC888888',sender_phone='+5350000005'
+WHERE id='20000000-0000-4000-8000-000000000006';
 INSERT INTO private.transfer_cup_events(
   id,device_id,fingerprint,amount,currency,sender_phone,
   recipient_account_hash,recipient_account_last4,transaction_reference,
