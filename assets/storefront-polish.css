@@ -3698,3 +3698,430 @@ button:not(:disabled):active:not(.game-tile):not(.gift-tile):not(.nav-item):not(
   #store #gamesView #gameDetailPanel #gameDetailPlans .mlbb-category-tab,
   #store #gamesView #gameDetailPanel #gameDetailPlans .additional-game-tab{min-height:50px;font-size:11.5px;padding:8px 18px 8px 7px}
 }
+
+
+/* 2026-12-30 · Métodos de pago compactos y recarga de Coronas en diálogo */
+#gamesView #gameDetailPanel .game-method-section{
+  padding:11px 12px!important;
+  margin:0 0 10px!important;
+}
+#gamesView #gameDetailPanel .game-method-section .section-head{
+  margin-bottom:8px!important;
+}
+#gamesView #gameDetailPanel .game-method-section .section-head h2{
+  font-size:18px!important;
+}
+#gamesView #gameDetailPanel .game-method-section .section-head p{
+  font-size:12px!important;
+  line-height:1.4!important;
+}
+#gamesView #gameDetailPanel .game-payment-choices{
+  display:grid!important;
+  grid-template-columns:repeat(4,minmax(0,1fr))!important;
+  gap:8px!important;
+}
+#gamesView #gameDetailPanel .game-method{
+  position:relative!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:flex-start!important;
+  gap:7px!important;
+  min-width:0!important;
+  min-height:52px!important;
+  padding:8px 9px!important;
+  border:1px solid #dce6f2!important;
+  border-radius:12px!important;
+  background:#fff!important;
+  color:#223b5d!important;
+  box-shadow:none!important;
+  text-align:left!important;
+  transition:background .16s ease,border-color .16s ease,box-shadow .16s ease!important;
+}
+#gamesView #gameDetailPanel .game-method .method-icon{
+  display:grid!important;
+  place-items:center!important;
+  flex:0 0 27px!important;
+  width:27px!important;
+  height:27px!important;
+  border-radius:9px!important;
+  margin:0!important;
+  font-size:0!important;
+}
+#gamesView #gameDetailPanel .game-method .method-icon-svg{
+  width:22px!important;
+  height:22px!important;
+}
+#gamesView #gameDetailPanel .game-method .method-icon-coronas{
+  width:25px!important;
+  height:25px!important;
+}
+#gamesView #gameDetailPanel .game-method .game-method-copy{
+  display:block!important;
+  min-width:0!important;
+  text-align:left!important;
+}
+#gamesView #gameDetailPanel .game-method .game-method-title{
+  display:block!important;
+  font-size:12px!important;
+  line-height:1.25!important;
+  font-weight:850!important;
+  overflow-wrap:anywhere;
+}
+#gamesView #gameDetailPanel .game-method .game-method-status,
+#gamesView #gameDetailPanel .game-method .game-method-copy>small{
+  display:none!important;
+}
+#gamesView #gameDetailPanel .game-method-selected-mark{
+  display:none;
+  flex:0 0 17px;
+  width:17px;
+  height:17px;
+  place-items:center;
+  margin-left:auto;
+  border-radius:50%;
+  background:#dceaff;
+  color:#1d5bb3;
+  font-size:11px;
+  font-weight:950;
+}
+#gamesView #gameDetailPanel .game-method.active{
+  border-color:#6e9bea!important;
+  background:#edf4ff!important;
+  color:#1e4e91!important;
+  box-shadow:0 0 0 2px rgba(42,104,197,.10)!important;
+}
+#gamesView #gameDetailPanel .game-method.active .game-method-selected-mark{
+  display:grid;
+}
+#gamesView #gameDetailPanel .game-method:disabled{
+  opacity:.42!important;
+  cursor:not-allowed!important;
+}
+#gamesView #gameDetailPanel .game-method:focus-visible{
+  outline:3px solid rgba(42,104,197,.3)!important;
+  outline-offset:2px!important;
+}
+#gamesView #gameDetailPanel .game-payment-summary{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:baseline;
+  gap:3px 8px;
+  margin:8px 0 0;
+  padding:8px 10px;
+  border:1px solid #dce7f5;
+  border-radius:11px;
+  background:#f4f8ff;
+  color:#435a7a;
+  font-size:12px;
+  line-height:1.45;
+}
+#gamesView #gameDetailPanel .game-payment-summary.hidden{
+  display:none!important;
+}
+#gamesView #gameDetailPanel .game-payment-summary strong{
+  color:#244f8e;
+  font-size:12px;
+  font-weight:900;
+}
+#gamesView #gameDetailPanel .game-payment-summary span{
+  min-width:0;
+  flex:1 1 220px;
+}
+#walletView .wallet-add-balance-btn{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-width:138px;
+  min-height:46px;
+  margin-top:13px;
+  padding:10px 16px;
+  border:1px solid rgba(255,255,255,.76);
+  border-radius:12px;
+  background:#fff;
+  color:#174b8d;
+  box-shadow:0 5px 14px rgba(5,25,58,.17);
+  font-size:14px;
+  font-weight:900;
+  line-height:1.2;
+  touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent;
+}
+#walletView .wallet-add-balance-btn:active{
+  transform:scale(.98);
+}
+#walletView .wallet-add-balance-btn:focus-visible{
+  outline:3px solid #f5d991;
+  outline-offset:3px;
+}
+#walletView .wallet-content-grid{
+  grid-template-columns:minmax(0,1fr)!important;
+}
+.wallet-deposit-dialog{
+  width:min(680px,calc(100vw - 28px));
+  max-width:680px;
+  max-height:min(90dvh,calc(100dvh - 24px));
+  margin:auto;
+  padding:0;
+  overflow:hidden;
+  border:1px solid #dbe5f2;
+  border-radius:22px;
+  background:#f7f9fd;
+  color:#223954;
+  box-shadow:0 26px 70px rgba(10,29,58,.32);
+}
+.wallet-deposit-dialog::backdrop{
+  background:rgba(9,21,42,.64);
+  backdrop-filter:blur(3px);
+}
+.wallet-deposit-dialog-inner{
+  max-height:min(90dvh,calc(100dvh - 24px));
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  padding:18px;
+  scrollbar-gutter:stable;
+}
+.wallet-deposit-dialog-heading{
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:12px;
+  margin:0 0 12px;
+}
+.wallet-deposit-dialog-heading h2{
+  margin:0;
+  color:#203a5d;
+  font-size:20px;
+  line-height:1.25;
+  font-weight:900;
+}
+.wallet-deposit-dialog-heading p{
+  margin:4px 0 0;
+  color:#63748d;
+  font-size:13px;
+  line-height:1.45;
+}
+.wallet-deposit-dialog-close{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  flex:0 0 auto;
+  min-width:68px;
+  min-height:44px;
+  padding:8px 11px;
+  border:1px solid #d7e2f0;
+  border-radius:11px;
+  background:#fff;
+  color:#345274;
+  font-size:12px;
+  font-weight:850;
+  touch-action:manipulation;
+}
+.wallet-deposit-dialog-close:focus-visible,
+.wallet-deposit-dialog button:focus-visible{
+  outline:3px solid rgba(42,104,197,.32);
+  outline-offset:2px;
+}
+.wallet-deposit-dialog .wallet-deposit-wizard{
+  margin:0!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+}
+.wallet-deposit-dialog .wallet-deposit-wizard>h3{
+  margin:0 0 5px!important;
+  color:#243d60;
+  font-size:17px;
+}
+.wallet-deposit-dialog .wallet-deposit-wizard>p{
+  margin:0 0 12px!important;
+  color:#64758c;
+  font-size:12px;
+  line-height:1.5;
+}
+.wallet-deposit-dialog .wallet-deposit-stepper{
+  margin:10px 0 12px;
+}
+.wallet-deposit-dialog .wallet-deposit-stage{
+  margin:0;
+}
+.wallet-deposit-dialog .wallet-deposit-stage .field{
+  margin:10px 0;
+}
+.wallet-deposit-method-choices{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:8px;
+  margin:8px 0 10px;
+}
+.wallet-deposit-method-choice,
+.wallet-deposit-submethod-choice{
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  justify-content:center;
+  gap:4px;
+  min-width:0;
+  min-height:60px;
+  padding:9px 10px;
+  border:1px solid #dbe5f2;
+  border-radius:12px;
+  background:#fff;
+  color:#284363;
+  text-align:left;
+  cursor:pointer;
+  touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent;
+  transition:background .16s ease,border-color .16s ease,box-shadow .16s ease;
+}
+.wallet-deposit-method-choice strong,
+.wallet-deposit-submethod-choice strong{
+  font-size:13px;
+  line-height:1.25;
+  font-weight:900;
+}
+.wallet-deposit-method-choice small,
+.wallet-deposit-submethod-choice small{
+  color:#687c97;
+  font-size:10px;
+  line-height:1.35;
+  font-weight:700;
+}
+.wallet-deposit-method-choice.active,
+.wallet-deposit-submethod-choice.active{
+  border-color:#6c98e2;
+  background:#edf4ff;
+  color:#1e4f94;
+  box-shadow:0 0 0 2px rgba(42,104,197,.10);
+}
+.wallet-deposit-method-choice.active small,
+.wallet-deposit-submethod-choice.active small{
+  color:#365c8d;
+}
+.wallet-deposit-method-choice:focus-visible,
+.wallet-deposit-submethod-choice:focus-visible{
+  outline:3px solid rgba(42,104,197,.3);
+  outline-offset:2px;
+}
+.wallet-deposit-submethod-choices{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:8px;
+  margin:8px 0 10px;
+}
+.wallet-deposit-submethod-choice{
+  min-height:56px;
+}
+.wallet-deposit-hidden-label{
+  position:absolute!important;
+  width:1px!important;
+  height:1px!important;
+  padding:0!important;
+  margin:-1px!important;
+  overflow:hidden!important;
+  clip:rect(0,0,0,0)!important;
+  white-space:nowrap!important;
+  border:0!important;
+}
+.wallet-deposit-rate-summary{
+  display:grid;
+  gap:4px;
+  margin:10px 0 13px;
+  padding:11px 12px;
+  border:1px solid #dce7f5;
+  border-radius:12px;
+  background:#f1f6ff;
+  color:#425b7b;
+}
+.wallet-deposit-rate-summary strong{
+  color:#244f8e;
+  font-size:15px;
+  line-height:1.3;
+  font-weight:950;
+  font-variant-numeric:tabular-nums;
+}
+.wallet-deposit-rate-summary small,
+.wallet-deposit-rate-summary span{
+  color:#5d718e;
+  font-size:12px;
+  line-height:1.45;
+}
+.wallet-method-empty{
+  grid-column:1/-1;
+  margin:0;
+  padding:10px 11px;
+  border:1px dashed #cedaea;
+  border-radius:11px;
+  color:#6b7c94;
+  font-size:12px;
+  line-height:1.45;
+}
+@media(max-width:680px){
+  #gamesView #gameDetailPanel .game-payment-choices{
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    gap:7px!important;
+  }
+  #gamesView #gameDetailPanel .game-method{
+    min-height:52px!important;
+    padding:8px 9px!important;
+    gap:7px!important;
+  }
+  #gamesView #gameDetailPanel .game-method .game-method-title{
+    font-size:13px!important;
+  }
+  #gamesView #gameDetailPanel .game-payment-summary{
+    font-size:12px;
+  }
+  .wallet-deposit-dialog{
+    position:fixed;
+    inset:auto 0 0;
+    width:100%;
+    max-width:none;
+    max-height:92dvh;
+    margin:0;
+    border-width:1px 0 0;
+    border-radius:22px 22px 0 0;
+  }
+  .wallet-deposit-dialog-inner{
+    max-height:92dvh;
+    padding:15px 14px calc(16px + env(safe-area-inset-bottom));
+  }
+  .wallet-deposit-dialog-heading{
+    position:sticky;
+    top:0;
+    z-index:4;
+    margin:-2px 0 11px;
+    padding:2px 0 10px;
+    border-bottom:1px solid #e0e8f3;
+    background:#f7f9fd;
+  }
+  .wallet-deposit-dialog-heading h2{font-size:18px}
+  .wallet-deposit-method-choices{grid-template-columns:1fr;gap:7px}
+  .wallet-deposit-method-choice{min-height:54px;padding:8px 10px}
+  .wallet-deposit-submethod-choices{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .wallet-deposit-submethod-choice{min-height:56px;padding:8px}
+}
+@media(max-width:380px){
+  #gamesView #gameDetailPanel .game-method{
+    padding:8px 7px!important;
+  }
+  #gamesView #gameDetailPanel .game-method .method-icon{
+    flex-basis:25px!important;
+    width:25px!important;
+    height:25px!important;
+  }
+  .wallet-deposit-dialog-inner{padding-left:11px;padding-right:11px}
+  .wallet-deposit-dialog-heading h2{font-size:17px}
+  .wallet-deposit-method-choice strong{font-size:12px}
+  .wallet-deposit-method-choice small{font-size:10px}
+}
+@media(prefers-reduced-motion:reduce){
+  #gamesView #gameDetailPanel .game-method,
+  .wallet-deposit-method-choice,
+  .wallet-deposit-submethod-choice,
+  #walletView .wallet-add-balance-btn{
+    transition:none!important;
+  }
+  #walletView .wallet-add-balance-btn:active{transform:none}
+}
