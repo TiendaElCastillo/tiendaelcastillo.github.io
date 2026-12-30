@@ -129,9 +129,10 @@ def _capture_one(browser, root: Path, snapshot: str, viewport: dict[str, Any], o
               const nav = document.querySelector("#bottomNav");
               const navStyle = nav ? getComputedStyle(nav) : null;
               const navVisible = !!nav && navStyle.display !== "none" && !nav.classList.contains("hidden");
+              const supportTargets = ["#supportGuidance", "#supportSubmitButton", "#supportView .support-gate-panel .track-note", "#supportView .support-gate-panel > button.text-link"];
               const clearance = [];
               if (navVisible) {
-                for (const selector of ["#supportGuidance", "#supportSubmitButton", "#supportView .support-gate-panel .track-note", "#supportView .support-gate-panel > button.text-link"]) {
+                for (const selector of supportTargets) {
                   const target = document.querySelector(selector);
                   if (!target || target.hidden) {
                     clearance.push({ selector, present: false, clear: false });
@@ -163,7 +164,7 @@ def _capture_one(browser, root: Path, snapshot: str, viewport: dict[str, Any], o
                 bottomNavigationVisible: navVisible,
                 bottomNavigationHeight: nav ? Math.round(nav.getBoundingClientRect().height) : 0,
                 supportContentClearance: clearance,
-                allSupportContentCanClearNavigation: navVisible && clearance.length === 2 && clearance.every(item => item.clear)
+                allSupportContentCanClearNavigation: navVisible && clearance.length === supportTargets.length && clearance.every(item => item.clear)
               };
             }"""
         )
