@@ -228,15 +228,18 @@ test("los métodos CUP muestran las guías disponibles y todos los pagos externo
   assert.match(html, /Aprobación manual en menos de 10 minutos/);
 });
 
-test("el panel de administración mantiene cuatro bandejas CUP separadas, con contadores y filtros de estado coordinados", () => {
+test("el panel de administración mantiene seis bandejas de pago separadas, con contadores y filtros de estado coordinados", () => {
   assert.match(html, /data-admin-payment-filter="transfermovil"/);
+  assert.match(html, /data-admin-payment-filter="saldo_movil">Saldo móvil/);
   assert.match(html, /data-admin-payment-filter="enzona"/);
   assert.match(html, /data-admin-payment-filter="banca_remota">iPhone/);
   assert.match(html, /data-admin-payment-filter="mitransfer">MiTransfer/);
   assert.match(html, /data-admin-payment-filter="legacy">CUP antiguos/);
-  assert.equal((html.match(/admin-payment-filter-count/g) || []).length >= 6, true);
+  assert.equal((html.match(/admin-payment-filter-count/g) || []).length >= 7, true);
   assert.match(html, /data-payment-method=/);
-  assert.match(adminJs, /activeOrderPaymentFilter=\["all","transfermovil","enzona","banca_remota","mitransfer","legacy"\]/);
+  assert.match(adminJs, /activeOrderPaymentFilter=\["all","transfermovil","saldo_movil","enzona","banca_remota","mitransfer","legacy"\]/);
+  assert.match(adminJs, /paymentMethod==="Saldo móvil"/);
+  assert.match(adminJs, /paymentCounts\.saldo_movil/);
   assert.match(adminJs, /rawSubmethod==="hipone"\?"banca_remota":rawSubmethod/);
   assert.match(adminJs, /paymentCounts/);
   assert.match(adminJs, /filteredCounts/);
