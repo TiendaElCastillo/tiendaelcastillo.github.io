@@ -817,6 +817,54 @@ BEGIN
     RETURN NULL;
   END IF;
 
+  -- An older unresolved wallet deposit with the same sender/amount can be a
+  -- delayed SMS. Keep this event pending for manual resolution instead of
+  -- assigning it to a newer deposit inside the ordinary matching window.
+  IF EXISTS (
+    SELECT 1
+    FROM public.wallet_deposits older
+    WHERE older.payment_method='Saldo móvil'
+      AND older.currency='MOBILE'
+      AND older.status IN ('pending','payment_review')
+      AND older.payment_confirmation_source IS NULL
+      AND older.payment_confirmation_ete_event_id IS NULL
+      AND older.payment_confirmation_transfer_event_id IS NULL
+      AND round(older.amount,2)=v_event.amount
+      AND (
+        CASE
+          WHEN length(regexp_replace(coalesce(older.sender_phone,''),'[^0-9]','','g'))=10
+            AND left(regexp_replace(coalesce(older.sender_phone,''),'[^0-9]','','g'),2)='53'
+          THEN substring(regexp_replace(coalesce(older.sender_phone,''),'[^0-9]','','g') FROM 3)
+          ELSE regexp_replace(coalesce(older.sender_phone,''),'[^0-9]','','g')
+        END
+      )=v_event.sender_phone
+      AND older.created_at>=v_payment_at-interval '48 hours'
+      AND older.created_at<v_payment_at-interval '60 minutes'
+      AND NOT EXISTS (
+        SELECT 1 FROM public.wallet_transactions wt WHERE wt.deposit_id=older.id
+      )
+  ) THEN
+    UPDATE private.ete_cubacel_events
+    SET last_attempt_at=now(),
+        match_reason='older_unresolved_wallet_deposit_same_sender_and_amount'
+    WHERE id=p_event_id AND status='pending';
+
+    INSERT INTO private.ete_cubacel_audit(
+      event_id,device_id,action,reason,details
+    )
+    VALUES (
+      p_event_id,v_event.device_id,'event_manual_review',
+      'older_unresolved_wallet_deposit_same_sender_and_amount',
+      jsonb_build_object('message_arrival_at',v_payment_at,'lookback_hours',48)
+    );
+
+    RETURN jsonb_build_object(
+      'status','pending',
+      'reason','manual_review_possible_delayed_wallet_deposit',
+      'credit_verified',false
+    );
+  END IF;
+
   SELECT count(*)::integer,
          (array_agg(d.id ORDER BY d.created_at,d.id))[1]
   INTO v_deposit_count,v_deposit_id
@@ -1275,5 +1323,71 @@ COMMENT ON COLUMN private.ete_cubacel_events.matched_deposit_id IS
   'Wallet deposit consumed by this ETECSA notice. Mutually exclusive with matched_order_id.';
 COMMENT ON COLUMN private.transfer_cup_events.candidate_deposit_id IS
   'Wallet deposit consumed by this PAGOxMOVIL notice. Mutually exclusive with candidate_order_id.';
+
+-- Serialize match-key contenders across the game-order and wallet-deposit
+-- routes. Event and order/deposit triggers acquire the same transaction lock.
+DO $patch_payment_match_locks$
+DECLARE
+  v_def text;
+  v_pos integer;
+BEGIN
+  -- ETECSA event reconciliation: lock by exact amount + normalized payer phone.
+  SELECT pg_get_functiondef('private.ete_cubacel_reconcile_event(uuid)'::regprocedure)
+  INTO v_def;
+  IF position('castle-ete-match:' IN v_def)=0 THEN
+    v_pos:=position('  v_payment_at := private.ete_cubacel_arrival_match_at(' IN v_def);
+    IF v_pos=0 THEN
+      RAISE EXCEPTION 'No se encontró el punto de bloqueo ETECSA.';
+    END IF;
+    v_def:=substring(v_def from 1 for v_pos-1)
+      || E'  PERFORM pg_advisory_xact_lock(hashtextextended(''castle-ete-match:''||round(v_event.amount,2)::text||'':''||v_event.sender_phone,0));\n\n'
+      || substring(v_def from v_pos);
+    EXECUTE v_def;
+  END IF;
+
+  -- PAGOxMOVIL event reconciliation: lock by reference + amount + payer phone.
+  SELECT pg_get_functiondef('private.transfer_cup_reconcile_event(uuid)'::regprocedure)
+  INTO v_def;
+  IF position('castle-transfer-cup-match:' IN v_def)=0 THEN
+    v_pos:=position('  v_current := private.transfer_cup_current_receiver_account();' IN v_def);
+    IF v_pos=0 THEN
+      RAISE EXCEPTION 'No se encontró el punto de bloqueo Transfermóvil.';
+    END IF;
+    v_def:=substring(v_def from 1 for v_pos-1)
+      || E'  PERFORM pg_advisory_xact_lock(hashtextextended(''castle-transfer-cup-match:''||v_event.transaction_reference||'':''||round(v_event.amount,2)::text||'':''||coalesce(v_event.sender_phone,''''),0));\n\n'
+      || substring(v_def from v_pos);
+    EXECUTE v_def;
+  END IF;
+
+  -- Order-first ETECSA path: obtain the same key before scanning event rows.
+  SELECT pg_get_functiondef('private.ete_cubacel_reconcile_order_trigger()'::regprocedure)
+  INTO v_def;
+  IF position('castle-ete-match:' IN v_def)=0 THEN
+    v_pos:=position('  FOR v_event_id IN' IN v_def);
+    IF v_pos=0 THEN
+      RAISE EXCEPTION 'No se encontró el bucle del trigger de pedidos ETECSA.';
+    END IF;
+    v_def:=substring(v_def from 1 for v_pos-1)
+      || E'  PERFORM pg_advisory_xact_lock(hashtextextended(''castle-ete-match:''||round(NEW.price,2)::text||'':''||CASE WHEN length(regexp_replace(coalesce(NEW.payment_sender_phone,''''),''[^0-9]'','''',''g''))=10 AND left(regexp_replace(coalesce(NEW.payment_sender_phone,''''),''[^0-9]'','''',''g''),2)=''53'' THEN substring(regexp_replace(coalesce(NEW.payment_sender_phone,''''),''[^0-9]'','''',''g'') FROM 3) ELSE regexp_replace(coalesce(NEW.payment_sender_phone,''''),''[^0-9]'','''',''g'') END,0));\n\n'
+      || substring(v_def from v_pos);
+    EXECUTE v_def;
+  END IF;
+
+  -- Order-first Transfermóvil path: use the exact transaction reference.
+  SELECT pg_get_functiondef('private.transfer_cup_reconcile_order_trigger()'::regprocedure)
+  INTO v_def;
+  IF position('castle-transfer-cup-match:' IN v_def)=0 THEN
+    v_pos:=position('  FOR v_event_id IN' IN v_def);
+    IF v_pos=0 THEN
+      RAISE EXCEPTION 'No se encontró el bucle del trigger de pedidos Transfermóvil.';
+    END IF;
+    v_def:=substring(v_def from 1 for v_pos-1)
+      || E'  PERFORM pg_advisory_xact_lock(hashtextextended(''castle-transfer-cup-match:''||upper(regexp_replace(btrim(coalesce(NEW.payment_reference,'''')),''[[:space:]]+'','''',''g''))||'':''||round(NEW.price,2)::text||'':''||CASE WHEN length(regexp_replace(coalesce(NEW.payment_sender_phone,''''),''[^0-9]'','''',''g''))=10 AND left(regexp_replace(coalesce(NEW.payment_sender_phone,''''),''[^0-9]'','''',''g''),2)=''53'' THEN substring(regexp_replace(coalesce(NEW.payment_sender_phone,''''),''[^0-9]'','''',''g'') FROM 3) ELSE regexp_replace(coalesce(NEW.payment_sender_phone,''''),''[^0-9]'','''',''g'') END,0));\n\n'
+      || substring(v_def from v_pos);
+    EXECUTE v_def;
+  END IF;
+END
+$patch_payment_match_locks$;
+
 
 COMMIT;
