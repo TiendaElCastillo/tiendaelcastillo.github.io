@@ -109,6 +109,19 @@ FORBIDDEN_DISPATCH_PATHS = {
     "/rest/v1/rpc/finish_central_one_order",
 }
 
+# This exact action only reads the administrative pause state. Every other action
+# sent to central-one-order remains blocked by default in visual-audit sessions.
+CENTRAL_ONE_ADMIN_READ_ONLY_ACTIONS = {"dispatch_control_get"}
+
+
+def classify_central_one_admin_action(action: str) -> str:
+    return (
+        "synthetic-read-only-control"
+        if str(action or "").strip() in CENTRAL_ONE_ADMIN_READ_ONLY_ACTIONS
+        else "blocked-central-one-dispatch"
+    )
+
+
 READ_ONLY_RPC = {
     "get_wallet_deposit_settings",
     "get_wallet_referral_summary",
@@ -248,6 +261,7 @@ class SyntheticBackend:
         self.unexpected_write_attempts: list[str] = []
         self.central_one_attempts: list[str] = []
         self.central_one_read_calls: list[str] = []
+        self.central_one_control_reads: list[str] = []
         self.blocked_external_mutations: list[str] = []
         self.external_navigation_attempts: list[str] = []
 
@@ -336,6 +350,29 @@ class SyntheticBackend:
 
         if method == "OPTIONS":
             self._fulfill_empty(route)
+            return
+
+        if path == "/functions/v1/central-one-order" and method == "POST":
+            payload = self._post_json(route)
+            action = str(payload.get("action") or "")
+            classification = classify_central_one_admin_action(action)
+            if classification == "synthetic-read-only-control":
+                self.central_one_control_reads.append(action)
+                self.synthetic_writes.append(f"synthetic_central_one_control:{action}")
+                self._fulfill_json(route, {
+                    "ok": True,
+                    "paused": True,
+                    "reason": "SIMULACIÓN: estado ficticio de auditoría; no se consultó ni modificó el despacho real.",
+                    "updated_at": "2026-12-29T00:00:00Z",
+                    "synthetic": True,
+                })
+                return
+            # Submit, refresh, pause/resume and any unknown action stay blocked.
+            self.central_one_attempts.append(path)
+            self._fulfill_json(route, {
+                "code": "AUDIT_CENTRAL_ONE_BLOCKED",
+                "message": f"Central One action '{action or 'unknown'}' is prohibited in visual audit.",
+            }, 403)
             return
 
         if path in FORBIDDEN_DISPATCH_PATHS and method in {"POST", "PUT", "PATCH", "DELETE"}:
@@ -997,6 +1034,7 @@ def _run_admin_viewport(
         "admin_sections_visited": [],
         "wallet_admin_sections_visited": [],
         "central_one_read_calls_mocked": [],
+        "central_one_control_reads_mocked": [],
         "central_one_dispatch_attempts": 0,
         "unexpected_write_attempts": [],
         "blocked_external_mutations": [],
@@ -1105,6 +1143,7 @@ def _run_admin_viewport(
                         raise RuntimeError(f"No se interceptó localmente la lectura simulada: {action}")
 
         result["central_one_read_calls_mocked"] = list(backend.central_one_read_calls)
+        result["central_one_control_reads_mocked"] = list(backend.central_one_control_reads)
         result["central_one_dispatch_attempts"] = len(backend.central_one_attempts)
         result["unexpected_write_attempts"] = list(backend.unexpected_write_attempts)
         result["blocked_external_mutations"] = list(backend.blocked_external_mutations)
@@ -1122,6 +1161,11 @@ def _run_admin_viewport(
         if backend.central_one_read_calls != ["ping", "catalog", "balance"]:
             raise RuntimeError(
                 f"No se completaron exactamente las tres lecturas simuladas: {backend.central_one_read_calls}"
+            )
+        if backend.central_one_control_reads != ["dispatch_control_get"]:
+            raise RuntimeError(
+                "No se completó exactamente la consulta simulada del control de despacho: "
+                f"{backend.central_one_control_reads}"
             )
         if diagnostics and any(item.get("type") == "page_error" for item in diagnostics):
             raise RuntimeError(f"El panel administrativo produjo errores JavaScript: {diagnostics[:5]}")
