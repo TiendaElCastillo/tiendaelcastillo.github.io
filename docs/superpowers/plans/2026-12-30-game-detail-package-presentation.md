@@ -42,7 +42,8 @@
 
 - [x] Bump `storefront-polish.css?v=33` to `v=34` and PWA `shell-v250` to `shell-v251` exactly once.
 - [x] Update cache-version expectations in the relevant tests.
-- [ ] Run the full checkout-reliability workflow, inline JavaScript syntax checks, PostgreSQL 17 integration and the visual audit.
+- [x] Run the checkout-reliability Node suite, inline JavaScript syntax checks and PostgreSQL 17 integration; see CI #1069 / `52777698353`.
+- [ ] Inspect Playwright/Chromium screenshots for real game-detail and payment-selector states with synthetic fixtures and blocked network mutations.
 - [ ] Inspect the new Playwright/Chromium screenshots for real game-detail states where safe, using synthetic fixtures and with network mutations blocked.
 
 ## Task 4 — Review and record
