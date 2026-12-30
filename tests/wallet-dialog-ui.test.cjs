@@ -19,7 +19,11 @@ test("la tarjeta de Coronas abre el asistente de recarga en un diálogo y no al 
   assert.ok(storefront.includes('id="walletDepositDialog"'), "El formulario de recarga debe estar dentro de un diálogo");
   assert.ok(storefront.includes("function openWalletDepositDialog()"), "El botón debe abrir el diálogo");
   assert.ok(storefront.includes("function closeWalletDepositDialog()"), "El diálogo debe poder cerrarse sin perder datos");
-  const walletContentGrid = storefront.match(/<div class="wallet-content-grid">([\\s\\S]*?)<\\/div>/)?.[1] || "";
+  const walletHeroIndex = storefront.indexOf('<section class="wallet-hero"');
+  const walletDialogIndex = storefront.indexOf('<dialog id="walletDepositDialog"');
+  assert.ok(walletDialogIndex > walletHeroIndex, "El diálogo debe pertenecer a la vista Cartera y seguir a la tarjeta azul");
+  assert.ok(walletDialogIndex < storefront.indexOf('<div class="wallet-content-grid">'), "El asistente debe estar fuera del contenido largo de Cartera");
+  assert.equal((storefront.match(/class="wallet-panel wallet-deposit-wizard"/g) || []).length, 1, "Debe existir una única instancia del asistente");
   assert.doesNotMatch(walletContentGrid, /wallet-deposit-wizard/, "El formulario no debe ocupar espacio al final de Cartera");
 });
 
