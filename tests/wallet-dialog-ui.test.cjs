@@ -46,4 +46,7 @@ test("la recarga conserva comprobante, validación y respaldo manual existente",
   assert.ok(storefront.includes("admin_review_wallet_deposit"), "Se conserva el flujo de revisión administrativa");
   assert.ok(storefront.includes("aviso firmado"), "Se conserva la explicación de conciliación exacta");
   assert.ok(storefront.includes("revisión manual"), "Los casos sin coincidencia siguen siendo revisables");
+  assert.ok(storefront.includes('id="walletDepositDoneNote"'), "La confirmación debe incluir una nota específica para el método");
+  assert.ok(storefront.includes("if(doneNote)doneNote.textContent=automatic"), "La nota final debe distinguir el flujo automático del manual");
+  assert.doesNotMatch(storefront, /La solicitud queda en revisión\. Si es tu primera recarga aprobada/, "No debe afirmar que todos los depósitos quedan manualmente pendientes");
 });
