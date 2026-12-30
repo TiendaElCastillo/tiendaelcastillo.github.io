@@ -2761,7 +2761,7 @@ button:not(:disabled):active:not(.game-tile):not(.gift-tile):not(.nav-item):not(
   color:#53657d;
 }
 #gamesView #gameDetailPanel .game-method:disabled .game-method-copy>small{
-  color:#65758b;
+  color:#5f7085;
 }
 #gamesView #gameDetailPanel .game-method:focus-visible{
   z-index:1;
