@@ -3,11 +3,13 @@ name: Auditoría visual de fichas de juego (Playwright + Chromium)
 on:
   push:
     branches:
-      - audit/support-compact-mobile-20261230
+      - audit/support-reference-mobile-clearance-20261230
     paths:
       - ".github/workflows/visual-audit-pdf.yml"
       - "visual_audit/**"
       - "tests/visual_audit/**"
+      - "index.html"
+      - "sw.js"
 
 permissions:
   contents: read
