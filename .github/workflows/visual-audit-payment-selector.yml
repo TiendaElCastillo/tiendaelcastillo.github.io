@@ -1,0 +1,61 @@
+name: Revisión visual focalizada — selector de pagos
+
+on:
+  push:
+    branches:
+      - audit/pr186-visual-review-20261230
+    paths:
+      - ".github/workflows/visual-audit-payment-selector.yml"
+      - "visual_audit/run_payment_review.py"
+      - "visual_audit/interactive_checkout.py"
+      - "visual_audit/build_reports.py"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr186-payment-visual-review
+  cancel-in-progress: true
+
+jobs:
+  capture-payment-ui:
+    name: Capturar métodos de pago y checkout con fixtures
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Obtener candidato
+        uses: actions/checkout@v4
+      - name: Descargar main como baseline
+        run: |
+          git fetch --no-tags --depth=1 origin main
+          mkdir -p "$RUNNER_TEMP/visual-audit-baseline"
+          git archive FETCH_HEAD | tar -x -C "$RUNNER_TEMP/visual-audit-baseline"
+      - name: Preparar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: visual_audit/requirements.txt
+      - name: Instalar dependencias
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r visual_audit/requirements.txt
+      - name: Validar seguridad del auditor
+        run: python -m pytest -q tests/visual_audit
+      - name: Instalar Chromium
+        run: python -m playwright install --with-deps chromium
+      - name: Capturar selector y checkout
+        run: |
+          python -m visual_audit.run_payment_review \
+            --baseline "$RUNNER_TEMP/visual-audit-baseline" \
+            --candidate . \
+            --output payment-review-output
+      - name: Subir PDF y resumen
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: payment-visual-review-${{ github.run_number }}
+          path: payment-review-output/
+          if-no-files-found: warn
+          retention-days: 14
+          compression-level: 1
