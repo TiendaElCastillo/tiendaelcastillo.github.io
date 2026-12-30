@@ -151,7 +151,7 @@ def _pdf_page(image_path: Path, heading: str) -> Image.Image:
     header_height = 62
     page = Image.new("RGB", (width, height + header_height), "white")
     draw = ImageDraw.Draw(page)
-    draw.text((18, 8), "TIENDA EL CASTILLO · CENTRO DE SOPORTE", fill="#15345A", font=_font(14, True))
+    draw.text((18, 8), "TIENDA EL CASTILLO · CENTRO DE SOPORTE", fill="#15345A", font=_font(10, True))
     draw.text((18, 32), heading, fill="#526783", font=_font(12, False))
     page.paste(original, (0, header_height))
     return page
