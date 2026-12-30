@@ -62,7 +62,53 @@ PRODUCT = {
     "provider_requires_target": True,
     "provider_status": "active",
     "provider_in_stock": True,
+
 }
+
+def _audit_product(suffix: int, game: str, name: str, amount: int = 0, *, region: str = "GLOBAL", mobile_legends: bool = False) -> dict[str, Any]:
+    fields = ["game_user_id", "game_zone_id"] if mobile_legends else ["player_id"]
+    schema = (
+        [{"key": "game_user_id", "type": "text", "label": "Game User ID"},
+         {"key": "game_zone_id", "type": "text", "label": "Zone ID"}]
+        if mobile_legends else [{"key": "player_id", "type": "text", "label": "Player ID"}]
+    )
+    return {
+        **PRODUCT,
+        "id": f"00000000-0000-4000-8000-{suffix:012d}",
+        "game": game,
+        "name": name,
+        "amount": amount,
+        "provider_region": region,
+        "provider_product_id": f"SYNTHETIC-ONLY-NEVER-SEND-{suffix}",
+        "provider_target_fields": fields,
+        "provider_target_schema": schema,
+    }
+
+
+# Fixtures used exclusively by the ephemeral Playwright runner.
+# They are never written to Supabase or forwarded to payment/delivery providers.
+PRODUCTS = [
+    PRODUCT,
+    _audit_product(20, "Free Fire", "Fragmentos de arma Evo"),
+    _audit_product(21, "Free Fire", "Mejora de nivel"),
+    _audit_product(22, "Free Fire", "Pase semanal"),
+    _audit_product(23, "Free Fire", "Pase Booyah Premium"),
+    _audit_product(30, "Mobile Legends: Bang Bang", "Mobile Legends · 55 Diamantes", 55, mobile_legends=True),
+    _audit_product(31, "Mobile Legends: Bang Bang", "Mobile Legends · Pase semanal", mobile_legends=True),
+    _audit_product(32, "Mobile Legends: Bang Bang", "Mobile Legends · Paquete Elite mensual", mobile_legends=True),
+    _audit_product(40, "Blood Strike", "320 BC", 320),
+    _audit_product(41, "Blood Strike", "1.99 Deal"),
+    _audit_product(42, "Blood Strike", "Strike Pass Elite"),
+    _audit_product(43, "Blood Strike", "Lucky Bag"),
+    _audit_product(50, "PUBG Mobile", "60 UC", 60),
+    _audit_product(51, "PUBG Mobile", "WOW Coins 100"),
+    _audit_product(52, "PUBG Mobile", "Elite Pass"),
+    _audit_product(53, "PUBG Mobile", "Supply Crate"),
+    _audit_product(60, "Arena Breakout", "60 Bonds", 60),
+    _audit_product(61, "Arena Breakout", "Monthly Advanced Battle Pass"),
+    _audit_product(62, "Arena Breakout", "TAGTICAL Bundle"),
+    _audit_product(63, "Arena Breakout", "Tactical Case"),
+]
 
 PAYMENT_METHODS = [
     {
@@ -574,7 +620,7 @@ class SyntheticBackend:
             elif path in {"/rest/v1/pricing_rate_history", "/rest/v1/central_one_catalog_sync_status", "/rest/v1/wallet_deposits", "/rest/v1/wallet_transactions", "/rest/v1/support_tickets"}:
                 data = []
             elif path == "/rest/v1/products":
-                data = [PRODUCT]
+                data = PRODUCTS
             elif path == "/rest/v1/payment_methods":
                 data = PAYMENT_METHODS
             elif path == "/rest/v1/orders":
