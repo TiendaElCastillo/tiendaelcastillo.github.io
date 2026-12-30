@@ -432,9 +432,9 @@ test("el panel admin permite generar el código y revocar el lector ETECSA", () 
 });
 
 test("la caché PWA entrega el panel de pairing con su versión nueva", () => {
-  assert.ok(html.includes("./assets/admin-panel.js?v=33"));
+  assert.ok(html.includes("./assets/admin-panel.js?v=34"));
   assert.ok(sw.includes("shell-v254"));
-  assert.ok(sw.includes("./assets/admin-panel.js?v=33"));
+  assert.ok(sw.includes("./assets/admin-panel.js?v=34"));
 });
 
 
