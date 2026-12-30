@@ -307,14 +307,14 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'Este método de recarga no está habilitado o no tiene instrucciones.';
   END IF;
-  NEW.status:='pending';
-  NEW.proof_path:=NULL;
-  NEW.payment_reference:=NULL;
-  NEW.sender_phone:=NULL;
-  NEW.admin_notes:=NULL;
-  NEW.reviewed_at:=NULL;
-  NEW.reviewed_by:=NULL;
-  NEW.created_at:=now();
+  NEW.status := 'pending';
+  NEW.proof_path := NULL;
+  NEW.payment_reference := NULL;
+  NEW.sender_phone := NULL;
+  NEW.admin_notes := NULL;
+  NEW.reviewed_at := NULL;
+  NEW.reviewed_by := NULL;
+  NEW.created_at := now();
   RETURN NEW;
 END;
 $function$;
