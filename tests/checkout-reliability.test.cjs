@@ -1868,3 +1868,45 @@ test("el selector de métodos se sirve con la nueva versión de CSS y caché PWA
   assert.match(serviceWorker, /shell-v250/);
   assert.match(serviceWorker, /storefront-polish\.css\?v=33/);
 });
+
+test("las categorías y tarjetas de paquetes mantienen una jerarquía clara y accesible en cada ficha de juego", () => {
+  const blockStart = storefrontPolishSource.indexOf("/* Bloque 4: familias, categorías y tarjetas de paquetes */");
+  assert.ok(blockStart >= 0, "Debe existir el bloque visual de familias y paquetes");
+  const rules = storefrontPolishSource.slice(blockStart);
+
+  const categorySelectors = [
+    "#store #gamesView #gameDetailPanel #gameDetailPlans .free-fire-category-tab",
+    "#store #gamesView #gameDetailPanel #gameDetailPlans .mlbb-category-tab",
+    "#store #gamesView #gameDetailPanel #gameDetailPlans .bs-category-tab",
+    "#store #gamesView #gameDetailPanel #gameDetailPlans .additional-game-tab"
+  ];
+  for (const selector of categorySelectors) {
+    assert.ok(rules.includes(selector), "Debe existir un estilo común para " + selector);
+  }
+
+  assert.match(rules, /\.free-fire-category-tab\.active[\s\S]*?\.mlbb-category-tab\.active[\s\S]*?\.bs-category-tab\.active[\s\S]*?\.additional-game-tab\.active/);
+  assert.match(rules, /\.free-fire-category-tab\.active[\s\S]*?::after[\s\S]*?content:\\s*["\\']✓["\\']/);
+  assert.match(rules, /\.free-fire-category-tab:focus-visible[\s\S]*?outline:/);
+  assert.match(rules, /min-height:\\s*(?:52|54|56|58|60)px/);
+
+  const packageButtons = [
+    "#store #gamesView #gameDetailPanel #gameDetailPlans .game-plan-card .plan-buy",
+    "#store #gamesView #gameDetailPanel #gameDetailPlans .bs-plan-card .bs-plan-buy",
+    "#store #gamesView #gameDetailPanel #gameDetailPlans .mlbb-plan-card .mlbb-plan-buy"
+  ];
+  for (const selector of packageButtons) {
+    assert.ok(rules.includes(selector), "Debe existir un objetivo táctil para " + selector);
+  }
+  assert.match(rules, /min-height:\\s*44px/);
+  assert.match(rules, /font-variant-numeric:\\s*tabular-nums/);
+  assert.match(rules, /@media\\s*\\(max-width:\\s*760px\\)/);
+  assert.match(rules, /prefers-reduced-motion:\\s*reduce/);
+
+  assert.match(indexHtml, /class=\\"free-fire-category-tab/);
+  assert.match(indexHtml, /class=\\"mlbb-category-tab/);
+  assert.match(indexHtml, /class=\\"bs-category-tab/);
+  assert.match(indexHtml, /class=\\"additional-game-tab/);
+  assert.match(indexHtml, /aria-selected=/);
+  assert.match(indexHtml, /data-buy-product=/);
+  assert.match(indexHtml, /data-payment-method=/);
+});
