@@ -7,6 +7,7 @@ const vm = require("node:vm");
 const root = path.join(__dirname, "..");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 const css = fs.readFileSync(path.join(root, "assets/admin-panel.css"), "utf8");
+const storefrontCss = fs.readFileSync(path.join(root, "assets/storefront-polish.css"), "utf8");
 const sw = fs.readFileSync(path.join(root, "sw.js"), "utf8");
 const adminJs = fs.readFileSync(path.join(root, "assets/admin-panel.js"), "utf8");
 const brandCss = fs.readFileSync(path.join(root, "assets/brand-identity.css"), "utf8");
@@ -228,15 +229,18 @@ test("los métodos CUP muestran las guías disponibles y todos los pagos externo
   assert.match(html, /Aprobación manual en menos de 10 minutos/);
 });
 
-test("el panel de administración mantiene cuatro bandejas CUP separadas, con contadores y filtros de estado coordinados", () => {
+test("el panel de administración mantiene seis bandejas de pago separadas, con contadores y filtros de estado coordinados", () => {
   assert.match(html, /data-admin-payment-filter="transfermovil"/);
+  assert.match(html, /data-admin-payment-filter="saldo_movil">Saldo móvil/);
   assert.match(html, /data-admin-payment-filter="enzona"/);
   assert.match(html, /data-admin-payment-filter="banca_remota">iPhone/);
   assert.match(html, /data-admin-payment-filter="mitransfer">MiTransfer/);
   assert.match(html, /data-admin-payment-filter="legacy">CUP antiguos/);
-  assert.equal((html.match(/admin-payment-filter-count/g) || []).length >= 6, true);
+  assert.equal((html.match(/admin-payment-filter-count/g) || []).length >= 7, true);
   assert.match(html, /data-payment-method=/);
-  assert.match(adminJs, /activeOrderPaymentFilter=\["all","transfermovil","enzona","banca_remota","mitransfer","legacy"\]/);
+  assert.match(adminJs, /activeOrderPaymentFilter=\["all","transfermovil","saldo_movil","enzona","banca_remota","mitransfer","legacy"\]/);
+  assert.match(adminJs, /paymentMethod==="Saldo móvil"/);
+  assert.match(adminJs, /paymentCounts\.saldo_movil/);
   assert.match(adminJs, /rawSubmethod==="hipone"\?"banca_remota":rawSubmethod/);
   assert.match(adminJs, /paymentCounts/);
   assert.match(adminJs, /filteredCounts/);
@@ -245,6 +249,23 @@ test("el panel de administración mantiene cuatro bandejas CUP separadas, con co
 });
 
 
+test("la tienda muestra ofertas por defecto y mantiene selector legible en móviles", () => {
+  assert.match(html, /gamePaymentMethod=methodNames\.includes\("Transferencia CUP"\)\?"Transferencia CUP":\(methodNames\[0\]\|\|""\);/);
+  assert.match(storefrontCss, /game-payment-choices\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+  assert.match(storefrontCss, /game-method\.active \.game-method-title\{color:#20365a\}/);
+  assert.match(storefrontCss, /homeGames \.tile-title\{font-size:15px/);
+  assert.match(storefrontCss, /bs-category-tab,[\s\S]*?font-size:12px/);
+});
+
+test("el panel muestra la validación real de cada método y refresca al cargar las tasas", () => {
+  assert.match(html, /function paymentMethodAdminReadiness\(method\)/);
+  assert.match(html, /Configuración válida · revisión manual/);
+  assert.match(html, /Configuración válida · Transfermóvil automático/);
+  const start = html.indexOf("async function loadWalletSettings(){");
+  const end = html.indexOf("\nasync function saveWalletSettings(){", start);
+  const source = html.slice(start, end);
+  assert.match(source, /updateCheckoutSummary\(\);\s*if\(currentProfile\?\.role==="admin"\)renderPaymentMethodAdmin\(\);/);
+});
 test("EnZona solo se habilita con tarjeta, móvil a confirmar, transferencia y captura completa", () => {
   const start = html.indexOf("function isTransferCupSubmethodReady(value){");
   const end = html.indexOf("\nfunction renderTransferCupSubmethods(){", start);

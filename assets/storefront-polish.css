@@ -3609,3 +3609,92 @@ button:not(:disabled):active:not(.game-tile):not(.gift-tile):not(.nav-item):not(
     transform:none!important;
   }
 }
+
+
+/* 2026-12-30 · Legibilidad y selector de pago compacto */
+#store{font-size:16px}
+#store .section-head p,
+#store .subtle,
+#store .home-access-note span,
+#store .store-delivery-copy p,
+#store .customer-community-copy p{font-size:14px;line-height:1.55}
+#homeGames .tile-title{font-size:15px;line-height:1.35}
+#homeGames .tile-meta{font-size:12px;line-height:1.45;min-height:0}
+#store .home-announcement-copy>span{font-size:10px}
+#store .home-announcement-copy>strong{font-size:15px;line-height:1.4}
+#store .home-announcement-copy p{font-size:13px;line-height:1.55}
+#store .home-announcement-copy small,
+#store .customer-community-copy small{font-size:12px;line-height:1.5}
+#gamesView #gameDetailPanel .game-method-section{padding:12px;margin:0 0 12px}
+#gamesView #gameDetailPanel .game-method-section .section-head{margin-bottom:9px}
+#gamesView #gameDetailPanel .game-method-section .section-head h2{font-size:19px}
+#gamesView #gameDetailPanel .game-method-section .section-head p{font-size:13px;line-height:1.45}
+#gamesView #gameDetailPanel .game-payment-choices{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#gamesView #gameDetailPanel .game-method{
+  min-height:66px;flex-direction:row;justify-content:flex-start;gap:9px;
+  padding:9px 10px;font-size:14px;line-height:1.3;text-align:left
+}
+#gamesView #gameDetailPanel .game-method .method-icon{width:34px;height:34px;flex:0 0 34px;font-size:18px}
+#gamesView #gameDetailPanel .game-method .game-method-copy{min-width:0;align-items:flex-start;text-align:left}
+#gamesView #gameDetailPanel .game-method .game-method-title{font-size:14px;line-height:1.3}
+#gamesView #gameDetailPanel .game-method .game-method-status{font-size:11.5px;line-height:1.3}
+#gamesView #gameDetailPanel .game-method .game-method-copy>small{font-size:12px;line-height:1.35}
+#gamesView #gameDetailPanel .game-method.active .game-method-title{color:#20365a}
+#gamesView #gameDetailPanel .game-method.active .game-method-status{color:#344b6b}
+#gamesView #gameDetailPanel .game-method.active .game-method-copy>small{color:#405675}
+#gamesView #gameDetailPanel .game-method.active .game-method-status{color:#284f8d}
+#gameDetailPlans .plan-info strong{font-size:14px;line-height:1.35}
+#gameDetailPlans .plan-info small{font-size:11px;line-height:1.4}
+#gameDetailPlans .plan-price strong{font-size:17px}
+#gameDetailPlans .plan-price small{font-size:10px}
+#gameDetailPlans .plan-buy{min-height:42px;font-size:13px}
+#gameDetailPlans .ff-subgroup h4,
+#gameDetailPlans .mlbb-offer-head small,
+#gameDetailPlans .bs-category-tab{font-size:13px}
+#checkoutView .checkout-method-choice.active .checkout-method-copy strong,
+#checkoutView .checkout-method-choice.active .checkout-method-copy>span{color:#20365a}
+#checkoutView .checkout-method-choice.active .checkout-method-copy small{color:#405675}
+#checkoutView #transferCupSubmethods .checkout-method-choice.active strong,
+#checkoutView #transferCupSubmethods .checkout-method-choice.active small{color:#20365a}
+#checkoutView .checkout-method-choice.active{border-color:#7da5ed;background:#edf4ff}
+@media(max-width:380px){
+  #gamesView #gameDetailPanel .game-payment-choices{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  #gamesView #gameDetailPanel .game-method{min-height:64px;padding:8px 7px;gap:7px}
+  #gamesView #gameDetailPanel .game-method .game-method-copy>span{font-size:13px}
+  #gamesView #gameDetailPanel .game-method .game-method-copy>small{font-size:11px}
+}
+
+
+/* Estado administrativo de los métodos: activo no equivale a configuración válida. */
+.payment-method-readiness{display:block;margin:6px 0 9px;padding:8px 10px;border:1px solid #dce5ef;border-radius:10px;background:#f7f9fc;color:#435775;font-size:13px;font-weight:800;line-height:1.4}
+.payment-method-readiness--ready{border-color:#bfe5ce;background:#eff9f3;color:#246b45}
+.payment-method-readiness--warning{border-color:#f0d7a5;background:#fff8e8;color:#805d1d}
+.payment-method-readiness--off{border-color:#e4e7ec;background:#f4f5f7;color:#697586}
+
+
+/* Ofertas de juegos adicionales: mejorar lectura de nombres, detalles y acciones. */
+#store #gamesView #gameDetailPanel #gameDetailPlans .bs-plan-copy>strong,
+#store #gamesView #gameDetailPanel #gameDetailPlans .mlbb-plan-name,
+#store #gamesView #gameDetailPanel #gameDetailPlans .additional-game-package-list .plan-info strong{font-size:14px;line-height:1.35}
+#store #gamesView #gameDetailPanel #gameDetailPlans .bs-plan-copy>small,
+#store #gamesView #gameDetailPanel #gameDetailPlans .mlbb-plan-description,
+#store #gamesView #gameDetailPanel #gameDetailPlans .additional-game-package-list .plan-info small{font-size:12px;line-height:1.45}
+#store #gamesView #gameDetailPanel #gameDetailPlans .bs-plan-price small,
+#store #gamesView #gameDetailPanel #gameDetailPlans .mlbb-plan-price small{font-size:11px;line-height:1.35}
+#store #gamesView #gameDetailPanel #gameDetailPlans .bs-category-tab,
+#store #gamesView #gameDetailPanel #gameDetailPlans .mlbb-category-tab,
+#store #gamesView #gameDetailPanel #gameDetailPlans .additional-game-tab{min-height:52px;font-size:12px;line-height:1.3}
+#store #gamesView #gameDetailPanel #gameDetailPlans .bs-plan-buy,
+#store #gamesView #gameDetailPanel #gameDetailPlans .mlbb-plan-buy{min-height:44px;font-size:13px}
+@media(max-width:680px){
+  #store #gamesView #gameDetailPanel #gameDetailPlans .bs-category-tab,
+  #store #gamesView #gameDetailPanel #gameDetailPlans .mlbb-category-tab,
+  #store #gamesView #gameDetailPanel #gameDetailPlans .additional-game-tab{min-height:54px;padding:9px 22px 9px 9px;font-size:12px}
+  #store #gamesView #gameDetailPanel #gameDetailPlans .bs-plan-buy,
+  #store #gamesView #gameDetailPanel #gameDetailPlans .mlbb-plan-buy{font-size:12.5px}
+}
+@media(max-width:380px){
+  #store #gamesView #gameDetailPanel #gameDetailPlans .bs-category-tab,
+  #store #gamesView #gameDetailPanel #gameDetailPlans .mlbb-category-tab,
+  #store #gamesView #gameDetailPanel #gameDetailPlans .additional-game-tab{min-height:50px;font-size:11.5px;padding:8px 18px 8px 7px}
+}

@@ -173,7 +173,7 @@ function classifyOrder(card){
  return "pending";
 }
 function applyOrderPaymentFilter(method){
- activeOrderPaymentFilter=["all","transfermovil","enzona","banca_remota","mitransfer","legacy"].includes(method)?method:"all";
+ activeOrderPaymentFilter=["all","transfermovil","saldo_movil","enzona","banca_remota","mitransfer","legacy"].includes(method)?method:"all";
  applyOrderFilter(activeOrderFilter);
 }
 function applyOrderFilter(group){
@@ -182,17 +182,19 @@ function applyOrderFilter(group){
  const cards=Array.from(container.querySelectorAll(":scope > .order-card"));
  let visible=0;
  const counts={pending:0,incomplete:0,ready:0,provider:0,history:0,all:cards.length};
- const paymentCounts={all:cards.length,transfermovil:0,enzona:0,banca_remota:0,mitransfer:0,legacy:0};
+ const paymentCounts={all:cards.length,transfermovil:0,saldo_movil:0,enzona:0,banca_remota:0,mitransfer:0,legacy:0};
  const filteredCounts={pending:0,incomplete:0,ready:0,provider:0,history:0,all:0};
  cards.forEach(card=>{
   const category=classifyOrder(card);counts[category]++;
   const paymentMethod=String(card.dataset.paymentMethod||"");
   const rawSubmethod=String(card.dataset.paymentSubmethod||"");
   const submethod=rawSubmethod==="hipone"?"banca_remota":rawSubmethod;
-  if(paymentMethod==="Transferencia CUP"&&!submethod)paymentCounts.legacy++;
+  if(paymentMethod==="Saldo móvil")paymentCounts.saldo_movil++;
+  else if(paymentMethod==="Transferencia CUP"&&!submethod)paymentCounts.legacy++;
   else if(Object.prototype.hasOwnProperty.call(paymentCounts,submethod))paymentCounts[submethod]++;
   const paymentMatch=activeOrderPaymentFilter==="all"||
-   (activeOrderPaymentFilter==="legacy"?paymentMethod==="Transferencia CUP"&&!submethod:submethod===activeOrderPaymentFilter);
+   (activeOrderPaymentFilter==="saldo_movil"?paymentMethod==="Saldo móvil":
+    activeOrderPaymentFilter==="legacy"?paymentMethod==="Transferencia CUP"&&!submethod:submethod===activeOrderPaymentFilter);
   const searchMatch=!orderSearchQuery||card.textContent.toLocaleLowerCase("es").includes(orderSearchQuery);
   if(paymentMatch){filteredCounts[category]++;filteredCounts.all++;}
   const show=(activeOrderFilter==="all"||category===activeOrderFilter)&&paymentMatch&&searchMatch;
