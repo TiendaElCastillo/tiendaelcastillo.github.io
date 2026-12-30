@@ -2013,7 +2013,7 @@ test("el selector de soporte usa motivos breves sin cambiar las categorías inte
   }
 
   const caseStart = customerCenterSource.indexOf("var SUPPORT_CASES = {");
-  const caseEnd = customerCenterSource.indexOf("\\n  };", caseStart);
+  const caseEnd = customerCenterSource.indexOf("function escapeHtml", caseStart);
   assert.ok(caseStart >= 0 && caseEnd > caseStart, "Deben conservarse las categorías que explican cada incidencia");
   const cases = customerCenterSource.slice(caseStart, caseEnd);
   for (const key of ["pending", "payment", "duplicate", "rejected", "delivered", "wallet_pending", "wallet"]) {
