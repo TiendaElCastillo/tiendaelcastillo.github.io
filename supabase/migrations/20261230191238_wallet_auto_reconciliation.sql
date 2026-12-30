@@ -521,8 +521,8 @@ BEGIN
     'private.guard_customer_wallet_deposit_after_review()'::regprocedure
   ) INTO v_def;
 
-  v_old := E"OLD.status = 'payment_review'\n     AND (SELECT auth.uid()) = OLD.user_id";
-  v_new := E"OLD.status = 'payment_review'\n     AND (SELECT auth.uid()) = OLD.user_id\n     AND current_user IN ('anon','authenticated')";
+  v_old := E'OLD.status = ''payment_review''\n     AND (SELECT auth.uid()) = OLD.user_id';
+  v_new := E'OLD.status = ''payment_review''\n     AND (SELECT auth.uid()) = OLD.user_id\n     AND current_user IN (''anon'',''authenticated'')';
 
   IF position(v_old IN v_def)=0 THEN
     RAISE EXCEPTION 'No se encontró la protección de edición del cliente en guard_customer_wallet_deposit_after_review().';
