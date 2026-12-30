@@ -3232,3 +3232,370 @@ button:not(:disabled):active:not(.game-tile):not(.gift-tile):not(.nav-item):not(
     transform:none!important;
   }
 }
+
+
+/* Bloque 5: selector de pagos con identidad violeta */
+:root{
+  --castle-violet:#6846d8;
+  --castle-violet-strong:#5432bf;
+  --castle-violet-soft:#f3efff;
+  --castle-violet-line:#d8cdfa;
+}
+#gamesView #gameDetailPanel .game-method-section{
+  padding:16px;
+  border:1px solid #e2daf8;
+  border-radius:18px;
+  background:linear-gradient(145deg,#fff 0%,#fcfbff 100%);
+  box-shadow:0 7px 20px rgba(44,35,91,.055);
+}
+#gamesView #gameDetailPanel .game-method-section .section-head{
+  margin:0 0 13px;
+}
+#gamesView #gameDetailPanel .game-method-section .section-head h2{
+  color:#203653;
+  font-size:19px;
+  font-weight:900;
+  letter-spacing:-.025em;
+}
+#gamesView #gameDetailPanel .game-method-section .section-head p{
+  margin-top:4px;
+  color:#63758e;
+  font-size:12px;
+  line-height:1.45;
+}
+#gamesView #gameDetailPanel .game-payment-choices{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:10px;
+}
+#gamesView #gameDetailPanel .game-method{
+  position:relative;
+  display:grid;
+  grid-template-columns:42px minmax(0,1fr);
+  align-items:start;
+  justify-content:stretch;
+  gap:11px;
+  min-width:0;
+  min-height:112px;
+  padding:13px 42px 13px 13px;
+  border:1px solid #dfe5f0;
+  border-radius:15px;
+  background:#fff;
+  color:#263d5b;
+  text-align:left;
+  box-shadow:0 3px 10px rgba(22,46,85,.04);
+  transition:border-color .16s ease,background .16s ease,box-shadow .16s ease,transform .16s ease;
+  -webkit-tap-highlight-color:transparent;
+}
+#gamesView #gameDetailPanel .game-method .method-icon{
+  display:grid;
+  place-items:center;
+  width:42px;
+  height:42px;
+  margin:0;
+  border:1px solid #e2dafa;
+  border-radius:13px;
+  background:linear-gradient(145deg,#f5f1ff,#ece6ff);
+  color:var(--castle-violet-strong);
+}
+#gamesView #gameDetailPanel .game-method .method-icon-svg{
+  display:block;
+  width:25px;
+  height:25px;
+}
+#gamesView #gameDetailPanel .game-method .method-icon-coronas{
+  width:37px;
+  height:37px;
+  object-fit:contain;
+}
+#gamesView #gameDetailPanel .game-method-copy{
+  display:grid;
+  align-content:start;
+  justify-items:start;
+  gap:6px;
+  min-width:0;
+  text-align:left;
+}
+#gamesView #gameDetailPanel .game-method-title{
+  display:block;
+  color:#1d3453;
+  font-size:14px;
+  font-weight:900;
+  line-height:1.25;
+  overflow-wrap:anywhere;
+}
+#gamesView #gameDetailPanel .game-method-status{
+  display:inline-flex;
+  align-items:center;
+  width:max-content;
+  max-width:100%;
+  min-height:24px;
+  padding:4px 8px;
+  border:1px solid #dce5f0;
+  border-radius:999px;
+  background:#f5f8fc;
+  color:#425b7b;
+  font-size:10.5px;
+  font-weight:850;
+  line-height:1.25;
+  white-space:normal;
+}
+#gamesView #gameDetailPanel .game-method-status--recommended{
+  border-color:var(--castle-violet-line);
+  background:var(--castle-violet-soft);
+  color:var(--castle-violet-strong);
+}
+#gamesView #gameDetailPanel .game-method-status--automatic{
+  border-color:#c8e8d6;
+  background:#eff9f3;
+  color:#226c45;
+}
+#gamesView #gameDetailPanel .game-method-status--manual{
+  border-color:#dce5ef;
+  background:#f4f7fb;
+  color:#4c617d;
+}
+#gamesView #gameDetailPanel .game-method-status--wallet{
+  border-color:#eddfb8;
+  background:#fff9e9;
+  color:#8c6720;
+}
+#gamesView #gameDetailPanel .game-method-copy>small{
+  display:block;
+  color:#536882;
+  font-size:12px;
+  font-weight:600;
+  line-height:1.4;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+#gamesView #gameDetailPanel .game-method--recommended{
+  border-color:#ddd3fa;
+  background:linear-gradient(145deg,#fff 0%,#fbf9ff 100%);
+}
+#gamesView #gameDetailPanel .game-method.active{
+  border-color:var(--castle-violet)!important;
+  background:linear-gradient(145deg,#f7f4ff 0%,#eee9ff 100%)!important;
+  color:#38247c!important;
+  box-shadow:0 0 0 2px rgba(104,70,216,.12),0 8px 18px rgba(71,48,151,.10)!important;
+}
+#gamesView #gameDetailPanel .game-method.active .method-icon{
+  border-color:#c8baf7;
+  background:#e9e2ff;
+  color:var(--castle-violet-strong);
+}
+#gamesView #gameDetailPanel .game-method:focus-visible{
+  z-index:2;
+  outline:3px solid rgba(104,70,216,.38)!important;
+  outline-offset:3px;
+}
+#gamesView #gameDetailPanel .game-method:disabled{
+  opacity:.58;
+  cursor:not-allowed;
+  box-shadow:none;
+}
+@media(hover:hover) and (pointer:fine){
+  #gamesView #gameDetailPanel .game-method:not(:disabled):not(.active):hover{
+    border-color:#b7a8eb;
+    background:#fcfbff;
+    box-shadow:0 8px 17px rgba(60,43,125,.09);
+    transform:translateY(-1px);
+  }
+  #gamesView #gameDetailPanel .game-method.active:hover{
+    border-color:var(--castle-violet-strong)!important;
+    box-shadow:0 9px 20px rgba(71,48,151,.15)!important;
+  }
+}
+#checkoutView #transferCupSubmethods.checkout-payment-methods{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:10px;
+  margin-top:9px;
+}
+#checkoutView #transferCupSubmethods .checkout-method-choice{
+  display:grid;
+  grid-template-columns:42px minmax(0,1fr) auto;
+  align-items:start;
+  gap:10px;
+  min-width:0;
+  min-height:100px;
+  padding:12px;
+  border:1px solid #dfe6f1;
+  border-radius:15px;
+  background:#fff;
+  text-align:left;
+  box-shadow:0 4px 11px rgba(22,46,85,.045);
+  transition:border-color .16s ease,background .16s ease,box-shadow .16s ease;
+}
+#checkoutView #transferCupSubmethods .checkout-method-icon{
+  flex:0 0 42px;
+  width:42px;
+  height:42px;
+  margin:0;
+  border:1px solid #e5e9f1;
+  border-radius:12px;
+  background:#fff;
+}
+#checkoutView #transferCupSubmethods .checkout-method-icon .payment-brand-logo{
+  width:38px;
+  height:38px;
+  border:0;
+  border-radius:10px;
+}
+#checkoutView #transferCupSubmethods .checkout-method-copy{
+  display:grid;
+  align-content:start;
+  gap:6px;
+  min-width:0;
+  text-align:left;
+}
+#checkoutView #transferCupSubmethods .checkout-method-copy>strong{
+  display:block;
+  color:#203754;
+  font-size:13px;
+  font-weight:900;
+  line-height:1.3;
+}
+#checkoutView #transferCupSubmethods .checkout-method-tags{
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:5px;
+  min-width:0;
+}
+#checkoutView #transferCupSubmethods .checkout-method-status,
+#checkoutView #transferCupSubmethods .checkout-method-recommended{
+  display:inline-flex;
+  align-items:center;
+  width:max-content;
+  max-width:100%;
+  min-height:23px;
+  padding:4px 7px;
+  border:1px solid #dce5ef;
+  border-radius:999px;
+  background:#f4f7fb;
+  color:#4c617d;
+  font-size:10px;
+  font-weight:850;
+  line-height:1.2;
+  white-space:normal;
+}
+#checkoutView #transferCupSubmethods .checkout-method-status--automatic{
+  border-color:#c8e8d6;
+  background:#eff9f3;
+  color:#226c45;
+}
+#checkoutView #transferCupSubmethods .checkout-method-status--manual{
+  border-color:#dce5ef;
+  background:#f4f7fb;
+  color:#4c617d;
+}
+#checkoutView #transferCupSubmethods .checkout-method-recommended{
+  border-color:var(--castle-violet-line);
+  background:var(--castle-violet-soft);
+  color:var(--castle-violet-strong);
+}
+#checkoutView #transferCupSubmethods .checkout-method-choice> .checkout-method-selected{
+  align-self:start;
+  margin-top:1px;
+  color:var(--castle-violet-strong);
+  font-size:16px;
+  font-weight:950;
+}
+#checkoutView #transferCupSubmethods .checkout-method-copy>small{
+  display:block;
+  color:#61738d;
+  font-size:11.5px;
+  font-weight:600;
+  line-height:1.4;
+  overflow-wrap:anywhere;
+}
+#checkoutView #transferCupSubmethods .checkout-method-choice.is-recommended{
+  border-color:#d5c9f8;
+  background:linear-gradient(145deg,#fff 0%,#faf8ff 100%);
+}
+#checkoutView #transferCupSubmethods .checkout-method-choice.is-recommended.active{
+  border-color:var(--castle-violet)!important;
+  background:linear-gradient(145deg,#f5f1ff,#ece6ff)!important;
+  box-shadow:0 0 0 2px rgba(104,70,216,.12),0 8px 18px rgba(71,48,151,.10)!important;
+}
+#checkoutView #transferCupSubmethods .checkout-method-choice.is-manual.active{
+  border-color:#80a8df!important;
+  background:#f0f6ff!important;
+}
+#checkoutView #transferCupSubmethods .checkout-method-choice:focus-visible{
+  outline:3px solid rgba(104,70,216,.36)!important;
+  outline-offset:3px;
+}
+#checkoutView #transferCupSubmethods .checkout-method-choice.is-unavailable{
+  opacity:.58;
+}
+#checkoutView #transferCupSubmethodNote{
+  display:block;
+  margin-top:10px;
+  padding:11px 12px;
+  border:1px solid #e1daf6;
+  border-radius:12px;
+  background:#faf8ff;
+  color:#4c426c;
+  font-size:12px;
+  line-height:1.5;
+}
+@media(max-width:680px){
+  #gamesView #gameDetailPanel .game-payment-choices{
+    grid-template-columns:1fr;
+    gap:9px;
+  }
+  #gamesView #gameDetailPanel .game-method{
+    min-height:104px;
+    grid-template-columns:38px minmax(0,1fr);
+    gap:10px;
+    padding:12px 39px 12px 12px;
+  }
+  #gamesView #gameDetailPanel .game-method .method-icon{
+    width:38px;
+    height:38px;
+    border-radius:12px;
+  }
+  #gamesView #gameDetailPanel .game-method .method-icon-svg{
+    width:23px;
+    height:23px;
+  }
+  #gamesView #gameDetailPanel .game-method-copy>small{
+    font-size:12px;
+  }
+  #checkoutView #transferCupSubmethods.checkout-payment-methods{
+    grid-template-columns:1fr;
+    gap:8px;
+  }
+  #checkoutView #transferCupSubmethods .checkout-method-choice{
+    min-height:88px;
+    padding:11px;
+  }
+}
+@media(max-width:380px){
+  #gamesView #gameDetailPanel .game-method{
+    min-height:106px;
+    padding:11px 36px 11px 10px;
+    gap:9px;
+  }
+  #gamesView #gameDetailPanel .game-method-title{
+    font-size:13px;
+  }
+  #gamesView #gameDetailPanel .game-method-status{
+    font-size:10px;
+  }
+  #checkoutView #transferCupSubmethods .checkout-method-copy>small{
+    font-size:11px;
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  #gamesView #gameDetailPanel .game-method,
+  #checkoutView #transferCupSubmethods .checkout-method-choice{
+    transition:none!important;
+    transform:none!important;
+  }
+  #gamesView #gameDetailPanel .game-method:not(:disabled):hover{
+    transform:none!important;
+  }
+}
