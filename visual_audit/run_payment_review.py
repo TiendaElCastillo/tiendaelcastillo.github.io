@@ -18,6 +18,7 @@ from visual_audit.interactive_checkout import _make_synthetic_proof, _run_one_vi
 VIEWPORTS = [
     {"name": "desktop", "width": 1365, "height": 900, "is_mobile": False},
     {"name": "mobile", "width": 390, "height": 844, "is_mobile": True},
+    {"name": "mobile-narrow", "width": 360, "height": 800, "is_mobile": True},
 ]
 SNAPSHOTS = (("ANTES · main", "baseline"), ("DESPUÉS · candidato", "candidate"))
 GROUPS = [
@@ -72,8 +73,11 @@ def run_review(baseline: Path, candidate: Path, output: Path) -> list[Path]:
             finally:
                 browser.close()
 
-    if len(viewport_results) != 4:
-        raise RuntimeError(f"Se esperaban cuatro recorridos sintéticos y se obtuvieron {len(viewport_results)}")
+    expected_viewport_runs = len(SNAPSHOTS) * len(VIEWPORTS)
+    if len(viewport_results) != expected_viewport_runs:
+        raise RuntimeError(
+            f"Se esperaban {expected_viewport_runs} recorridos sintéticos y se obtuvieron {len(viewport_results)}"
+        )
     if not all(item.get("synthetic_login_completed") for item in viewport_results):
         raise RuntimeError("No se completó el acceso con cuenta sintética en cada viewport/snapshot.")
     if any(item.get("central_one_dispatch_attempts", 0) for item in viewport_results):
@@ -105,14 +109,18 @@ def run_review(baseline: Path, candidate: Path, output: Path) -> list[Path]:
     if any(item.get("synthetic_order_status") != "payment_review" for item in viewport_results):
         raise RuntimeError("El pedido sintético no terminó exclusivamente en payment_review.")
     if any(not item.get("synthetic_proof_uploaded") for item in viewport_results):
-        raise RuntimeError("No se simuló el comprobante local en los cuatro recorridos.")
+        raise RuntimeError("No se simuló el comprobante local en cada snapshot y viewport.")
+    if any(not item.get("payment_brand_icons_loaded") for item in viewport_results):
+        raise RuntimeError("Uno o más logotipos CUP no cargaron en la captura.")
+    if any(not item.get("coronas_icon_loaded") for item in viewport_results):
+        raise RuntimeError("El icono oficial de Coronas no cargó en el selector general.")
 
     interaction = {
         "executed": True,
         "scope": "customer_payment_selector_and_checkout_only",
         "baseline_source": "main",
         "candidate_source": "PR #186 candidate",
-        "viewports": ["1365x900", "390x844"],
+        "viewports": ["1365x900", "390x844", "360x800"],
         "snapshots": ["ANTES · main", "DESPUÉS · candidato"],
         "synthetic_authentication_completed": True,
         "real_supabase_contacted": False,
@@ -121,6 +129,12 @@ def run_review(baseline: Path, candidate: Path, output: Path) -> list[Path]:
         "synthetic_order_status": "payment_review",
         "synthetic_proof_uploads": sum(1 for item in viewport_results if item.get("synthetic_proof_uploaded")),
         "payment_methods_previewed": ["Transferencia CUP", "USDT", "Saldo móvil"],
+        "payment_brand_icons_loaded_in_all_snapshots": all(
+            item.get("payment_brand_icons_loaded") for item in viewport_results
+        ),
+        "coronas_icon_loaded_in_all_snapshots": all(
+            item.get("coronas_icon_loaded") for item in viewport_results
+        ),
         "transfer_submethods_previewed": ["Transfermóvil", "EnZona", "Bolsa MiTransfer", "iPhone"],
         "transfer_submethod_statuses_by_snapshot_viewport": [
             {
@@ -151,7 +165,7 @@ def run_review(baseline: Path, candidate: Path, output: Path) -> list[Path]:
             "before_after_enabled": True,
             "snapshots": ["ANTES · main", "DESPUÉS · candidato"],
             "routes_per_snapshot": 1,
-            "viewports": ["1365x900", "390x844"],
+            "viewports": ["1365x900", "390x844", "360x800"],
             "public_page_view_count": 0,
             "scope_note": "Auditoría focalizada de selector de métodos y checkout; no incluye las 13 rutas públicas ni el panel admin.",
         },
