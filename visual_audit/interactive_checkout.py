@@ -186,6 +186,7 @@ class SyntheticBackend:
         self.unexpected_write_attempts: list[str] = []
         self.central_one_attempts: list[str] = []
         self.central_one_read_calls: list[str] = []
+        self.local_maintenance_bypass_count = 0
         self.blocked_external_mutations: list[str] = []
         self.external_navigation_attempts: list[str] = []
 
@@ -463,6 +464,17 @@ class SyntheticBackend:
         method = request.method.upper()
         path = parsed.path or "/"
 
+        if host in {"127.0.0.1", "localhost"} and path.rstrip("/") == "/assets/maintenance-mode.js":
+            # The public production page keeps its maintenance screen. Only this isolated
+            # local synthetic session skips the gate so the customer/admin UI can be inspected.
+            self.local_maintenance_bypass_count += 1
+            route.fulfill(
+                status=200,
+                headers={"Content-Type": "application/javascript; charset=utf-8"},
+                body="/* maintenance guard intentionally skipped in local visual audit only */",
+            )
+            return
+
         if host.endswith("centraloneglobal.com"):
             self.central_one_attempts.append(f"{method} https://{host}{path}")
             route.abort("blockedbyclient")
@@ -681,6 +693,11 @@ def _run_one_viewport(
         reduced_motion="reduce",
     )
     page = context.new_page()
+    page.add_init_script("""
+        document.addEventListener("DOMContentLoaded", () => {
+            document.getElementById("castleMaintenanceScreen")?.remove();
+        }, { once: true });
+    """)
     page.route("**/*", backend.route)
     if hasattr(page, "route_web_socket"):
         page.route_web_socket("**/realtime/v1/websocket*", lambda socket: socket.close())
@@ -882,6 +899,8 @@ def _run_one_viewport(
             severe = [item for item in diagnostics if item.get("type") == "page_error"]
             if severe:
                 raise RuntimeError(f"El recorrido produjo errores JavaScript: {severe[:5]}")
+        result["maintenance_mode_bypassed_locally"] = backend.local_maintenance_bypass_count > 0
+        result["maintenance_mode_bypassed_locally"] = backend.local_maintenance_bypass_count > 0
         return captures, result
     finally:
         try:
@@ -929,6 +948,11 @@ def _run_admin_viewport(
         reduced_motion="reduce",
     )
     page = context.new_page()
+    page.add_init_script("""
+        document.addEventListener("DOMContentLoaded", () => {
+            document.getElementById("castleMaintenanceScreen")?.remove();
+        }, { once: true });
+    """)
     page.route("**/*", backend.route)
     if hasattr(page, "route_web_socket"):
         page.route_web_socket("**/realtime/v1/websocket*", lambda socket: socket.close())
