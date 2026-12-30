@@ -1131,7 +1131,7 @@ BEGIN
   SELECT pg_get_functiondef('private.ete_cubacel_reconcile_event(uuid)'::regprocedure)
   INTO v_def;
 
-  v_anchor := E'  -- Replays of the same SMS are handled by the event fingerprint and nonce.\n  -- A distinct signed SMS is a separate payment even when amount and sender match.';
+  v_anchor := E'  UPDATE private.ete_cubacel_events\n  SET last_attempt_at = now(), match_reason = NULL\n  WHERE id = p_event_id;';
   IF position(v_anchor IN v_def)=0 THEN
     RAISE EXCEPTION 'No se encontró el punto de conciliación de pedidos en ete_cubacel_reconcile_event().';
   END IF;
@@ -1177,10 +1177,12 @@ BEGIN
   SELECT pg_get_functiondef('private.transfer_cup_reconcile_event(uuid)'::regprocedure)
   INTO v_def;
 
-  v_anchor := E'  UPDATE private.transfer_cup_events\n  SET last_attempt_at = now(), match_reason = NULL\n  WHERE id = p_event_id;';
+  -- If no exact order exists, first preserve the deployed payer-phone mismatch
+  -- detector. A same-reference/amount order with a different payer blocks wallet auto-credit.
+  v_anchor := E'    UPDATE private.transfer_cup_events\n    SET match_reason = ''no_exact_order_yet''\n    WHERE id = p_event_id AND status = ''pending'';';
 
   IF position(v_anchor IN v_def)=0 THEN
-    RAISE EXCEPTION 'No se encontró el punto de selección de pedidos en transfer_cup_reconcile_event().';
+    RAISE EXCEPTION 'No se encontró el punto posterior a la detección de remitente distinto en transfer_cup_reconcile_event().';
   END IF;
 
   IF position('v_wallet_result jsonb' IN v_def)=0 THEN
@@ -1192,12 +1194,25 @@ BEGIN
   END IF;
 
   v_insert :=
-    E'  v_wallet_result := private.transfer_cup_reconcile_wallet_deposit(p_event_id,v_count);\n' ||
-    E'  IF v_wallet_result IS NOT NULL THEN\n' ||
-    E'    RETURN v_wallet_result;\n' ||
+    E'    v_wallet_result := private.transfer_cup_reconcile_wallet_deposit(p_event_id,0);\n' ||
+    E'    IF v_wallet_result IS NOT NULL THEN\n' ||
+    E'      RETURN v_wallet_result;\n' ||
+    E'    END IF;\n\n' ||
+    v_anchor;
+  v_def:=replace(v_def,v_anchor,v_insert);
+
+  v_anchor := E'  IF v_count > 1 THEN';
+  IF position(v_anchor IN v_def)=0 THEN
+    RAISE EXCEPTION 'No se encontró la selección de pedidos múltiples en transfer_cup_reconcile_event().';
+  END IF;
+  v_insert :=
+    E'  IF v_count > 0 THEN\n' ||
+    E'    v_wallet_result := private.transfer_cup_reconcile_wallet_deposit(p_event_id,v_count);\n' ||
+    E'    IF v_wallet_result IS NOT NULL THEN\n' ||
+    E'      RETURN v_wallet_result;\n' ||
+    E'    END IF;\n' ||
     E'  END IF;\n\n' ||
     v_anchor;
-
   v_def:=replace(v_def,v_anchor,v_insert);
   v_def:=replace(
     v_def,
