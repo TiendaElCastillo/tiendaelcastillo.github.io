@@ -1957,6 +1957,20 @@ test("los métodos de pago muestran tiempos claros y destacan Transfermóvil sin
   assert.match(renderer, /item\.recommended/);
   assert.match(renderer, /Recomendado/);
 
+  const submethodIconStart = indexHtml.indexOf("function transferCupSubmethodIcon(item,variant=\"checkout\")");
+  const submethodIconEnd = indexHtml.indexOf("\\nfunction adminOrderCupSubmethod", submethodIconStart);
+  assert.ok(submethodIconStart >= 0 && submethodIconEnd > submethodIconStart,
+    "Debe existir el helper de iconos CUP");
+  assert.match(indexHtml.slice(submethodIconStart, submethodIconEnd), /loading="eager"/,
+    "Los logotipos CUP deben cargarse antes de capturar el selector.");
+
+  const methodIconStart = indexHtml.indexOf("function gamePaymentMethodIcon(methodName)");
+  const methodIconEnd = indexHtml.indexOf("\\nfunction gamePaymentButton", methodIconStart);
+  assert.ok(methodIconStart >= 0 && methodIconEnd > methodIconStart,
+    "Debe existir el helper de iconos de métodos generales");
+  assert.match(indexHtml.slice(methodIconStart, methodIconEnd), /assets\\/corona-coin\\.svg[\\s\\S]*?loading="eager"/,
+    "El icono de Coronas no debe depender de lazy loading en la ficha.");
+  
   const blockStart = storefrontPolishSource.indexOf("/* Bloque 5: selector de pagos con identidad violeta */");
   assert.ok(blockStart >= 0, "Debe existir el bloque visual refinado del selector");
   const rules = storefrontPolishSource.slice(blockStart);
