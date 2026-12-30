@@ -2979,14 +2979,6 @@ button:not(:disabled):active:not(.game-tile):not(.gift-tile):not(.nav-item):not(
   color:#fff!important;
   box-shadow:0 8px 18px rgba(16,48,88,.17),inset 0 1px 0 rgba(255,255,255,.13)!important;
 }
-#store #gamesView #gameDetailPanel #gameDetailPlans .free-fire-category-tab.active b,
-#store #gamesView #gameDetailPanel #gameDetailPlans .mlbb-category-tab.active b,
-#store #gamesView #gameDetailPanel #gameDetailPlans .bs-category-tab.active b,
-#store #gamesView #gameDetailPanel #gameDetailPlans .additional-game-tab.active b{
-  border-color:rgba(255,255,255,.25);
-  background:#e7bd70;
-  color:#173556!important;
-}
 #store #gamesView #gameDetailPanel #gameDetailPlans .free-fire-category-tab.active::after,
 #store #gamesView #gameDetailPanel #gameDetailPlans .mlbb-category-tab.active::after,
 #store #gamesView #gameDetailPanel #gameDetailPlans .bs-category-tab.active::after,
