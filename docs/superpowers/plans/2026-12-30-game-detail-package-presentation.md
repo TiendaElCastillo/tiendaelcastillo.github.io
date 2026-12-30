@@ -13,9 +13,9 @@
 ## Global Constraints
 
 - Keep `CASTLE_MAINTENANCE_ENABLED=true`.
-- Do not edit catalog data, product IDs, category membership, order, prices, currency conversion, player validation, payment methods, checkout, orders, wallet or backend.
+- Do not edit catalog data, product IDs, category membership, order, prices, currency conversion, player validation, payment configuration/availability, payment reconciliation logic, checkout behavior, orders, wallet or backend. Visual copy and presentation of payment choices may change only when it describes the existing behavior accurately.
 - Keep all existing category labels, counts, tabs, selected category state, roles, `aria-selected`, handlers, `data-buy-product` and `data-payment-method`.
-- Preserve the blue/white brand, navy selected treatment and restrained gold accent already used in the payment selector; keep game-specific artwork and identity.
+- Preserve the official brand: blue/navy structure, white surfaces, violet from the castle icon as a deliberate secondary accent, and gold reserved for the crown/Coronas. Keep game-specific artwork and identity.
 - Keep controls keyboard-visible, touch targets at least 44px, copy/prices readable, no hover-only affordances and reduced-motion support.
 - Scope all new rules to `#store #gamesView #gameDetailPanel #gameDetailPlans`; do not affect admin, checkout, other catalogs or product data.
 - Do not write to Supabase production or create real orders/payments.
@@ -24,29 +24,52 @@
 
 **Files:** `tests/checkout-reliability.test.cjs`.
 
-- [ ] Add assertions for all five game category tab families, shared selected/focus states, readable numeric prices, package CTA touch targets, responsive behavior and reduced motion.
-- [ ] Run CI and confirm the new test fails specifically because the Block 4 visual rules do not yet exist.
+- [x] Add assertions for all five game category tab families, shared selected/focus states, readable numeric prices, package CTA touch targets, responsive behavior and reduced motion.
+- [x] Run CI and confirm the new test fails specifically because the Block 4 visual rules do not yet exist; then implement and verify the full test set for the Block 4 rules.
 
 ## Task 2 — Visual implementation
 
 **Files:** `assets/storefront-polish.css`.
 
-- [ ] Unify category tab hierarchy and count badges across Free Fire, Mobile Legends, Blood Strike, PUBG Mobile and Arena Breakout.
-- [ ] Make active category unmistakable without relying on color alone; preserve existing labels/counts and ARIA state.
-- [ ] Improve catalog headings, subcategory headings, package-card consistency, price emphasis and button sizing while retaining game-specific artwork.
-- [ ] Keep the rules responsive, keyboard accessible and motion-sensitive; do not edit the renderers or purchase logic.
+- [x] Unify category tab hierarchy and count badges across Free Fire, Mobile Legends, Blood Strike, PUBG Mobile and Arena Breakout.
+- [x] Make active category unmistakable without relying on color alone; preserve existing labels/counts and ARIA state.
+- [x] Improve catalog headings, subcategory headings, package-card consistency, price emphasis and button sizing while retaining game-specific artwork.
+- [x] Keep the rules responsive, keyboard accessible and motion-sensitive; do not edit the renderers or purchase logic.
 
 ## Task 3 — Asset cache and regression verification
 
 **Files:** `index.html`, `sw.js`, and only tests pinning the old CSS/cache versions.
 
-- [ ] Bump `storefront-polish.css?v=33` to `v=34` and PWA `shell-v250` to `shell-v251` exactly once.
-- [ ] Update cache-version expectations in the relevant tests.
+- [x] Bump `storefront-polish.css?v=33` to `v=34` and PWA `shell-v250` to `shell-v251` exactly once.
+- [x] Update cache-version expectations in the relevant tests.
 - [ ] Run the full checkout-reliability workflow, inline JavaScript syntax checks, PostgreSQL 17 integration and the visual audit.
 - [ ] Inspect the new Playwright/Chromium screenshots for real game-detail states where safe, using synthetic fixtures and with network mutations blocked.
 
 ## Task 4 — Review and record
 
-- [ ] Review the complete PR diff, verify only scoped CSS, asset versions and tests changed.
+- [x] Review the complete PR diff, verify only scoped CSS/markup presentation, explanatory copy, asset versions and tests changed; no payment configuration or reconciliation logic is changed.
 - [ ] Integrate only after all required CI and visual checks succeed under the existing main-branch authorization.
 - [ ] Verify post-merge CI and GitHub Pages; update Obsidian state, plan, task list and index with exact SHAs, workflow evidence and any capture limitations.
+
+
+## Bloque 5 — selector de métodos de pago e identidad violeta
+
+**Alcance añadido a esta misma PR:** mejorar la presentación de `¿Cómo quieres pagar?` en la ficha de juego y el selector de submétodos CUP del checkout.
+
+- [x] Cambiar las tarjetas a una estructura legible: icono, nombre, estado visible y explicación breve; escritorio en dos columnas y móvil en una columna.
+- [x] Añadir el violeta oficial del icono/castillo como acento de recomendación y selección; azul sigue siendo la base, verde se reserva para automático, neutro para aprobación manual y oro para Coronas.
+- [x] Saldo móvil: estado «Automático en pocos segundos» y explicación de que se comprueba al llegar el SMS ETECSA y coincidir el importe exacto y el móvil remitente.
+- [x] Transferencia CUP: destacar Transfermóvil como recomendado y automático en pocos segundos; explicar que EnZona, MiTransfer e iPhone requieren «Aprobación manual · menos de 10 minutos» cuando estén habilitados.
+- [x] En el selector CUP, añadir badges semánticos para automático/manual y una marca «Recomendado» en Transfermóvil. Los submétodos que no estén configurados permanecen deshabilitados y no se anuncian como disponibles.
+- [x] Mantener las verificaciones de seguridad: Transfermóvil exige coincidencia exacta de tarjeta BANDEC receptora, importe, N.º de Transacción y móvil remitente; ETECSA exige importe exacto y móvil remitente. La captura no sustituye el aviso de pago real.
+- [x] Mantener funciones y operaciones: `isPaymentMethodReady`, `isTransferCupSubmethodReady`, handlers, campos obligatorios, selección del método, checkout, conciliación, estado del pedido, wallet y backend sin cambios.
+- [x] Separar la guía corta compartida de la explicación ampliada del selector, para no inflar las tarjetas de producto ni el resumen de checkout.
+- [x] Añadir pruebas de regresión de textos, recomendación, estados y CSS responsive/accesible.
+
+### Verificación acumulada del bloque 5
+
+- HEAD candidato durante la última ejecución: `8e324da46b70efb3da9f5dc85df77c48665edae7`; los commits posteriores actualizaron únicamente expectativas de pruebas y la jerarquía de color.
+- Workflow #1069 / `52777698353`: job de tienda SUCCESS; **237/237 tests PASS**, 0 fallos; cuatro scripts inline con sintaxis válida.
+- Integración PostgreSQL 17 del workflow #1069 estaba todavía en ejecución al actualizar esta nota; completar lectura del resultado antes de cerrar CI.
+- El acceso a la pestaña Browser conectada no estuvo disponible en la sesión; la inspección visual de capturas reales del candidato (390 px, móvil estrecho y escritorio) sigue abierta. No declarar esta puerta pasada.
+- PR #186 permanece OPEN y sin merge. No se ha desplegado este rediseño en GitHub Pages ni se ha tocado Supabase producción.
