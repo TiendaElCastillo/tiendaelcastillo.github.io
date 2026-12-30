@@ -131,6 +131,8 @@ def run_review(baseline: Path, candidate: Path, output: Path) -> list[Path]:
             for item in candidate_viewports if not item.get("coronas_icon_loaded")
         ]
         raise RuntimeError(f"El icono oficial de Coronas no cargó en el candidato: {missing}")
+    if any(not item.get("compact_recommendation_label_checked") for item in candidate_viewports):
+        raise RuntimeError("La etiqueta recomendada de Transfermóvil no se verificó en todos los viewports.")
 
     interaction = {
         "executed": True,
@@ -151,6 +153,8 @@ def run_review(baseline: Path, candidate: Path, output: Path) -> list[Path]:
                 "snapshot": item.get("snapshot"),
                 "viewport": item.get("viewport"),
                 "coronas_icon_loaded": item.get("coronas_icon_loaded", False),
+                "compact_recommendation_label_checked": item.get("compact_recommendation_label_checked", False),
+                "compact_recommendation_geometry": item.get("compact_recommendation_geometry", {}),
                 "payment_brand_icons_loaded": item.get("payment_brand_icons_loaded", False),
                 "payment_brand_icons": item.get("payment_brand_icon_status", []),
             }
