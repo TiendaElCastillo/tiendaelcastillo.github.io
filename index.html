@@ -1847,7 +1847,7 @@ body{min-width:0}
 
 
 
-  <link rel="stylesheet" href="./assets/storefront-polish.css?v=33">
+  <link rel="stylesheet" href="./assets/storefront-polish.css?v=34">
 <link rel="stylesheet" href="./assets/coronas-promotions.css?v=6">
 <script src="./assets/posthog.js?v=4" defer></script>
 
@@ -3545,11 +3545,36 @@ const gamePaymentCatalog=[
  {name:"Saldo de Tienda El Castillo",short:"Coronas",icon:"👑",unit:"Coronas"}
 ];
 function paymentMethodGuidance(name){
- if(name==="Saldo móvil")return "Automático · confirmación por SMS de ETECSA";
- if(name==="Transferencia CUP")return "Transfermóvil automático · EnZona, MiTransfer e iPhone con revisión manual en menos de 10 minutos";
+ if(name==="Saldo móvil")return "Automático en pocos segundos · SMS ETECSA";
+ if(name==="Transferencia CUP")return "Transfermóvil automático en pocos segundos · otros submétodos manuales";
  if(name==="USDT")return "Captura y verificación manual del envío";
  if(name==="Saldo de Tienda El Castillo")return "Compra automática con tu saldo en Coronas";
  return "Consulta las instrucciones antes de pagar";
+}
+function gamePaymentPresentation(methodName){
+ const presentations={
+  "Transferencia CUP":{
+   status:"Transfermóvil recomendado",
+   detail:"Automático en pocos segundos. EnZona, MiTransfer e iPhone: aprobación manual en menos de 10 minutos.",
+   tone:"recommended"
+  },
+  "Saldo móvil":{
+   status:"Automático en pocos segundos",
+   detail:"La tienda confirma al recibir el SMS ETECSA y coincidir el importe y el móvil remitente.",
+   tone:"automatic"
+  },
+  "USDT":{
+   status:"Revisión manual",
+   detail:"La tienda verifica la transacción y la red antes de completar la recarga.",
+   tone:"manual"
+  },
+  "Saldo de Tienda El Castillo":{
+   status:"Compra automática",
+   detail:"Utiliza las Coronas disponibles en tu cartera.",
+   tone:"wallet"
+  }
+ };
+ return presentations[methodName]||{status:paymentMethodGuidance(methodName),detail:paymentMethodGuidance(methodName),tone:"manual"};
 }
 function updateCheckoutSafetyNote(){
  const copy=$("checkoutSafetyCopy");
@@ -3726,14 +3751,15 @@ function gamePaymentMethodIcon(methodName){
   "USDT":'<circle cx="16" cy="16" r="12.5"/><path d="M8.5 10.5h15M16 10.5v14M10.5 14.5h11M12.5 14.5c0 2 7 2 7 0"/>',
  };
  if(methodName==="Saldo de Tienda El Castillo"){
-  return '<img class="method-icon-svg method-icon-coronas" src="./assets/corona-coin.svg" alt="" aria-hidden="true" width="42" height="42" loading="lazy" decoding="async">';
+  return '<img class="method-icon-svg method-icon-coronas" src="./assets/corona-coin.svg" alt="" aria-hidden="true" width="42" height="42" loading="eager" decoding="async">';
  }
  return svgStart+(symbols[methodName]||symbols["Transferencia CUP"])+"</svg>";
 }
 function gamePaymentButton(method,rows){
  const enabled=isPaymentMethodReady(method.name)&&rows.some(p=>Number(priceForMethod(p,method.name))>0);
+ const presentation=gamePaymentPresentation(method.name);
  const guidance=paymentMethodGuidance(method.name);
- return '<button type="button" class="game-method '+(gamePaymentMethod===method.name?'active':'')+'" '+(enabled?'':'disabled')+' aria-pressed="'+(gamePaymentMethod===method.name)+'" aria-label="'+clean(method.short+". "+guidance)+'" onclick="selectGamePaymentMethod(&quot;'+clean(method.name)+'&quot;)"><span class="method-icon" aria-hidden="true">'+gamePaymentMethodIcon(method.name)+'</span><span class="game-method-copy"><span>'+clean(method.short)+'</span><small>'+clean(guidance)+'</small></span></button>';
+ return '<button type="button" class="game-method game-method--'+presentation.tone+' '+(gamePaymentMethod===method.name?'active':'')+'" '+(enabled?'':'disabled')+' aria-pressed="'+(gamePaymentMethod===method.name)+'" aria-label="'+clean(method.short+". "+presentation.status+". "+presentation.detail+" "+guidance)+'" onclick="selectGamePaymentMethod(&quot;'+clean(method.name)+'&quot;)"><span class="method-icon" aria-hidden="true">'+gamePaymentMethodIcon(method.name)+'</span><span class="game-method-copy"><strong class="game-method-title">'+clean(method.short)+'</strong><span class="game-method-status game-method-status--'+presentation.tone+'">'+clean(presentation.status)+'</span><small>'+clean(presentation.detail)+'</small></span></button>';
 }
 
 function additionalGamePlanIcon(src,alt,fallback){
@@ -4795,16 +4821,16 @@ function openGamePlanCheckout(button){
 }
 
 const transferCupSubmethodChoices=[
- {id:"transfermovil",label:"Transfermóvil",description:"Automático · confirmación con aviso PAGOxMOVIL",iconFile:"transfermovil.svg",brandVerified:true},
- {id:"enzona",label:"EnZona",description:"Revisión manual · menos de 10 minutos",iconFile:"enzona.svg",brandVerified:true},
- {id:"mitransfer",label:"Bolsa MiTransfer",description:"Revisión manual · menos de 10 minutos",iconFile:"mitransfer.svg",brandVerified:true},
- {id:"banca_remota",label:"iPhone",description:"Revisión manual · menos de 10 minutos",iconFile:"iphone-device.svg",brandVerified:false}
+ {id:"transfermovil",label:"Transfermóvil",status:"Automático en pocos segundos",description:"Recomendado. PAGOxMOVIL debe coincidir en tarjeta BANDEC, importe, número de transacción y móvil remitente.",automation:"automatic",recommended:true,iconFile:"transfermovil.svg",brandVerified:true},
+ {id:"enzona",label:"EnZona",status:"Aprobación manual · menos de 10 minutos",description:"La tienda comprueba el abono recibido y los datos del comprobante.",automation:"manual",iconFile:"enzona.svg",brandVerified:true},
+ {id:"mitransfer",label:"Bolsa MiTransfer",status:"Aprobación manual · menos de 10 minutos",description:"La tienda comprueba el abono, el número de transferencia y el comprobante.",automation:"manual",iconFile:"mitransfer.svg",brandVerified:true},
+ {id:"banca_remota",label:"iPhone",status:"Aprobación manual · menos de 10 minutos",description:"La tienda verifica manualmente el abono y el comprobante.",automation:"manual",iconFile:"iphone-device.svg",brandVerified:false}
 ];
 function transferCupSubmethodLabel(value){return transferCupSubmethodChoices.find(item=>item.id===String(value||""))?.label||"";}
 function transferCupSubmethodIcon(item,variant="checkout"){
  if(!item?.iconFile)return "";
  const size=variant==="admin-summary"?30:variant==="admin-detail"?34:38;
- return '<img class="payment-brand-logo payment-brand-logo-'+variant+'" src="./assets/payment-logos/'+item.iconFile+'" alt="" aria-hidden="true" width="'+size+'" height="'+size+'" loading="lazy" decoding="async">';
+ return '<img class="payment-brand-logo payment-brand-logo-'+variant+'" src="./assets/payment-logos/'+item.iconFile+'" alt="" aria-hidden="true" width="'+size+'" height="'+size+'" loading="eager" decoding="async">';
 }
 function adminOrderCupSubmethod(order){
  if(order?.payment_method!=="Transferencia CUP")return null;
@@ -4899,11 +4925,19 @@ function renderTransferCupSubmethods(){
  if(!visible){box.innerHTML="";return;}
  box.innerHTML=transferCupSubmethodChoices.map(item=>{
   const active=checkoutPaymentSubmethod===item.id,ready=isTransferCupSubmethodReady(item.id);
-  return '<button type="button" class="checkout-method-choice'+(active?" active":"")+(ready?"":" is-unavailable")+'" data-transfer-cup-submethod="'+item.id+'" aria-pressed="'+(active?"true":"false")+'"'+(ready?"":' disabled aria-disabled="true"')+'><span class="checkout-method-icon">'+transferCupSubmethodIcon(item,"checkout")+'</span><span class="checkout-method-copy"><strong>'+clean(item.label)+'</strong><small>'+clean(ready?item.description:item.id==="banca_remota"?"En preparación · falta validar Banca Remota/USSD y su comprobante":item.id==="mitransfer"?"En preparación · falta validar el proceso": "Pendiente de configurar por la tienda")+'</small></span>'+(active?'<span class="checkout-method-selected" aria-hidden="true">✓</span>':"")+(ready?"":'<span class="checkout-method-lock" aria-hidden="true">🔒</span>')+'</button>';
+  const statusText=ready?item.status:"";
+  const statusTone=item.automation==="automatic"?"automatic":"manual";
+  const statusHtml=ready?'<span class="checkout-method-status checkout-method-status--'+statusTone+'">'+clean(statusText)+'</span>':"";
+  const recommendationHtml=ready&&item.recommended?'<span class="checkout-method-recommended">Recomendado</span>':"";
+  const unavailableText=item.id==="banca_remota"?"En preparación · falta validar Banca Remota/USSD y su comprobante":item.id==="mitransfer"?"En preparación · falta validar el proceso":"Pendiente de configurar por la tienda";
+  const detailText=ready?item.description:unavailableText;
+  const classNames="checkout-method-choice"+(active?" active":"")+(ready?"":" is-unavailable")+(ready&&item.recommended?" is-recommended":"")+(ready&&item.automation==="automatic"?" is-automatic":"")+(ready&&item.automation==="manual"?" is-manual":"");
+  const accessibleLabel=item.label+(statusText?". "+statusText:"")+(item.recommended?". Recomendado":"")+". "+detailText;
+  return '<button type="button" class="'+classNames+'" data-transfer-cup-submethod="'+item.id+'" aria-pressed="'+(active?"true":"false")+'" aria-label="'+clean(accessibleLabel)+'"'+(ready?"":' disabled aria-disabled="true"')+'><span class="checkout-method-icon">'+transferCupSubmethodIcon(item,"checkout")+'</span><span class="checkout-method-copy"><strong>'+clean(item.label)+'</strong><span class="checkout-method-tags">'+statusHtml+recommendationHtml+'</span><small>'+clean(detailText)+'</small></span>'+(active?'<span class="checkout-method-selected" aria-hidden="true">✓</span>':"")+(ready?"":'<span class="checkout-method-lock" aria-hidden="true">🔒</span>')+'</button>';
  }).join("");
  box.querySelectorAll("[data-transfer-cup-submethod]").forEach(button=>button.addEventListener("click",()=>chooseTransferCupSubmethod(button.dataset.transferCupSubmethod)));
  const note=$("transferCupSubmethodNote");
- if(note)note.textContent=checkoutPaymentSubmethod==="banca_remota"?"Revisión manual: muestra nuestra tarjeta y el importe exacto. Para verificar solo debes adjuntar una captura que demuestre que realizaste el pago. Revisión en menos de 10 minutos.":checkoutPaymentSubmethod==="mitransfer"?"Revisión manual: transfiere al móvil receptor, copia el número de transferencia y adjunta la captura completa. Revisión en menos de 10 minutos.":checkoutPaymentSubmethod==="enzona"?"Revisión manual: confirma nuestro móvil, copia el número de transferencia y adjunta la captura completa sin recortar. Revisión en menos de 10 minutos.":checkoutPaymentSubmethod==="transfermovil"?"Automático solo cuando PAGOxMOVIL incluya el mismo móvil remitente que escribiste aquí. El sistema debe coincidir exactamente en cuenta receptora, importe, número de operación y móvil remitente. Si falta el teléfono o no coincide, el aviso pasa a revisión manual y no se envía la recarga.":"Elige el medio exacto que usarás para pagar.";
+ if(note)note.textContent=checkoutPaymentSubmethod==="banca_remota"?"Aprobación manual en menos de 10 minutos: muestra nuestra tarjeta y el importe exacto, y adjunta la captura del pago.":checkoutPaymentSubmethod==="mitransfer"?"Aprobación manual en menos de 10 minutos: transfiere al móvil receptor, copia el número de transferencia y adjunta la captura completa.":checkoutPaymentSubmethod==="enzona"?"Aprobación manual en menos de 10 minutos: confirma nuestro móvil, copia el número de transferencia y adjunta la captura completa sin recortar.":checkoutPaymentSubmethod==="transfermovil"?"Automático en pocos segundos cuando llega PAGOxMOVIL y coinciden exactamente la tarjeta BANDEC receptora, el importe, el Nro. de Transacción y el móvil remitente. Si falta el móvil o no coincide, el aviso pasa a revisión manual y no se envía la recarga.":"Elige el medio exacto que usarás para pagar.";
 }
 function chooseTransferCupSubmethod(value){
  const id=String(value||"");

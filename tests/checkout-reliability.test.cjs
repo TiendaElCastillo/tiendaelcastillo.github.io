@@ -245,7 +245,7 @@ test("los juegos que usan un solo ID conservan la validación sin Zone ID", () =
 test("la actualización de los bloqueos se descarga también en teléfonos con caché anterior", () => {
   assert.ok(indexHtml.includes("./assets/offline-guard.js?v=3"));
   assert.ok(indexHtml.includes("./assets/admin-panel.js?v=33"));
-  assert.ok(serviceWorker.includes("shell-v250"));
+  assert.ok(serviceWorker.includes("shell-v251"));
   assert.ok(serviceWorker.includes('./assets/coronas-promotions.css?v=6'));
   assert.ok(serviceWorker.includes("./assets/offline-guard.js?v=3"));
   assert.ok(serviceWorker.includes("./assets/admin-panel.js?v=33"));
@@ -1262,11 +1262,11 @@ test("las miniaturas conservan el escudo pequeño y la cartera muestra una sola 
   assert.match(indexHtml, /Tu solicitud quedará pendiente mientras la tienda verifica que el pago se haya recibido correctamente/);
   assert.match(indexHtml, /Cuando confirmemos la recepción del dinero, acreditaremos las Coronas en tu cartera/);
   assert.doesNotMatch(indexHtml, /cuando tú lo apruebes|hasta que revises y apruebes la recepción real del pago/i);
-  assert.ok(serviceWorker.includes("shell-v250"));
+  assert.ok(serviceWorker.includes("shell-v251"));
   assert.match(storefrontPolishSource, /\.coronas-referral-share/);
-  assert.ok(indexHtml.includes("./assets/storefront-polish.css?v=33"));
-  assert.ok(serviceWorker.includes("shell-v250"));
-  assert.ok(serviceWorker.includes("./assets/storefront-polish.css?v=33"));
+  assert.ok(indexHtml.includes("./assets/storefront-polish.css?v=34"));
+  assert.ok(serviceWorker.includes("shell-v251"));
+  assert.ok(serviceWorker.includes("./assets/storefront-polish.css?v=34"));
   assert.ok(serviceWorker.includes("./assets/el-castillo-icon.webp"));
 });
 
@@ -1292,7 +1292,7 @@ test("Gestión de Coronas se separa en apartados y solo carga la pestaña abiert
   assert.match(adminPanelSource, /if\(loadData&&activeWalletAdminSection==="deposits"/);
   assert.match(adminPanelSource, /if\(loadData&&activeWalletAdminSection==="referrals"/);
   assert.match(adminPanelSource, /if\(loadData&&activeWalletAdminSection==="purchases"/);
-  assert.ok(serviceWorker.includes("shell-v250"));
+  assert.ok(serviceWorker.includes("shell-v251"));
   assert.ok(indexHtml.includes("./assets/admin-panel.css?v=37"));
   assert.ok(indexHtml.includes("./assets/admin-panel.js?v=33"));
 });
@@ -1367,7 +1367,7 @@ test("el historial de recargas del cliente usa tarjetas desplegables ligeras", (
   assert.match(coronasPromoCssSource, /\.wallet-customer-deposit-list/);
   assert.match(coronasPromoCssSource, /\.wallet-customer-deposit-card\[open\]/);
   assert.ok(indexHtml.includes("./assets/coronas-promotions.css?v=6"));
-  assert.ok(serviceWorker.includes("shell-v250"));
+  assert.ok(serviceWorker.includes("shell-v251"));
   assert.ok(serviceWorker.includes("./assets/coronas-promotions.css?v=6"));
 });
 
@@ -1512,8 +1512,8 @@ test("los avisos de pedidos se entregan por Realtime y se recuperan al volver a 
   assert.ok(indexHtml.includes('table:"user_notifications",filter:"user_id=eq."+userId'));
   assert.ok(indexHtml.includes('event:"INSERT"'));
   assert.ok(indexHtml.includes('Promise.resolve(loadNotifications())'));
-  assert.ok(indexHtml.includes("shell-v250") || serviceWorker.includes("shell-v250"));
-  assert.ok(serviceWorker.includes("shell-v250"));
+  assert.ok(indexHtml.includes("shell-v251") || serviceWorker.includes("shell-v251"));
+  assert.ok(serviceWorker.includes("shell-v251"));
 });
 
 
@@ -1600,9 +1600,9 @@ test("la defensa de registros limita por dispositivo sin bloquear una IP compart
 });
 
 test("la caché de la tienda se renueva para distribuir el acceso sin CAPTCHA", () => {
-  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v250"'));
+  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v251"'));
   assert.ok(serviceWorker.includes("./index.html"));
-  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v250"'));
+  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v251"'));
 });
 
 test("el cambio entre secciones es fluido, ligero y respeta movimiento reducido", () => {
@@ -1734,7 +1734,7 @@ test("cambiar de Transferencia CUP a USDT no deja minLength mayor que maxLength"
 
 test("the locked checkout payment choice spans the full grid", () => {
   assert.ok(indexHtml.includes("#checkoutView .checkout-method-choice.checkout-method-locked{grid-column:1 / -1}"));
-  assert.ok(serviceWorker.includes("shell-v250"));
+  assert.ok(serviceWorker.includes("shell-v251"));
 });
 
 
@@ -1816,9 +1816,9 @@ test("las tarjetas de paquetes mantienen textos legibles y botones táctiles acc
 });
 
 test("el service worker sirve la nueva versión del estilo del catálogo móvil", () => {
-  assert.match(indexHtml, /storefront-polish\.css\?v=33/);
-  assert.match(serviceWorker, /shell-v250/);
-  assert.match(serviceWorker, /storefront-polish\.css\?v=33/);
+  assert.match(indexHtml, /storefront-polish\.css\?v=34/);
+  assert.match(serviceWorker, /shell-v251/);
+  assert.match(serviceWorker, /storefront-polish\.css\?v=34/);
 });
 
 
@@ -1857,14 +1857,131 @@ test("las tarjetas de método forman una composición premium accesible en móvi
   assert.match(rules, /#gamesView #gameDetailPanel \.game-payment-choices[\s\S]*?grid-template-columns:\s*repeat\(4,minmax\(0,1fr\)\)/);
   assert.match(rules, /@media\s*\(max-width:\s*760px\)[\s\S]*?grid-template-columns:\s*repeat\(2,minmax\(0,1fr\)\)/);
   assert.match(rules, /min-height:\s*104px/);
-  assert.match(rules, /\.game-method\.active::after[\s\S]*?content:\s*["\']✓["\']/);
+  assert.match(rules, /\.game-method\.active::after[\s\S]*?content:\s*["']✓["']/);
   assert.match(rules, /\.game-method:focus-visible/);
   assert.match(rules, /\.game-method:disabled/);
   assert.match(rules, /prefers-reduced-motion:\s*reduce/);
 });
 
 test("el selector de métodos se sirve con la nueva versión de CSS y caché PWA", () => {
-  assert.match(indexHtml, /storefront-polish\.css\?v=33/);
-  assert.match(serviceWorker, /shell-v250/);
-  assert.match(serviceWorker, /storefront-polish\.css\?v=33/);
+  assert.match(indexHtml, /storefront-polish\.css\?v=34/);
+  assert.match(serviceWorker, /shell-v251/);
+  assert.match(serviceWorker, /storefront-polish\.css\?v=34/);
+});
+
+
+test("las categorías y tarjetas de paquetes mantienen una jerarquía clara y accesible en cada ficha de juego", () => {
+  const blockStart = storefrontPolishSource.indexOf("/* Bloque 4: familias, categorías y tarjetas de paquetes */");
+  assert.ok(blockStart >= 0, "Debe existir el bloque visual de familias y paquetes");
+  const rules = storefrontPolishSource.slice(blockStart);
+
+  const categorySelectors = [
+    "#store #gamesView #gameDetailPanel #gameDetailPlans .free-fire-category-tab",
+    "#store #gamesView #gameDetailPanel #gameDetailPlans .mlbb-category-tab",
+    "#store #gamesView #gameDetailPanel #gameDetailPlans .bs-category-tab",
+    "#store #gamesView #gameDetailPanel #gameDetailPlans .additional-game-tab"
+  ];
+  for (const selector of categorySelectors) {
+    assert.ok(rules.includes(selector), "Debe existir un estilo común para " + selector);
+  }
+
+  assert.match(rules, /\.free-fire-category-tab\.active[\s\S]*?\.mlbb-category-tab\.active[\s\S]*?\.bs-category-tab\.active[\s\S]*?\.additional-game-tab\.active/);
+  assert.match(rules, /flex-direction:\s*row/);
+  assert.match(rules, /\.free-fire-category-tab\.active::after[\s\S]*?content:\s*["']{2}/);
+  assert.match(rules, /\.free-fire-category-tab\.active::before[\s\S]*?border-width:\s*0 2px 2px 0/);
+  assert.doesNotMatch(rules, /content:\s*["']✓["']/);
+  assert.match(rules, /\.free-fire-category-tab:focus-visible[\s\S]*?outline:\s*3px solid #4776ad/);
+  assert.match(rules, /min-height:\s*(?:52|54|56|58|60)px/);
+
+  const packageButtons = [
+    "#store #gamesView #gameDetailPanel #gameDetailPlans .game-plan-card .plan-buy",
+    "#store #gamesView #gameDetailPanel #gameDetailPlans .bs-plan-card .bs-plan-buy",
+    "#store #gamesView #gameDetailPanel #gameDetailPlans .mlbb-plan-card .mlbb-plan-buy"
+  ];
+  for (const selector of packageButtons) {
+    assert.ok(rules.includes(selector), "Debe existir un objetivo táctil para " + selector);
+  }
+  assert.match(rules, /min-height:\s*44px/);
+  assert.match(rules, /font-variant-numeric:\s*tabular-nums/);
+  assert.match(rules, /@media\s*\(max-width:\s*760px\)/);
+  assert.match(rules, /prefers-reduced-motion:\s*reduce/);
+
+  assert.match(indexHtml, /class="free-fire-category-tab/);
+  assert.match(indexHtml, /class="mlbb-category-tab/);
+  assert.match(indexHtml, /class="bs-category-tab/);
+  assert.match(indexHtml, /class="additional-game-tab/);
+  assert.match(indexHtml, /aria-selected=/);
+  assert.match(indexHtml, /data-buy-product=/);
+  assert.match(indexHtml, /data-payment-method=/);
+});
+
+
+test("los métodos de pago muestran tiempos claros y destacan Transfermóvil sin confundir métodos manuales", () => {
+  const presentationStart = indexHtml.indexOf("function gamePaymentPresentation(methodName)");
+  const presentationEnd = indexHtml.indexOf("\nfunction updateCheckoutSafetyNote", presentationStart);
+  assert.ok(presentationStart >= 0 && presentationEnd > presentationStart,
+    "Debe existir una presentación semántica de cada método");
+  const presentation = indexHtml.slice(presentationStart, presentationEnd);
+  assert.match(presentation, /Transferencia CUP[\s\S]*?status:"Transfermóvil recomendado"[\s\S]*?detail:"Automático en pocos segundos/i);
+  assert.match(presentation, /EnZona, MiTransfer e iPhone[\s\S]*?aprobación manual en menos de 10 minutos/i);
+  assert.match(presentation, /Saldo móvil[\s\S]*?Automático en pocos segundos/);
+  assert.match(presentation, /USDT[\s\S]*?Revisión manual/);
+  assert.match(presentation, /Saldo de Tienda El Castillo[\s\S]*?Compra automática/);
+
+  const paymentButtonStart = indexHtml.indexOf("function gamePaymentButton(method,rows)");
+  const paymentButtonEnd = indexHtml.indexOf("\nfunction additionalGamePlanIcon", paymentButtonStart);
+  const paymentButton = indexHtml.slice(paymentButtonStart, paymentButtonEnd);
+  assert.match(paymentButton, /gamePaymentPresentation\(method\.name\)/);
+  assert.match(paymentButton, /game-method-status/);
+  assert.match(paymentButton, /aria-label=/);
+  assert.match(paymentButton, /aria-pressed=/);
+  assert.match(paymentButton, /isPaymentMethodReady\(method\.name\)/);
+
+  const transferChoicesStart = indexHtml.indexOf("const transferCupSubmethodChoices=[");
+  const transferChoicesEnd = indexHtml.indexOf("\nfunction transferCupSubmethodLabel", transferChoicesStart);
+  assert.ok(transferChoicesStart >= 0 && transferChoicesEnd > transferChoicesStart,
+    "Debe existir la lista de submétodos CUP");
+  const transferChoices = indexHtml.slice(transferChoicesStart, transferChoicesEnd);
+  assert.match(transferChoices, /id:"transfermovil"[\s\S]*?status:"Automático en pocos segundos"[\s\S]*?recommended:true/);
+  for (const id of ["enzona", "mitransfer", "banca_remota"]) {
+    const item = transferChoices.slice(transferChoices.indexOf('id:"' + id + '"'));
+    assert.match(item, /status:"Aprobación manual · menos de 10 minutos"/,
+      id + " debe mostrar aprobación manual y su plazo");
+  }
+
+  const renderStart = indexHtml.indexOf("function renderTransferCupSubmethods()");
+  const renderEnd = indexHtml.indexOf("\nfunction chooseTransferCupSubmethod", renderStart);
+  const renderer = indexHtml.slice(renderStart, renderEnd);
+  assert.match(renderer, /checkout-method-status/);
+  assert.match(renderer, /item\.status/);
+  assert.match(renderer, /item\.recommended/);
+  assert.match(renderer, /Recomendado/);
+
+  const submethodIconStart = indexHtml.indexOf("function transferCupSubmethodIcon(item,variant=\"checkout\")");
+  const submethodIconEnd = indexHtml.indexOf("\nfunction adminOrderCupSubmethod", submethodIconStart);
+  assert.ok(submethodIconStart >= 0 && submethodIconEnd > submethodIconStart,
+    "Debe existir el helper de iconos CUP");
+  assert.match(indexHtml.slice(submethodIconStart, submethodIconEnd), /loading="eager"/,
+    "Los logotipos CUP deben cargarse antes de capturar el selector.");
+
+  const methodIconStart = indexHtml.indexOf("function gamePaymentMethodIcon(methodName)");
+  const methodIconEnd = indexHtml.indexOf("\nfunction gamePaymentButton", methodIconStart);
+  assert.ok(methodIconStart >= 0 && methodIconEnd > methodIconStart,
+    "Debe existir el helper de iconos de métodos generales");
+  assert.match(indexHtml.slice(methodIconStart, methodIconEnd), /assets\/corona-coin\.svg[\s\S]*?loading="eager"/,
+    "El icono de Coronas no debe depender de lazy loading en la ficha.");
+
+  const blockStart = storefrontPolishSource.indexOf("/* Bloque 5: selector de pagos con identidad violeta */");
+  assert.ok(blockStart >= 0, "Debe existir el bloque visual refinado del selector");
+  const rules = storefrontPolishSource.slice(blockStart);
+  assert.match(rules, /--castle-violet/);
+  assert.ok(rules.includes("outline:3px solid var(--castle-violet)!important"));
+  assert.ok(rules.includes(".game-method--wallet .method-icon"));
+  assert.match(rules, /\.game-method-status/);
+  assert.match(rules, /\.checkout-method-status/);
+  assert.match(rules, /#checkoutView #transferCupSubmethods/);
+  assert.match(rules, /:focus-visible/);
+  assert.match(rules, /prefers-reduced-motion:\s*reduce/);
+  assert.match(rules, /grid-template-columns:\s*repeat\(2,minmax\(0,1fr\)\)/);
+  assert.match(rules, /@media\(max-width:680px\)[\s\S]*?grid-template-columns:1fr/);
 });

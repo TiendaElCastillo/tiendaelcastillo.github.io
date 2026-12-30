@@ -81,7 +81,7 @@ test("las clases visuales del resumen tienen ajustes móviles", () => {
 
 test("la versión de estilos y caché se renueva junto con la página", () => {
   assert.match(html, /admin-panel\.css\?v=37/);
-  assert.match(sw, /shell-v250/);
+  assert.match(sw, /shell-v251/);
   assert.match(sw, /admin-panel\.css\?v=37/);
 });
 
@@ -202,7 +202,7 @@ test("el servidor exige los datos receptores mínimos de Transfermóvil y MiTran
 test("los iconos del método CUP quedan alineados en checkout e historial y se precargan offline", () => {
   assert.match(html, /brand-identity\.css\?v=6/);
   assert.match(sw, /brand-identity\.css\?v=6/);
-  assert.match(sw, /shell-v250/);
+  assert.match(sw, /shell-v251/);
   assert.match(brandCss, /\.checkout-method-icon\{[\s\S]*?width:42px;[\s\S]*?height:42px/);
   assert.match(brandCss, /\.checkout-method-icon \.payment-brand-logo/);
   assert.match(brandCss, /\.customer-order-payment-brand\{[\s\S]*?display:inline-flex/);
@@ -225,7 +225,7 @@ test("los métodos CUP muestran las guías disponibles y todos los pagos externo
   assert.match(html, /Captura completa del mensaje de confirmación EnZona \(obligatoria\)/);
   assert.match(html, /Captura que demuestre que realizaste el pago \(obligatoria\)/);
   assert.match(html, /Captura de confirmación de MiTransfer \(obligatoria\)/);
-  assert.match(html, /Revisión en menos de 10 minutos/);
+  assert.match(html, /Aprobación manual en menos de 10 minutos/);
 });
 
 test("el panel de administración mantiene cuatro bandejas CUP separadas, con contadores y filtros de estado coordinados", () => {
@@ -330,9 +330,10 @@ test("MiTransfer se habilita con móvil receptor, número de transferencia y cap
 
 test("el cliente distingue confirmación automática de métodos manuales y muestra el plazo de revisión", () => {
   assert.match(html, /Verificación automática · Saldo móvil/);
-  assert.match(html, /Automático · confirmación con aviso PAGOxMOVIL/);
-  assert.match(html, /Revisión manual · menos de 10 minutos/);
-  assert.match(html, /Revisión en menos de 10 minutos/);
+  assert.match(html, /status:"Automático en pocos segundos"/);
+  assert.match(html, /description:"Recomendado\. PAGOxMOVIL debe coincidir/);
+  assert.match(html, /Aprobación manual · menos de 10 minutos/);
+  assert.match(html, /Aprobación manual en menos de 10 minutos/);
   assert.match(html, /Móvil a confirmar/);
   assert.match(html, /No se solicita número de operación ni móvil remitente/);
 });
@@ -358,15 +359,15 @@ test("el contador del método manual empieza al recibir comprobante y su objetiv
 
 test("el selector inicial informa automatización y plazo manual antes de que el cliente elija", () => {
   assert.match(html, /function paymentMethodGuidance\(name\)/);
-  assert.match(html, /Automático · confirmación por SMS de ETECSA/);
-  assert.match(html, /Transfermóvil automático · EnZona, MiTransfer e iPhone con revisión manual en menos de 10 minutos/);
-  assert.match(html, /EnZona, MiTransfer e iPhone con revisión manual en menos de 10 minutos/);
+  assert.match(html, /Automático en pocos segundos · SMS ETECSA/);
+  assert.match(html, /Transfermóvil automático en pocos segundos · otros submétodos manuales/);
+  assert.match(html, /EnZona, MiTransfer e iPhone: aprobación manual en menos de 10 minutos/);
   assert.match(html, /gamePaymentButton\(method,rows\)[\s\S]*?paymentMethodGuidance\(method\.name\)/);
   assert.match(html, /productCard\(p\)[\s\S]*?class="payment-method-guidance"/);
   assert.match(html, /checkout-method-locked[\s\S]*?paymentMethodGuidance\(method\)/);
   assert.match(brandCss, /\.game-method-copy[\s\S]*?text-align:left/);
   assert.match(brandCss, /\.payment-method-guidance[\s\S]*?overflow-wrap:anywhere/);
-  assert.match(sw, /shell-v250/);
+  assert.match(sw, /shell-v251/);
   assert.match(sw, /brand-identity\.css\?v=6/);
 });
 
@@ -411,7 +412,7 @@ test("el panel admin permite generar el código y revocar el lector ETECSA", () 
 
 test("la caché PWA entrega el panel de pairing con su versión nueva", () => {
   assert.ok(html.includes("./assets/admin-panel.js?v=33"));
-  assert.ok(sw.includes("shell-v250"));
+  assert.ok(sw.includes("shell-v251"));
   assert.ok(sw.includes("./assets/admin-panel.js?v=33"));
 });
 
@@ -506,7 +507,7 @@ test("la bandeja administrativa explica los avisos Transfermóvil que no pueden 
 });
 
 test("Transfermóvil exige que el aviso entrante coincida también con el móvil remitente del checkout", () => {
-  assert.match(html, /Automático solo cuando PAGOxMOVIL incluya el mismo móvil remitente/);
+  assert.match(html, /Automático en pocos segundos cuando llega PAGOxMOVIL y coinciden exactamente/);
   assert.match(html, /móvil remitente obligatorio que el cliente escribió en el pedido/);
   assert.match(html, /Si el aviso no muestra el móvil o no coincide con el que escribiste/);
 });
