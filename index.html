@@ -2401,7 +2401,7 @@ body{min-width:0}
   <div class="panel game-detail-panel hidden" id="gameDetailPanel">
    <button class="text-link" type="button" onclick="clearGameFilter()">← Todos los juegos</button>
    <div id="gameDetailHero"></div>
-   <div class="game-method-section"><div class="section-head"><div><h2>¿Cómo quieres pagar?</h2><p>Selecciona el método y verás los precios actualizados</p></div></div><div id="gamePaymentChoices" class="game-payment-choices"></div></div>
+   <div class="game-method-section"><div class="section-head"><div><h2>¿Cómo quieres pagar?</h2><p>Empezamos por el método recomendado; puedes cambiarlo y los precios se actualizarán.</p></div></div><div id="gamePaymentChoices" class="game-payment-choices"></div></div>
    <div class="section-head"><div><h2 id="gamePlansTitle">Planes disponibles</h2><p id="gamePlansSubtitle">Elige la cantidad que necesitas</p></div></div>
    <div id="gameDetailPlans" class="free-fire-package-browser"></div>
   </div>
@@ -2748,7 +2748,7 @@ body{min-width:0}
  </section>
 </div>
 
-<div class="panel"><div class="order-toolbar"><h2>Pedidos de clientes</h2><div class="field-row"><button class="secondary-btn" type="button" onclick="loadAllOrders()">Actualizar</button><button class="secondary-btn" type="button" onclick="enablePaymentNotifications()">Activar avisos</button></div></div><p id="paymentNotifyStatus" class="track-note">Activa los avisos de este teléfono y mantén la tienda abierta para recibir alertas automáticas.</p><p class="track-note">Flujo de recarga: primero revisa y confirma el pago del cliente. Después aparecerá el botón <strong>«Autorizar recarga y reservar saldo»</strong>; ese segundo botón envía el pedido a Central One y es el único que usa saldo del proveedor. La solicitud queda protegida contra duplicados y podrás consultar aquí el estado real de la entrega. No marques la recarga como completada hasta que Central One informe «completed».</p><p id="orderadminmsg" class="msg" role="status"></p><nav id="adminPaymentSubmethodTabs" class="wallet-admin-tabs" aria-label="Filtros de métodos CUP"><button type="button" class="wallet-admin-tab active" data-admin-payment-filter="all">Todos los pedidos <span class="admin-payment-filter-count">0</span></button><button type="button" class="wallet-admin-tab" data-admin-payment-filter="transfermovil">Transfermóvil <span class="admin-payment-filter-count">0</span></button><button type="button" class="wallet-admin-tab" data-admin-payment-filter="enzona">EnZona <span class="admin-payment-filter-count">0</span></button><button type="button" class="wallet-admin-tab" data-admin-payment-filter="banca_remota">iPhone · en preparación <span class="admin-payment-filter-count">0</span></button><button type="button" class="wallet-admin-tab" data-admin-payment-filter="mitransfer">MiTransfer · en preparación <span class="admin-payment-filter-count">0</span></button><button type="button" class="wallet-admin-tab" data-admin-payment-filter="legacy">CUP antiguos <span class="admin-payment-filter-count">0</span></button></nav><div id="allorders">Cargando...</div></div>
+<div class="panel"><div class="order-toolbar"><h2>Pedidos de clientes</h2><div class="field-row"><button class="secondary-btn" type="button" onclick="loadAllOrders()">Actualizar</button><button class="secondary-btn" type="button" onclick="enablePaymentNotifications()">Activar avisos</button></div></div><p id="paymentNotifyStatus" class="track-note">Activa los avisos de este teléfono y mantén la tienda abierta para recibir alertas automáticas.</p><p class="track-note">Flujo de recarga: primero revisa y confirma el pago del cliente. Después aparecerá el botón <strong>«Autorizar recarga y reservar saldo»</strong>; ese segundo botón envía el pedido a Central One y es el único que usa saldo del proveedor. La solicitud queda protegida contra duplicados y podrás consultar aquí el estado real de la entrega. No marques la recarga como completada hasta que Central One informe «completed».</p><p id="orderadminmsg" class="msg" role="status"></p><nav id="adminPaymentSubmethodTabs" class="wallet-admin-tabs" aria-label="Filtros de métodos CUP"><button type="button" class="wallet-admin-tab active" data-admin-payment-filter="all">Todos los pedidos <span class="admin-payment-filter-count">0</span></button><button type="button" class="wallet-admin-tab" data-admin-payment-filter="transfermovil">Transfermóvil <span class="admin-payment-filter-count">0</span></button><button type="button" class="wallet-admin-tab" data-admin-payment-filter="saldo_movil">Saldo móvil <span class="admin-payment-filter-count">0</span></button><button type="button" class="wallet-admin-tab" data-admin-payment-filter="enzona">EnZona <span class="admin-payment-filter-count">0</span></button><button type="button" class="wallet-admin-tab" data-admin-payment-filter="banca_remota">iPhone <span class="admin-payment-filter-count">0</span></button><button type="button" class="wallet-admin-tab" data-admin-payment-filter="mitransfer">MiTransfer <span class="admin-payment-filter-count">0</span></button><button type="button" class="wallet-admin-tab" data-admin-payment-filter="legacy">CUP antiguos <span class="admin-payment-filter-count">0</span></button></nav><div id="allorders">Cargando...</div></div>
 
  <div class="panel admin-support-panel">
   <div class="order-toolbar"><div><h2>Solicitudes de soporte</h2><p class="subtle">Mensajes recibidos desde el Centro de soporte de la tienda.</p></div><button class="secondary-btn" type="button" onclick="loadAdminSupportTickets()">Actualizar</button></div>
@@ -3999,7 +3999,7 @@ function renderGameDetail(){
   $("gamePlansSubtitle").textContent="Los paquetes aparecerán cuando termine la sincronización segura";
   return;
  }
- if(!methodNames.includes(gamePaymentMethod))gamePaymentMethod="";
+ if(!methodNames.includes(gamePaymentMethod)){gamePaymentMethod=methodNames.includes("Transferencia CUP")?"Transferencia CUP":(methodNames[0]||"");}
  const image=item.image?'<img class="game-detail-image" src="'+clean(item.image)+'" alt="'+clean(item.name)+'" loading="eager" fetchpriority="high" decoding="async"'+(item.fallbackImage?' data-fallback="'+clean(item.fallbackImage)+'" onerror="if(this.dataset.fallback){this.onerror=null;this.src=this.dataset.fallback}else{this.remove()}"':' onerror="this.onerror=null;this.remove()"')+'>':'<span>'+item.icon+'</span>';
  $("gameDetailHero").innerHTML='<div class="game-detail-hero"><div class="game-detail-art art-'+item.art+'">'+image+'</div><div class="game-detail-shade" aria-hidden="true"></div><div class="game-detail-copy"><span class="detail-eyebrow">'+clean(item.tag)+'</span><h2 class="page-view-title">'+clean(item.name)+'</h2><span class="game-recharge-mode"><span aria-hidden="true">↗</span> Recarga por ID</span>'+gameRegionBadge(rows)+'<button class="game-guide-cta" type="button" onclick="window.showGameGuide(&quot;'+clean(item.name)+'&quot;)"><span aria-hidden="true">?</span><span>¿No sabes cómo recargar? Ver guía paso a paso</span></button></div></div>';
  $("gamePaymentChoices").innerHTML=methods.length?methods.map(method=>gamePaymentButton(method,rows)).join(""):'<p class="empty-note">'+clean(paymentLoadError||"No hay métodos de pago activos para este juego en este momento.")+'</p>';
@@ -8463,14 +8463,14 @@ function showOrderProofPreview(url,details={}){
  close.focus();
 }
 function applyAdminPaymentSubmethodFilter(filter){
- activeAdminPaymentSubmethodFilter=["all","transfermovil","enzona","banca_remota","mitransfer","legacy"].includes(filter)?filter:"all";
+ activeAdminPaymentSubmethodFilter=["all","transfermovil","saldo_movil","enzona","banca_remota","mitransfer","legacy"].includes(filter)?filter:"all";
  if(typeof window.castleApplyOrderPaymentFilter==="function"){
   window.castleApplyOrderPaymentFilter(activeAdminPaymentSubmethodFilter);
   return;
  }
  const container=$("allorders");if(!container)return;
  const cards=Array.from(container.querySelectorAll(":scope > .admin-order-card"));
- const counts={all:cards.length,transfermovil:0,enzona:0,banca_remota:0,mitransfer:0,legacy:0};
+ const counts={all:cards.length,transfermovil:0,saldo_movil:0,enzona:0,banca_remota:0,mitransfer:0,legacy:0};
  cards.forEach(card=>{
   const rawSubtype=String(card.dataset.paymentSubmethod||"").toLowerCase();
   const subtype=rawSubtype==="hipone"?"banca_remota":rawSubtype;
@@ -8488,7 +8488,7 @@ function applyAdminPaymentSubmethodFilter(filter){
   if(badge)badge.textContent=String(counts[button.dataset.adminPaymentFilter]||0);
  });
  const note=$("adminPaymentSubmethodEmpty");
- if(note){const labels={transfermovil:"Transfermóvil",enzona:"EnZona",banca_remota:"iPhone",mitransfer:"MiTransfer",legacy:"pedidos CUP antiguos"};const visible=cards.filter(card=>!card.classList.contains("hidden")).length;note.classList.toggle("show",cards.length>0&&visible===0);note.textContent=activeAdminPaymentSubmethodFilter==="all"?"No hay pedidos que coincidan con este filtro.":"No hay pedidos de "+(labels[activeAdminPaymentSubmethodFilter]||"este método")+".";}
+ if(note){const labels={transfermovil:"Transfermóvil",saldo_movil:"Saldo móvil",enzona:"EnZona",banca_remota:"iPhone",mitransfer:"MiTransfer",legacy:"pedidos CUP antiguos"};const visible=cards.filter(card=>!card.classList.contains("hidden")).length;note.classList.toggle("show",cards.length>0&&visible===0);note.textContent=activeAdminPaymentSubmethodFilter==="all"?"No hay pedidos que coincidan con este filtro.":"No hay pedidos de "+(labels[activeAdminPaymentSubmethodFilter]||"este método")+".";}
 }
 function installAdminPaymentSubmethodFilters(){
  const nav=$("adminPaymentSubmethodTabs");if(!nav||nav.dataset.ready==="1")return;
