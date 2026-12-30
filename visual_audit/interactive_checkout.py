@@ -811,6 +811,60 @@ def _navigate_store_view(page: Page, name: str, timeout: int = 10000) -> None:
     _wait_visible(page, f"#{view_ids[name]}", timeout=timeout)
 
 
+def _capture_all_game_package_categories(
+    page: Page,
+    snapshot: str,
+    viewport: dict[str, Any],
+    screenshot_dir: Path,
+    captures: list[dict[str, Any]],
+    diagnostics: list[dict[str, Any]],
+) -> int:
+    """Capture all real category tabs using isolated synthetic product fixtures."""
+    group = ("09-familias-y-paquetes", "Familias y paquetes · cinco juegos")
+    capture_index = 0
+    games = [
+        ("Free Fire", ".free-fire-category-tab"),
+        ("Mobile Legends", ".mlbb-category-tab"),
+        ("Blood Strike", ".bs-category-tab"),
+        ("PUBG Mobile", ".additional-game-tab"),
+        ("Arena Breakout", ".additional-game-tab"),
+    ]
+    for game_name, selector in games:
+        _navigate_store_view(page, "games")
+        tile = page.locator("#gamesTiles .game-tile:not([disabled])").filter(has_text=game_name).first
+        tile.wait_for(state="visible", timeout=15000)
+        tile.click()
+        page.locator("#gameDetailHero").wait_for(state="visible", timeout=15000)
+        method = page.locator("#gamePaymentChoices .game-method").filter(has_text="Transferencia").first
+        method.wait_for(state="visible", timeout=15000)
+        method.click()
+        tabs = page.locator(f"#gameDetailPlans {selector}")
+        tabs.first.wait_for(state="visible", timeout=15000)
+        count = tabs.count()
+        if count < 1:
+            raise RuntimeError(f"No se muestran categorías de paquetes para {game_name}.")
+        for index in range(count):
+            tab = tabs.nth(index)
+            label = " ".join(tab.inner_text().split())
+            tab.click()
+            if tab.get_attribute("aria-selected") != "true":
+                raise RuntimeError(f"No se activó la categoría {label} de {game_name}.")
+            capture_index += 1
+            _capture_state(
+                page,
+                screenshot_dir,
+                snapshot,
+                viewport,
+                *group,
+                f"{game_name} · {label}",
+                capture_index,
+                captures,
+                diagnostics,
+            )
+    _navigate_store_view(page, "games")
+    return capture_index
+
+
 def _click_and_wait_payment(page: Page, method: str, short_label: str) -> None:
     target = page.locator("#gamePaymentChoices .game-method").filter(has_text=short_label).first
     target.wait_for(state="visible", timeout=15000)
@@ -918,6 +972,15 @@ def _run_one_viewport(
         capture_index += 1
         _capture_state(page, screenshot_dir, snapshot, viewport, *group_ff,
                        "Free Fire · selección de pago", capture_index, captures, diagnostics)
+
+        result["package_category_screenshots"] = _capture_all_game_package_categories(
+            page, snapshot, viewport, screenshot_dir, captures, diagnostics
+        )
+
+        _navigate_store_view(page, "games")
+        page.locator("#gamesTiles .game-tile:not([disabled])").filter(has_text="Free Fire").first.click()
+        page.locator("#gamePaymentChoices .game-method").first.wait_for(state="visible", timeout=15000)
+        page.locator("#gameDetailHero").wait_for(state="visible", timeout=15000)
 
         methods = [
             ("Transferencia CUP", "Transferencia"),
