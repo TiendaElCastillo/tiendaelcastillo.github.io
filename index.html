@@ -3546,7 +3546,7 @@ const gamePaymentCatalog=[
 ];
 function paymentMethodGuidance(name){
  if(name==="Saldo móvil")return "Automático en pocos segundos · SMS ETECSA";
- if(name==="Transferencia CUP")return "Transfermóvil automático en segundos · otros submétodos manuales";
+ if(name==="Transferencia CUP")return "Transfermóvil automático en pocos segundos · otros submétodos manuales";
  if(name==="USDT")return "Captura y verificación manual del envío";
  if(name==="Saldo de Tienda El Castillo")return "Compra automática con tu saldo en Coronas";
  return "Consulta las instrucciones antes de pagar";
@@ -3751,7 +3751,7 @@ function gamePaymentMethodIcon(methodName){
   "USDT":'<circle cx="16" cy="16" r="12.5"/><path d="M8.5 10.5h15M16 10.5v14M10.5 14.5h11M12.5 14.5c0 2 7 2 7 0"/>',
  };
  if(methodName==="Saldo de Tienda El Castillo"){
-  return '<img class="method-icon-svg method-icon-coronas" src="./assets/corona-coin.svg" alt="" aria-hidden="true" width="42" height="42" loading="lazy" decoding="async">';
+  return '<img class="method-icon-svg method-icon-coronas" src="./assets/corona-coin.svg" alt="" aria-hidden="true" width="42" height="42" loading="eager" decoding="async">';
  }
  return svgStart+(symbols[methodName]||symbols["Transferencia CUP"])+"</svg>";
 }
@@ -4830,7 +4830,7 @@ function transferCupSubmethodLabel(value){return transferCupSubmethodChoices.fin
 function transferCupSubmethodIcon(item,variant="checkout"){
  if(!item?.iconFile)return "";
  const size=variant==="admin-summary"?30:variant==="admin-detail"?34:38;
- return '<img class="payment-brand-logo payment-brand-logo-'+variant+'" src="./assets/payment-logos/'+item.iconFile+'" alt="" aria-hidden="true" width="'+size+'" height="'+size+'" loading="lazy" decoding="async">';
+ return '<img class="payment-brand-logo payment-brand-logo-'+variant+'" src="./assets/payment-logos/'+item.iconFile+'" alt="" aria-hidden="true" width="'+size+'" height="'+size+'" loading="eager" decoding="async">';
 }
 function adminOrderCupSubmethod(order){
  if(order?.payment_method!=="Transferencia CUP")return null;
