@@ -1801,7 +1801,7 @@ test("las tarjetas de paquetes mantienen textos legibles y botones táctiles acc
     assert.ok(mobileRules.includes(selector), "Debe existir un ajuste móvil para " + selector);
   }
   assert.match(mobileRules, /font-size:\s*9\.5px/);
-  assert.match(mobileRules, /line-height:\s*1\\.35/);
+  assert.match(mobileRules, /line-height:\s*1\.35/);
 
   const buySelectors = [
     "#store #gamesView #gameDetailPlans .game-plan-card .plan-buy",
@@ -1816,7 +1816,7 @@ test("las tarjetas de paquetes mantienen textos legibles y botones táctiles acc
 });
 
 test("el service worker sirve la nueva versión del estilo del catálogo móvil", () => {
-  assert.match(indexHtml, /storefront-polish\\.css\\?v=32/);
+  assert.match(indexHtml, /storefront-polish\.css\?v=32/);
   assert.match(serviceWorker, /shell-v249/);
-  assert.match(serviceWorker, /storefront-polish\\.css\\?v=32/);
+  assert.match(serviceWorker, /storefront-polish\.css\?v=32/);
 });
