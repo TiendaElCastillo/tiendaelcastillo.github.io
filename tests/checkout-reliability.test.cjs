@@ -1260,8 +1260,10 @@ test("las miniaturas conservan el escudo pequeño y la cartera muestra una sola 
   assert.match(inviteSection, /Ganancia obtenida \(5 %\)/);
   assert.doesNotMatch(indexHtml, /id="walletReferralPromoCard"|id="walletInviteProgress"/);
   assert.doesNotMatch(indexHtml, />\s*Copiar enlace\s*</);
-  assert.match(indexHtml, /Tu solicitud quedará pendiente mientras la tienda verifica que el pago se haya recibido correctamente/);
-  assert.match(indexHtml, /Cuando confirmemos la recepción del dinero, acreditaremos las Coronas en tu cartera/);
+  assert.match(indexHtml, /Recarga desde el botón «Añadir saldo» de la tarjeta azul/);
+  assert.match(indexHtml, /Transfermóvil y saldo móvil pueden acreditarse automáticamente/);
+  assert.match(indexHtml, /EnZona, MiTransfer, iPhone y USDT requieren revisión manual/);
+  assert.match(indexHtml, /la tasa vigente aparecerá antes de continuar/);
   assert.doesNotMatch(indexHtml, /cuando tú lo apruebes|hasta que revises y apruebes la recepción real del pago/i);
   assert.ok(serviceWorker.includes("shell-v255"));
   assert.match(storefrontPolishSource, /\.coronas-referral-share/);
