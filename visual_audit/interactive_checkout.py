@@ -821,9 +821,31 @@ def _run_one_viewport(
             page.locator("#continueToPaymentBtn").click()
             page.locator("#checkoutStagePayment").wait_for(state="visible", timeout=15000)
             result["payment_methods_previewed"].append(method)
+
+            if method == "Transferencia CUP":
+                capture_index += 1
+                _capture_state(page, screenshot_dir, snapshot, viewport, *group_pay,
+                               "Checkout · selector de submétodos de Transferencia CUP",
+                               capture_index, captures, diagnostics)
+                transfermovil = page.locator(
+                    '#transferCupSubmethods [data-transfer-cup-submethod="transfermovil"]'
+                )
+                transfermovil.wait_for(state="visible", timeout=15000)
+                if transfermovil.is_disabled():
+                    raise RuntimeError(
+                        "El fixture sintético no habilitó Transfermóvil: revisa que las instrucciones "
+                        "de prueba contengan tarjeta receptora y móvil a confirmar."
+                    )
+                transfermovil.click()
+                page.locator("#checkoutPaymentDetails").wait_for(state="visible", timeout=15000)
+                payment_capture_label = "Checkout · instrucciones de Transfermóvil"
+            else:
+                page.locator("#checkoutPaymentDetails").wait_for(state="visible", timeout=15000)
+                payment_capture_label = f"Checkout · instrucciones de {method}"
+
             capture_index += 1
             _capture_state(page, screenshot_dir, snapshot, viewport, *group_pay,
-                           f"Checkout · instrucciones de {method}", capture_index, captures, diagnostics)
+                           payment_capture_label, capture_index, captures, diagnostics)
 
             if method in {"Transferencia CUP", "Saldo móvil"}:
                 page.locator("#senderPhone").fill("55886764")
