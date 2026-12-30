@@ -245,7 +245,7 @@ test("los juegos que usan un solo ID conservan la validación sin Zone ID", () =
 test("la actualización de los bloqueos se descarga también en teléfonos con caché anterior", () => {
   assert.ok(indexHtml.includes("./assets/offline-guard.js?v=3"));
   assert.ok(indexHtml.includes("./assets/admin-panel.js?v=33"));
-  assert.ok(serviceWorker.includes("shell-v249"));
+  assert.ok(serviceWorker.includes("shell-v250"));
   assert.ok(serviceWorker.includes('./assets/coronas-promotions.css?v=6'));
   assert.ok(serviceWorker.includes("./assets/offline-guard.js?v=3"));
   assert.ok(serviceWorker.includes("./assets/admin-panel.js?v=33"));
@@ -1262,11 +1262,11 @@ test("las miniaturas conservan el escudo pequeño y la cartera muestra una sola 
   assert.match(indexHtml, /Tu solicitud quedará pendiente mientras la tienda verifica que el pago se haya recibido correctamente/);
   assert.match(indexHtml, /Cuando confirmemos la recepción del dinero, acreditaremos las Coronas en tu cartera/);
   assert.doesNotMatch(indexHtml, /cuando tú lo apruebes|hasta que revises y apruebes la recepción real del pago/i);
-  assert.ok(serviceWorker.includes("shell-v249"));
+  assert.ok(serviceWorker.includes("shell-v250"));
   assert.match(storefrontPolishSource, /\.coronas-referral-share/);
-  assert.ok(indexHtml.includes("./assets/storefront-polish.css?v=32"));
-  assert.ok(serviceWorker.includes("shell-v249"));
-  assert.ok(serviceWorker.includes("./assets/storefront-polish.css?v=32"));
+  assert.ok(indexHtml.includes("./assets/storefront-polish.css?v=33"));
+  assert.ok(serviceWorker.includes("shell-v250"));
+  assert.ok(serviceWorker.includes("./assets/storefront-polish.css?v=33"));
   assert.ok(serviceWorker.includes("./assets/el-castillo-icon.webp"));
 });
 
@@ -1292,7 +1292,7 @@ test("Gestión de Coronas se separa en apartados y solo carga la pestaña abiert
   assert.match(adminPanelSource, /if\(loadData&&activeWalletAdminSection==="deposits"/);
   assert.match(adminPanelSource, /if\(loadData&&activeWalletAdminSection==="referrals"/);
   assert.match(adminPanelSource, /if\(loadData&&activeWalletAdminSection==="purchases"/);
-  assert.ok(serviceWorker.includes("shell-v249"));
+  assert.ok(serviceWorker.includes("shell-v250"));
   assert.ok(indexHtml.includes("./assets/admin-panel.css?v=37"));
   assert.ok(indexHtml.includes("./assets/admin-panel.js?v=33"));
 });
@@ -1367,7 +1367,7 @@ test("el historial de recargas del cliente usa tarjetas desplegables ligeras", (
   assert.match(coronasPromoCssSource, /\.wallet-customer-deposit-list/);
   assert.match(coronasPromoCssSource, /\.wallet-customer-deposit-card\[open\]/);
   assert.ok(indexHtml.includes("./assets/coronas-promotions.css?v=6"));
-  assert.ok(serviceWorker.includes("shell-v249"));
+  assert.ok(serviceWorker.includes("shell-v250"));
   assert.ok(serviceWorker.includes("./assets/coronas-promotions.css?v=6"));
 });
 
@@ -1512,8 +1512,8 @@ test("los avisos de pedidos se entregan por Realtime y se recuperan al volver a 
   assert.ok(indexHtml.includes('table:"user_notifications",filter:"user_id=eq."+userId'));
   assert.ok(indexHtml.includes('event:"INSERT"'));
   assert.ok(indexHtml.includes('Promise.resolve(loadNotifications())'));
-  assert.ok(indexHtml.includes("shell-v249") || serviceWorker.includes("shell-v249"));
-  assert.ok(serviceWorker.includes("shell-v249"));
+  assert.ok(indexHtml.includes("shell-v250") || serviceWorker.includes("shell-v250"));
+  assert.ok(serviceWorker.includes("shell-v250"));
 });
 
 
@@ -1600,9 +1600,9 @@ test("la defensa de registros limita por dispositivo sin bloquear una IP compart
 });
 
 test("la caché de la tienda se renueva para distribuir el acceso sin CAPTCHA", () => {
-  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v249"'));
+  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v250"'));
   assert.ok(serviceWorker.includes("./index.html"));
-  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v249"'));
+  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v250"'));
 });
 
 test("el cambio entre secciones es fluido, ligero y respeta movimiento reducido", () => {
@@ -1734,7 +1734,7 @@ test("cambiar de Transferencia CUP a USDT no deja minLength mayor que maxLength"
 
 test("the locked checkout payment choice spans the full grid", () => {
   assert.ok(indexHtml.includes("#checkoutView .checkout-method-choice.checkout-method-locked{grid-column:1 / -1}"));
-  assert.ok(serviceWorker.includes("shell-v249"));
+  assert.ok(serviceWorker.includes("shell-v250"));
 });
 
 
@@ -1816,7 +1816,55 @@ test("las tarjetas de paquetes mantienen textos legibles y botones táctiles acc
 });
 
 test("el service worker sirve la nueva versión del estilo del catálogo móvil", () => {
-  assert.match(indexHtml, /storefront-polish\.css\?v=32/);
-  assert.match(serviceWorker, /shell-v249/);
-  assert.match(serviceWorker, /storefront-polish\.css\?v=32/);
+  assert.match(indexHtml, /storefront-polish\.css\?v=33/);
+  assert.match(serviceWorker, /shell-v250/);
+  assert.match(serviceWorker, /storefront-polish\.css\?v=33/);
+});
+
+
+test("el selector de método usa iconos vectoriales específicos y conserva la identidad de Coronas", () => {
+  const helperStart = indexHtml.indexOf("function gamePaymentMethodIcon(methodName)");
+  const helperEnd = indexHtml.indexOf("\nfunction gamePaymentButton", helperStart);
+  assert.ok(helperStart >= 0 && helperEnd > helperStart, "Debe existir un helper de iconos de método");
+  const helper = indexHtml.slice(helperStart, helperEnd);
+  for (const method of ["Transferencia CUP", "Saldo móvil", "USDT", "Saldo de Tienda El Castillo"]) {
+    assert.ok(helper.includes(method), "Debe existir un icono para " + method);
+  }
+  assert.match(helper, /<svg/);
+  assert.match(helper, /assets\/corona-coin\.svg/);
+  assert.match(helper, /aria-hidden=/);
+  assert.doesNotMatch(helper, /method\.icon/);
+});
+
+test("los botones de método mantienen disponibilidad, selección y manejador actuales", () => {
+  const buttonStart = indexHtml.indexOf("function gamePaymentButton(method,rows)");
+  const buttonEnd = indexHtml.indexOf("\nfunction additionalGamePlanIcon", buttonStart);
+  assert.ok(buttonStart >= 0 && buttonEnd > buttonStart, "Debe existir gamePaymentButton");
+  const button = indexHtml.slice(buttonStart, buttonEnd);
+  assert.match(button, /isPaymentMethodReady\(method\.name\)/);
+  assert.match(button, /priceForMethod\(p,method\.name\)/);
+  assert.match(button, /gamePaymentMethod===method\.name/);
+  assert.match(button, /aria-pressed=/);
+  assert.match(button, /selectGamePaymentMethod\(&quot;/);
+  assert.match(button, /gamePaymentMethodIcon\(method\.name\)/);
+  assert.match(button, /paymentMethodGuidance\(method\.name\)/);
+});
+
+test("las tarjetas de método forman una composición premium accesible en móvil y escritorio", () => {
+  const blockStart = storefrontPolishSource.indexOf("/* Bloque 3: selector premium de método de pago en ficha de juego */");
+  assert.ok(blockStart >= 0, "Debe existir el bloque visual del selector");
+  const rules = storefrontPolishSource.slice(blockStart);
+  assert.match(rules, /#gamesView #gameDetailPanel \.game-payment-choices[\s\S]*?grid-template-columns:\s*repeat\(4,minmax\(0,1fr\)\)/);
+  assert.match(rules, /@media\s*\(max-width:\s*760px\)[\s\S]*?grid-template-columns:\s*repeat\(2,minmax\(0,1fr\)\)/);
+  assert.match(rules, /min-height:\s*104px/);
+  assert.match(rules, /\.game-method\.active::after[\s\S]*?content:\s*["\']✓["\']/);
+  assert.match(rules, /\.game-method:focus-visible/);
+  assert.match(rules, /\.game-method:disabled/);
+  assert.match(rules, /prefers-reduced-motion:\s*reduce/);
+});
+
+test("el selector de métodos se sirve con la nueva versión de CSS y caché PWA", () => {
+  assert.match(indexHtml, /storefront-polish\.css\?v=33/);
+  assert.match(serviceWorker, /shell-v250/);
+  assert.match(serviceWorker, /storefront-polish\.css\?v=33/);
 });
