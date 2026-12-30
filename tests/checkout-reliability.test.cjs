@@ -2001,6 +2001,18 @@ test("el placeholder de referencia de soporte es breve y conserva la etiqueta y 
     "La etiqueta explicativa debe permanecer completa");
   assert.match(field, /maxlength="100"/,
     "El límite de referencia debe mantenerse en 100 caracteres");
+  const guidanceStart = customerCenterSource.indexOf("function updateSupportGuidance()");
+  const guidanceEnd = customerCenterSource.indexOf("async function submitSupportTicket()", guidanceStart);
+  assert.ok(guidanceStart >= 0 && guidanceEnd > guidanceStart, "Debe existir la guía que actualiza el formulario de soporte");
+  const guidanceSource = customerCenterSource.slice(guidanceStart, guidanceEnd);
+  for (const dynamicPlaceholder of ["Folio de depósito / referencia", "Ej. EC-XXXXXXXX / ref. bancaria"]) {
+    assert.ok(guidanceSource.includes(JSON.stringify(dynamicPlaceholder)),
+      "El placeholder dinámico debe ser breve para todos los tipos de referencia");
+    assert.ok(dynamicPlaceholder.length <= 31);
+  }
+  assert.doesNotMatch(guidanceSource, /Folio del depósito o referencia, si la tienes|Folio EC-XXXXXXXX o referencia del pago/,
+    "No deben reaparecer los placeholders extensos al elegir el motivo");
+
   assert.doesNotMatch(field, new RegExp("\\brequired\\b"), "La referencia debe seguir siendo opcional");
 });
 
