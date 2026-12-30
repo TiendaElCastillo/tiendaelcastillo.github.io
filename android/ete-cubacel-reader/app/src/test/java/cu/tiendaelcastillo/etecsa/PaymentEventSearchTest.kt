@@ -69,6 +69,18 @@ class PaymentEventSearchTest {
     }
 
     @Test
+    fun findsAutomaticCoronasDepositLinkWithoutClassifyingItAsAGameOrder() {
+        val walletNotice = listOf(
+            "ETECSA",
+            "56527286",
+            "255.00",
+            "serverDepositId: 2a7c9d18-72a4-4f7e-9bc3-c3ca8f85d201"
+        )
+        assertTrue(PaymentEventSearch.matches("2a7c9d18-72a4-4f7e-9bc3-c3ca8f85d201", walletNotice))
+        assertTrue(PaymentEventSearch.matches("255", walletNotice))
+    }
+
+    @Test
     fun searchesRecognizedIncomeSourcesByTheirHumanReadableMethodNames() {
         val transferTerms = PaymentEventSearch.typeSearchTerms("transfer_cup", "PAGOxMOVIL")
         val enzonaTerms = PaymentEventSearch.typeSearchTerms("enzona_cup", "EnZona")
