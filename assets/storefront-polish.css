@@ -2765,7 +2765,7 @@ button:not(:disabled):active:not(.game-tile):not(.gift-tile):not(.nav-item):not(
 }
 #gamesView #gameDetailPanel .game-method:focus-visible{
   z-index:1;
-  outline:3px solid #4776ad!important;
+  outline:3px solid #78a9e7!important;
   outline-offset:3px;
 }
 @media(hover:hover) and (pointer:fine){
