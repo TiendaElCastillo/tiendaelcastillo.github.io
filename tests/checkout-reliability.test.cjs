@@ -1918,31 +1918,31 @@ test("las categorías y tarjetas de paquetes mantienen una jerarquía clara y ac
 
 test("los métodos de pago muestran tiempos claros y destacan Transfermóvil sin confundir métodos manuales", () => {
   const presentationStart = indexHtml.indexOf("function gamePaymentPresentation(methodName)");
-  const presentationEnd = indexHtml.indexOf("\\nfunction updateCheckoutSafetyNote", presentationStart);
+  const presentationEnd = indexHtml.indexOf("\nfunction updateCheckoutSafetyNote", presentationStart);
   assert.ok(presentationStart >= 0 && presentationEnd > presentationStart,
     "Debe existir una presentación semántica de cada método");
   const presentation = indexHtml.slice(presentationStart, presentationEnd);
-  assert.match(presentation, /Transferencia CUP[\\s\\S]*?Transfermóvil recomendado[\\s\\S]*?Automático en pocos segundos/i);
-  assert.match(presentation, /EnZona, MiTransfer e iPhone[\\s\\S]*?aprobación manual en menos de 10 minutos/i);
-  assert.match(presentation, /Saldo móvil[\\s\\S]*?Automático en pocos segundos/);
-  assert.match(presentation, /USDT[\\s\\S]*?Revisión manual/);
-  assert.match(presentation, /Saldo de Tienda El Castillo[\\s\\S]*?Compra automática/);
+  assert.match(presentation, /Transferencia CUP[\s\S]*?Transfermóvil recomendado[\s\S]*?Automático en pocos segundos/i);
+  assert.match(presentation, /EnZona, MiTransfer e iPhone[\s\S]*?aprobación manual en menos de 10 minutos/i);
+  assert.match(presentation, /Saldo móvil[\s\S]*?Automático en pocos segundos/);
+  assert.match(presentation, /USDT[\s\S]*?Revisión manual/);
+  assert.match(presentation, /Saldo de Tienda El Castillo[\s\S]*?Compra automática/);
 
   const paymentButtonStart = indexHtml.indexOf("function gamePaymentButton(method,rows)");
-  const paymentButtonEnd = indexHtml.indexOf("\\nfunction additionalGamePlanIcon", paymentButtonStart);
+  const paymentButtonEnd = indexHtml.indexOf("\nfunction additionalGamePlanIcon", paymentButtonStart);
   const paymentButton = indexHtml.slice(paymentButtonStart, paymentButtonEnd);
-  assert.match(paymentButton, /gamePaymentPresentation\\(method\\.name\\)/);
+  assert.match(paymentButton, /gamePaymentPresentation\(method\.name\)/);
   assert.match(paymentButton, /game-method-status/);
   assert.match(paymentButton, /aria-label=/);
   assert.match(paymentButton, /aria-pressed=/);
-  assert.match(paymentButton, /isPaymentMethodReady\\(method\\.name\\)/);
+  assert.match(paymentButton, /isPaymentMethodReady\(method\.name\)/);
 
   const transferChoicesStart = indexHtml.indexOf("const transferCupSubmethodChoices=[");
-  const transferChoicesEnd = indexHtml.indexOf("\\nfunction transferCupSubmethodLabel", transferChoicesStart);
+  const transferChoicesEnd = indexHtml.indexOf("\nfunction transferCupSubmethodLabel", transferChoicesStart);
   assert.ok(transferChoicesStart >= 0 && transferChoicesEnd > transferChoicesStart,
     "Debe existir la lista de submétodos CUP");
   const transferChoices = indexHtml.slice(transferChoicesStart, transferChoicesEnd);
-  assert.match(transferChoices, /id:"transfermovil"[\\s\\S]*?status:"Automático en pocos segundos"[\\s\\S]*?recommended:true/);
+  assert.match(transferChoices, /id:"transfermovil"[\s\S]*?status:"Automático en pocos segundos"[\s\S]*?recommended:true/);
   for (const id of ["enzona", "mitransfer", "banca_remota"]) {
     const item = transferChoices.slice(transferChoices.indexOf('id:"' + id + '"'));
     assert.match(item, /status:"Aprobación manual · menos de 10 minutos"/,
@@ -1950,22 +1950,22 @@ test("los métodos de pago muestran tiempos claros y destacan Transfermóvil sin
   }
 
   const renderStart = indexHtml.indexOf("function renderTransferCupSubmethods()");
-  const renderEnd = indexHtml.indexOf("\\nfunction chooseTransferCupSubmethod", renderStart);
+  const renderEnd = indexHtml.indexOf("\nfunction chooseTransferCupSubmethod", renderStart);
   const renderer = indexHtml.slice(renderStart, renderEnd);
   assert.match(renderer, /checkout-method-status/);
-  assert.match(renderer, /item\\.status/);
-  assert.match(renderer, /item\\.recommended/);
+  assert.match(renderer, /item\.status/);
+  assert.match(renderer, /item\.recommended/);
   assert.match(renderer, /Recomendado/);
 
   const blockStart = storefrontPolishSource.indexOf("/* Bloque 5: selector de pagos con identidad violeta */");
   assert.ok(blockStart >= 0, "Debe existir el bloque visual refinado del selector");
   const rules = storefrontPolishSource.slice(blockStart);
   assert.match(rules, /--castle-violet/);
-  assert.match(rules, /\\.game-method-status/);
-  assert.match(rules, /\\.checkout-method-status/);
+  assert.match(rules, /\.game-method-status/);
+  assert.match(rules, /\.checkout-method-status/);
   assert.match(rules, /#checkoutView #transferCupSubmethods/);
   assert.match(rules, /:focus-visible/);
-  assert.match(rules, /prefers-reduced-motion:\\s*reduce/);
-  assert.match(rules, /grid-template-columns:\\s*repeat\\(2,minmax\\(0,1fr)\\)/);
-  assert.match(rules, /@media\\(max-width:680px\\)[\\s\\S]*?grid-template-columns:1fr/);
+  assert.match(rules, /prefers-reduced-motion:\s*reduce/);
+  assert.match(rules, /grid-template-columns:\s*repeat\(2,minmax\(0,1fr\)\)/);
+  assert.match(rules, /@media\(max-width:680px\)[\s\S]*?grid-template-columns:1fr/);
 });
