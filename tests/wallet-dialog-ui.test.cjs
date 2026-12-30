@@ -10,7 +10,9 @@ const styles = fs.readFileSync(path.join(root, "assets", "storefront-polish.css"
 test("los métodos de pago de la ficha de juego son compactos y dejan las ofertas inmediatamente debajo", () => {
   assert.ok(storefront.includes('id="gamePaymentSummary"'), "Debe existir una única línea de detalle para el método activo");
   assert.ok(storefront.includes("gamePaymentButton(method,rows)"), "La selección sigue usando los métodos reales del catálogo");
-  assert.ok(styles.includes("grid-template-columns:repeat(4,minmax(0,1fr))"), "Los cuatro métodos deben ocupar una sola franja en móvil");
+  assert.ok(styles.includes("grid-template-columns:repeat(4,minmax(0,1fr))"), "Los cuatro métodos deben alinearse en una fila en pantallas anchas");
+  assert.ok(styles.includes("grid-template-columns:repeat(2,minmax(0,1fr))"), "En móvil deben ocupar dos columnas compactas");
+  assert.match(styles, /#gameDetailPanel \\.game-method\\s*\\{[^}]*flex-direction:row!important/s, "El icono y el nombre deben quedar en una línea");
   assert.ok(styles.includes(".game-payment-summary"), "El detalle largo del método activo va separado de las opciones compactas");
 });
 
