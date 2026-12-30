@@ -4485,6 +4485,7 @@ async function continueToPayment(){
  if(message)message.textContent="";
  if(button){button.disabled=false;button.textContent="Continuar al pago →";}
  updateCheckoutSummary();
+  if(currentProfile?.role==="admin")renderPaymentMethodAdmin();
  updateCheckoutStage("payment");
  window.castleAnalytics?.capture?.("store_checkout_payment_step",{game:p.game,package:p.name,payment_method:checkoutLockedPaymentMethod});
 }
