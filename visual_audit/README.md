@@ -124,3 +124,8 @@ python -m visual_audit.run_audit \
   --baseline /tmp/visual-audit-baseline \
   --output visual-audit-output
 ```
+
+
+## Refresco de capturas — 29-12-2026
+
+La rama de este auditor se ha actualizado sobre el snapshot productivo `main` `38ac17254e3510b3c7e83468715b6ba5d1d33500` para que la siguiente ejecución represente el código vigente. Este cambio documental no modifica el sitio ni la lógica de negocio.
