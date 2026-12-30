@@ -507,6 +507,33 @@ END
 $patch_manual_review$;
 
 -- ---------------------------------------------------------------------------
+-- 6b. Preserve the customer lock while allowing the trusted deposit RPC/trigger
+--     chain to complete a server-confirmed automatic credit in the same request.
+-- ---------------------------------------------------------------------------
+
+DO $patch_customer_lock$
+DECLARE
+  v_def text;
+  v_old text;
+  v_new text;
+BEGIN
+  SELECT pg_get_functiondef(
+    'private.guard_customer_wallet_deposit_after_review()'::regprocedure
+  ) INTO v_def;
+
+  v_old := E"OLD.status = 'payment_review'\n     AND (SELECT auth.uid()) = OLD.user_id";
+  v_new := E"OLD.status = 'payment_review'\n     AND (SELECT auth.uid()) = OLD.user_id\n     AND current_user IN ('anon','authenticated')";
+
+  IF position(v_old IN v_def)=0 THEN
+    RAISE EXCEPTION 'No se encontró la protección de edición del cliente en guard_customer_wallet_deposit_after_review().';
+  END IF;
+
+  v_def := replace(v_def,v_old,v_new);
+  EXECUTE v_def;
+END
+$patch_customer_lock$;
+
+-- ---------------------------------------------------------------------------
 -- 7. Single privileged, transactional wallet-credit function.
 -- ---------------------------------------------------------------------------
 
