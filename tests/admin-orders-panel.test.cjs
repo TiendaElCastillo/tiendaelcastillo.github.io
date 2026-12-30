@@ -330,7 +330,7 @@ test("MiTransfer se habilita con móvil receptor, número de transferencia y cap
 
 test("el cliente distingue confirmación automática de métodos manuales y muestra el plazo de revisión", () => {
   assert.match(html, /Verificación automática · Saldo móvil/);
-  assert.match(html, /Automático · confirmación con aviso PAGOxMOVIL/);
+  assert.match(html, /status:"Automático en pocos segundos"/);\n  assert.match(html, /description:"Recomendado\. PAGOxMOVIL debe coincidir/);
   assert.match(html, /Revisión manual · menos de 10 minutos/);
   assert.match(html, /Revisión en menos de 10 minutos/);
   assert.match(html, /Móvil a confirmar/);
@@ -358,9 +358,9 @@ test("el contador del método manual empieza al recibir comprobante y su objetiv
 
 test("el selector inicial informa automatización y plazo manual antes de que el cliente elija", () => {
   assert.match(html, /function paymentMethodGuidance\(name\)/);
-  assert.match(html, /Automático · confirmación por SMS de ETECSA/);
-  assert.match(html, /Transfermóvil automático · EnZona, MiTransfer e iPhone con revisión manual en menos de 10 minutos/);
-  assert.match(html, /EnZona, MiTransfer e iPhone con revisión manual en menos de 10 minutos/);
+  assert.match(html, /Automático en pocos segundos tras recibir el SMS de ETECSA/);
+  assert.match(html, /Transfermóvil recomendado · automático en pocos segundos\. EnZona, MiTransfer e iPhone: aprobación manual en menos de 10 minutos/);
+  assert.match(html, /EnZona, MiTransfer e iPhone: aprobación manual en menos de 10 minutos/);
   assert.match(html, /gamePaymentButton\(method,rows\)[\s\S]*?paymentMethodGuidance\(method\.name\)/);
   assert.match(html, /productCard\(p\)[\s\S]*?class="payment-method-guidance"/);
   assert.match(html, /checkout-method-locked[\s\S]*?paymentMethodGuidance\(method\)/);
@@ -506,7 +506,7 @@ test("la bandeja administrativa explica los avisos Transfermóvil que no pueden 
 });
 
 test("Transfermóvil exige que el aviso entrante coincida también con el móvil remitente del checkout", () => {
-  assert.match(html, /Automático solo cuando PAGOxMOVIL incluya el mismo móvil remitente/);
+  assert.match(html, /Automático en pocos segundos cuando llega PAGOxMOVIL y coinciden exactamente/);
   assert.match(html, /móvil remitente obligatorio que el cliente escribió en el pedido/);
   assert.match(html, /Si el aviso no muestra el móvil o no coincide con el que escribiste/);
 });
