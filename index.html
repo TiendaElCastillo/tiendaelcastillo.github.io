@@ -6773,7 +6773,7 @@ function updateWalletDepositMethod(resetFields=false){
   previewWalletDepositProof();
  }
  const cup=selected==="Transferencia CUP",mobile=selected==="Saldo móvil",usdt=selected==="USDT";
- if(cup)updateWalletDepositSubmethod(false);
+ if(cup&&typeof updateWalletDepositSubmethod==="function")updateWalletDepositSubmethod(false);
  else $("walletDepositSubmethodWrap")?.classList.add("hidden");
  const code=cup?walletDepositSubmethodCode():"";
  const methodTitle=cup?walletDepositSubmethodName(code):mobile?"saldo móvil":"USDT";
