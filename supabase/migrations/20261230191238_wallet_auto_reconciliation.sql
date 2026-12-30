@@ -3,7 +3,6 @@
 -- Only signed ETECSA and PAGOxMOVIL/Transfermovil events can auto-credit Coronas.
 -- EnZona, MiTransfer, iPhone/Banca Remota and USDT remain manual.
 
-BEGIN;
 
 -- ---------------------------------------------------------------------------
 -- 1. Additive schema: old rows keep payment_submethod NULL and their snapshots.
@@ -1389,5 +1388,3 @@ BEGIN
 END
 $patch_payment_match_locks$;
 
-
-COMMIT;
