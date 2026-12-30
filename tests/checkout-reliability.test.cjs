@@ -1961,6 +1961,8 @@ test("los métodos de pago muestran tiempos claros y destacan Transfermóvil sin
   assert.ok(blockStart >= 0, "Debe existir el bloque visual refinado del selector");
   const rules = storefrontPolishSource.slice(blockStart);
   assert.match(rules, /--castle-violet/);
+  assert.match(rules, /outline:3px solid var\\(--castle-violet\\)!important/);
+  assert.match(rules, /game-method--wallet \\.method-icon/);
   assert.match(rules, /\.game-method-status/);
   assert.match(rules, /\.checkout-method-status/);
   assert.match(rules, /#checkoutView #transferCupSubmethods/);
