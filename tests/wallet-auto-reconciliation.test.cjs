@@ -66,3 +66,11 @@ test("el historial local permite buscar el pedido vinculado sin ocultar ingresos
   assert.match(financialSummary, /sin pedido web vinculado/i);
   assert.match(financialSummary, /Recarga de Coronas acreditada en la cartera/);
 });
+
+test("el aviso de seguridad de la cartera explica la conciliación automática y su revisión manual de respaldo", () => {
+  const safetyNote = storefront.match(/<div class="notice checkout-safety-note wallet-deposit-safety-note"[^>]*>([\\s\\S]*?)<\\/div>/i)?.[1] || "";
+  assert.match(safetyNote, /aviso firmado/i);
+  assert.match(safetyNote, /única solicitud/i);
+  assert.match(safetyNote, /revisión manual/i);
+  assert.doesNotMatch(safetyNote, /después aprobará la recarga de Coronas/i);
+});
