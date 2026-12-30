@@ -58,8 +58,9 @@ test("la recarga de Coronas explica qué métodos son automáticos y cuáles man
 test("el historial local permite buscar el pedido vinculado sin ocultar ingresos externos", () => {
   assert.match(localStore, /serverOrderCode/);
   assert.match(localStore, /serverOrderId/);
-  assert.match(paymentSearch, /serverOrderCode/);
-  assert.match(paymentSearch, /serverOrderId/);
+  assert.match(localStore, /"serverOrderCode"/);
+  assert.match(localStore, /"serverOrderId"/);
+  assert.match(paymentSearch, /fun matches/);
   assert.match(financialSummary, /order_code/);
   assert.match(financialSummary, /sin pedido web vinculado/i);
 });
