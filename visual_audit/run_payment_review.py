@@ -86,6 +86,22 @@ def run_review(baseline: Path, candidate: Path, output: Path) -> list[Path]:
         raise RuntimeError("La auditoría detectó navegación externa inesperada.")
     if any(len(item.get("payment_methods_previewed", [])) != 3 for item in viewport_results):
         raise RuntimeError("No se inspeccionaron los tres métodos directos en los cuatro recorridos.")
+    expected_submethod_ids = {"transfermovil", "enzona", "mitransfer", "banca_remota"}
+    if any(set(item.get("transfer_submethods_previewed", [])) != expected_submethod_ids for item in viewport_results):
+        raise RuntimeError("No se verificaron los cuatro submétodos CUP en cada snapshot y viewport.")
+    candidate_statuses = {
+        "transfermovil": "Automático en pocos segundos",
+        "enzona": "Aprobación manual · menos de 10 minutos",
+        "mitransfer": "Aprobación manual · menos de 10 minutos",
+        "banca_remota": "Aprobación manual · menos de 10 minutos",
+    }
+    for item in viewport_results:
+        if "DESPUÉS" in str(item.get("snapshot", "")):
+            if item.get("transfer_submethod_statuses") != candidate_statuses:
+                raise RuntimeError(
+                    "Los estados visibles del candidato no coinciden con los textos esperados: "
+                    f"{item.get('transfer_submethod_statuses')}"
+                )
     if any(item.get("synthetic_order_status") != "payment_review" for item in viewport_results):
         raise RuntimeError("El pedido sintético no terminó exclusivamente en payment_review.")
     if any(not item.get("synthetic_proof_uploaded") for item in viewport_results):
@@ -106,6 +122,14 @@ def run_review(baseline: Path, candidate: Path, output: Path) -> list[Path]:
         "synthetic_proof_uploads": sum(1 for item in viewport_results if item.get("synthetic_proof_uploaded")),
         "payment_methods_previewed": ["Transferencia CUP", "USDT", "Saldo móvil"],
         "transfer_submethods_previewed": ["Transfermóvil", "EnZona", "Bolsa MiTransfer", "iPhone"],
+        "transfer_submethod_statuses_by_snapshot_viewport": [
+            {
+                "snapshot": item.get("snapshot"),
+                "viewport": item.get("viewport"),
+                "statuses": item.get("transfer_submethod_statuses", {}),
+            }
+            for item in viewport_results
+        ],
         "manual_submethod_status": "Aprobación manual · menos de 10 minutos",
         "automatic_transfer_status": "Automático en pocos segundos",
         "synthetic_player_validations": sum(int(item.get("player_id_validations", 0)) for item in viewport_results),
