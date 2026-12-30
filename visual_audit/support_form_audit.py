@@ -19,7 +19,7 @@ from visual_audit.interactive_checkout import (
 )
 
 ROOT = Path(__file__).resolve().parents[1]
-EXPECTED_BEFORE = "Realicé el pago, pero no encuentro el pedido"
+EXPECTED_BEFORE = "Pagué, pero no aparece mi pedido"
 EXPECTED_AFTER = "Pagué, pero no aparece mi pedido"
 
 
