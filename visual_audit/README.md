@@ -134,3 +134,8 @@ La rama de este auditor se ha actualizado sobre el snapshot productivo `main` `3
 ## Modo de mantenimiento durante la simulación local
 
 Las capturas públicas conservan el comportamiento real de producción: la portada muestra el aviso de mantenimiento cuando está activado. Para inspeccionar la tienda detrás del aviso, el servidor efímero de Playwright sirve una transformación en memoria de `index.html` que retira el bloque `#castleMaintenanceScreen`, su hoja CSS y la referencia al script `assets/maintenance-mode.js`. La transformación solo se aplica a respuestas del servidor local `127.0.0.1`; no escribe archivos en el snapshot ni modifica `main`. El código, el archivo de mantenimiento, la configuración productiva y la página pública siguen intactos. Las llamadas a Supabase siguen interceptadas por fixtures; no se contacta la base real ni se ejecutan acciones financieras o despachos.
+
+
+## Captura candidata móvil — 30-12-2026
+
+Se está preparando una variante CSS-only sobre la rama aislada del auditor para medir el impacto de una composición más compacta en pantallas pequeñas. Los ajustes se limitan a tamaños, márgenes, padding, tipografía y dimensiones de imagen en el acceso, hero de inicio, carrusel Coronas e historial real de entregas. No se cambian los textos, los porcentajes 3 %/5 %, el valor del historial, los enlaces, precios, juegos, campos, IDs ni handlers. Esta rama contiene también los archivos del auditor y sirve únicamente como entorno de comparación; no se debe fusionar como rama de producto.
