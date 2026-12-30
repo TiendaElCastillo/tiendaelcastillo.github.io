@@ -451,3 +451,58 @@
  .game-method-copy>small,.payment-method-guidance{font-size:9px;line-height:1.3}
  .checkout-method-locked .game-method-copy>small{font-size:9.5px}
 }
+
+
+/* Propuesta móvil 2026-12-30: acercar catálogo, acceso y opciones de compra.
+   Solo ajusta presentación; mantiene textos, datos, promociones y lógica existentes. */
+@media(max-width:600px){
+  #auth .auth-showcase-copy{padding:14px 14px 13px!important}
+  #auth .castle-brand-lockup-auth{width:122px!important;max-height:80px!important;margin:0 auto 7px!important}
+  #auth .auth-showcase .eyebrow{padding:5px 8px!important;font-size:8px!important;line-height:1.3!important}
+  #auth .auth-showcase h1{margin:9px 0 6px!important;font-size:clamp(23px,6.1vw,29px)!important;line-height:1.08!important}
+  #auth .auth-showcase-copy p{font-size:11px!important;line-height:1.42!important}
+  #auth .castle-delivery-promise{grid-template-columns:36px minmax(0,1fr)!important;gap:9px!important;margin:9px 0 10px!important;padding:10px 11px!important;border-radius:14px!important}
+  #auth .castle-delivery-promise-icon{width:36px!important;height:36px!important;flex-basis:36px!important;border-radius:11px!important;font-size:20px!important}
+  #auth .castle-delivery-promise-copy p{font-size:9.5px!important;line-height:1.35!important;margin-top:3px!important}
+  #auth .castle-home-actions{margin-top:8px!important}
+  #auth .castle-whatsapp-cta{min-height:40px!important;padding:8px 11px!important;font-size:10px!important}
+
+  #homeView .home-intro{margin:4px 0 13px!important;padding:14px 14px 13px!important}
+  #homeView .castle-brand-lockup-home{width:min(126px,38vw)!important;max-height:80px!important;margin:0 auto 7px!important}
+  #homeView .home-intro .hero-eyebrow{padding:5px 8px!important;font-size:8px!important;line-height:1.3!important}
+  #homeView .home-intro .page-view-title{margin:8px 0 6px!important;font-size:clamp(20px,5.5vw,23px)!important;line-height:1.12!important}
+  #homeView .home-intro>p{font-size:11px!important;line-height:1.42!important}
+  #homeView .home-intro-signature{margin-top:8px!important;padding:5px 8px!important;font-size:9px!important}
+
+  #coronasPromoCarousel{margin:10px 0 14px!important}
+  #coronasPromoCarousel .coronas-promo-heading{min-height:46px!important;padding:7px 11px!important;gap:8px!important}
+  #coronasPromoCarousel .coronas-promo-heading>img{width:24px!important;height:24px!important;flex-basis:24px!important}
+  #coronasPromoCarousel .coronas-promo-heading strong{font-size:12px!important}
+  #coronasPromoCarousel .coronas-promo-heading span{font-size:8px!important}
+  #coronasPromoCarousel .coronas-promo-slides{min-height:174px!important}
+  #coronasPromoCarousel .coronas-promo-slide{grid-template-columns:minmax(78px,.68fr) minmax(0,1.5fr)!important;gap:7px!important;min-height:174px!important;padding:12px 10px!important}
+  #coronasPromoCarousel .coronas-promo-art{min-height:116px!important}
+  #coronasPromoCarousel .coronas-promo-art:before{width:min(100%,104px)!important}
+  #coronasPromoCarousel .coronas-promo-art img{width:min(100%,96px)!important;max-height:96px!important}
+  #coronasPromoCarousel .coronas-promo-art-tag{min-width:43px!important;min-height:43px!important;padding:4px!important;font-size:14px!important}
+  #coronasPromoCarousel .coronas-promo-kicker{margin-bottom:4px!important;font-size:7px!important;letter-spacing:.08em!important}
+  #coronasPromoCarousel .coronas-promo-copy h2{margin-bottom:5px!important;font-size:clamp(15px,4.8vw,19px)!important;line-height:1.08!important}
+  #coronasPromoCarousel .coronas-promo-copy p{margin-bottom:7px!important;font-size:9px!important;line-height:1.35!important}
+  #coronasPromoCarousel .coronas-promo-cta{min-height:32px!important;padding:7px 9px!important;font-size:9px!important}
+  #coronasPromoCarousel .coronas-promo-bottom{min-height:32px!important;padding:5px 8px!important;gap:8px!important}
+  #coronasPromoCarousel .coronas-promo-bottom-note{font-size:7px!important}
+  #coronasPromoCarousel .coronas-promo-control{width:25px!important;height:25px!important;font-size:15px!important}
+
+  #homeView .store-delivery-card{margin:12px 0 16px!important;padding:12px 12px 10px!important;border-radius:18px!important}
+  #homeView .store-delivery-live{padding:4px 7px!important;font-size:7px!important;letter-spacing:.07em!important}
+  #homeView .store-delivery-crown{width:26px!important;height:26px!important}
+  #homeView .store-delivery-main{gap:10px!important;margin:8px 0!important}
+  #homeView .store-delivery-emblem{flex-basis:44px!important;width:44px!important;height:44px!important;border-radius:14px!important}
+  #homeView .store-delivery-emblem span{font-size:23px!important}
+  #homeView .store-delivery-kicker{font-size:8px!important}
+  #homeView .store-delivery-copy>strong{font-size:clamp(34px,9vw,40px)!important;line-height:.98!important}
+  #homeView .store-delivery-label{margin-top:2px!important;font-size:11px!important;line-height:1.2!important}
+  #homeView .store-delivery-bottom{gap:7px!important;padding:7px 8px!important;border-radius:11px!important}
+  #homeView .store-delivery-check{flex-basis:20px!important;width:20px!important;height:20px!important;font-size:11px!important}
+  #homeView .store-delivery-bottom p{font-size:9px!important;line-height:1.4!important}
+}
