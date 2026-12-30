@@ -459,9 +459,37 @@ BEGIN
   END IF;
   PERFORM 1 FROM private.ete_cubacel_devices WHERE id=v_event.device_id AND status='active';
   v_payment_at := private.ete_cubacel_arrival_match_at(v_event.message_time_ms,v_event.message_time_source,v_event.posted_at);
-  -- Replays of the same SMS are handled by the event fingerprint and nonce.
-  -- A distinct signed SMS is a separate payment even when amount and sender match.
-  SELECT count(*)::integer INTO v_count FROM public.orders WHERE false;
+  -- Count all eligible game orders before checking wallet deposits.
+  SELECT count(*)::integer INTO v_count
+  FROM public.orders o
+  WHERE o.payment_method='Saldo móvil'
+    AND o.payment_source='direct'
+    AND o.status IN ('pending','payment_review')
+    AND o.payment_confirmation_source IS NULL
+    AND o.payment_confirmation_event_id IS NULL
+    AND o.payment_confirmation_transfer_event_id IS NULL
+    AND o.payment_confirmed_at IS NULL
+    AND o.payment_confirmed_by IS NULL
+    AND o.paid_at IS NULL
+    AND o.central_one_order_id IS NULL
+    AND o.central_one_submitted_at IS NULL
+    AND o.central_one_idempotency_key IS NULL
+    AND o.central_one_status='not_submitted'
+    AND round(o.price,2)=v_event.amount
+    AND o.payment_reported_amount IS NULL
+    AND (
+      CASE
+        WHEN length(regexp_replace(coalesce(o.payment_sender_phone,''),'[^0-9]','','g'))=10
+          AND left(regexp_replace(coalesce(o.payment_sender_phone,''),'[^0-9]','','g'),2)='53'
+        THEN substring(regexp_replace(coalesce(o.payment_sender_phone,''),'[^0-9]','','g') FROM 3)
+        ELSE regexp_replace(coalesce(o.payment_sender_phone,''),'[^0-9]','','g')
+      END
+    )=v_event.sender_phone
+    AND o.created_at BETWEEN v_payment_at-interval '60 minutes'
+                         AND v_payment_at+interval '60 minutes';
+  UPDATE private.ete_cubacel_events
+  SET last_attempt_at=now(),match_reason=NULL
+  WHERE id=p_event_id;
   RETURN jsonb_build_object('status','pending');
 END;
 $function$;
@@ -488,10 +516,74 @@ BEGIN
   END IF;
   PERFORM 1 FROM private.ete_cubacel_devices WHERE id=v_event.device_id AND status='active';
   v_current := private.transfer_cup_current_receiver_account();
-  PERFORM 1 FROM private.transfer_cup_recipient_accounts WHERE false;
+  IF v_current IS NULL
+     OR v_event.recipient_account_hash IS DISTINCT FROM v_current->>'account_hash'
+     OR v_event.recipient_account_last4 IS DISTINCT FROM v_current->>'last_four'
+     OR v_current->>'bank_code' IS DISTINCT FROM 'BANDEC'
+     OR NOT EXISTS (
+       SELECT 1 FROM private.transfer_cup_recipient_accounts a
+       WHERE a.account_hash=v_event.recipient_account_hash
+         AND a.bank_code='BANDEC' AND a.status='active'
+     ) THEN
+    RETURN jsonb_build_object('status','manual_review_recipient_mismatch');
+  END IF;
+  IF v_event.sender_phone IS NULL THEN
+    RETURN jsonb_build_object('status','manual_review_missing_sender_phone');
+  END IF;
+  SELECT count(*)::integer INTO v_count
+  FROM public.orders o
+  WHERE o.payment_method='Transferencia CUP'
+    AND o.payment_submethod='transfermovil'
+    AND o.payment_source='direct'
+    AND o.status IN ('pending','payment_review')
+    AND o.payment_confirmation_source IS NULL
+    AND o.payment_confirmation_transfer_event_id IS NULL
+    AND o.payment_confirmation_event_id IS NULL
+    AND o.payment_confirmed_at IS NULL
+    AND o.payment_confirmed_by IS NULL
+    AND o.paid_at IS NULL
+    AND o.central_one_order_id IS NULL
+    AND o.central_one_submitted_at IS NULL
+    AND o.central_one_idempotency_key IS NULL
+    AND o.central_one_status='not_submitted'
+    AND upper(regexp_replace(btrim(coalesce(o.payment_reference,'')),'[[:space:]]+','','g'))=v_event.transaction_reference
+    AND round(coalesce(o.price,0),2)=v_event.amount
+    AND o.payment_reported_amount IS NULL
+    AND (
+      CASE
+        WHEN length(regexp_replace(coalesce(o.payment_sender_phone,''),'[^0-9]','','g'))=10
+          AND left(regexp_replace(coalesce(o.payment_sender_phone,''),'[^0-9]','','g'),2)='53'
+        THEN substring(regexp_replace(coalesce(o.payment_sender_phone,''),'[^0-9]','','g') FROM 3)
+        ELSE regexp_replace(coalesce(o.payment_sender_phone,''),'[^0-9]','','g')
+      END
+    )=v_event.sender_phone
+    AND private.transfer_cup_order_date_matches(o.created_at,v_event.operation_date);
   UPDATE private.transfer_cup_events
-  SET last_attempt_at = now(), match_reason = NULL
-  WHERE id = p_event_id;
+  SET last_attempt_at=now(),match_reason=NULL WHERE id=p_event_id;
+  IF v_count=0 THEN
+    SELECT count(*)::integer INTO v_count
+    FROM public.orders o
+    WHERE o.payment_method='Transferencia CUP'
+      AND o.payment_submethod='transfermovil'
+      AND o.payment_source='direct'
+      AND o.status IN ('pending','payment_review')
+      AND upper(regexp_replace(btrim(coalesce(o.payment_reference,'')),'[[:space:]]+','','g'))=v_event.transaction_reference
+      AND round(coalesce(o.price,0),2)=v_event.amount
+      AND o.payment_sender_phone IS DISTINCT FROM v_event.sender_phone
+      AND private.transfer_cup_order_date_matches(o.created_at,v_event.operation_date);
+    IF v_count>0 THEN
+      UPDATE private.transfer_cup_events SET status='conflict',match_reason='payer_sender_phone_mismatch'
+      WHERE id=p_event_id AND status='pending';
+      RETURN jsonb_build_object('status','conflict','reason','payer_sender_phone_mismatch');
+    END IF;
+    UPDATE private.transfer_cup_events
+    SET match_reason='no_exact_order_yet'
+    WHERE id=p_event_id AND status='pending';
+    RETURN jsonb_build_object('status','pending','reason','no_exact_order_yet');
+  END IF;
+  IF v_count>1 THEN
+    RETURN jsonb_build_object('status','ambiguous','reason','multiple_order_candidates');
+  END IF;
   RETURN jsonb_build_object('status','pending');
 END;
 $function$;
