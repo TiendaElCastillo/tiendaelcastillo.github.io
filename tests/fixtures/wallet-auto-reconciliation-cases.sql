@@ -117,6 +117,19 @@ VALUES (
 UPDATE public.wallet_deposits
 SET status='payment_review',sender_phone='+5350000001'
 WHERE id='20000000-0000-4000-8000-000000000002';
+INSERT INTO public.orders(
+  id,order_code,user_id,payment_method,payment_source,status,price,
+  payment_sender_phone,proof_path,created_at
+) VALUES (
+  '60000000-0000-4000-8000-000000000001',
+  'TEC-AMBIG-01',
+  '30000000-0000-4000-8000-000000000099',
+  'Saldo móvil','direct','payment_review',255,
+  '50000001','proofs/game-order-ete.webp',now()
+);
+INSERT INTO storage.objects(bucket_id,name)
+VALUES ('payment-proofs','proofs/game-order-ete.webp');
+
 INSERT INTO private.ete_cubacel_events(
   id,device_id,fingerprint,sender,amount,currency,sender_phone,
   package_name,message_time_ms,posted_at,status,message_time_source
@@ -151,8 +164,8 @@ RESET ROLE;
 DO $ete_ambiguous$
 DECLARE v_result jsonb;
 BEGIN
-  v_result:=private.ete_cubacel_reconcile_wallet_deposit(
-    '40000000-0000-4000-8000-000000000002',1
+  v_result:=private.ete_cubacel_reconcile_event(
+    '40000000-0000-4000-8000-000000000002'
   );
   IF v_result->>'status' IS DISTINCT FROM 'ambiguous' THEN
     RAISE EXCEPTION 'A game-order + wallet-deposit collision was not marked ambiguous: %',v_result;
@@ -203,8 +216,8 @@ INSERT INTO private.ete_cubacel_events(
 DO $ete_multi$
 DECLARE v_result jsonb;
 BEGIN
-  v_result:=private.ete_cubacel_reconcile_wallet_deposit(
-    '40000000-0000-4000-8000-000000000003',0
+  v_result:=private.ete_cubacel_reconcile_event(
+    '40000000-0000-4000-8000-000000000003'
   );
   IF v_result->>'status' IS DISTINCT FROM 'ambiguous' THEN
     RAISE EXCEPTION 'Two wallet-deposit candidates were not marked ambiguous: %',v_result;
