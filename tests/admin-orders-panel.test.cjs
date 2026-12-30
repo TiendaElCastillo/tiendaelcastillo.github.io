@@ -7,6 +7,7 @@ const vm = require("node:vm");
 const root = path.join(__dirname, "..");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 const css = fs.readFileSync(path.join(root, "assets/admin-panel.css"), "utf8");
+const storefrontCss = fs.readFileSync(path.join(root, "assets/storefront-polish.css"), "utf8");
 const sw = fs.readFileSync(path.join(root, "sw.js"), "utf8");
 const adminJs = fs.readFileSync(path.join(root, "assets/admin-panel.js"), "utf8");
 const brandCss = fs.readFileSync(path.join(root, "assets/brand-identity.css"), "utf8");
@@ -247,6 +248,14 @@ test("el panel de administración mantiene seis bandejas de pago separadas, con 
   assert.match(adminJs, /window\.castleApplyOrderPaymentFilter=applyOrderPaymentFilter/);
 });
 
+
+test("la tienda muestra ofertas por defecto y mantiene selector legible en móviles", () => {
+  assert.match(html, /gamePaymentMethod=methodNames\.includes\("Transferencia CUP"\)\?"Transferencia CUP":\(methodNames\[0\]\|\|""\);/);
+  assert.match(storefrontCss, /game-payment-choices\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+  assert.match(storefrontCss, /game-method\.active \.game-method-title\{color:#20365a\}/);
+  assert.match(storefrontCss, /homeGames \.tile-title\{font-size:15px/);
+  assert.match(storefrontCss, /bs-category-tab,[\s\S]*?font-size:12px/);
+});
 
 test("el panel muestra la validación real de cada método y refresca al cargar las tasas", () => {
   assert.match(html, /function paymentMethodAdminReadiness\(method\)/);
