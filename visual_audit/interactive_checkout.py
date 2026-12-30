@@ -64,6 +64,110 @@ PRODUCT = {
     "provider_in_stock": True,
 }
 
+
+def _audit_game_product(
+    key: str,
+    game: str,
+    name: str,
+    amount: int = 0,
+    *,
+    target_fields: list[str] | None = None,
+    target_schema: list[dict[str, str]] | None = None,
+) -> dict[str, Any]:
+    """Create a synthetic, storefront-visible fixture for visual catalog capture."""
+    fields = list(target_fields or ["player_id"])
+    schema = list(target_schema or [
+        {"key": "player_id", "type": "text", "label": "Player ID"},
+    ])
+    return {
+        "id": f"AUDIT-GAME-FIXTURE-{key.upper()}",
+        "game": game,
+        "name": name,
+        "description": "SIMULACIÓN VISUAL · Producto ficticio; no representa una oferta real.",
+        "amount": amount,
+        "price_transfer": 100,
+        "price_mobile": 120,
+        "price_usdt": 1,
+        "active": True,
+        "storefront_visible": True,
+        "provider_product_id": f"SYNTHETIC-ONLY-{key.upper()}",
+        "provider_region": "GLOBAL",
+        "provider_validation_supported": True,
+        "provider_image_url": None,
+        "provider_target_fields": fields,
+        "provider_target_schema": schema,
+        "provider_requires_target": True,
+        "provider_status": "active",
+        "provider_in_stock": True,
+    }
+
+
+_MLBB_TARGET_FIELDS = ["game_user_id", "game_zone_id"]
+_MLBB_TARGET_SCHEMA = [
+    {"key": "game_user_id", "type": "text", "label": "User ID"},
+    {"key": "game_zone_id", "type": "text", "label": "Zone ID"},
+]
+
+# Keep the original checkout fixture first; all other products exist only in memory.
+AUDIT_GAME_FIXTURE_PRODUCTS = [
+    PRODUCT,
+    _audit_game_product("ff-evo", "Free Fire", "Fragmentos Evo Universal"),
+    _audit_game_product("ff-level", "Free Fire", "Paquete de mejora de nivel"),
+    _audit_game_product("ff-weekly", "Free Fire", "Membresía semanal"),
+    _audit_game_product("ff-booyah", "Free Fire", "Pase Booyah Premium"),
+    _audit_game_product("mlbb-diamonds", "Mobile Legends: Bang Bang", "Mobile Legends · 55 Diamantes", 55,
+                        target_fields=_MLBB_TARGET_FIELDS, target_schema=_MLBB_TARGET_SCHEMA),
+    _audit_game_product("mlbb-weekly", "Mobile Legends: Bang Bang", "Mobile Legends · Paquete Elite semanal",
+                        target_fields=_MLBB_TARGET_FIELDS, target_schema=_MLBB_TARGET_SCHEMA),
+    _audit_game_product("mlbb-monthly", "Mobile Legends: Bang Bang", "Mobile Legends · Paquete Elite mensual",
+                        target_fields=_MLBB_TARGET_FIELDS, target_schema=_MLBB_TARGET_SCHEMA),
+    _audit_game_product("bs-bc", "Blood Strike", "Blood Strike · 1000 BC", 1000),
+    _audit_game_product("bs-deal", "Blood Strike", "Blood Strike · Deal especial"),
+    _audit_game_product("bs-pass", "Blood Strike", "Blood Strike · Battle Pass"),
+    _audit_game_product("bs-special", "Blood Strike", "Blood Strike · Lucky Chest"),
+    _audit_game_product("pubg-uc", "PUBG Mobile", "PUBG Mobile · 60 UC", 60),
+    _audit_game_product("pubg-wow", "PUBG Mobile", "PUBG Mobile · 100 WOW Coins", 100),
+    _audit_game_product("pubg-pass", "PUBG Mobile", "PUBG Mobile · Elite Pass"),
+    _audit_game_product("pubg-special", "PUBG Mobile", "PUBG Mobile · Supply Crate"),
+    _audit_game_product("arena-bonds", "Arena Breakout", "Arena Breakout · 60 Bonds", 60),
+    _audit_game_product("arena-pass", "Arena Breakout", "Arena Breakout · Battle Pass"),
+    _audit_game_product("arena-bundle", "Arena Breakout", "Arena Breakout · Tagtical Bundle"),
+    _audit_game_product("arena-case", "Arena Breakout", "Arena Breakout · Elite Case"),
+]
+
+AUDIT_GAME_CATEGORY_CASES = [
+    {
+        "game": "Free Fire",
+        "categories": ["diamonds", "evo", "levels", "passes", "booyah"],
+        "tab_selector": ".free-fire-category-tab",
+        "tab_labels": ["Diamantes", "Fragmentos Evo", "Mejoras de nivel", "Pases y tarjetas", "Pase Booyah"],
+    },
+    {
+        "game": "Mobile Legends: Bang Bang",
+        "categories": ["diamonds", "passes", "memberships"],
+        "tab_selector": ".mlbb-category-tab",
+        "tab_labels": ["Diamantes", "Pases", "Membresías"],
+    },
+    {
+        "game": "Blood Strike",
+        "categories": ["bc", "deals", "passes", "specials"],
+        "tab_selector": ".bs-category-tab",
+        "tab_labels": ["BC", "Ofertas", "Pases", "Especiales"],
+    },
+    {
+        "game": "PUBG Mobile",
+        "categories": ["uc", "wow", "passes", "specials"],
+        "tab_selector": ".additional-game-tab",
+        "tab_labels": ["UC", "WOW Coins", "Pases y Prime", "Ofertas"],
+    },
+    {
+        "game": "Arena Breakout",
+        "categories": ["bonds", "passes", "bundles", "cases"],
+        "tab_selector": ".additional-game-tab",
+        "tab_labels": ["Bonds", "Pases", "Bundles", "Objetos y extras"],
+    },
+]
+
 PAYMENT_METHODS = [
     {
         "id": "00000000-0000-4000-8000-000000000010",
@@ -574,7 +678,7 @@ class SyntheticBackend:
             elif path in {"/rest/v1/pricing_rate_history", "/rest/v1/central_one_catalog_sync_status", "/rest/v1/wallet_deposits", "/rest/v1/wallet_transactions", "/rest/v1/support_tickets"}:
                 data = []
             elif path == "/rest/v1/products":
-                data = [PRODUCT]
+                data = AUDIT_GAME_FIXTURE_PRODUCTS
             elif path == "/rest/v1/payment_methods":
                 data = PAYMENT_METHODS
             elif path == "/rest/v1/orders":
