@@ -77,6 +77,43 @@ class CubacelLocalStore(context: Context) {
      * Searches all locally stored captured notices while keeping their payloads encrypted
      * at rest. Only normalized payment fields are compared; original SMS bodies are never stored.
      */
+    /**
+     * Refreshes local searchable links after the server reconciles an earlier notice
+     * when the customer submits a web order later. Only server-returned event fingerprints
+     * and order codes are persisted; this never creates or changes a payment.
+     */
+    fun refreshServerPaymentLinks(serverEvents: JSONArray) = synchronized(PROCESS_LOCK) {
+        val db = database.writableDatabase
+        for (index in 0 until serverEvents.length()) {
+            val linked = serverEvents.optJSONObject(index) ?: continue
+            val fingerprint = linked.optString("fingerprint")
+            val orderCode = linked.optString("order_code")
+            val orderId = linked.optString("order_id")
+            val depositId = linked.optString("wallet_deposit_id")
+            val validOrder = orderCode.isNotBlank() && orderCode != "null"
+            val validDeposit = depositId.matches(Regex("[0-9a-fA-F-]{36}"))
+            if (!fingerprint.matches(Regex("[a-f0-9]{64}")) || (!validOrder && !validDeposit)) continue
+            val encryptedPayload = db.query(
+                TABLE_EVENTS,
+                arrayOf(COLUMN_PAYLOAD),
+                "$COLUMN_EVENT_ID = ?",
+                arrayOf(fingerprint),
+                null,
+                null,
+                null,
+                "1"
+            ).use { cursor -> if (cursor.moveToFirst()) cursor.getBlob(0) else null } ?: continue
+            val event = JSONObject(String(decrypt(encryptedPayload), StandardCharsets.UTF_8))
+            if (validOrder) event.put("serverOrderCode", orderCode.take(80)) else event.remove("serverOrderCode")
+            if (orderId.matches(Regex("[0-9a-fA-F-]{36}"))) event.put("serverOrderId", orderId) else event.remove("serverOrderId")
+            if (validDeposit) event.put("serverDepositId", depositId) else event.remove("serverDepositId")
+            val values = ContentValues().apply {
+                put(COLUMN_PAYLOAD, encrypt(event.toString().toByteArray(StandardCharsets.UTF_8)))
+            }
+            db.update(TABLE_EVENTS, values, "$COLUMN_EVENT_ID = ?", arrayOf(fingerprint))
+        }
+    }
+
     fun searchEvents(query: String, limit: Int = SEARCH_RESULTS_LIMIT): JSONArray =
         synchronized(PROCESS_LOCK) {
             val safeLimit = limit.coerceIn(1, MAX_SEARCH_RESULTS)
@@ -118,6 +155,9 @@ class CubacelLocalStore(context: Context) {
                         "serverStatus",
                         "serverReason",
                         "serverMessage",
+                        "serverOrderCode",
+                        "serverOrderId",
+                        "serverDepositId",
                         "localRejectionMessage",
                         "localState",
                         "packageName",
@@ -202,7 +242,9 @@ class CubacelLocalStore(context: Context) {
         creditVerified: Boolean,
         serverReason: String? = null,
         serverMessage: String? = null,
-        serverOrderId: String? = null
+        serverOrderId: String? = null,
+        serverOrderCode: String? = null,
+        serverDepositId: String? = null
     ) = synchronized(PROCESS_LOCK) {
         val db = database.writableDatabase
         val encryptedPayload = db.query(
@@ -225,6 +267,16 @@ class CubacelLocalStore(context: Context) {
             event.put("serverOrderId", serverOrderId)
         } else {
             event.remove("serverOrderId")
+        }
+        if (!serverOrderCode.isNullOrBlank()) {
+            event.put("serverOrderCode", serverOrderCode.take(80))
+        } else {
+            event.remove("serverOrderCode")
+        }
+        if (!serverDepositId.isNullOrBlank() && serverDepositId.matches(Regex("[0-9a-fA-F-]{36}"))) {
+            event.put("serverDepositId", serverDepositId)
+        } else {
+            event.remove("serverDepositId")
         }
         event.remove("localRejectionHttpStatus")
         event.remove("localRejectionMessage")

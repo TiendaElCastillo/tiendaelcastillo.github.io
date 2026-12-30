@@ -86,6 +86,31 @@ async function rpc(name: string, body: Record<string, unknown>) {
   return data;
 }
 
+async function readLinkedOrderCode(orderId: unknown): Promise<string | null> {
+  const id = String(orderId ?? "");
+  if (!isUuid(id) || !SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) return null;
+  try {
+    const response = await fetch(
+      SUPABASE_URL + "/rest/v1/orders?id=eq." + encodeURIComponent(id) + "&select=order_code&limit=1",
+      {
+        headers: {
+          apikey: SUPABASE_SERVICE_ROLE_KEY,
+          Authorization: "Bearer " + SUPABASE_SERVICE_ROLE_KEY,
+        },
+        signal: AbortSignal.timeout(8000),
+      },
+    );
+    if (!response.ok) return null;
+    const rows = await response.json();
+    const code = String(rows?.[0]?.order_code ?? "").trim();
+    return code ? code.slice(0, 80) : null;
+  } catch {
+    // Reconciliation and payment confirmation must not be rolled back merely
+    // because this optional display lookup is temporarily unavailable.
+    return null;
+  }
+}
+
 async function adminContext(req: Request) {
   const token = (req.headers.get("Authorization") || "").match(/^Bearer\s+(.+)$/i)?.[1];
   if (!token || !SUPABASE_ANON_KEY) {
@@ -408,8 +433,10 @@ async function verifyAndStoreTransferEvent(envelope: any) {
     p_posted_at: new Date(Number(postedAt)).toISOString(),
   });
 
+  const linkedOrderCode = await readLinkedOrderCode(result?.order_id);
   return {
     ...result,
+    ...(linkedOrderCode ? { order_code: linkedOrderCode } : {}),
     message: result?.status === "matched" && result?.credit_verified === true
       ? "Transferencia CUP por Transfermóvil confirmada: el aviso PAGOxMOVIL coincide exactamente con la tarjeta receptora, el importe, el número de operación y el móvil remitente que el cliente escribió. El pedido pasó a la cola protegida de recarga."
       : result?.status === "manual_review_missing_sender_phone"
@@ -669,8 +696,10 @@ async function verifyAndStoreEvent(envelope: any) {
     ...(signatureVersion === 2 ? { p_message_time_source: messageTimeSource } : {}),
     p_posted_at: new Date(Number(postedAt)).toISOString(),
   });
+  const linkedOrderCode = await readLinkedOrderCode(result?.order_id);
   return {
     ...result,
+    ...(linkedOrderCode ? { order_code: linkedOrderCode } : {}),
     message: result?.status === "matched"
       ? "Pago conciliado de forma única. El servidor lo dejó listo para el despacho protegido."
       : result?.status === "manual_review_untrusted_message_timestamp"

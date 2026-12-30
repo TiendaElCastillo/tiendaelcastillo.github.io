@@ -434,6 +434,9 @@ class MainActivity : Activity() {
                     val summary = response.body.optJSONObject("summary")
                     if (response.statusCode in 200..299 && response.body.optBoolean("ok") && summary != null) {
                         val localStore = CubacelLocalStore(this@MainActivity)
+                        // The customer may create the web order after the SMS was first stored.
+                        // Refresh its local searchable order/deposit link from the signed, device-scoped server summary.
+                        runCatching { localStore.refreshServerPaymentLinks(summary.optJSONArray("events") ?: org.json.JSONArray()) }
                         val localPending = runCatching { localStore.countPendingEvents() }.getOrDefault(0)
                         val localRejected = runCatching { localStore.countRejectedEvents() }.getOrDefault(0)
                         financialSummaryView.text = PaymentFinancialSummary.formatServerResponse(
@@ -819,6 +822,9 @@ class MainActivity : Activity() {
         val localState = event.optString("localState")
         val serverStatus = event.optString("serverStatus")
         val reason = event.optString("serverReason")
+        if (!event.optString("serverDepositId").isNullOrBlank() && event.optString("serverDepositId") != "null") {
+            return "Recarga de Coronas acreditada automáticamente en la cartera."
+        }
         if (event.optBoolean("creditVerified") || serverStatus == "matched") {
             return "Pago verificado por el servidor; el pedido puede continuar hacia la recarga protegida."
         }
@@ -854,6 +860,9 @@ class MainActivity : Activity() {
         val hasSender = !event.isNull("senderPhone") && event.optString("senderPhone").isNotBlank()
         val serverStatus = event.optString("serverStatus")
         val serverReason = event.optString("serverReason")
+        if (!event.optString("serverDepositId").isNullOrBlank() && event.optString("serverDepositId") != "null") {
+            return "Recarga de Coronas acreditada automáticamente en la cartera."
+        }
         if (event.optBoolean("creditVerified") || serverStatus == "matched") {
             return "Pago confirmado por el servidor; el pedido pasó a la cola protegida de recarga."
         }

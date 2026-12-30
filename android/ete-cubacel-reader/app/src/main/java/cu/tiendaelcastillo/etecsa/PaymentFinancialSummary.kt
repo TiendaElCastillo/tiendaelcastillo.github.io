@@ -75,6 +75,9 @@ object PaymentFinancialSummary {
                     if (!postedAt.isNullOrBlank()) append(" · ").append(postedAt)
                     if (isConfirmedWebEvent(event)) {
                         append(" · Web: ").append(event.optString("order_code")).append(" (pago confirmado)")
+                    } else if (!event.optString("wallet_deposit_id").isNullOrBlank() &&
+                        event.optString("wallet_deposit_id") != "null") {
+                        append(" · Recarga de Coronas acreditada en la cartera")
                     } else if (event.optString("source") == "enzona_cup") {
                         append(" · Pendiente de verificación independiente del abono")
                     } else if (event.optString("status") == "pending" && event.isNull("order_code")) {
