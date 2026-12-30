@@ -131,7 +131,7 @@ def _capture_one(browser, root: Path, snapshot: str, viewport: dict[str, Any], o
               const navVisible = !!nav && navStyle.display !== "none" && !nav.classList.contains("hidden");
               const clearance = [];
               if (navVisible) {
-                for (const selector of ["#supportGuidance", "#supportSubmitButton"]) {
+                for (const selector of ["#supportGuidance", "#supportSubmitButton", "#supportView .support-gate-panel .track-note", "#supportView .support-gate-panel > button.text-link"]) {
                   const target = document.querySelector(selector);
                   if (!target || target.hidden) {
                     clearance.push({ selector, present: false, clear: false });
