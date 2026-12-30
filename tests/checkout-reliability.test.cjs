@@ -2004,7 +2004,7 @@ test("el selector de soporte usa motivos breves sin cambiar las categorías inte
     { value: "payment", label: "Pagué, pero no aparece mi pedido" },
     { value: "duplicate", label: "Pagué dos veces una compra" },
     { value: "rejected", label: "Rechazaron mi pedido, pero pagué" },
-    { value: "delivered", label: "Figura entregado, pero no lo recibí" },
+    { value: "delivered", label: "No recibí el contenido" },
     { value: "wallet_pending", label: "Depósito de Coronas pendiente" },
     { value: "wallet", label: "Saldo o movimiento de Coronas" }
   ]);
