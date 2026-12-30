@@ -3723,6 +3723,7 @@ button:not(:disabled):active:not(.game-tile):not(.gift-tile):not(.nav-item):not(
 #gamesView #gameDetailPanel .game-method{
   position:relative!important;
   display:flex!important;
+  flex-direction:row!important;
   align-items:center!important;
   justify-content:flex-start!important;
   gap:7px!important;
