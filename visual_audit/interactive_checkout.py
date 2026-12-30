@@ -304,8 +304,13 @@ def _cors_headers() -> dict[str, str]:
 class SyntheticBackend:
     """In-memory Supabase stand-in with a deny-by-default write policy."""
 
-    def __init__(self, profile: dict[str, Any] | None = None) -> None:
+    def __init__(
+        self,
+        profile: dict[str, Any] | None = None,
+        products: list[dict[str, Any]] | None = None,
+    ) -> None:
         self.profile = dict(profile or PROFILE)
+        self.products = PRODUCTS if products is None else list(products)
         self.fake_order: dict[str, Any] | None = None
         self.fake_catalog_snapshot: dict[str, Any] | None = None
         self.order_create_count = 0
@@ -620,7 +625,7 @@ class SyntheticBackend:
             elif path in {"/rest/v1/pricing_rate_history", "/rest/v1/central_one_catalog_sync_status", "/rest/v1/wallet_deposits", "/rest/v1/wallet_transactions", "/rest/v1/support_tickets"}:
                 data = []
             elif path == "/rest/v1/products":
-                data = PRODUCTS
+                data = self.products
             elif path == "/rest/v1/payment_methods":
                 data = PAYMENT_METHODS
             elif path == "/rest/v1/orders":
@@ -1181,7 +1186,7 @@ def _run_admin_viewport(
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Inspect every admin tab with a synthetic admin identity and mocked read endpoints."""
     server, thread, base_url = start_local_site(root)
-    backend = SyntheticBackend(profile=ADMIN_PROFILE)
+    backend = SyntheticBackend(profile=ADMIN_PROFILE, products=[PRODUCT])
     captures: list[dict[str, Any]] = []
     diagnostics: list[dict[str, Any]] = []
     result: dict[str, Any] = {
