@@ -8475,9 +8475,10 @@ function applyAdminPaymentSubmethodFilter(filter){
   const rawSubtype=String(card.dataset.paymentSubmethod||"").toLowerCase();
   const subtype=rawSubtype==="hipone"?"banca_remota":rawSubtype;
   const paymentMethod=String(card.dataset.paymentMethod||"");
+   if(paymentMethod==="Saldo móvil")counts.saldo_movil++;
   if(paymentMethod==="Transferencia CUP"&&!subtype)counts.legacy++;
   else if(Object.prototype.hasOwnProperty.call(counts,subtype))counts[subtype]++;
-  const match=activeAdminPaymentSubmethodFilter==="all"||
+    (activeAdminPaymentSubmethodFilter==="saldo_movil"?paymentMethod==="Saldo móvil":activeAdminPaymentSubmethodFilter==="legacy"?paymentMethod==="Transferencia CUP"&&!subtype:subtype===activeAdminPaymentSubmethodFilter);
    (activeAdminPaymentSubmethodFilter==="legacy"?paymentMethod==="Transferencia CUP"&&!subtype:subtype===activeAdminPaymentSubmethodFilter);
   card.classList.toggle("hidden",!match);
  });
