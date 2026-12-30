@@ -3389,9 +3389,14 @@ button:not(:disabled):active:not(.game-tile):not(.gift-tile):not(.nav-item):not(
   background:#e9e2ff;
   color:var(--castle-violet-strong);
 }
+#gamesView #gameDetailPanel .game-method--wallet .method-icon{
+  border-color:#eddfb8;
+  background:linear-gradient(145deg,#fff9e9,#fff1d0);
+  color:#8c6720;
+}
 #gamesView #gameDetailPanel .game-method:focus-visible{
   z-index:2;
-  outline:3px solid rgba(104,70,216,.38)!important;
+  outline:3px solid var(--castle-violet)!important;
   outline-offset:3px;
 }
 #gamesView #gameDetailPanel .game-method:disabled{
@@ -3529,7 +3534,7 @@ button:not(:disabled):active:not(.game-tile):not(.gift-tile):not(.nav-item):not(
   background:#f0f6ff!important;
 }
 #checkoutView #transferCupSubmethods .checkout-method-choice:focus-visible{
-  outline:3px solid rgba(104,70,216,.36)!important;
+  outline:3px solid var(--castle-violet)!important;
   outline-offset:3px;
 }
 #checkoutView #transferCupSubmethods .checkout-method-choice.is-unavailable{
