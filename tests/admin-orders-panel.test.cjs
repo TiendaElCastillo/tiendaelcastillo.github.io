@@ -225,7 +225,7 @@ test("los métodos CUP muestran las guías disponibles y todos los pagos externo
   assert.match(html, /Captura completa del mensaje de confirmación EnZona \(obligatoria\)/);
   assert.match(html, /Captura que demuestre que realizaste el pago \(obligatoria\)/);
   assert.match(html, /Captura de confirmación de MiTransfer \(obligatoria\)/);
-  assert.match(html, /Revisión en menos de 10 minutos/);
+  assert.match(html, /Aprobación manual en menos de 10 minutos/);
 });
 
 test("el panel de administración mantiene cuatro bandejas CUP separadas, con contadores y filtros de estado coordinados", () => {
@@ -332,7 +332,7 @@ test("el cliente distingue confirmación automática de métodos manuales y mues
   assert.match(html, /Verificación automática · Saldo móvil/);
   assert.match(html, /status:"Automático en pocos segundos"/);
   assert.match(html, /description:"Recomendado\. PAGOxMOVIL debe coincidir/);
-  assert.match(html, /Revisión manual · menos de 10 minutos/);
+  assert.match(html, /Aprobación manual · menos de 10 minutos/);
   assert.match(html, /Revisión en menos de 10 minutos/);
   assert.match(html, /Móvil a confirmar/);
   assert.match(html, /No se solicita número de operación ni móvil remitente/);
