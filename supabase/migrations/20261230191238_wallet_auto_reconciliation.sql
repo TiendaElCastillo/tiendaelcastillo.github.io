@@ -247,7 +247,6 @@ BEGIN
   END IF;
 
   v_new :=
-    E'BEGIN\n' ||
     E'  IF NEW.payment_method=''Transferencia CUP'' THEN\n' ||
     E'    IF NEW.currency IS DISTINCT FROM ''CUP'' OR\n' ||
     E'       (NEW.payment_submethod IS NOT NULL AND NEW.payment_submethod NOT IN (''transfermovil'',''enzona'',''mitransfer'',''banca_remota'')) THEN\n' ||
