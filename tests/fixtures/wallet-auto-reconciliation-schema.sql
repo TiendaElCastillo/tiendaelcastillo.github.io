@@ -232,6 +232,17 @@ CREATE TABLE private.transfer_cup_recipient_accounts (
   status text NOT NULL
 );
 
+INSERT INTO public.wallet_settings(id,cup_per_corona,mobile_units_per_corona,usdt_network,usdt_address)
+VALUES (1,1200,255,'BNB Smart Chain (BEP20)','0x1111111111111111111111111111111111111111');
+
+INSERT INTO public.payment_methods(name,active,instructions) VALUES
+  ('Transferencia CUP',true,'Tarjeta: 1234567890123456; móvil a confirmar: +5350000000'),
+  ('EnZona',true,'Cuenta EnZona verificada; referencia y captura obligatorias'),
+  ('Bolsa MiTransfer',true,'Cuenta MiTransfer configurada; referencia y captura'),
+  ('iPhone',true,'Banca Remota configurada; captura completa'),
+  ('Saldo móvil',true,'Número: +5350000000'),
+  ('USDT',true,'Red BNB Smart Chain (BEP20) y dirección configuradas');
+
 CREATE OR REPLACE FUNCTION private.is_admin()
 RETURNS boolean LANGUAGE sql STABLE
 AS $function$
