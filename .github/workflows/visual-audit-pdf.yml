@@ -3,7 +3,7 @@ name: Auditoría visual - informe comparativo
 on:
   push:
     branches:
-      - temp/visual-audit-package-ui-186
+      - temp/visual-audit-all-games-package-ui-186
     paths:
       - ".github/workflows/visual-audit-pdf.yml"
       - "visual_audit/**"
