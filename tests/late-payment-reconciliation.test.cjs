@@ -170,7 +170,7 @@ test("checkout keeps automatic payment methods available when the owner reader i
   assert.ok(checkoutNotice.includes("no repitas el pago ni crees otro pedido"));
   assert.ok(!checkoutNotice.includes("no tenemos conexión automática con los SMS"));
   assert.ok(html.includes("Automático en pocos segundos · SMS ETECSA"));
-  assert.ok(html.includes("Transfermóvil recomendado · automático en pocos segundos"));
+  assert.ok(html.includes('status:"Transfermóvil recomendado"'));\n  assert.ok(html.includes('detail:"Automático en pocos segundos. EnZona, MiTransfer e iPhone: aprobación manual en menos de 10 minutos."'));
 });
 
 test("new SMS, backlog continuation and the manual signal-recovery action all schedule safely", () => {
