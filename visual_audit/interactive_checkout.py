@@ -892,6 +892,38 @@ def _run_one_viewport(
         page.locator("#gamePaymentChoices .game-method").first.wait_for(state="visible", timeout=15000)
         page.locator("#gameDetailHero").wait_for(state="visible", timeout=15000)
         candidate_snapshot = "DESPUÉS" in snapshot or "candidato" in snapshot.casefold()
+        result["compact_recommendation_label_checked"] = False
+        if candidate_snapshot:
+            recommended_card = page.locator("#gamePaymentChoices .game-method--recommended")
+            recommended_card.wait_for(state="visible", timeout=10000)
+            recommended_status = recommended_card.locator(".game-method-status--recommended")
+            recommended_detail = recommended_card.locator(".game-method-copy>small")
+            if recommended_status.inner_text().strip() != "Transfermóvil recomendado":
+                raise AssertionError(
+                    f"{snapshot}: etiqueta de recomendación inesperada: {recommended_status.inner_text()}"
+                )
+            if "Automático en pocos segundos" not in recommended_detail.inner_text():
+                raise AssertionError("La tarjeta general no explica que Transfermóvil es automático en pocos segundos.")
+            if "aprobación manual en menos de 10 minutos" not in recommended_detail.inner_text():
+                raise AssertionError("La tarjeta general no explica el plazo manual de los otros submétodos.")
+            compact_geometry = recommended_status.evaluate(
+                """el => ({
+                    width: el.clientWidth,
+                    scrollWidth: el.scrollWidth,
+                    left: el.getBoundingClientRect().left,
+                    right: el.getBoundingClientRect().right,
+                    viewportWidth: window.innerWidth
+                })"""
+            )
+            if (
+                compact_geometry["scrollWidth"] > compact_geometry["width"] + 1
+                or compact_geometry["right"] > compact_geometry["viewportWidth"] - 1
+            ):
+                raise AssertionError(
+                    f"{snapshot} ({viewport['width']} px): el badge recomendado desborda: {compact_geometry}"
+                )
+            result["compact_recommendation_label_checked"] = True
+            result["compact_recommendation_geometry"] = compact_geometry
         coronas_icon = page.locator("#gamePaymentChoices img.method-icon-coronas")
         coronas_icon.wait_for(state="attached", timeout=10000)
         if candidate_snapshot:
