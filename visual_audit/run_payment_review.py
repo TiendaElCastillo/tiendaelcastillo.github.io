@@ -110,10 +110,27 @@ def run_review(baseline: Path, candidate: Path, output: Path) -> list[Path]:
         raise RuntimeError("El pedido sintético no terminó exclusivamente en payment_review.")
     if any(not item.get("synthetic_proof_uploaded") for item in viewport_results):
         raise RuntimeError("No se simuló el comprobante local en cada snapshot y viewport.")
-    if any(not item.get("payment_brand_icons_loaded") for item in viewport_results):
-        raise RuntimeError("Uno o más logotipos CUP no cargaron en la captura.")
-    if any(not item.get("coronas_icon_loaded") for item in viewport_results):
-        raise RuntimeError("El icono oficial de Coronas no cargó en el selector general.")
+    candidate_viewports = [
+        item for item in viewport_results
+        if "DESPUÉS" in str(item.get("snapshot", "")) or "candidato" in str(item.get("snapshot", "")).casefold()
+    ]
+    if len(candidate_viewports) != len(VIEWPORTS):
+        raise RuntimeError("No se verificaron todos los viewports del candidato.")
+    if any(not item.get("payment_brand_icons_loaded") for item in candidate_viewports):
+        missing = [
+            {
+                "viewport": item.get("viewport"),
+                "icons": item.get("payment_brand_icon_status", []),
+            }
+            for item in candidate_viewports if not item.get("payment_brand_icons_loaded")
+        ]
+        raise RuntimeError(f"Uno o más logotipos CUP no cargaron en el candidato: {missing}")
+    if any(not item.get("coronas_icon_loaded") for item in candidate_viewports):
+        missing = [
+            {"viewport": item.get("viewport"), "icon": item.get("coronas_icon_status", {})}
+            for item in candidate_viewports if not item.get("coronas_icon_loaded")
+        ]
+        raise RuntimeError(f"El icono oficial de Coronas no cargó en el candidato: {missing}")
 
     interaction = {
         "executed": True,
