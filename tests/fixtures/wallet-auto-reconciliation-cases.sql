@@ -45,8 +45,8 @@ INSERT INTO private.ete_cubacel_events(
 DO $ete_credit$
 DECLARE v_result jsonb;
 BEGIN
-  v_result:=private.ete_cubacel_reconcile_wallet_deposit(
-    '40000000-0000-4000-8000-000000000001',0
+  v_result:=private.ete_cubacel_reconcile_event(
+    '40000000-0000-4000-8000-000000000001'
   );
   IF v_result->>'status' IS DISTINCT FROM 'matched'
      OR v_result->>'deposit_id' IS DISTINCT FROM '20000000-0000-4000-8000-000000000001'
@@ -84,8 +84,8 @@ BEGIN
   END IF;
 
   -- A replay cannot credit the same deposit twice.
-  PERFORM private.ete_cubacel_reconcile_wallet_deposit(
-    '40000000-0000-4000-8000-000000000001',0
+  PERFORM private.ete_cubacel_reconcile_event(
+    '40000000-0000-4000-8000-000000000001'
   );
   IF (SELECT count(*) FROM public.wallet_transactions
       WHERE deposit_id='20000000-0000-4000-8000-000000000001')<>1 THEN
@@ -235,8 +235,8 @@ INSERT INTO private.transfer_cup_events(
 DO $manual_isolation$
 DECLARE v_result jsonb;
 BEGIN
-  v_result:=private.transfer_cup_reconcile_wallet_deposit(
-    '50000000-0000-4000-8000-000000000001',0
+  v_result:=private.transfer_cup_reconcile_event(
+    '50000000-0000-4000-8000-000000000001'
   );
   IF v_result IS NOT NULL THEN
     RAISE EXCEPTION 'EnZona incorrectly entered the automatic Transfermóvil wallet path: %',v_result;
@@ -286,8 +286,8 @@ INSERT INTO private.transfer_cup_events(
 DO $transfer_credit$
 DECLARE v_result jsonb;
 BEGIN
-  v_result:=private.transfer_cup_reconcile_wallet_deposit(
-    '50000000-0000-4000-8000-000000000002',0
+  v_result:=private.transfer_cup_reconcile_event(
+    '50000000-0000-4000-8000-000000000002'
   );
   IF v_result->>'status' IS DISTINCT FROM 'matched'
      OR v_result->>'deposit_id' IS DISTINCT FROM '20000000-0000-4000-8000-000000000006'
