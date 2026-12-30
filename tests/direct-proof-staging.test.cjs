@@ -97,7 +97,7 @@ test("los pedidos antiguos pendientes conservan la opción de adjuntar el compro
 test("la versión nueva de los recursos y la caché se publicará a los móviles", () => {
   assert.ok(indexHtml.includes("checkout-reliability.js?v=7"));
   assert.ok(indexHtml.includes("checkout-reliability.css?v=2"));
-  assert.ok(serviceWorker.includes('shell-v251'));
+  assert.ok(serviceWorker.includes('shell-v252'));
   assert.ok(serviceWorker.includes("checkout-reliability.js?v=7"));
   assert.ok(serviceWorker.includes("checkout-reliability.css?v=2"));
 });

@@ -8,6 +8,7 @@ const root = path.join(__dirname, "..");
 const offlineGuardSource = fs.readFileSync(path.join(root, "assets/offline-guard.js"), "utf8");
 const adminPanelSource = fs.readFileSync(path.join(root, "assets/admin-panel.js"), "utf8");
 const indexHtml = fs.readFileSync(path.join(root, "index.html"), "utf8");
+const customerCenterSource = fs.readFileSync(path.join(root, "assets/customer-center.js"), "utf8");
 const paymentGuideHtml = fs.readFileSync(path.join(root, "como-pagar-recargas-juegos-cuba.html"), "utf8");
 const gamesGuideHtml = fs.readFileSync(path.join(root, "recargas-juegos-cuba.html"), "utf8");
 const aboutGuideHtml = fs.readFileSync(path.join(root, "sobre-tienda-el-castillo.html"), "utf8");
@@ -245,7 +246,7 @@ test("los juegos que usan un solo ID conservan la validación sin Zone ID", () =
 test("la actualización de los bloqueos se descarga también en teléfonos con caché anterior", () => {
   assert.ok(indexHtml.includes("./assets/offline-guard.js?v=3"));
   assert.ok(indexHtml.includes("./assets/admin-panel.js?v=33"));
-  assert.ok(serviceWorker.includes("shell-v251"));
+  assert.ok(serviceWorker.includes("shell-v252"));
   assert.ok(serviceWorker.includes('./assets/coronas-promotions.css?v=6'));
   assert.ok(serviceWorker.includes("./assets/offline-guard.js?v=3"));
   assert.ok(serviceWorker.includes("./assets/admin-panel.js?v=33"));
@@ -1262,10 +1263,10 @@ test("las miniaturas conservan el escudo pequeño y la cartera muestra una sola 
   assert.match(indexHtml, /Tu solicitud quedará pendiente mientras la tienda verifica que el pago se haya recibido correctamente/);
   assert.match(indexHtml, /Cuando confirmemos la recepción del dinero, acreditaremos las Coronas en tu cartera/);
   assert.doesNotMatch(indexHtml, /cuando tú lo apruebes|hasta que revises y apruebes la recepción real del pago/i);
-  assert.ok(serviceWorker.includes("shell-v251"));
+  assert.ok(serviceWorker.includes("shell-v252"));
   assert.match(storefrontPolishSource, /\.coronas-referral-share/);
   assert.ok(indexHtml.includes("./assets/storefront-polish.css?v=34"));
-  assert.ok(serviceWorker.includes("shell-v251"));
+  assert.ok(serviceWorker.includes("shell-v252"));
   assert.ok(serviceWorker.includes("./assets/storefront-polish.css?v=34"));
   assert.ok(serviceWorker.includes("./assets/el-castillo-icon.webp"));
 });
@@ -1292,7 +1293,7 @@ test("Gestión de Coronas se separa en apartados y solo carga la pestaña abiert
   assert.match(adminPanelSource, /if\(loadData&&activeWalletAdminSection==="deposits"/);
   assert.match(adminPanelSource, /if\(loadData&&activeWalletAdminSection==="referrals"/);
   assert.match(adminPanelSource, /if\(loadData&&activeWalletAdminSection==="purchases"/);
-  assert.ok(serviceWorker.includes("shell-v251"));
+  assert.ok(serviceWorker.includes("shell-v252"));
   assert.ok(indexHtml.includes("./assets/admin-panel.css?v=37"));
   assert.ok(indexHtml.includes("./assets/admin-panel.js?v=33"));
 });
@@ -1367,7 +1368,7 @@ test("el historial de recargas del cliente usa tarjetas desplegables ligeras", (
   assert.match(coronasPromoCssSource, /\.wallet-customer-deposit-list/);
   assert.match(coronasPromoCssSource, /\.wallet-customer-deposit-card\[open\]/);
   assert.ok(indexHtml.includes("./assets/coronas-promotions.css?v=6"));
-  assert.ok(serviceWorker.includes("shell-v251"));
+  assert.ok(serviceWorker.includes("shell-v252"));
   assert.ok(serviceWorker.includes("./assets/coronas-promotions.css?v=6"));
 });
 
@@ -1512,8 +1513,8 @@ test("los avisos de pedidos se entregan por Realtime y se recuperan al volver a 
   assert.ok(indexHtml.includes('table:"user_notifications",filter:"user_id=eq."+userId'));
   assert.ok(indexHtml.includes('event:"INSERT"'));
   assert.ok(indexHtml.includes('Promise.resolve(loadNotifications())'));
-  assert.ok(indexHtml.includes("shell-v251") || serviceWorker.includes("shell-v251"));
-  assert.ok(serviceWorker.includes("shell-v251"));
+  assert.ok(indexHtml.includes("shell-v252") || serviceWorker.includes("shell-v252"));
+  assert.ok(serviceWorker.includes("shell-v252"));
 });
 
 
@@ -1600,9 +1601,9 @@ test("la defensa de registros limita por dispositivo sin bloquear una IP compart
 });
 
 test("la caché de la tienda se renueva para distribuir el acceso sin CAPTCHA", () => {
-  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v251"'));
+  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v252"'));
   assert.ok(serviceWorker.includes("./index.html"));
-  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v251"'));
+  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v252"'));
 });
 
 test("el cambio entre secciones es fluido, ligero y respeta movimiento reducido", () => {
@@ -1734,7 +1735,7 @@ test("cambiar de Transferencia CUP a USDT no deja minLength mayor que maxLength"
 
 test("the locked checkout payment choice spans the full grid", () => {
   assert.ok(indexHtml.includes("#checkoutView .checkout-method-choice.checkout-method-locked{grid-column:1 / -1}"));
-  assert.ok(serviceWorker.includes("shell-v251"));
+  assert.ok(serviceWorker.includes("shell-v252"));
 });
 
 
@@ -1817,7 +1818,7 @@ test("las tarjetas de paquetes mantienen textos legibles y botones táctiles acc
 
 test("el service worker sirve la nueva versión del estilo del catálogo móvil", () => {
   assert.match(indexHtml, /storefront-polish\.css\?v=34/);
-  assert.match(serviceWorker, /shell-v251/);
+  assert.match(serviceWorker, /shell-v252/);
   assert.match(serviceWorker, /storefront-polish\.css\?v=34/);
 });
 
@@ -1865,7 +1866,7 @@ test("las tarjetas de método forman una composición premium accesible en móvi
 
 test("el selector de métodos se sirve con la nueva versión de CSS y caché PWA", () => {
   assert.match(indexHtml, /storefront-polish\.css\?v=34/);
-  assert.match(serviceWorker, /shell-v251/);
+  assert.match(serviceWorker, /shell-v252/);
   assert.match(serviceWorker, /storefront-polish\.css\?v=34/);
 });
 
@@ -1985,3 +1986,38 @@ test("los métodos de pago muestran tiempos claros y destacan Transfermóvil sin
   assert.match(rules, /grid-template-columns:\s*repeat\(2,minmax\(0,1fr\)\)/);
   assert.match(rules, /@media\(max-width:680px\)[\s\S]*?grid-template-columns:1fr/);
 });
+
+test("el selector de soporte usa motivos breves sin cambiar las categorías internas", () => {
+  const selectStart = indexHtml.indexOf('<select id="supportIssue"');
+  const selectEnd = indexHtml.indexOf("</select>", selectStart);
+  assert.ok(selectStart >= 0 && selectEnd > selectStart, "Debe existir el selector de incidencias de soporte");
+
+  const markup = indexHtml.slice(selectStart, selectEnd);
+  const options = markup.split("<option ").slice(1).map(fragment => {
+    const valueMatch = fragment.match(/^value="([^"]*)">/);
+    const label = fragment.slice(fragment.indexOf(">") + 1, fragment.indexOf("</option>"));
+    return { value: valueMatch ? valueMatch[1] : "", label };
+  });
+  assert.deepEqual(options, [
+    { value: "", label: "Selecciona el motivo" },
+    { value: "pending", label: "Mi pedido sigue pendiente" },
+    { value: "payment", label: "Pagué, pero no aparece mi pedido" },
+    { value: "duplicate", label: "Pagué dos veces una compra" },
+    { value: "rejected", label: "Rechazaron mi pedido, pero pagué" },
+    { value: "delivered", label: "No recibí el contenido" },
+    { value: "wallet_pending", label: "Depósito de Coronas pendiente" },
+    { value: "wallet", label: "Saldo o movimiento de Coronas" }
+  ]);
+  for (const option of options.slice(1)) {
+    assert.ok(option.label.length <= 34, `La opción ${option.value} debe caber en móvil sin una frase excesivamente larga.`);
+  }
+
+  const caseStart = customerCenterSource.indexOf("var SUPPORT_CASES = {");
+  const caseEnd = customerCenterSource.indexOf("function escapeHtml", caseStart);
+  assert.ok(caseStart >= 0 && caseEnd > caseStart, "Deben conservarse las categorías que explican cada incidencia");
+  const cases = customerCenterSource.slice(caseStart, caseEnd);
+  for (const key of ["pending", "payment", "duplicate", "rejected", "delivered", "wallet_pending", "wallet"]) {
+    assert.ok(cases.includes(`${key}: {`), `Debe conservarse la guía interna de ${key}`);
+  }
+});
+
