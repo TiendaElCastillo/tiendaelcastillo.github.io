@@ -1820,3 +1820,51 @@ test("el service worker sirve la nueva versión del estilo del catálogo móvil"
   assert.match(serviceWorker, /shell-v249/);
   assert.match(serviceWorker, /storefront-polish\.css\?v=32/);
 });
+
+
+test("el selector de método usa iconos vectoriales específicos y conserva la identidad de Coronas", () => {
+  const helperStart = indexHtml.indexOf("function gamePaymentMethodIcon(methodName)");
+  const helperEnd = indexHtml.indexOf("\nfunction gamePaymentButton", helperStart);
+  assert.ok(helperStart >= 0 && helperEnd > helperStart, "Debe existir un helper de iconos de método");
+  const helper = indexHtml.slice(helperStart, helperEnd);
+  for (const method of ["Transferencia CUP", "Saldo móvil", "USDT", "Saldo de Tienda El Castillo"]) {
+    assert.ok(helper.includes(method), "Debe existir un icono para " + method);
+  }
+  assert.match(helper, /<svg/);
+  assert.match(helper, /assets\/corona-coin\.svg/);
+  assert.match(helper, /aria-hidden=/);
+  assert.doesNotMatch(helper, /method\.icon/);
+});
+
+test("los botones de método mantienen disponibilidad, selección y manejador actuales", () => {
+  const buttonStart = indexHtml.indexOf("function gamePaymentButton(method,rows)");
+  const buttonEnd = indexHtml.indexOf("\nfunction additionalGamePlanIcon", buttonStart);
+  assert.ok(buttonStart >= 0 && buttonEnd > buttonStart, "Debe existir gamePaymentButton");
+  const button = indexHtml.slice(buttonStart, buttonEnd);
+  assert.match(button, /isPaymentMethodReady\(method\.name\)/);
+  assert.match(button, /priceForMethod\(p,method\.name\)/);
+  assert.match(button, /gamePaymentMethod===method\.name/);
+  assert.match(button, /aria-pressed=/);
+  assert.match(button, /selectGamePaymentMethod\(&quot;/);
+  assert.match(button, /gamePaymentMethodIcon\(method\.name\)/);
+  assert.match(button, /paymentMethodGuidance\(method\.name\)/);
+});
+
+test("las tarjetas de método forman una composición premium accesible en móvil y escritorio", () => {
+  const blockStart = storefrontPolishSource.indexOf("/* Bloque 3: selector premium de método de pago en ficha de juego */");
+  assert.ok(blockStart >= 0, "Debe existir el bloque visual del selector");
+  const rules = storefrontPolishSource.slice(blockStart);
+  assert.match(rules, /#gamesView #gameDetailPanel \.game-payment-choices[\s\S]*?grid-template-columns:\s*repeat\(4,minmax\(0,1fr\)\)/);
+  assert.match(rules, /@media\s*\(max-width:\s*760px\)[\s\S]*?grid-template-columns:\s*repeat\(2,minmax\(0,1fr\)\)/);
+  assert.match(rules, /min-height:\s*92px/);
+  assert.match(rules, /\.game-method\.active::after[\s\S]*?content:\s*["\']✓["\']/);
+  assert.match(rules, /\.game-method:focus-visible/);
+  assert.match(rules, /\.game-method:disabled/);
+  assert.match(rules, /prefers-reduced-motion:\s*reduce/);
+});
+
+test("el selector de métodos se sirve con la nueva versión de CSS y caché PWA", () => {
+  assert.match(indexHtml, /storefront-polish\.css\?v=33/);
+  assert.match(serviceWorker, /shell-v250/);
+  assert.match(serviceWorker, /storefront-polish\.css\?v=33/);
+});
