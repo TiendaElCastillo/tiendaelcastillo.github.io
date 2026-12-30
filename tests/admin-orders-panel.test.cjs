@@ -249,15 +249,14 @@ test("el panel de administración mantiene seis bandejas de pago separadas, con 
 
 
 test("el panel muestra la validación real de cada método y refresca al cargar las tasas", () => {
-  assert.match(html, /function paymentMethodAdminReadiness\\(method\\)/);
+  assert.match(html, /function paymentMethodAdminReadiness\(method\)/);
   assert.match(html, /Configuración válida · revisión manual/);
   assert.match(html, /Configuración válida · Transfermóvil automático/);
   const start = html.indexOf("async function loadWalletSettings(){");
-  const end = html.indexOf("\\nasync function saveWalletSettings(){", start);
+  const end = html.indexOf("\nasync function saveWalletSettings(){", start);
   const source = html.slice(start, end);
-  assert.match(source, /updateCheckoutSummary\\(\\);\\s*if\\(currentProfile\\?\\.role==="admin"\\)renderPaymentMethodAdmin\\(\\);/);
+  assert.match(source, /updateCheckoutSummary\(\);\s*if\(currentProfile\?\.role==="admin"\)renderPaymentMethodAdmin\(\);/);
 });
-
 test("EnZona solo se habilita con tarjeta, móvil a confirmar, transferencia y captura completa", () => {
   const start = html.indexOf("function isTransferCupSubmethodReady(value){");
   const end = html.indexOf("\nfunction renderTransferCupSubmethods(){", start);
