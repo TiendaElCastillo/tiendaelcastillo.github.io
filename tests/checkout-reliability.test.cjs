@@ -1993,8 +1993,11 @@ test("el selector de soporte usa motivos breves sin cambiar las categorías inte
   assert.ok(selectStart >= 0 && selectEnd > selectStart, "Debe existir el selector de incidencias de soporte");
 
   const markup = indexHtml.slice(selectStart, selectEnd);
-  const options = Array.from(markup.matchAll(/<option value="([^"]*)">([^<]*)<\\/option>/g))
-    .map(match => ({ value: match[1], label: match[2] }));
+  const options = markup.split("<option ").slice(1).map(fragment => {
+    const valueMatch = fragment.match(/^value="([^"]*)">/);
+    const label = fragment.slice(fragment.indexOf(">") + 1, fragment.indexOf("</option>"));
+    return { value: valueMatch ? valueMatch[1] : "", label };
+  });
   assert.deepEqual(options, [
     { value: "", label: "Selecciona el motivo" },
     { value: "pending", label: "Mi pedido sigue pendiente" },
@@ -2014,7 +2017,7 @@ test("el selector de soporte usa motivos breves sin cambiar las categorías inte
   assert.ok(caseStart >= 0 && caseEnd > caseStart, "Deben conservarse las categorías que explican cada incidencia");
   const cases = customerCenterSource.slice(caseStart, caseEnd);
   for (const key of ["pending", "payment", "duplicate", "rejected", "delivered", "wallet_pending", "wallet"]) {
-    assert.match(cases, new RegExp(`\\\\b${key}: \\\\{`), `Debe conservarse la guía interna de ${key}`);
+    assert.ok(cases.includes(`${key}: {`), `Debe conservarse la guía interna de ${key}`);
   }
 });
 
