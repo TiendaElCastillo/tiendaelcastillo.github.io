@@ -61,7 +61,10 @@ La auditoría falla si detecta un intento de despacho a Central One, una escritu
 6. Marca y canales.
 7. Cuenta del cliente: pedidos, wallet, perfil, avisos, ayuda, guías, preguntas, soporte, legal, términos y privacidad.
 8. Administración: resumen y todas las pestañas, con controles de lectura Central One simulados.
+9. Fichas de juego: familias, categorías y paquetes de Free Fire, Mobile Legends, Blood Strike, PUBG Mobile y Arena Breakout, en cada snapshot y viewport.
 
+
+El capítulo 9 toma 19 estados de categoría por snapshot y viewport (76 capturas en la comparación completa). Las vistas usan productos sintéticos y solo permiten seleccionar categorías; no crean pedidos, no confirman pagos ni llaman a Central One.
 Cada captura queda rotulada con snapshot ANTES/DESPUÉS, viewport, sección y tamaño de pantalla. El archivo JSON enumera cobertura, acciones simuladas, intentos bloqueados, errores y límites.
 
 ## Ejecución
