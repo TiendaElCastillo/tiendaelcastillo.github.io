@@ -822,6 +822,9 @@ class MainActivity : Activity() {
         val localState = event.optString("localState")
         val serverStatus = event.optString("serverStatus")
         val reason = event.optString("serverReason")
+        if (!event.optString("serverDepositId").isNullOrBlank() && event.optString("serverDepositId") != "null") {
+            return "Recarga de Coronas acreditada automáticamente en la cartera."
+        }
         if (event.optBoolean("creditVerified") || serverStatus == "matched") {
             return "Pago verificado por el servidor; el pedido puede continuar hacia la recarga protegida."
         }
