@@ -1922,7 +1922,7 @@ test("los métodos de pago muestran tiempos claros y destacan Transfermóvil sin
   assert.ok(presentationStart >= 0 && presentationEnd > presentationStart,
     "Debe existir una presentación semántica de cada método");
   const presentation = indexHtml.slice(presentationStart, presentationEnd);
-  assert.match(presentation, /Transferencia CUP[\s\S]*?Transfermóvil recomendado[\s\S]*?Automático en pocos segundos/i);
+  assert.match(presentation, /Transferencia CUP[\s\S]*?status:"Transfermóvil recomendado"[\s\S]*?detail:"Automático en pocos segundos/i);
   assert.match(presentation, /EnZona, MiTransfer e iPhone[\s\S]*?aprobación manual en menos de 10 minutos/i);
   assert.match(presentation, /Saldo móvil[\s\S]*?Automático en pocos segundos/);
   assert.match(presentation, /USDT[\s\S]*?Revisión manual/);
