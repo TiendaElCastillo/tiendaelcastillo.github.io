@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - feature/visual-audit-pdf
-      - audit/pr186-visual-review-20261230
     paths:
       - ".github/workflows/visual-audit-pdf.yml"
       - "visual_audit/**"
