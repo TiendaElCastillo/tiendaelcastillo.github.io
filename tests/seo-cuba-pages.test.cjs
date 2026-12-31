@@ -101,7 +101,7 @@ test("Blood Strike responde a las preguntas de recarga por ID y pago desde Cuba"
     "¿Puedo pagar Blood Strike desde Cuba con Transfermóvil o saldo móvil?"
   ]) {
     assert.ok(faq?.mainEntity.some(item => item.name === question), "Falta la FAQ: " + question);
-    assert.match(bloodStrike, new RegExp(question.replace(/[.*+?^${}()|[\]\\]/g, "\\test("la guía principal de Mobile Legends enlaza su guía de pases y membresías",")));
+    assert.ok(bloodStrike.includes(`<h3>${question}</h3>`), "FAQ no visible: " + question);
   }
   const howTo = faq.mainEntity.find(item => item.name === "¿Cómo recargar en Blood Strike por ID?");
   assert.match(howTo.acceptedAnswer.text, /ID de jugador/i);
