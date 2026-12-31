@@ -2165,6 +2165,28 @@ body{min-width:0}
 #auth.auth-showcase-layout.hidden{display:none!important}
 </style>
 
+<style id="auth-recovery-screen-style">
+#auth .auth-recovery-panel{
+ display:block;margin:14px 0 0;padding:19px;border:1px solid #dce6f4;border-radius:17px;
+ background:linear-gradient(145deg,#fff 0%,#f5f8ff 100%);
+ box-shadow:0 10px 25px rgba(20,45,90,.07);
+}
+#auth .auth-recovery-panel.hidden{display:none!important}
+#auth .auth-recovery-panel>strong{display:block;margin:2px 0 7px;color:#18365e;font-size:18px;font-weight:900;line-height:1.25}
+#auth .auth-recovery-panel>p:not(.msg){margin:0 0 13px;color:#65758f;font-size:12px;line-height:1.55}
+#auth .auth-recovery-mark{display:grid;place-items:center;width:43px;height:43px;margin:0 0 12px;border:1px solid #d7e4f7;border-radius:14px;background:linear-gradient(145deg,#edf4ff,#e3eaff);color:#315fc1;font-size:22px;font-weight:900}
+#auth .auth-recovery-panel .field{margin:13px 0}
+#auth .auth-recovery-panel .field input{width:100%;min-height:47px;font-size:16px}
+#auth .auth-recovery-panel .primary-btn{min-height:47px}
+#auth .auth-recovery-panel .auth-recovery-back{margin-top:9px;min-height:42px}
+#auth .auth-recovery-expiry-hint{margin-top:10px!important;font-size:11px!important}
+@media(max-width:760px){
+ #auth .auth-recovery-panel{padding:18px 15px;border-radius:17px}
+ #auth .auth-recovery-panel>strong{font-size:17px}
+ #auth .auth-recovery-panel .field input{min-height:49px}
+}
+</style>
+
 <link rel="stylesheet" href="./assets/brand-identity.css?v=6">
 <style id="castle-delivery-promise-style">
 .castle-delivery-promise{
@@ -2309,6 +2331,7 @@ body{min-width:0}
  <div class="auth-panel auth-login-panel">
   <div id="walletReferralAuthNotice" class="notice hidden" role="status" aria-live="polite"></div>
   <div class="auth-login-heading"><span class="auth-login-kicker">TU CUENTA, TU TIENDA</span><h2 id="authTitle">Accede a tu cuenta</h2><p class="subtle" id="authSubtitle">Inicia sesión para acceder a todos los servicios, consultar tus pedidos y gestionar tu cuenta.</p></div>
+  <div id="authMainView">
   <div class="auth-tabs" id="authTabs"><button id="registerTab" type="button" onclick="setAuthMode('register')">Crear cuenta gratis</button><button id="loginTab" type="button" class="active" onclick="setAuthMode('login')">Iniciar sesión</button></div>
   <div class="field hidden" id="fullnameWrap"><label for="fullname">Tu nombre</label><input id="fullname" autocomplete="name" placeholder="Cómo te llamas" oninput="clearAuthValidationFeedback()"></div>
   <div class="field"><label for="email">Correo electrónico</label><input id="email" type="email" autocomplete="username" placeholder="nombre@correo.com" required aria-describedby="authmsg" oninput="clearAuthValidationFeedback()"></div>
@@ -2316,17 +2339,33 @@ body{min-width:0}
   <div class="castle-signup-trap" aria-hidden="true"><label for="castleSignupWebsite">No rellenes este campo</label><input id="castleSignupWebsite" name="website" type="text" tabindex="-1" autocomplete="off"></div>
   <button class="primary-btn block-btn auth-submit-btn" id="authSubmit" type="button" onclick="login()">Iniciar sesión</button>
   <button class="auth-register-link" id="authRegisterLink" type="button" onclick="setAuthMode('register')">¿No tienes cuenta? <strong>Regístrate</strong></button>
-  <button class="secondary-btn block-btn" id="forgotPasswordBtn" type="button" onclick="sendPasswordRecovery()">¿Olvidaste tu contraseña?</button>
+  <button class="secondary-btn block-btn" id="forgotPasswordBtn" type="button" onclick="showPasswordRecoveryRequest()">¿Olvidaste tu contraseña?</button>
   <p id="authmsg" class="msg" role="status" aria-live="polite"></p>
+
+  <div id="resendConfirmationWrap" class="auth-resend-box hidden">
+   <strong>¿No recibiste el correo?</strong><p>No necesitas confirmar tu correo para usar tu cuenta. Si no puedes entrar, comprueba que el correo y la contraseña estén escritos correctamente.</p>
+   <button id="resendConfirmationBtn" class="secondary-btn block-btn" type="button" onclick="resendSignupConfirmation()">Reenviar correo de confirmación</button><p id="resendConfirmationMsg" class="msg" role="status" aria-live="polite"></p>
+  </div>
+
+  </div>
+  <div id="passwordRecoveryRequestWrap" class="auth-recovery-panel hidden" aria-labelledby="passwordRecoveryRequestTitle">
+   <div class="auth-recovery-mark" aria-hidden="true">✉</div>
+   <strong id="passwordRecoveryRequestTitle">Recupera tu cuenta</strong>
+   <p>Escribe el mismo correo electrónico con el que creaste tu cuenta en Tienda El Castillo. Te enviaremos un enlace seguro para elegir una contraseña nueva.</p>
+   <div class="field">
+    <label for="recoveryEmail">Correo electrónico de tu cuenta</label>
+    <input id="recoveryEmail" type="email" inputmode="email" autocomplete="email" placeholder="nombre@gmail.com" required aria-describedby="passwordRecoveryRequestMsg">
+   </div>
+   <button class="primary-btn block-btn" id="requestPasswordRecoveryBtn" type="button" onclick="sendPasswordRecovery()">Enviar enlace de recuperación</button>
+   <p id="passwordRecoveryRequestMsg" class="msg" role="status" aria-live="polite"></p>
+   <button class="secondary-btn block-btn auth-recovery-back" type="button" onclick="showLoginAfterRecoveryRequest()">Volver a iniciar sesión</button>
+  </div>
   <div id="passwordRecoveryWrap" class="auth-resend-box hidden">
    <strong>Crea una nueva contraseña</strong><p>Escribe una contraseña nueva para recuperar el acceso a tu cuenta.</p>
    <div class="field"><label for="recoveryPassword">Nueva contraseña</label><input id="recoveryPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Mínimo 8 caracteres"></div>
    <div class="field"><label for="recoveryPasswordConfirm">Repite la contraseña</label><input id="recoveryPasswordConfirm" type="password" autocomplete="new-password" minlength="8" placeholder="Repite tu nueva contraseña"></div>
    <button class="primary-btn block-btn" id="saveRecoveredPasswordBtn" type="button" onclick="saveRecoveredPassword()">Guardar nueva contraseña</button><p id="passwordRecoveryMsg" class="msg" role="status" aria-live="polite"></p>
-  </div>
-  <div id="resendConfirmationWrap" class="auth-resend-box hidden">
-   <strong>¿No recibiste el correo?</strong><p>No necesitas confirmar tu correo para usar tu cuenta. Si no puedes entrar, comprueba que el correo y la contraseña estén escritos correctamente.</p>
-   <button id="resendConfirmationBtn" class="secondary-btn block-btn" type="button" onclick="resendSignupConfirmation()">Reenviar correo de confirmación</button><p id="resendConfirmationMsg" class="msg" role="status" aria-live="polite"></p>
+   <p class="auth-recovery-expiry-hint">Por seguridad, el enlace es de un solo uso y puede caducar. Si ya no funciona, solicita uno nuevo.</p>
   </div>
   <p class="subtle auth-security-note">No necesitas compartir la contraseña de tu juego. Para una recarga solo te pediremos los datos necesarios del pedido, como tu ID de jugador.</p>
  </div>
