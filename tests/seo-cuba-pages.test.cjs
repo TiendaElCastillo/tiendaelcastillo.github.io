@@ -496,6 +496,10 @@ test("las 13 páginas públicas mantienen coherencia entre title, description, O
     assert.equal(webPage?.name, title, file + " debe alinear WebPage.name");
     assert.equal(webPage?.description, description, file + " debe alinear WebPage.description");
     assert.equal(webPage?.url, expectedCanonical, file + " debe alinear WebPage.url");
+    if (file === "canal-whatsapp-tienda-el-castillo.html") {
+      assert.equal(webPage?.dateModified, "2026-12-31");
+      assert.ok(sitemap.includes("<loc>https://tiendaelcastillo.github.io/" + file + "</loc><lastmod>2026-12-31</lastmod>"));
+    }
   }
 });
 
