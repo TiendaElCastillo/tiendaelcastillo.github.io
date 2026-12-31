@@ -2,7 +2,7 @@ const APP_ROOT = self.registration.scope;
 const scopePath = new URL(APP_ROOT).pathname.replace(/\/+$/, "") || "/";
 const scopeName = scopePath === "/" ? "root" : scopePath.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "");
 const CACHE_PREFIX = "el-castillo-" + scopeName + "-";
-const CACHE_NAME = CACHE_PREFIX + "shell-v256";
+const CACHE_NAME = CACHE_PREFIX + "shell-v257";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -14,6 +14,7 @@ const APP_SHELL = [
   "./consultar-estado-recarga-cuba.html",
   "./sobre-tienda-el-castillo.html",
   "./recargar-free-fire-cuba.html",
+  "./recargar-blood-strike-cuba.html",
   "./pase-booyah-free-fire-cuba.html",
   "./recargas-juegos-cuba.html",
   "./recargar-mobile-legends-cuba.html",
