@@ -205,3 +205,54 @@ test("las guías relacionadas enlazan a Free Fire con texto descriptivo", () => 
   assert.ok(read("consultar-estado-recarga-cuba.html").includes('<a href="./recargar-free-fire-cuba.html">Guía de recarga Free Fire LATAM por UID</a>'));
   assert.ok(read("sobre-tienda-el-castillo.html").includes('<a href="./recargar-free-fire-cuba.html">Cómo funciona la recarga de Free Fire LATAM</a>'));
 });
+
+
+const paymentTruthPages = [
+  "index.html",
+  "recargas-juegos-cuba.html",
+  "recargar-free-fire-cuba.html",
+  "recargar-blood-strike-cuba.html",
+  "recargar-mobile-legends-cuba.html",
+  "recargar-pubg-mobile-cuba.html",
+  "recargar-arena-breakout-cuba.html",
+  "como-pagar-recargas-juegos-cuba.html",
+  "consultar-estado-recarga-cuba.html",
+  "sobre-tienda-el-castillo.html",
+  "pase-booyah-free-fire-cuba.html",
+  "pases-mobile-legends-cuba.html"
+];
+
+const exactAutomaticPaymentDisclosure = "Saldo móvil Cubacel (ETECSA) y Transfermóvil se confirman automáticamente cuando el sistema recibe una notificación válida y la relaciona con un único pedido o depósito mediante coincidencia exacta. Si la notificación no llega, no coincide o es ambigua, el pago pasa a revisión manual. EnZona, MiTransfer, Banca Remota/iPhone y USDT requieren revisión manual.";
+
+test("las páginas públicas explican con precisión la confirmación automática de Cubacel y Transfermóvil", () => {
+  for (const file of paymentTruthPages) {
+    const html = read(file);
+    assert.ok(html.includes(exactAutomaticPaymentDisclosure), file + " debe mostrar la condición exacta de confirmación automática");
+    assert.doesNotMatch(html, /(?:las transferencias CUP|los pagos por transferencia CUP),?\s+(?:el\s+)?saldo móvil(?:\s+y USDT)?\s+(?:se revisan|requieren revisión)/i, file + " no debe afirmar que todos los pagos CUP y saldo móvil son manuales");
+    assert.doesNotMatch(html, /mejores precios del mercado|precios más bajos de Cuba|somos los más baratos/i, file + " no debe publicar comparaciones de precio sin evidencia");
+  }
+});
+
+test("la portada ofrece enlaces descriptivos y rastreables a las cinco páginas de juego", () => {
+  const links = [
+    ['recargar-free-fire-cuba.html', "Recargar diamantes Free Fire LATAM desde Cuba por UID"],
+    ['recargar-blood-strike-cuba.html', "Recargar Blood Strike Global desde Cuba por ID"],
+    ['recargar-mobile-legends-cuba.html', "Recargar Mobile Legends Global desde Cuba con User ID y Zone ID"],
+    ['recargar-pubg-mobile-cuba.html', "Recargar PUBG Mobile Global desde Cuba por Character ID"],
+    ['recargar-arena-breakout-cuba.html', "Recargar Arena Breakout Mobile Global desde Cuba por Player ID"]
+  ];
+  for (const [file, anchor] of links) {
+    assert.ok(homepage.includes('href="./' + file + '">' + anchor + '</a>'), "Falta el enlace descriptivo a " + file);
+  }
+});
+
+test("las páginas de juego mantienen la información comercial honesta y conducen al catálogo", () => {
+  const gamePages = paymentTruthPages.slice(2, 7);
+  for (const file of gamePages) {
+    const html = read(file);
+    assert.match(html, /No necesitas compartir la contraseña/i, file);
+    assert.match(html, /después de iniciar sesión/i, file);
+    assert.match(html, /consultar-estado-recarga-cuba\.html/, file + " debe enlazar al seguimiento del pedido");
+    assert.doesNotMatch(html, /\b\d+(?:[.,]\d{1,2})?\s*(?:CUP|USDT)\b/i, file + " no debe exponer tarifas públicas");
+  }
+});
