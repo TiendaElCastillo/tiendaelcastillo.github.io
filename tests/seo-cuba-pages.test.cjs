@@ -12,6 +12,9 @@ const hub = read("recargas-juegos-cuba.html");
 const freeFire = read("recargar-free-fire-cuba.html");
 const bloodStrike = read("recargar-blood-strike-cuba.html");
 const mobileLegends = read("recargar-mobile-legends-cuba.html");
+const pubgMobile = read("recargar-pubg-mobile-cuba.html");
+const arenaBreakout = read("recargar-arena-breakout-cuba.html");
+const paymentGuide = read("como-pagar-recargas-juegos-cuba.html");
 const sitemap = read("sitemap.xml");
 const llms = read("llms.txt");
 const serviceWorker = read("sw.js");
@@ -69,7 +72,7 @@ test("la guía de Free Fire responde a la búsqueda desde Android y enlaza el Pa
 test("la página Free Fire responde a la búsqueda comercial y a las dudas de pago de Cuba", () => {
   const title = freeFire.match(/<title>([^<]+)<\/title>/i)?.[1] || "";
   const description = freeFire.match(/<meta name="description" content="([^"]+)"/i)?.[1] || "";
-  assert.equal(title, "Recargar Free Fire por ID en Cuba | Tienda El Castillo");
+  assert.equal(title, "Diamantes Free Fire por ID en Cuba | Tienda El Castillo");
   assert.ok(title.length <= 60);
   assert.ok(description.length <= 160);
   assert.match(freeFire, /Recargar diamantes Free Fire en Cuba por UID \(LATAM\)/i);
@@ -89,9 +92,12 @@ test("la página Free Fire responde a la búsqueda comercial y a las dudas de pa
 
 
 test("Blood Strike responde a las preguntas de recarga por ID y pago desde Cuba", () => {
+  assert.match(bloodStrike, /<title>Recargar Blood Strike por ID en Cuba \| Tienda El Castillo<\/title>/i);
+  assert.match(bloodStrike, /<h1>Recargar Oro de Blood Strike desde Cuba por ID<\/h1>/i);
+  assert.match(bloodStrike, /Recarga Oro \(Gold\) de Blood Strike Global desde Cuba por ID de jugador/i);
   assert.match(bloodStrike, /Cómo recargar Blood Strike desde Cuba por ID/i);
   assert.match(bloodStrike, /Cómo pagar una recarga de Blood Strike desde Cuba/i);
-  assert.match(bloodStrike, /Gold de Blood Strike Global/i);
+  assert.match(bloodStrike, /Oro \(Gold\) de Blood Strike Global/i);
   assert.match(bloodStrike, /no MENA/i);
   const graph = jsonLd(bloodStrike).flatMap(node => node["@graph"] || [node]);
   const faq = graph.find(node => node["@type"] === "FAQPage");
@@ -111,6 +117,15 @@ test("Blood Strike responde a las preguntas de recarga por ID y pago desde Cuba"
 
 test("la guía principal de Mobile Legends enlaza su guía de pases y membresías", () => {
   assert.ok(mobileLegends.includes("pases-mobile-legends-cuba.html"));
+  assert.match(mobileLegends, /<title>Diamantes Mobile Legends por ID en Cuba \| Tienda El Castillo<\/title>/i);
+  assert.match(mobileLegends, /<h1>Recargar diamantes de Mobile Legends desde Cuba por User ID y Zone ID<\/h1>/i);
+  assert.match(mobileLegends, /Recarga diamantes de Mobile Legends Global desde Cuba con User ID \+ Zone ID/i);
+  assert.match(pubgMobile, /<title>UC PUBG Mobile en Cuba por ID \| Tienda El Castillo<\/title>/i);
+  assert.match(pubgMobile, /<h1>Recargar UC de PUBG Mobile desde Cuba por Character ID<\/h1>/i);
+  assert.match(pubgMobile, /Recarga UC de PUBG Mobile Global desde Cuba por Character ID/i);
+  assert.match(arenaBreakout, /<title>Arena Breakout Mobile por ID en Cuba \| Tienda El Castillo<\/title>/i);
+  assert.match(arenaBreakout, /Arena Breakout: Infinite para PC/i);
+  assert.match(paymentGuide, /<h1>Cómo pagar recargas de juegos en Cuba<\/h1>/i);
 });
 
 test("cada nueva guía es indexable, canónica y mantiene metadatos concisos", () => {
@@ -232,7 +247,7 @@ test("la página pública Sobre explica cómo verificar identidad del pedido, pa
 
 
 test("la guía Free Fire responde a la búsqueda de recarga desde Cuba y explica comprobaciones reales", () => {
-  assert.ok(freeFire.includes('<title>Recargar Free Fire por ID en Cuba | Tienda El Castillo</title>'));
+  assert.ok(freeFire.includes('<title>Diamantes Free Fire por ID en Cuba | Tienda El Castillo</title>'));
   assert.ok(freeFire.includes('<h1>Recargar diamantes Free Fire en Cuba por UID (LATAM)</h1>'));
   assert.match(freeFire, /Qué se comprueba antes de autorizar la recarga/i);
   assert.match(freeFire, /Una captura por sí sola no confirma que el dinero haya llegado/i);
@@ -281,9 +296,9 @@ test("las páginas públicas explican con precisión la confirmación automátic
 test("la portada ofrece enlaces descriptivos y rastreables a las cinco páginas de juego", () => {
   const links = [
     ['recargar-free-fire-cuba.html', "Recargar diamantes Free Fire LATAM desde Cuba por UID"],
-    ['recargar-blood-strike-cuba.html', "Recargar Blood Strike Global desde Cuba por ID"],
-    ['recargar-mobile-legends-cuba.html', "Recargar Mobile Legends Global desde Cuba con User ID y Zone ID"],
-    ['recargar-pubg-mobile-cuba.html', "Recargar PUBG Mobile Global desde Cuba por Character ID"],
+    ['recargar-blood-strike-cuba.html', "Recargar Oro de Blood Strike Global desde Cuba por ID"],
+    ['recargar-mobile-legends-cuba.html', "Recargar diamantes Mobile Legends Global desde Cuba con User ID y Zone ID"],
+    ['recargar-pubg-mobile-cuba.html', "Recargar UC de PUBG Mobile Global desde Cuba por Character ID"],
     ['recargar-arena-breakout-cuba.html', "Recargar Arena Breakout Mobile Global desde Cuba por Player ID"]
   ];
   for (const [file, anchor] of links) {
@@ -355,5 +370,60 @@ test("la tienda comunica su objetivo de precios competitivos sin convertirlo en 
     assert.match(html, /Trabajamos cada día para ofrecerte los mejores precios del mercado cubano/i, file + " debe comunicar el objetivo de precios competitivos");
     assert.match(html, /el importe final se muestra dentro de tu cuenta antes de confirmar/i, file + " debe mantener la transparencia de precios antes del pago");
     assert.doesNotMatch(html, /somos los más baratos|garantizamos el precio más bajo|nadie tiene mejores precios/i, file + " no debe convertir el objetivo en una garantía universal");
+  }
+});
+
+test("las fichas de juego alinean título, descripción, H1 y datos estructurados con la búsqueda cubana", () => {
+  const topicalPages = [
+    {
+      html: freeFire,
+      title: "Diamantes Free Fire por ID en Cuba | Tienda El Castillo",
+      h1: "Recargar diamantes Free Fire en Cuba por UID (LATAM)",
+      terms: ["diamantes Free Fire", "UID", "LATAM"]
+    },
+    {
+      html: bloodStrike,
+      title: "Recargar Blood Strike por ID en Cuba | Tienda El Castillo",
+      h1: "Recargar Oro de Blood Strike desde Cuba por ID",
+      terms: ["Oro (Gold)", "Blood Strike Global", "ID de jugador"]
+    },
+    {
+      html: mobileLegends,
+      title: "Diamantes Mobile Legends por ID en Cuba | Tienda El Castillo",
+      h1: "Recargar diamantes de Mobile Legends desde Cuba por User ID y Zone ID",
+      terms: ["diamantes", "User ID + Zone ID", "Global"]
+    },
+    {
+      html: pubgMobile,
+      title: "UC PUBG Mobile en Cuba por ID | Tienda El Castillo",
+      h1: "Recargar UC de PUBG Mobile desde Cuba por Character ID",
+      terms: ["UC de PUBG Mobile", "Global", "Character ID"]
+    },
+    {
+      html: arenaBreakout,
+      title: "Arena Breakout Mobile por ID en Cuba | Tienda El Castillo",
+      h1: "Recargar Arena Breakout Mobile desde Cuba por ID",
+      terms: ["Arena Breakout Mobile Global", "Player ID", "Arena Breakout: Infinite para PC"]
+    }
+  ];
+
+  for (const page of topicalPages) {
+    const title = page.html.match(/<title>([^<]+)<\/title>/i)?.[1] || "";
+    const description = page.html.match(/<meta name="description" content="([^"]+)"/i)?.[1] || "";
+    assert.equal(title, page.title);
+    assert.ok(title.length <= 60, title + " debe ser conciso");
+    assert.ok(description.length > 0 && description.length <= 160);
+    assert.ok(page.html.includes("<h1>" + page.h1 + "</h1>"));
+    assert.ok(page.html.includes('<meta property="og:title" content="' + title + '">'));
+    assert.ok(page.html.includes('<meta name="twitter:title" content="' + title + '">'));
+    assert.ok(page.html.includes('<meta property="og:description" content="' + description + '">'));
+    assert.ok(page.html.includes('<meta name="twitter:description" content="' + description + '">'));
+    for (const term of page.terms) assert.ok(page.html.toLowerCase().includes(term.toLowerCase()), title + " debe explicar " + term);
+    const graph = jsonLd(page.html).flatMap(node => node["@graph"] || [node]);
+    const webPage = graph.find(node => node["@type"] === "WebPage");
+    assert.equal(webPage?.name, title);
+    assert.equal(webPage?.description, description);
+    assert.match(page.html, /<meta name="robots" content="index,follow/i);
+    assert.equal([...page.html.matchAll(/<h1\b/gi)].length, 1);
   }
 });
