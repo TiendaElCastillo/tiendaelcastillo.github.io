@@ -64,6 +64,28 @@ test("la guía de Free Fire responde a la búsqueda desde Android y enlaza el Pa
   assert.ok(freeFire.includes("pase-booyah-free-fire-cuba.html"));
 });
 
+
+test("la página Free Fire responde a la búsqueda comercial y a las dudas de pago de Cuba", () => {
+  const title = freeFire.match(/<title>([^<]+)<\/title>/i)?.[1] || "";
+  const description = freeFire.match(/<meta name="description" content="([^"]+)"/i)?.[1] || "";
+  assert.equal(title, "Recargar diamantes Free Fire en Cuba | Tienda El Castillo");
+  assert.ok(title.length <= 60);
+  assert.ok(description.length <= 160);
+  assert.match(freeFire, /Recargar diamantes Free Fire en Cuba por UID \(LATAM\)/i);
+  assert.match(freeFire, /Cómo pagar diamantes Free Fire desde Cuba/i);
+  assert.match(freeFire, /saldo móvil Cubacel \(ETECSA\)/i);
+  assert.match(freeFire, /Transfermóvil/i);
+  assert.match(freeFire, /el importe final se muestra/i);
+  const graph = jsonLd(freeFire).flatMap(node => node["@graph"] || [node]);
+  const faq = graph.find(node => node["@type"] === "FAQPage");
+  const howTo = faq?.mainEntity.find(item => item.name === "¿Cómo recargar diamantes de Free Fire desde Cuba por UID?");
+  assert.ok(howTo, "La FAQ debe responder directamente cómo completar la recarga");
+  assert.match(howTo.acceptedAnswer.text, /Inicia sesión.*UID o Player ID/i);
+  assert.match(howTo.acceptedAnswer.text, /LATAM/i);
+  assert.match(howTo.acceptedAnswer.text, /No compartas tu contraseña/i);
+  assert.ok(faq.mainEntity.some(item => item.name === "¿Puedo pagar diamantes Free Fire con Transfermóvil o saldo móvil Cubacel?"));
+});
+
 test("la guía principal de Mobile Legends enlaza su guía de pases y membresías", () => {
   assert.ok(mobileLegends.includes("pases-mobile-legends-cuba.html"));
 });
@@ -187,8 +209,8 @@ test("la página pública Sobre explica cómo verificar identidad del pedido, pa
 
 
 test("la guía Free Fire responde a la búsqueda de recarga desde Cuba y explica comprobaciones reales", () => {
-  assert.ok(freeFire.includes('<title>Recargar Free Fire desde Cuba por ID | Tienda El Castillo</title>'));
-  assert.ok(freeFire.includes('<h1>Cómo recargar diamantes de Free Fire desde Cuba por ID</h1>'));
+  assert.ok(freeFire.includes('<title>Recargar diamantes Free Fire en Cuba | Tienda El Castillo</title>'));
+  assert.ok(freeFire.includes('<h1>Recargar diamantes Free Fire en Cuba por UID (LATAM)</h1>'));
   assert.match(freeFire, /Qué se comprueba antes de autorizar la recarga/i);
   assert.match(freeFire, /el comprobante se asocia al pedido/i);
   assert.match(freeFire, /nombre mostrado/i);
@@ -200,7 +222,7 @@ test("la guía Free Fire responde a la búsqueda de recarga desde Cuba y explica
 });
 
 test("las guías relacionadas enlazan a Free Fire con texto descriptivo", () => {
-  assert.ok(hub.includes('<a href="./recargar-free-fire-cuba.html">Cómo recargar diamantes de Free Fire desde Cuba por ID</a>'));
+  assert.ok(hub.includes('<a href="./recargar-free-fire-cuba.html">Recargar diamantes Free Fire en Cuba por UID (LATAM)</a>'));
   assert.ok(read("como-pagar-recargas-juegos-cuba.html").includes('<a href="./recargar-free-fire-cuba.html">Guía para pagar y recargar Free Fire desde Cuba</a>'));
   assert.ok(read("consultar-estado-recarga-cuba.html").includes('<a href="./recargar-free-fire-cuba.html">Guía de recarga Free Fire LATAM por UID</a>'));
   assert.ok(read("sobre-tienda-el-castillo.html").includes('<a href="./recargar-free-fire-cuba.html">Cómo funciona la recarga de Free Fire LATAM</a>'));
@@ -269,7 +291,7 @@ test("las páginas públicas no duplican el bloque de pagos y mantienen la infor
 });
 
 test("las respuestas FAQ visibles y FAQPage describen la misma confirmación automática", () => {
-  const paymentQuestion = /¿(?:Cuándo se autoriza la recarga\?|Las recargas pagadas con Coronas son automáticas\?|Cómo sé si mi recarga fue autorizada\?|Qué sucede después de pagar\?|Cómo se confirma una recarga\?|Las compras con Coronas se procesan automáticamente\?)/i;
+  const paymentQuestion = /¿(?:Cuándo se autoriza la recarga\?|Las recargas pagadas con Coronas son automáticas\?|Cómo sé si mi recarga fue autorizada\?|Qué sucede después de pagar\?|Cómo se confirma una recarga\?|Las compras con Coronas se procesan automáticamente\?|Puedo pagar diamantes Free Fire con Transfermóvil o saldo móvil Cubacel\?)/i;
   for (const file of paymentTruthPages.filter(file => file !== "index.html")) {
     const html = read(file);
     const graph = jsonLd(html).flatMap(node => node["@graph"] || [node]);
