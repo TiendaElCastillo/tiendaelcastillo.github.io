@@ -2,6 +2,8 @@
 
 Este documento prepara la configuración de SMTP para Supabase Auth. No incluyas la contraseña normal de Gmail, la contraseña de aplicación ni tokens de Supabase en GitHub, Obsidian, capturas o mensajes.
 
+**Remitente oficial confirmado:** `tiendaelcastillo.recargas@gmail.com`. Proyecto Supabase de producción verificado: `Tienda-El-Castillo` (`kfllglkfncebpknnugnx`). El proyecto `Tienda-El-Castillo-Pruebas` es solo para pruebas; no configures ahí el remitente de producción.
+
 ## Valores de SMTP
 
 En el proyecto Supabase de producción de Tienda El Castillo:
@@ -12,7 +14,7 @@ En el proyecto Supabase de producción de Tienda El Castillo:
 
 | Campo de Supabase | Valor |
 |---|---|
-| Sender email address | Dirección Gmail oficial de la tienda |
+| Sender email address | tiendaelcastillo.recargas@gmail.com |
 | Sender name | Tienda El Castillo |
 | SMTP host | smtp.gmail.com |
 | SMTP port | 465 |
