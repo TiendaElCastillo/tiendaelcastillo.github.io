@@ -58,9 +58,28 @@ test("la portada anuncia recargas por ID en Cuba y enlaza las guías de servicio
   ]) assert.ok(homepage.includes(file), "La portada debe enlazar a " + file);
 });
 
-test("el hub central distribuye enlaces a las dos guías nuevas", () => {
+test("el hub central distribuye enlaces descriptivos y estructura los productos por juego", () => {
   assert.ok(hub.includes("pase-booyah-free-fire-cuba.html"));
   assert.ok(hub.includes("pases-mobile-legends-cuba.html"));
+  for (const anchor of [
+    '<a href="./recargar-blood-strike-cuba.html">Oro de Blood Strike Global por ID:</a>',
+    '<a href="./recargar-mobile-legends-cuba.html">Diamantes Mobile Legends Global — User ID y Zone ID:</a>',
+    '<a href="./recargar-pubg-mobile-cuba.html">UC de PUBG Mobile Global por Character ID:</a>',
+    '<a href="./recargar-arena-breakout-cuba.html">Arena Breakout Mobile Global por Player ID:</a>'
+  ]) assert.ok(hub.includes(anchor), "El hub necesita un enlace descriptivo: " + anchor);
+  const description = hub.match(/<meta name="description" content="([^"]+)"/i)?.[1] || "";
+  assert.match(description, /diamantes Free Fire.*Oro de Blood Strike.*diamantes Mobile Legends.*UC de PUBG/i);
+  const graph = jsonLd(hub).flatMap(node => node["@graph"] || [node]);
+  const webPage = graph.find(node => node["@type"] === "WebPage");
+  const itemList = graph.find(node => node["@type"] === "ItemList");
+  const faq = graph.find(node => node["@type"] === "FAQPage");
+  assert.equal(webPage?.description, description);
+  assert.ok(itemList?.itemListElement.some(item => /Oro de Blood Strike Global por ID/i.test(item.name)));
+  assert.ok(itemList?.itemListElement.some(item => /Diamantes Mobile Legends.*User ID y Zone ID/i.test(item.name)));
+  assert.ok(itemList?.itemListElement.some(item => /UC PUBG Mobile.*Character ID/i.test(item.name)));
+  const dataQuestion = faq?.mainEntity.find(item => item.name === "¿Qué datos necesito para cada juego?");
+  assert.ok(dataQuestion);
+  assert.ok(hub.includes("<h3>" + dataQuestion.name + "</h3><p>" + dataQuestion.acceptedAnswer.text + "</p>"), "La FAQ visible debe coincidir exactamente con FAQPage");
 });
 
 test("la guía de Free Fire responde a la búsqueda desde Android y enlaza el Pase Booyah", () => {
