@@ -149,6 +149,40 @@ test("la guía principal de Mobile Legends enlaza su guía de pases y membresía
   assert.match(paymentGuide, /<h1>Cómo pagar recargas de juegos en Cuba<\/h1>/i);
 });
 
+test("la guía de pagos distingue Cubacel, Transfermóvil y revisión manual sin repetir instrucciones", () => {
+  const html = paymentGuide;
+  const title = html.match(/<title>([^<]+)<\/title>/i)?.[1] || "";
+  const description = html.match(/<meta name="description" content="([^"]+)"/i)?.[1] || "";
+  assert.equal(title, "Cómo pagar recargas de juegos en Cuba | Tienda El Castillo");
+  assert.ok(description.length <= 160);
+  assert.match(description, /saldo móvil Cubacel.*transferencia CUP por Transfermóvil/i);
+  assert.match(html, /<h1>Cómo pagar recargas de juegos en Cuba<\/h1>/i);
+  assert.match(html, /<h3>Transferencia en CUP mediante Transfermóvil<\/h3>/i);
+  assert.match(html, /<h3>Saldo móvil Cubacel \(ETECSA\)<\/h3>/i);
+  assert.match(html, /Las transferencias realizadas por EnZona, MiTransfer o Banca Remota\/iPhone requieren revisión manual/i);
+  assert.match(html, /Las operaciones con USDT requieren revisión manual/i);
+
+  const afterStart = html.indexOf("<h2>Después de pagar: conserva el comprobante y revisa el pedido</h2>");
+  const afterEnd = html.indexOf("</section>", afterStart);
+  const afterSection = afterStart >= 0 && afterEnd >= 0 ? html.slice(afterStart, afterEnd) : "";
+  assert.ok(afterSection);
+  assert.equal(afterSection.split("El saldo móvil Cubacel (ETECSA) y las transferencias CUP mediante Transfermóvil pueden confirmarse automáticamente").length - 1, 1);
+  assert.equal(afterSection.split("Consulta el estado actualizado desde tu cuenta").length - 1, 1);
+  assert.match(afterSection, /no realices un segundo pago ni crees otro pedido/i);
+
+  const graph = jsonLd(html).flatMap(node => node["@graph"] || [node]);
+  const webPage = graph.find(node => node["@type"] === "WebPage");
+  const faq = graph.find(node => node["@type"] === "FAQPage");
+  assert.equal(webPage?.description, description);
+  for (const question of faq?.mainEntity || []) {
+    assert.ok(html.includes("<h3>" + question.name + "</h3><p>" + question.acceptedAnswer.text + "</p>"), "FAQ visible no coincide con Schema.org: " + question.name);
+  }
+  const methods = faq?.mainEntity.find(item => item.name === "¿Qué métodos de pago puedo utilizar?");
+  assert.ok(methods?.acceptedAnswer.text.includes("Cubacel (ETECSA)"));
+  assert.ok(methods?.acceptedAnswer.text.includes("Transfermóvil"));
+  assert.ok(methods?.acceptedAnswer.text.includes("EnZona, MiTransfer, Banca Remota/iPhone y USDT requieren revisión manual"));
+});
+
 test("cada nueva guía es indexable, canónica y mantiene metadatos concisos", () => {
   for (const page of pages) {
     assert.ok(page.html.length > 0, "Falta crear " + page.file);
