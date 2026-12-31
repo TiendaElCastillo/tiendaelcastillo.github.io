@@ -284,7 +284,7 @@ test("las respuestas FAQ visibles y FAQPage describen la misma confirmación aut
       const answer = item.acceptedAnswer?.text || "";
       assert.ok(visible.has(item.name), file + " debe mostrar la pregunta FAQ: " + item.name);
       assert.equal(visible.get(item.name), answer, file + " debe alinear la respuesta visible y JSON-LD: " + item.name);
-      assert.match(answer, /Cubacel\/ETECSA/i, file + " debe identificar ETECSA");
+      assert.match(answer, /Cubacel(?:\\/|\\s*\\()ETECSA/i, file + " debe identificar ETECSA");
       assert.match(answer, /Transfermóvil/i, file + " debe identificar Transfermóvil");
       assert.match(answer, /notificación válida/i, file + " debe exigir una notificación válida");
       assert.match(answer, /único pedido o depósito/i, file + " debe exigir una coincidencia única");
