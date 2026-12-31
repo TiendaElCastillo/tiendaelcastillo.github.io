@@ -3257,6 +3257,7 @@ async function start(url,key){
    await openStore(data.session.user);
   }else{
    openAccount();
+   showExpiredRecoveryLinkHint();
   }
  }catch(e){
   $("siteHeader").classList.add("hidden");$("store").classList.add("hidden");$("bottomNav").classList.add("hidden");$("authmsg").textContent="No pudimos conectar con la tienda. Comprueba tu conexión e inténtalo de nuevo.";$("auth").classList.remove("hidden");setAuthMode("login");
@@ -3404,6 +3405,25 @@ async function resendSignupConfirmation(){
  }catch(error){if(message)message.textContent=error.message||"No se pudo reenviar el correo. Comprueba tu conexión."}
  finally{if(button){button.disabled=false;button.textContent="Reenviar correo";}}
 }
+function showPasswordRecoveryRequest(){
+ if(!$("passwordRecoveryRequestWrap"))return;
+ window.passwordRecoveryActive=false;
+ $("siteHeader").classList.add("hidden");
+ $("store").classList.add("hidden");
+ $("bottomNav").classList.add("hidden");
+ $("auth").classList.remove("hidden");
+ $("authTitle").textContent="Recupera tu cuenta";
+ $("authSubtitle").textContent="Te enviaremos un enlace seguro al correo asociado a tu cuenta.";
+ $("authMainView").classList.add("hidden");
+ $("passwordRecoveryWrap").classList.add("hidden");
+ $("passwordRecoveryRequestWrap").classList.remove("hidden");
+ const recoveryEmail=$("recoveryEmail");
+ if(recoveryEmail)recoveryEmail.value=String($("email")?.value||"").trim().toLowerCase();
+ setReadableFormMessage($("passwordRecoveryRequestMsg"),"","info");
+ const button=$("requestPasswordRecoveryBtn");
+ if(button){button.disabled=false;button.textContent="Enviar enlace de recuperación";}
+ setTimeout(()=>recoveryEmail?.focus?.(),0);
+}
 function showPasswordRecovery(){
  if(!$("passwordRecoveryWrap"))return;
  window.passwordRecoveryActive=true;
@@ -3411,62 +3431,82 @@ function showPasswordRecovery(){
  $("store").classList.add("hidden");
  $("bottomNav").classList.add("hidden");
  $("auth").classList.remove("hidden");
- $("authTitle").textContent="Recupera tu cuenta";
- $("authSubtitle").textContent="El enlace de recuperación es válido para esta cuenta. Elige una contraseña nueva.";
- $("authTabs").classList.add("hidden");
- $("fullnameWrap").classList.add("hidden");
- $("email").parentElement.classList.add("hidden");
- $("password").parentElement.classList.add("hidden");
- $("authSubmit").classList.add("hidden");
- $("forgotPasswordBtn").classList.add("hidden");
- $("resendConfirmationWrap")?.classList.add("hidden");
- $("authmsg").textContent="";
+ $("authTitle").textContent="Crea una contraseña nueva";
+ $("authSubtitle").textContent="El enlace seguro fue validado. Elige una contraseña para volver a entrar."; 
+ $("authMainView").classList.add("hidden");
+ $("passwordRecoveryRequestWrap").classList.add("hidden");
  $("passwordRecoveryWrap").classList.remove("hidden");
+ setReadableFormMessage($("passwordRecoveryMsg"),"","info");
+ $("recoveryPassword")?.focus?.();
+}
+function showLoginAfterRecoveryRequest(){
+ const recoveryEmail=String($("recoveryEmail")?.value||"").trim().toLowerCase();
+ if(recoveryEmail&&$("email")&&!String($("email").value||"").trim())$("email").value=recoveryEmail;
+ setAuthMode("login");
+}
+function showExpiredRecoveryLinkHint(){
+ const query=new URLSearchParams(location.search||"");
+ const fragment=new URLSearchParams(String(location.hash||"").replace(/^#/,""));
+ const code=String(query.get("error_code")||query.get("error")||fragment.get("error_code")||fragment.get("error")||"").toLowerCase();
+ const description=String(query.get("error_description")||fragment.get("error_description")||"").toLowerCase();
+ if(code==="otp_expired"||code==="token_expired"||/otp.*expired|link.*expired|token.*expired/.test(description)){
+  showPasswordRecoveryRequest();
+  setReadableFormMessage($("passwordRecoveryRequestMsg"),"El enlace de recuperación ha caducado o ya se utilizó. Solicita uno nuevo para continuar.","error");
+ }
 }
 async function sendPasswordRecovery(){
- if(!db){$("authmsg").textContent="La conexión todavía no está preparada. Inténtalo de nuevo.";return}
- const email=$("email").value.trim().toLowerCase();
- const emailParts=email.split("@");
- if(emailParts.length!==2||!emailParts[0]||!emailParts[1].includes(".")||emailParts[1].startsWith(".")||emailParts[1].endsWith(".")){
-  $("authmsg").textContent="Escribe primero el correo electrónico de tu cuenta.";return;
+ const message=$("passwordRecoveryRequestMsg");
+ const button=$("requestPasswordRecoveryBtn");
+ if(!db){setReadableFormMessage(message,"No pudimos conectar con la tienda. Comprueba tu conexión e inténtalo de nuevo.","error");return}
+ const email=$("recoveryEmail")?.value.trim().toLowerCase()||"";
+ const atIndex=email.indexOf("@");
+ const domain=email.slice(atIndex+1);
+ if(atIndex<=0||!domain.includes(".")||domain.startsWith(".")||domain.endsWith(".")){
+  setReadableFormMessage(message,"Escribe un correo válido, el mismo que utilizaste al crear tu cuenta.","error");
+  $("recoveryEmail")?.focus?.();
+  return;
  }
- const button=$("forgotPasswordBtn");
- if(button){button.disabled=true;button.textContent="Enviando…";}
+ if(button){button.disabled=true;button.textContent="Enviando enlace…";}
+ setReadableFormMessage(message,"Estamos procesando tu solicitud…","info");
  try{
   const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
   if(error)throw error;
-  $("authmsg").textContent="Si existe una cuenta con ese correo, recibirás un enlace para cambiar la contraseña. Revisa Gmail, Spam y Promociones.";
- }catch(error){$("authmsg").textContent=error?.message||"No se pudo enviar el correo. Comprueba la conexión y vuelve a intentarlo."}
- finally{if(button){button.disabled=false;button.textContent="¿Olvidaste tu contraseña?";}}
+  setReadableFormMessage(message,"Si el correo corresponde a una cuenta de Tienda El Castillo, recibirás un enlace para recuperar el acceso. Revisa Recibidos, Spam y Promociones.","success");
+ }catch(error){
+  setReadableFormMessage(message,"No pudimos enviar la solicitud en este momento. Comprueba tu conexión y vuelve a intentarlo dentro de unos minutos.","error");
+ }finally{
+  if(button){button.disabled=false;button.textContent="Enviar enlace de recuperación";}
+ }
 }
 async function saveRecoveredPassword(){
  if(!db||!window.passwordRecoveryActive)return;
  const password=$("recoveryPassword").value;
  const confirm=$("recoveryPasswordConfirm").value;
  const button=$("saveRecoveredPasswordBtn"),msg=$("passwordRecoveryMsg");
- if(password.length<8){msg.textContent="La contraseña debe tener al menos 8 caracteres.";return}
- if(password!==confirm){msg.textContent="Las contraseñas no coinciden.";return}
+ if(password.length<8){setReadableFormMessage(msg,"La contraseña debe tener al menos 8 caracteres.","error");$("recoveryPassword")?.focus?.();return}
+ if(password!==confirm){setReadableFormMessage(msg,"Las contraseñas no coinciden. Compruébalas e inténtalo de nuevo.","error");$("recoveryPasswordConfirm")?.focus?.();return}
  if(button){button.disabled=true;button.textContent="Guardando…";}
+ setReadableFormMessage(msg,"Actualizando tu contraseña de forma segura…","info");
  try{
   const {error}=await db.auth.updateUser({password});
   if(error)throw error;
   window.passwordRecoveryActive=false;
-  msg.textContent="Contraseña actualizada. Abriendo tu cuenta…";
+  $("recoveryPassword").value="";
+  $("recoveryPasswordConfirm").value="";
   const {data,error:sessionError}=await db.auth.getSession();
-  if(sessionError||!data?.session)throw new Error("La contraseña se actualizó, pero debes iniciar sesión de nuevo.");
-  $("passwordRecoveryWrap").classList.add("hidden");
-  $("authTabs").classList.remove("hidden");
-  $("email").parentElement.classList.remove("hidden");
-  $("password").parentElement.classList.remove("hidden");
-  $("authSubmit").classList.remove("hidden");
+  if(sessionError||!data?.session){
+   showLoginAfterRecoveryRequest();
+   setAuthMessage("Tu contraseña se actualizó. Inicia sesión con tu nueva contraseña.","success");
+   return;
+  }
+  setReadableFormMessage(msg,"Contraseña actualizada. Abriendo tu cuenta…","success");
   await openStore(data.session.user);
  }catch(error){
-  msg.textContent=error?.message||"No se pudo actualizar la contraseña. Solicita otro enlace de recuperación.";
+  setReadableFormMessage(msg,"No pudimos actualizar la contraseña. El enlace puede haber caducado o ya se utilizó; solicita uno nuevo e inténtalo otra vez.","error");
  }finally{
   if(button){button.disabled=false;button.textContent="Guardar nueva contraseña";}
  }
 }
-
 async function login(){
  const email=$("email").value.trim().toLowerCase(),password=$("password").value;
  clearAuthFieldErrors();
