@@ -570,9 +570,8 @@ test("Google recibe el nombre de marca preferido y un favicon PNG coherente", ()
   assert.equal(website?.url, "https://tiendaelcastillo.github.io/");
   for (const file of publicPages) {
     const html = read(file);
-    assert.match(
-      html,
-      /<link rel="icon" type="image\\/png" sizes="64x64" href="\\/favicon\\.png">/i,
+    assert.ok(
+      html.includes('<link rel="icon" type="image/png" sizes="64x64" href="/favicon.png">'),
       "El favicon debe ser único y compatible en " + file
     );
   }
