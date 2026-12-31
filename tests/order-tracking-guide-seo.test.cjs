@@ -33,7 +33,7 @@ test("la guía es indexable, canónica y mantiene metadatos breves", () => {
   assert.ok(title.length > 0 && title.length <= 60, "El título debe tener hasta 60 caracteres");
   assert.ok(description.length > 0 && description.length <= 160, "La descripción debe tener hasta 160 caracteres");
   assert.equal([...guide.matchAll(/<h1\b/gi)].length, 1);
-  assert.ok(guide.includes('"dateModified":"2026-11-26"'));
+  assert.ok(guide.includes('"dateModified":"2026-12-31"'));
 });
 
 test("la guía explica los seis estados reales que ve el cliente", () => {
@@ -52,7 +52,7 @@ test("la guía explica los seis estados reales que ve el cliente", () => {
 test("la guía diferencia Coronas acreditadas, depósitos y pagos externos", () => {
   assert.match(guide, /la compra de una recarga con ese saldo interno se procesa automáticamente/i);
   assert.match(guide, /Es un depósito diferente a comprar una recarga con saldo ya acreditado/i);
-  assert.match(guide, /transferencias CUP, el saldo móvil y USDT requieren revisión antes de autorizar la recarga/i);
+  assert.ok(guide.includes("Saldo móvil Cubacel (ETECSA) y Transfermóvil se confirman automáticamente cuando el sistema recibe una notificación válida y la relaciona con un único pedido o depósito mediante coincidencia exacta. Si la notificación no llega, no coincide o es ambigua, el pago pasa a revisión manual. EnZona, MiTransfer, Banca Remota/iPhone y USDT requieren revisión manual."), "La guía debe distinguir pagos automáticos, respaldo manual y métodos manuales");
   assert.match(guide, /no hagas otro pago ni crees otro pedido/i);
 });
 
@@ -84,5 +84,5 @@ test("las páginas clave enlazan a la guía y el sitemap y llms.txt la enumeran"
     assert.ok(page.html.includes("consultar-estado-recarga-cuba.html"), "Falta enlace en " + page.file);
   }
   assert.ok(llms.includes("consultar-estado-recarga-cuba.html"));
-  assert.ok(sitemap.includes("<loc>https://tiendaelcastillo.github.io/consultar-estado-recarga-cuba.html</loc><lastmod>2026-11-26</lastmod>"));
+  assert.ok(sitemap.includes("<loc>https://tiendaelcastillo.github.io/consultar-estado-recarga-cuba.html</loc><lastmod>2026-12-31</lastmod>"));
 });
