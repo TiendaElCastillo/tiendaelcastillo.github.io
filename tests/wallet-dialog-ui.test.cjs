@@ -57,7 +57,8 @@ test("la recarga de Coronas identifica el número correcto para cada submétodo 
   assert.match(storefront, /minimumReferenceLength=\(submethod==="transfermovil"\|\|submethod==="enzona"\)\?8:3/);
   const methodUpdater = storefront.slice(storefront.indexOf("function updateWalletDepositMethod"), storefront.indexOf("function updateWalletDepositInstructions"));
   assert.doesNotMatch(methodUpdater, /Código o referencia de la operación/, "El actualizador no debe sobreescribir el texto específico con una etiqueta ambigua");
-  assert.match(methodUpdater, /updateWalletDepositReferenceField\(cup\?code:""\)/);
+  const submethodUpdater = storefront.slice(storefront.indexOf("function updateWalletDepositSubmethod"), storefront.indexOf("function previewWalletDeposit"));
+  assert.match(submethodUpdater, /updateWalletDepositReferenceField\(code\)/, "La etiqueta debe actualizarse al cambiar de submétodo CUP");
 });
 
 test("la recarga conserva comprobante, validación y respaldo manual existente", () => {
