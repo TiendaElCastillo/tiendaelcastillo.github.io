@@ -44,4 +44,4 @@ Ventana final 28-09-2026 a 28-12-2026, filtro país CUB:
 - No se inventan volúmenes de búsqueda: las frases proceden de GSC y de páginas/PAA observadas, sin comprar datos externos de keywords.
 - El SERP disponible para Mobile Legends no devolvió datos utilizables; no se presenta como oportunidad confirmada por volumen.
 - No se crean páginas nuevas ni duplicadas ni se alteran las rutas canónicas, redirects históricos, sitemap, precios, métodos de pago o backend.
-- La PR sigue en desarrollo. Esperar el resultado del CI sobre el nuevo HEAD y revisar títulos/metadatos antes de cualquier integración.
+- [x] CI GitHub Actions run 53017321001 terminó SUCCESS sobre HEAD 7a747c5a03d92b144bbcd63111bfae26528a4d1c: pruebas automatizadas Node/SEO/promociones y PostgreSQL 17 SUCCESS. Revisión estática adicional: cinco fichas con title y description de hasta 60/160 caracteres, un H1, canonical/robots indexables y title/meta/OG/Twitter/WebPage JSON-LD sincronizados.
