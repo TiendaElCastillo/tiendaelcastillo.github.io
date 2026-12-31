@@ -271,7 +271,7 @@ test("el hub y sus datos estructurados no contradicen la confirmación automáti
 test("la guía de pagos, la página institucional y llms.txt no dicen que todos los pagos externos son manuales", () => {
   for (const file of ["como-pagar-recargas-juegos-cuba.html", "sobre-tienda-el-castillo.html", "llms.txt"]) {
     const html = read(file);
-    assert.doesNotMatch(html, /pagos externos se revisan antes de autorizar/i, file);
+    assert.doesNotMatch(html, /pagos externos se revisan antes de autorizar|pagos externos se revisan antes de iniciar ese plazo/i, file);
     assert.doesNotMatch(html, /los otros métodos pasan por la revisión del pago/i, file);
   }
 });
