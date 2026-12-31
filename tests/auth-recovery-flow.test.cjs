@@ -58,7 +58,7 @@ test("the PASSWORD_RECOVERY event opens the dedicated password-setting view", ()
 test("new passwords are validated before Supabase updates the account", () => {
   const source = functionSlice(
     "async function saveRecoveredPassword(){",
-    "function showView("
+    "async function login("
   );
   assert.match(source, /password\.length<8/);
   assert.match(source, /password!==confirm/);
