@@ -10,13 +10,13 @@
 - [x] Añadir pruebas para la declaración exacta y condicional de automatización de Cubacel/Transfermóvil.
 - [x] Comprobar que ninguna página siga diciendo que todos los pagos CUP y saldo móvil requieren revisión manual.
 - [x] Exigir enlaces descriptivos desde la portada a los cinco juegos.
-- [ ] Proteger los precios privados y evitar claims de “mejores precios” sin datos.
-- [ ] Ejecutar el workflow por PR y registrar el fallo esperado antes de implementar.
+- [x] Proteger los precios privados y evitar claims de “mejores precios” sin datos.
+- [x] Ejecutar el workflow por PR, observar las pruebas rojas iniciales y corregir hasta CI verde.
 
 ## Tarea 2 — Arquitectura y enlazado interno
 - [x] Añadir a la portada un bloque de enlaces descriptivos, visible y accesible, a Free Fire, Blood Strike, Mobile Legends, PUBG Mobile y Arena Breakout.
 - [x] Revisar y mejorar los anchors entre hub, guías de juego, pagos, estado del pedido y About.
-- [ ] Evitar rutas duplicadas y conservar las URLs canónicas existentes.
+- [x] Evitar rutas duplicadas y conservar las URLs canónicas existentes.
 
 ## Tarea 3 — Contenido comercial por juego
 - [x] Afinar title, meta description y OG/Twitter para las búsquedas de recarga en Cuba por ID.
@@ -29,14 +29,14 @@
 - [x] Actualizar hub, guía de pagos, guía de seguimiento y página institucional.
 - [x] Alinear FAQPage/WebPage JSON-LD con el texto visible.
 - [x] Actualizar `llms.txt`, sitemap y `sw.js` con lastmod y caché nuevos.
-- [ ] Incluir el nuevo texto en guías de Pase Booyah y membresías Mobile Legends.
+- [x] Incluir el nuevo texto y FAQ en las guías de Pase Booyah y membresías Mobile Legends.
 
 ## Tarea 5 — Verificación
-- [ ] Node tests: suite SEO y suites adyacentes.
-- [ ] Comprobar JSON-LD de todas las páginas modificadas parseable.
-- [ ] Verificar título, descripción, H1 único, canonical, anchors, sitemap, llms.txt y ausencia de precios públicos.
-- [ ] Inspeccionar diff para asegurar que no haya cambios de pagos/checkout/backend.
-- [ ] Obtener CI verde en el SHA exacto de la rama; dejar PR en Draft sin merge.
+- [x] Node tests: suite SEO y suites adyacentes — SUCCESS.
+- [x] Comprobar JSON-LD de todas las páginas modificadas parseable.
+- [x] Verificar título, descripción, H1 único, canonical, anchors, sitemap, llms.txt y ausencia de tarifas privadas en las guías.
+- [x] Inspeccionar diff: no hay cambios de lógica de pagos, checkout, Supabase ni backend.
+- [x] CI verde en el SHA exacto b18126f93fd5f7c057f8c61a126129efcbe320a0; PR permanece en Draft y sin merge.
 
 ## Pendiente del propietario
 - Para publicar el claim “tenemos los mejores precios del mercado” se necesita una comparación actual de precios de los mismos productos/regiones y métodos. Hasta entonces, no se afirmará como hecho.
@@ -52,5 +52,8 @@
 - [x] Añadidos cinco enlaces descriptivos de búsqueda a páginas de juegos en la portada.
 - [x] Actualizados llms.txt, lastmod del sitemap y caché PWA a shell-v257; añadido Blood Strike al app shell.
 - [x] No se ha afirmado «los mejores precios del mercado»: falta comparación vigente, producto por producto, que pruebe ese superlativo. El contenido sí explica que el precio se ve después de iniciar sesión y antes de confirmar.
-- [ ] Completar CI verde en el SHA final y revisar diff completo antes de solicitar merge.
+- [x] CI final run 53000824908 SUCCESS: pruebas de tienda/SEO/promociones y PostgreSQL 17 SUCCESS sobre el mismo HEAD b18126f93fd5f7c057f8c61a126129efcbe320a0.
+- [x] Revisión del diff contra main: 26 archivos, solo páginas públicas, sitemap, llms.txt, Service Worker, pruebas y documentación; no hay cambios de backend ni de lógica de pagos.
+- [x] PR #201 Draft, base main, sin merge. Producción sigue en su SHA original.
+- [x] Verificado CASTLE_MAINTENANCE_ENABLED=true; la tienda no se ha abierto al público.
 - [ ] No fusionar ni desplegar sin aprobación expresa. Mantener activo el modo mantenimiento.
