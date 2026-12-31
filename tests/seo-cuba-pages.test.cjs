@@ -503,21 +503,23 @@ test("las 13 páginas públicas mantienen coherencia entre title, description, O
 test("las guías de pases explican pagos sin duplicaciones y conservan las condiciones reales", () => {
   const booyah = read("pase-booyah-free-fire-cuba.html");
   const mobilePasses = read("pases-mobile-legends-cuba.html");
-  assert.match(booyah, /<h1>Cómo solicitar el Pase Booyah de Free Fire en Cuba por UID<\/h1>/i);
+  assert.ok(booyah.includes("<h1>Cómo solicitar el Pase Booyah de Free Fire en Cuba por UID</h1>"));
 
   for (const [file, html, heading] of [
     ["pase-booyah-free-fire-cuba.html", booyah, "Pago y seguimiento del pedido"],
     ["pases-mobile-legends-cuba.html", mobilePasses, "Pagos y seguimiento"]
   ]) {
-    const paymentSection = html.match(new RegExp("<h2>" + heading + "</h2>([\\\\s\\\\S]*?)</section>", "i"))?.[1] || "";
+    const start = html.indexOf("<h2>" + heading + "</h2>");
+    const end = html.indexOf("</section>", start);
+    const paymentSection = start >= 0 && end >= 0 ? html.slice(start, end) : "";
     assert.ok(paymentSection, file + " debe tener una sección de pagos");
-    assert.doesNotMatch(paymentSection, /<p>\\s*Sí\\./i, file + " no debe conservar un Sí sin pregunta anterior");
-    assert.equal((paymentSection.match(/Cubacel \\(ETECSA\\)/gi) || []).length, 1, file + " no debe duplicar Cubacel");
-    assert.equal((paymentSection.match(/Transfermóvil/gi) || []).length, 1, file + " no debe duplicar Transfermóvil");
-    assert.match(paymentSection, /notificación válida/i);
-    assert.match(paymentSection, /coincide exactamente con un único pedido o depósito/i);
-    assert.match(paymentSection, /EnZona, MiTransfer, Banca Remota\\/iPhone y USDT requieren revisión manual/i);
-    assert.match(paymentSection, /El comprobante recibido no confirma por sí solo/i);
-    assert.match(paymentSection, /guía de pagos de Tienda El Castillo/i);
+    assert.equal(paymentSection.includes("<p>Sí."), false, file + " no debe conservar un Sí sin pregunta anterior");
+    assert.equal(paymentSection.split("Cubacel (ETECSA)").length - 1, 1, file + " no debe duplicar Cubacel");
+    assert.equal(paymentSection.split("Transfermóvil").length - 1, 1, file + " no debe duplicar Transfermóvil");
+    assert.ok(paymentSection.includes("notificación válida"));
+    assert.ok(paymentSection.includes("coincide exactamente con un único pedido o depósito"));
+    assert.ok(paymentSection.includes("EnZona, MiTransfer, Banca Remota/iPhone y USDT requieren revisión manual"));
+    assert.ok(paymentSection.includes("El comprobante recibido no confirma por sí solo"));
+    assert.ok(paymentSection.includes("guía de pagos de Tienda El Castillo"));
   }
 });
