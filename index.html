@@ -4657,6 +4657,9 @@ function setAuthMode(mode){
  if(registerLink){registerLink.textContent=registering?"¿Ya tienes cuenta? Inicia sesión":"¿No tienes cuenta? Regístrate";registerLink.onclick=()=>setAuthMode(registering?"login":"register");}
  $("authTitle").textContent=registering?"Crea tu cuenta":"Accede a tu cuenta";
  $("authSubtitle").textContent=registering?"Regístrate para acceder a la tienda y guardar tus pedidos.":"Inicia sesión para acceder a todos los servicios, consultar tus pedidos y gestionar tu cuenta.";
+ $("authMainView")?.classList.remove("hidden");
+ $("passwordRecoveryRequestWrap")?.classList.add("hidden");
+ $("passwordRecoveryWrap")?.classList.add("hidden");
  $("fullnameWrap").classList.toggle("hidden",!registering);
  $("registerTab").classList.toggle("active",registering);
  $("loginTab").classList.toggle("active",!registering);
@@ -4669,8 +4672,10 @@ function setAuthMode(mode){
  if(passwordHint)passwordHint.textContent=registering?"Utiliza al menos 8 caracteres y una contraseña que no uses en otros sitios.":"Introduce la contraseña de tu cuenta.";
  $("authSubmit").onclick=registering?register:login;
  $("forgotPasswordBtn")?.classList.toggle("hidden",registering);
- $("passwordRecoveryWrap")?.classList.add("hidden");
  $("passwordRecoveryMsg").textContent="";
+ $("passwordRecoveryRequestMsg").textContent="";
+ $("recoveryPassword").value="";
+ $("recoveryPasswordConfirm").value="";
  $("password").autocomplete=registering?"new-password":"current-password";
  setAuthMessage("","info");
  $("resendConfirmationWrap")?.classList.add("hidden");
