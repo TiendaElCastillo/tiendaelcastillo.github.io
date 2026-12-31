@@ -209,7 +209,7 @@ test("la guía central explica que la tienda es cubana y separa compras automát
 });
 
 test("la guía de pagos diferencia el depósito de Coronas de las compras con saldo acreditado", () => {
-  assert.match(paymentGuide, /la compra se procesa automáticamente/i);
+  assert.match(paymentGuide, /Las compras de paquetes con Coronas que ya están acreditadas en tu Cartera se procesan automáticamente/i);
   assert.match(paymentGuide, /Cubacel \(ETECSA\)/i);
   assert.match(paymentGuide, /Transfermóvil pueden confirmarse automáticamente/i);
   assert.match(paymentGuide, /EnZona, MiTransfer, Banca Remota\/iPhone y USDT requieren revisión manual/i);

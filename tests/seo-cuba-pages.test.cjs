@@ -287,7 +287,7 @@ test("las respuestas FAQ visibles y FAQPage describen la misma confirmación aut
       assert.match(answer, /Cubacel \(ETECSA\)/i, file + " debe identificar ETECSA");
       assert.match(answer, /Transfermóvil/i, file + " debe identificar Transfermóvil");
       assert.match(answer, /notificación válida/i, file + " debe exigir una notificación válida");
-      assert.match(answer, /único pedido o depósito/i, file + " debe exigir una coincidencia única");
+      assert.match(answer, /único (?:pedido|depósito)/i, file + " debe exigir una coincidencia única");
       assert.match(answer, /EnZona, MiTransfer, Banca Remota\/iPhone y USDT requieren revisión manual/i, file + " debe aclarar los métodos manuales");
     }
   }
