@@ -54,3 +54,13 @@
 - [x] No se ha afirmado «los mejores precios del mercado»: falta comparación vigente, producto por producto, que pruebe ese superlativo. El contenido sí explica que el precio se ve después de iniciar sesión y antes de confirmar.
 - [ ] Completar CI verde en el SHA final y revisar diff completo antes de solicitar merge.
 - [ ] No fusionar ni desplegar sin aprobación expresa. Mantener activo el modo mantenimiento.
+
+
+## Estado de implementación — 31-12-2026
+- [x] La portada ya contiene enlaces HTML descriptivos a las cinco páginas individuales; se añadió una prueba de regresión para conservarlos.
+- [x] Se corrigieron respuestas visibles y textos institucionales que afirmaban incorrectamente que todos los pagos externos eran manuales.
+- [x] Se alineó el FAQ estructurado del hub con el texto visible sobre Cubacel/ETECSA y Transfermóvil.
+- [x] Se actualizó `llms.txt` para que no contradiga la automatización condicional.
+- [x] Se añadieron pruebas para la declaración exacta, la FAQ estructurada y los claims no respaldados.
+- [ ] Esperar y revisar el CI del último SHA de la rama; no considerar validado hasta que se ejecute.
+- [ ] Inspeccionar la diferencia completa y confirmar que solo se modificaron páginas de contenido, documentación y pruebas SEO.
