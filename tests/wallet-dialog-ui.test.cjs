@@ -57,6 +57,9 @@ test("la recarga de Coronas identifica el número correcto para cada submétodo 
   assert.match(storefront, /minimumReferenceLength=\(submethod==="transfermovil"\|\|submethod==="enzona"\)\?8:3/);
   const methodUpdater = storefront.slice(storefront.indexOf("function updateWalletDepositMethod"), storefront.indexOf("function updateWalletDepositInstructions"));
   assert.doesNotMatch(methodUpdater, /Código o referencia de la operación/, "El actualizador no debe sobreescribir el texto específico con una etiqueta ambigua");
+  assert.match(methodUpdater, /updateWalletDepositMethod\(false\)/, "Al cambiar de submétodo se debe refrescar el contenido del checkout");
+  assert.match(methodUpdater, /No necesitas número de transferencia ni teléfono remitente/, "iPhone/Banca Remota no debe pedir referencia ni móvil remitente");
+  assert.match(methodUpdater, /Nro\. de transferencia/);
   const submethodUpdater = storefront.slice(storefront.indexOf("function updateWalletDepositSubmethod"), storefront.indexOf("function previewWalletDeposit"));
   assert.match(submethodUpdater, /updateWalletDepositReferenceField\(code\)/, "La etiqueta debe actualizarse al cambiar de submétodo CUP");
 });
