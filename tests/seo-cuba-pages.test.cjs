@@ -292,3 +292,23 @@ test("las respuestas FAQ visibles y FAQPage describen la misma confirmación aut
     }
   }
 });
+
+
+test("la tienda comunica su objetivo de precios competitivos sin convertirlo en una garantía no demostrada", () => {
+  const pricingPositioningPages = [
+    "index.html",
+    "recargas-juegos-cuba.html",
+    "recargar-free-fire-cuba.html",
+    "recargar-blood-strike-cuba.html",
+    "recargar-mobile-legends-cuba.html",
+    "recargar-pubg-mobile-cuba.html",
+    "recargar-arena-breakout-cuba.html",
+    "sobre-tienda-el-castillo.html"
+  ];
+  for (const file of pricingPositioningPages) {
+    const html = read(file);
+    assert.match(html, /Trabajamos cada día para ofrecerte los mejores precios del mercado cubano/i, file + " debe comunicar el objetivo de precios competitivos");
+    assert.match(html, /el importe final se muestra dentro de tu cuenta antes de confirmar/i, file + " debe mantener la transparencia de precios antes del pago");
+    assert.doesNotMatch(html, /somos los más baratos|garantizamos el precio más bajo|nadie tiene mejores precios/i, file + " no debe convertir el objetivo en una garantía universal");
+  }
+});
