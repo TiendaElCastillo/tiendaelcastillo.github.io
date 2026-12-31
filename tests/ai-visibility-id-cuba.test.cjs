@@ -217,7 +217,7 @@ test("la página institucional y llms.txt describen correctamente el negocio y s
   assert.match(about, /Añadir Coronas a la Cartera es un depósito distinto/i);
   assert.match(llms, /Tienda cubana de recargas de videojuegos por ID/i);
   assert.match(llms, /la compra de la recarga con ese saldo interno se procesa automáticamente/i);
-  assert.match(llms, /Añadir Coronas a la Cartera es un depósito (?:distinto|separado)/i);
+  assert.match(llms, /Los depósitos de Coronas pueden conciliarse automáticamente con avisos válidos de Cubacel\/ETECSA o Transfermóvil/i);
 });
 
 test("los metadatos de portada apuntan a recargas de juegos en Cuba por ID", () => {
