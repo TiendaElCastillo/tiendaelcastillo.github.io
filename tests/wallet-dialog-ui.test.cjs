@@ -40,6 +40,31 @@ test("el diálogo muestra métodos y submétodos activos y conserva el cálculo 
   assert.ok(storefront.includes('id="walletDepositRateSummary"'), "El cliente debe ver la tasa vigente del método elegido");
 });
 
+
+test("el método de pago seleccionado muestra una sola marca de confirmación", () => {
+  assert.doesNotMatch(storefront, /game-method-selected-mark/, "No debe quedar un segundo check dentro del botón");
+  assert.match(styles, /\.game-method\.active::after\s*\{[\s\S]*?content:\s*["']✓["']/, "Se conserva la marca dorada del diseño");
+  assert.match(storefront, /aria-pressed="\x27\+\(gamePaymentMethod===method\.name\)\+\x27"/, "El estado seleccionado sigue siendo accesible");
+});
+
+test("la recarga de Coronas identifica el número correcto para cada submétodo CUP", () => {
+  assert.match(storefront, /function walletDepositReferencePresentation\(code\)/);
+  assert.match(storefront, /Número de transferencia de Transfermóvil \(obligatorio\)/);
+  assert.match(storefront, /«Nro\. de transferencia»/);
+  assert.match(storefront, /N\.º de operación EnZona \(obligatorio\)/);
+  assert.match(storefront, /N\.º de transferencia MiTransfer \(obligatorio\)/);
+  assert.match(storefront, /field\.minLength=presentation\.minLength/);
+  assert.match(storefront, /minimumReferenceLength=\(submethod==="transfermovil"\|\|submethod==="enzona"\)\?8:3/);
+  const methodUpdater = storefront.slice(storefront.indexOf("function updateWalletDepositMethod"), storefront.indexOf("function updateWalletDepositInstructions"));
+  assert.doesNotMatch(methodUpdater, /Código o referencia de la operación/, "El actualizador no debe sobreescribir el texto específico con una etiqueta ambigua");
+  const submethodSelector = storefront.slice(storefront.indexOf("function selectWalletDepositSubmethod"), storefront.indexOf("function renderWalletDepositRateSummary"));
+  assert.match(submethodSelector, /updateWalletDepositMethod\(false\)/, "Al cambiar de submétodo se debe refrescar el contenido del checkout");
+  assert.match(methodUpdater, /No necesitas número de transferencia ni teléfono remitente/, "iPhone/Banca Remota no debe pedir referencia ni móvil remitente");
+  assert.match(methodUpdater, /Nro\. de transferencia/);
+  const submethodUpdater = storefront.slice(storefront.indexOf("function updateWalletDepositSubmethod"), storefront.indexOf("function previewWalletDeposit"));
+  assert.match(submethodUpdater, /updateWalletDepositReferenceField\(code\)/, "La etiqueta debe actualizarse al cambiar de submétodo CUP");
+});
+
 test("la recarga conserva comprobante, validación y respaldo manual existente", () => {
   assert.ok(storefront.includes('id="walletDepositProof"'), "Se conserva la captura obligatoria");
   assert.ok(storefront.includes("requestWalletDeposit()"), "Se conserva el envío de la solicitud");
