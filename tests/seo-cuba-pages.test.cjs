@@ -10,6 +10,7 @@ const read = file => fs.existsSync(path.join(root, file))
 const homepage = read("index.html");
 const hub = read("recargas-juegos-cuba.html");
 const freeFire = read("recargar-free-fire-cuba.html");
+const bloodStrike = read("recargar-blood-strike-cuba.html");
 const mobileLegends = read("recargar-mobile-legends-cuba.html");
 const sitemap = read("sitemap.xml");
 const llms = read("llms.txt");
@@ -84,6 +85,28 @@ test("la página Free Fire responde a la búsqueda comercial y a las dudas de pa
   assert.match(howTo.acceptedAnswer.text, /LATAM/i);
   assert.match(howTo.acceptedAnswer.text, /No compartas (?:tu|la) contraseña/i);
   assert.ok(faq.mainEntity.some(item => item.name === "¿Puedo pagar diamantes Free Fire con Transfermóvil o saldo móvil Cubacel?"));
+});
+
+
+test("Blood Strike responde a las preguntas de recarga por ID y pago desde Cuba", () => {
+  assert.match(bloodStrike, /Cómo recargar Blood Strike desde Cuba por ID/i);
+  assert.match(bloodStrike, /Cómo pagar una recarga de Blood Strike desde Cuba/i);
+  assert.match(bloodStrike, /Gold de Blood Strike Global/i);
+  assert.match(bloodStrike, /no MENA/i);
+  const graph = jsonLd(bloodStrike).flatMap(node => node["@graph"] || [node]);
+  const faq = graph.find(node => node["@type"] === "FAQPage");
+  for (const question of [
+    "¿Cómo recargar en Blood Strike por ID?",
+    "¿Dónde puedo recargar Blood Strike desde Cuba?",
+    "¿Puedo pagar Blood Strike desde Cuba con Transfermóvil o saldo móvil?"
+  ]) {
+    assert.ok(faq?.mainEntity.some(item => item.name === question), "Falta la FAQ: " + question);
+    assert.match(bloodStrike, new RegExp(question.replace(/[.*+?^${}()|[\]\\]/g, "\\test("la guía principal de Mobile Legends enlaza su guía de pases y membresías",")));
+  }
+  const howTo = faq.mainEntity.find(item => item.name === "¿Cómo recargar en Blood Strike por ID?");
+  assert.match(howTo.acceptedAnswer.text, /ID de jugador/i);
+  assert.match(howTo.acceptedAnswer.text, /Global/i);
+  assert.match(howTo.acceptedAnswer.text, /No compartas tu contraseña/i);
 });
 
 test("la guía principal de Mobile Legends enlaza su guía de pases y membresías", () => {
