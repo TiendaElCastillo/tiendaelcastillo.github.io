@@ -256,3 +256,22 @@ test("las páginas de juego mantienen la información comercial honesta y conduc
     assert.doesNotMatch(html, /\b\d+(?:[.,]\d{1,2})?\s*(?:CUP|USDT)\b/i, file + " no debe exponer tarifas públicas");
   }
 });
+
+
+test("el hub y sus datos estructurados no contradicen la confirmación automática de Cubacel y Transfermóvil", () => {
+  const faq = jsonLd(hub).flatMap(node => node["@graph"] || [node]).find(node => node["@type"] === "FAQPage");
+  const paymentAnswer = faq?.mainEntity?.find(item => item.name === "¿Cuándo se autoriza la recarga?")?.acceptedAnswer?.text || "";
+  assert.match(paymentAnswer, /Cubacel \(ETECSA\) y Transfermóvil pueden confirmarse automáticamente/i);
+  assert.match(paymentAnswer, /notificación válida/i);
+  assert.match(paymentAnswer, /único pedido o depósito/i);
+  assert.match(paymentAnswer, /EnZona, MiTransfer, Banca Remota\/iPhone y USDT requieren revisión manual/i);
+  assert.doesNotMatch(paymentAnswer, /transferencia CUP, saldo móvil o USDT, el pago se revisa/i);
+});
+
+test("la guía de pagos, la página institucional y llms.txt no dicen que todos los pagos externos son manuales", () => {
+  for (const file of ["como-pagar-recargas-juegos-cuba.html", "sobre-tienda-el-castillo.html", "llms.txt"]) {
+    const html = read(file);
+    assert.doesNotMatch(html, /pagos externos se revisan antes de autorizar/i, file);
+    assert.doesNotMatch(html, /los otros métodos pasan por la revisión del pago/i, file);
+  }
+});
