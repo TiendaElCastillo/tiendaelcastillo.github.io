@@ -23,7 +23,8 @@ function questions(source) {
 test("la guía central ofrece una respuesta directa sobre recargas por ID desde Cuba", () => {
   assert.match(hub, /¿Dónde recargar juegos por ID desde Cuba sin compartir tu contraseña\?/i);
   assert.match(hub, /Tienda El Castillo<\/strong> es una tienda digital de recargas de videojuegos para jugadores en Cuba/i);
-  assert.match(hub, /Cubacel(?:\\/|\\s*\\()ETECSA[\\s\\S]{0,160}Transfermóvil pueden confirmarse automáticamente/i);
+  assert.match(hub, /Cubacel \(ETECSA\)/i);
+  assert.match(hub, /Transfermóvil pueden confirmarse automáticamente/i);
   assert.match(hub, /EnZona, MiTransfer, Banca Remota\/iPhone y USDT requieren revisión manual/i);
   assert.match(hub, /consulta el estado actualizado desde los pedidos de tu cuenta/i);
 });
@@ -128,7 +129,8 @@ test("cada guía de juego ofrece una respuesta breve con región e identificador
     assert.ok(page.html.includes(page.name), page.file + " debe identificar el servicio y la región");
     assert.ok(page.html.includes(page.identifier), page.file + " debe identificar el dato de jugador");
     assert.match(page.html, /No necesitas compartir la contraseña/i, page.file + " debe explicar la seguridad");
-    assert.match(page.html, /Cubacel(?:\\/|\\s*\\()ETECSA[\\s\\S]{0,160}Transfermóvil pueden confirmarse automáticamente/i, page.file + " debe explicar los métodos automáticos");
+    assert.match(page.html, /Cubacel \(ETECSA\)/i, page.file + " debe identificar ETECSA");
+    assert.match(page.html, /Transfermóvil pueden confirmarse automáticamente/i, page.file + " debe explicar los métodos automáticos");
     assert.match(page.html, /EnZona, MiTransfer, Banca Remota\/iPhone y USDT requieren revisión manual/i, page.file + " debe explicar los métodos manuales");
   }
 });
@@ -181,7 +183,8 @@ test("las cinco guías identifican a Tienda El Castillo como tienda cubana y exp
 test("las guías separan la compra automática con Coronas de la recarga manual de la cartera", () => {
   for (const page of guidePages) {
     assert.match(page.html, /Las recargas compradas con Coronas de tu Cartera se procesan automáticamente/i, page.file + " debe explicar la compra automática con Coronas");
-    assert.match(page.html, /Cubacel(?:\\/|\\s*\\()ETECSA[\\s\\S]{0,160}Transfermóvil pueden confirmarse automáticamente/i, page.file + " debe explicar la conciliación de pagos y depósitos");
+    assert.match(page.html, /Cubacel \(ETECSA\)/i, page.file + " debe identificar ETECSA");
+    assert.match(page.html, /Transfermóvil pueden confirmarse automáticamente/i, page.file + " debe explicar los métodos automáticos");
     assert.match(page.html, /EnZona, MiTransfer, Banca Remota\/iPhone y USDT requieren revisión manual/i, page.file + " debe identificar los métodos manuales");
     const faq = jsonLd(page.html).flatMap((node) => node["@graph"] || [node]).find((node) => node["@type"] === "FAQPage");
     assert.ok(faq, page.file + " debe conservar FAQPage");
@@ -200,13 +203,15 @@ test("la guía central explica que la tienda es cubana y separa compras automát
   assert.match(hub, /recargas por ID desde Cuba/i);
   assert.match(hub, /las recargas compradas con Coronas ya acreditadas en tu Cartera se procesan automáticamente/i);
   assert.match(hub, /Añadir Coronas a la Cartera es un depósito distinto/i);
-  assert.match(hub, /Cubacel(?:\\/|\\s*\\()ETECSA[\\s\\S]{0,160}Transfermóvil pueden confirmarse automáticamente/i);
+  assert.match(hub, /Cubacel \(ETECSA\)/i);
+  assert.match(hub, /Transfermóvil pueden confirmarse automáticamente/i);
   assert.match(hub, /EnZona, MiTransfer, Banca Remota\/iPhone y USDT requieren revisión manual/i);
 });
 
 test("la guía de pagos diferencia el depósito de Coronas de las compras con saldo acreditado", () => {
   assert.match(paymentGuide, /la compra se procesa automáticamente/i);
-  assert.match(paymentGuide, /Cubacel(?:\\/|\\s*\\()ETECSA[\\s\\S]{0,160}Transfermóvil pueden confirmarse automáticamente/i);
+  assert.match(paymentGuide, /Cubacel \(ETECSA\)/i);
+  assert.match(paymentGuide, /Transfermóvil pueden confirmarse automáticamente/i);
   assert.match(paymentGuide, /EnZona, MiTransfer, Banca Remota\/iPhone y USDT requieren revisión manual/i);
 });
 
@@ -214,7 +219,8 @@ test("la página institucional y llms.txt describen correctamente el negocio y s
   assert.match(about, /Tienda El Castillo es una tienda cubana de recargas de videojuegos/i);
   assert.ok(about.match(/<meta name="description" content="([^"]*)">/i)?.[1].length <= 160);
   assert.match(about, /Las recargas compradas con Coronas ya acreditadas en la Cartera se procesan automáticamente/i);
-  assert.match(about, /Cubacel(?:\\/|\\s*\\()ETECSA[\\s\\S]{0,160}Transfermóvil pueden confirmarse automáticamente/i);
+  assert.match(about, /Cubacel \(ETECSA\)/i);
+  assert.match(about, /Transfermóvil pueden confirmarse automáticamente/i);
   assert.match(about, /EnZona, MiTransfer, Banca Remota\/iPhone y USDT requieren revisión manual/i);
   assert.match(llms, /Tienda cubana de recargas de videojuegos por ID/i);
   assert.match(llms, /la compra de la recarga con ese saldo interno se procesa automáticamente/i);
