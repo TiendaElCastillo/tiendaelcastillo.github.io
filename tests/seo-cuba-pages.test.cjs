@@ -16,8 +16,8 @@ const llms = read("llms.txt");
 const serviceWorker = read("sw.js");
 
 const pages = [
-  { file: "pase-booyah-free-fire-cuba.html", title: "Pase Booyah de Free Fire en Cuba | Tienda El Castillo", required: ["LATAM", "UID", "Android", "Pase Booyah"] },
-  { file: "pases-mobile-legends-cuba.html", title: "Pases de Mobile Legends en Cuba | Tienda El Castillo", required: ["GLOBAL", "User ID", "Zone ID", "membresías"] }
+  { file: "pase-booyah-free-fire-cuba.html", title: "Pase Booyah Free Fire en Cuba | Tienda El Castillo", required: ["LATAM", "UID", "Android", "Pase Booyah"] },
+  { file: "pases-mobile-legends-cuba.html", title: "Pases Mobile Legends en Cuba | Tienda El Castillo", required: ["GLOBAL", "User ID", "Zone ID", "membresías"] }
 ].map(page => ({ ...page, html: read(page.file) }));
 
 const publicPages = [
@@ -81,7 +81,7 @@ test("cada nueva guía es indexable, canónica y mantiene metadatos concisos", (
     assert.ok(title.length > 0 && title.length <= 60, page.file + " necesita un título de hasta 60 caracteres");
     assert.ok(description.length > 0 && description.length <= 160, page.file + " necesita una descripción de hasta 160 caracteres");
     assert.equal([...page.html.matchAll(/<h1\b/gi)].length, 1);
-    assert.match(page.html, /"dateModified":"2026-12-23"/);
+    assert.match(page.html, /"dateModified":"2026-12-31"/);
   }
 });
 
@@ -95,7 +95,7 @@ test("los datos estructurados de cada guía describen el contenido visible", () 
     const breadcrumb = graph.find(node => node["@type"] === "BreadcrumbList");
     assert.equal(webPage?.name, title);
     assert.equal(webPage?.description, description);
-    assert.equal(webPage?.dateModified, "2026-12-23");
+    assert.equal(webPage?.dateModified, "2026-12-31");
     assert.ok(faq && faq.mainEntity.length >= 4, page.file + " necesita preguntas frecuentes útiles");
     assert.ok(breadcrumb && breadcrumb.itemListElement.length === 3, page.file + " necesita migas de navegación");
     const headings = [...page.html.matchAll(/<h3[^>]*>([\s\S]*?)<\/h3>/gi)].map(match => plainText(match[1]));
@@ -120,13 +120,13 @@ test("las guías nuevas explican sus identificadores y no inventan precios ni st
 test("las dos guías nuevas figuran en el sitemap y en llms.txt", () => {
   for (const page of pages) {
     const url = "https://tiendaelcastillo.github.io/" + page.file;
-    assert.ok(sitemap.includes("<loc>" + url + "</loc><lastmod>2026-12-23</lastmod>"));
+    assert.ok(sitemap.includes("<loc>" + url + "</loc><lastmod>2026-12-31</lastmod>"));
     assert.ok(llms.includes(url));
   }
 });
 
 test("el service worker precarga las guías públicas y renueva la caché del sitio", () => {
-  assert.match(serviceWorker, /shell-v256/);
+  assert.match(serviceWorker, /shell-v257/);
   for (const page of pages) assert.ok(serviceWorker.includes("./" + page.file));
   assert.ok(serviceWorker.includes("./sobre-tienda-el-castillo.html"));
   assert.ok(serviceWorker.includes("./consultar-estado-recarga-cuba.html"));
