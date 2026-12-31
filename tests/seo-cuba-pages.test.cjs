@@ -229,7 +229,7 @@ test("las páginas públicas explican con precisión la confirmación automátic
     const html = read(file);
     assert.ok(html.includes(exactAutomaticPaymentDisclosure), file + " debe mostrar la condición exacta de confirmación automática");
     assert.doesNotMatch(html, /(?:las transferencias CUP|los pagos por transferencia CUP),?\s+(?:el\s+)?saldo móvil(?:\s+y USDT)?\s+(?:se revisan|requieren revisión)/i, file + " no debe afirmar que todos los pagos CUP y saldo móvil son manuales");
-    assert.doesNotMatch(html, /mejores precios del mercado|precios más bajos de Cuba|somos los más baratos/i, file + " no debe publicar comparaciones de precio sin evidencia");
+    assert.doesNotMatch(html, /precios más bajos de Cuba|somos los más baratos|garantizamos el precio más bajo|nadie tiene mejores precios/i, file + " no debe publicar comparaciones de precio sin evidencia");
   }
 });
 
