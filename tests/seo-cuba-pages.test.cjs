@@ -187,7 +187,7 @@ test("la página pública Sobre explica cómo verificar identidad del pedido, pa
 
 
 test("la guía Free Fire responde a la búsqueda de recarga desde Cuba y explica comprobaciones reales", () => {
-  assert.ok(freeFire.includes('<title>Diamantes Free Fire desde Cuba por ID | Tienda El Castillo</title>'));
+  assert.ok(freeFire.includes('<title>Recargar Free Fire desde Cuba por ID | Tienda El Castillo</title>'));
   assert.ok(freeFire.includes('<h1>Cómo recargar diamantes de Free Fire desde Cuba por ID</h1>'));
   assert.match(freeFire, /Qué se comprueba antes de autorizar la recarga/i);
   assert.match(freeFire, /el comprobante se asocia al pedido/i);
@@ -222,7 +222,7 @@ const paymentTruthPages = [
   "pases-mobile-legends-cuba.html"
 ];
 
-const exactAutomaticPaymentDisclosure = "Saldo móvil Cubacel (ETECSA) y Transfermóvil se confirman automáticamente cuando el sistema recibe una notificación válida y la relaciona con un único pedido o depósito mediante coincidencia exacta. Si la notificación no llega, no coincide o es ambigua, el pago pasa a revisión manual. EnZona, MiTransfer, Banca Remota/iPhone y USDT requieren revisión manual.";
+const exactAutomaticPaymentDisclosure = "El saldo móvil Cubacel (ETECSA) y las transferencias CUP mediante Transfermóvil pueden confirmarse automáticamente cuando llega una notificación válida y coincide exactamente con un único pedido o depósito.";
 
 test("las páginas públicas explican con precisión la confirmación automática de Cubacel y Transfermóvil", () => {
   for (const file of paymentTruthPages) {
@@ -254,5 +254,41 @@ test("las páginas de juego mantienen la información comercial honesta y conduc
     assert.match(html, /después de iniciar sesión/i, file);
     assert.match(html, /consultar-estado-recarga-cuba\.html/, file + " debe enlazar al seguimiento del pedido");
     assert.doesNotMatch(html, /\b\d+(?:[.,]\d{1,2})?\s*(?:CUP|USDT)\b/i, file + " no debe exponer tarifas públicas");
+  }
+});
+
+
+test("las páginas públicas no duplican el bloque de pagos y mantienen la información dentro del contenido principal", () => {
+  for (const file of paymentTruthPages.filter(file => file !== "index.html")) {
+    const html = read(file);
+    assert.doesNotMatch(html, /<section class="section payment-automation-section"/, file + " no debe añadir un segundo bloque después del contenido principal");
+    assert.ok(html.includes(exactAutomaticPaymentDisclosure), file + " debe explicar Cubacel y Transfermóvil con la condición de coincidencia única");
+    assert.doesNotMatch(html, /La recarga de Coronas a la Cartera es diferente: el saldo queda pendiente hasta que la tienda revise y apruebe el pago/i, file + " no debe presentar todos los depósitos como manuales");
+    assert.doesNotMatch(html, /añadir Coronas a la Cartera (?:también )?requiere que la tienda revise y apruebe el depósito/i, file + " debe reconocer la conciliación automática compatible");
+  }
+});
+
+test("las respuestas FAQ visibles y FAQPage describen la misma confirmación automática", () => {
+  const paymentQuestion = /¿(?:Cuándo se autoriza la recarga\?|Las recargas pagadas con Coronas son automáticas\?|Cómo sé si mi recarga fue autorizada\?|Qué sucede después de pagar\?|Cómo se confirma una recarga\?|Las compras con Coronas se procesan automáticamente\?)/i;
+  for (const file of paymentTruthPages.filter(file => file !== "index.html")) {
+    const html = read(file);
+    const graph = jsonLd(html).flatMap(node => node["@graph"] || [node]);
+    const faq = graph.find(node => node["@type"] === "FAQPage");
+    assert.ok(faq, file + " debe conservar FAQPage");
+    const body = html.slice(html.indexOf("<body>"));
+    const visible = new Map([...body.matchAll(/<article[^>]*>\s*<h3[^>]*>([\s\S]*?)<\/h3>\s*<p[^>]*>([\s\S]*?)<\/p>\s*<\/article>/gi)]
+      .map(match => [match[1].replace(/<[^>]+>/g, "").trim(), match[2].replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").trim()]));
+    const relevant = faq.mainEntity.filter(item => paymentQuestion.test(item.name));
+    assert.ok(relevant.length > 0, file + " debe explicar la confirmación en una pregunta frecuente");
+    for (const item of relevant) {
+      const answer = item.acceptedAnswer?.text || "";
+      assert.ok(visible.has(item.name), file + " debe mostrar la pregunta FAQ: " + item.name);
+      assert.equal(visible.get(item.name), answer, file + " debe alinear la respuesta visible y JSON-LD: " + item.name);
+      assert.match(answer, /Cubacel\/ETECSA/i, file + " debe identificar ETECSA");
+      assert.match(answer, /Transfermóvil/i, file + " debe identificar Transfermóvil");
+      assert.match(answer, /notificación válida/i, file + " debe exigir una notificación válida");
+      assert.match(answer, /único pedido o depósito/i, file + " debe exigir una coincidencia única");
+      assert.match(answer, /EnZona, MiTransfer, Banca Remota\/iPhone y USDT requieren revisión manual/i, file + " debe aclarar los métodos manuales");
+    }
   }
 });

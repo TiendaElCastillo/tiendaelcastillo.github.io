@@ -23,7 +23,8 @@ function questions(source) {
 test("la guía central ofrece una respuesta directa sobre recargas por ID desde Cuba", () => {
   assert.match(hub, /¿Dónde recargar juegos por ID desde Cuba sin compartir tu contraseña\?/i);
   assert.match(hub, /Tienda El Castillo<\/strong> es una tienda digital de recargas de videojuegos para jugadores en Cuba/i);
-  assert.match(hub, /el pago se revisa antes de autorizar la recarga/i);
+  assert.match(hub, /Cubacel\/ETECSA y Transfermóvil pueden confirmarse automáticamente/i);
+  assert.match(hub, /EnZona, MiTransfer, Banca Remota\/iPhone y USDT requieren revisión manual/i);
   assert.match(hub, /consulta el estado actualizado desde los pedidos de tu cuenta/i);
 });
 
@@ -127,7 +128,8 @@ test("cada guía de juego ofrece una respuesta breve con región e identificador
     assert.ok(page.html.includes(page.name), page.file + " debe identificar el servicio y la región");
     assert.ok(page.html.includes(page.identifier), page.file + " debe identificar el dato de jugador");
     assert.match(page.html, /No necesitas compartir la contraseña/i, page.file + " debe explicar la seguridad");
-    assert.match(page.html, /el pago se revisa antes de autorizar la recarga/i, page.file + " debe explicar el proceso");
+    assert.match(page.html, /Cubacel\/ETECSA y Transfermóvil pueden confirmarse automáticamente/i, page.file + " debe explicar los métodos automáticos");
+    assert.match(page.html, /EnZona, MiTransfer, Banca Remota\/iPhone y USDT requieren revisión manual/i, page.file + " debe explicar los métodos manuales");
   }
 });
 
@@ -169,7 +171,7 @@ test("las cinco guías identifican a Tienda El Castillo como tienda cubana y exp
     const webPage = jsonLd(page.html).flatMap((node) => node["@graph"] || [node]).find((node) => node["@type"] === "WebPage");
     assert.equal(webPage?.name, title, page.file + " debe alinear el nombre de WebPage con el título");
     assert.equal(webPage?.description, description, page.file + " debe alinear WebPage con la meta descripción");
-    const expectedModifiedDate=["recargar-free-fire-cuba.html","recargar-mobile-legends-cuba.html"].includes(page.file)?"2026-12-23":"2026-11-26";
+    const expectedModifiedDate="2026-12-31";
     assert.equal(webPage?.dateModified, expectedModifiedDate, page.file + " debe registrar su fecha real de modificación");
     assert.ok(page.html.includes("Tienda El Castillo</strong> es una tienda cubana de recargas de videojuegos para jugadores en Cuba"), page.file + " debe identificar claramente el país de la tienda");
     assert.match(page.html, /recarga por ID desde Cuba/i, page.file + " debe explicar que el pedido se realiza por ID");
@@ -179,8 +181,8 @@ test("las cinco guías identifican a Tienda El Castillo como tienda cubana y exp
 test("las guías separan la compra automática con Coronas de la recarga manual de la cartera", () => {
   for (const page of guidePages) {
     assert.match(page.html, /Las recargas compradas con Coronas de tu Cartera se procesan automáticamente/i, page.file + " debe explicar la compra automática con Coronas");
-    assert.match(page.html, /La recarga de Coronas a la Cartera es diferente: el saldo queda pendiente hasta que la tienda revise y apruebe el pago/i, page.file + " debe explicar la aprobación manual de los depósitos");
-    assert.match(page.html, /Los pagos por transferencia CUP, saldo móvil o USDT se revisan antes de autorizar la recarga/i, page.file + " debe distinguir los otros métodos de pago");
+    assert.match(page.html, /Cubacel\/ETECSA y Transfermóvil pueden confirmarse automáticamente/i, page.file + " debe explicar la conciliación de pagos y depósitos");
+    assert.match(page.html, /EnZona, MiTransfer, Banca Remota\/iPhone y USDT requieren revisión manual/i, page.file + " debe identificar los métodos manuales");
     const faq = jsonLd(page.html).flatMap((node) => node["@graph"] || [node]).find((node) => node["@type"] === "FAQPage");
     assert.ok(faq, page.file + " debe conservar FAQPage");
     const question = "¿Las recargas pagadas con Coronas son automáticas?";
@@ -194,24 +196,26 @@ test("la guía central explica que la tienda es cubana y separa compras automát
   assert.ok(hub.match(/<meta name="description" content="([^"]*)">/i)?.[1].length <= 160);
   const hubWebPage = jsonLd(hub).flatMap((node) => node["@graph"] || [node]).find((node) => node["@type"] === "WebPage");
   assert.equal(hubWebPage?.description, hub.match(/<meta name="description" content="([^"]*)">/i)?.[1]);
-  assert.equal(hubWebPage?.dateModified, "2026-12-23");
+  assert.equal(hubWebPage?.dateModified, "2026-12-31");
   assert.match(hub, /recargas por ID desde Cuba/i);
   assert.match(hub, /las recargas compradas con Coronas ya acreditadas en tu Cartera se procesan automáticamente/i);
   assert.match(hub, /Añadir Coronas a la Cartera es un depósito distinto/i);
-  assert.match(hub, /pagos por transferencia CUP, saldo móvil o USDT se revisan antes de autorizar la recarga/i);
+  assert.match(hub, /Cubacel\/ETECSA y Transfermóvil pueden confirmarse automáticamente/i);
+  assert.match(hub, /EnZona, MiTransfer, Banca Remota\/iPhone y USDT requieren revisión manual/i);
 });
 
 test("la guía de pagos diferencia el depósito de Coronas de las compras con saldo acreditado", () => {
   assert.match(paymentGuide, /la compra se procesa automáticamente/i);
-  assert.match(paymentGuide, /ese depósito queda pendiente hasta que la tienda revise el pago y lo apruebe/i);
-  assert.match(paymentGuide, /el pago debe revisarse antes de autorizar la recarga/i);
+  assert.match(paymentGuide, /Cubacel\/ETECSA y Transfermóvil pueden confirmarse automáticamente/i);
+  assert.match(paymentGuide, /EnZona, MiTransfer, Banca Remota\/iPhone y USDT requieren revisión manual/i);
 });
 
 test("la página institucional y llms.txt describen correctamente el negocio y su proceso de pago", () => {
   assert.match(about, /Tienda El Castillo es una tienda cubana de recargas de videojuegos/i);
   assert.ok(about.match(/<meta name="description" content="([^"]*)">/i)?.[1].length <= 160);
-  assert.match(about, /Las compras pagadas con Coronas ya acreditadas en la Cartera se procesan automáticamente/i);
-  assert.match(about, /Añadir Coronas a la Cartera es un depósito distinto/i);
+  assert.match(about, /Las recargas compradas con Coronas ya acreditadas en la Cartera se procesan automáticamente/i);
+  assert.match(about, /Cubacel\/ETECSA y Transfermóvil pueden confirmarse automáticamente/i);
+  assert.match(about, /EnZona, MiTransfer, Banca Remota\/iPhone y USDT requieren revisión manual/i);
   assert.match(llms, /Tienda cubana de recargas de videojuegos por ID/i);
   assert.match(llms, /la compra de la recarga con ese saldo interno se procesa automáticamente/i);
   assert.match(llms, /Añadir Coronas a la Cartera es un depósito separado/i);
@@ -223,7 +227,7 @@ test("los metadatos de portada apuntan a recargas de juegos en Cuba por ID", () 
   assert.equal(title.length, 57);
   assert.ok(homepage.includes('<meta property="og:title" content="' + title + '">'));
   assert.ok(homepage.includes('<meta name="twitter:title" content="' + title + '">'));
-  assert.match(homepage, /Recarga juegos desde Cuba por ID/i);
+  assert.match(homepage, /Recargar Free Fire desde Cuba por ID/i);
   assert.match(homepage, /recargar Free Fire desde Cuba/i);
   const graph = jsonLd(homepage).flatMap((node) => node["@graph"] || [node]);
   const org = graph.find((node) => node["@type"] === "Organization");
