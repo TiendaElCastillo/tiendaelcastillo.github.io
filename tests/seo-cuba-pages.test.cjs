@@ -27,6 +27,8 @@ const pages = [
 const publicPages = [
   "index.html",
   "recargas-juegos-cuba.html",
+  "pase-booyah-free-fire-cuba.html",
+  "pases-mobile-legends-cuba.html",
   "recargar-free-fire-cuba.html",
   "recargar-mobile-legends-cuba.html",
   "recargar-blood-strike-cuba.html",
@@ -444,5 +446,55 @@ test("las fichas de juego alinean título, descripción, H1 y datos estructurado
     assert.equal(webPage?.description, description);
     assert.match(page.html, /<meta name="robots" content="index,follow/i);
     assert.equal([...page.html.matchAll(/<h1\b/gi)].length, 1);
+  }
+});
+
+
+test("las 13 páginas públicas mantienen coherencia entre title, description, Open Graph, Twitter y WebPage", () => {
+  const files = [
+    "index.html",
+    "recargas-juegos-cuba.html",
+    "recargar-free-fire-cuba.html",
+    "pase-booyah-free-fire-cuba.html",
+    "recargar-mobile-legends-cuba.html",
+    "pases-mobile-legends-cuba.html",
+    "recargar-blood-strike-cuba.html",
+    "recargar-pubg-mobile-cuba.html",
+    "recargar-arena-breakout-cuba.html",
+    "como-pagar-recargas-juegos-cuba.html",
+    "consultar-estado-recarga-cuba.html",
+    "sobre-tienda-el-castillo.html",
+    "canal-whatsapp-tienda-el-castillo.html"
+  ];
+
+  for (const file of files) {
+    const html = read(file);
+    const title = html.match(/<title>([^<]+)<\/title>/i)?.[1] || "";
+    const description = html.match(/<meta name="description" content="([^"]+)"/i)?.[1] || "";
+    const ogTitle = html.match(/<meta property="og:title" content="([^"]+)"/i)?.[1] || "";
+    const ogDescription = html.match(/<meta property="og:description" content="([^"]+)"/i)?.[1] || "";
+    const twitterTitle = html.match(/<meta name="twitter:title" content="([^"]+)"/i)?.[1] || "";
+    const twitterDescription = html.match(/<meta name="twitter:description" content="([^"]+)"/i)?.[1] || "";
+    const canonical = html.match(/<link rel="canonical" href="([^"]+)"/i)?.[1] || "";
+    const graph = jsonLd(html).flatMap(node => node["@graph"] || [node]);
+    const webPage = graph.find(node => node["@type"] === "WebPage");
+    const expectedCanonical = file === "index.html"
+      ? "https://tiendaelcastillo.github.io/"
+      : "https://tiendaelcastillo.github.io/" + file;
+
+    assert.ok(title, file + " necesita title");
+    assert.ok(description, file + " necesita meta description");
+    assert.ok(title.length <= 60, file + " necesita un title conciso");
+    assert.ok(description.length <= 160, file + " necesita una meta description concisa");
+    assert.equal(ogTitle, title, file + " debe alinear Open Graph title");
+    assert.equal(twitterTitle, title, file + " debe alinear Twitter title");
+    assert.equal(ogDescription, description, file + " debe alinear Open Graph description");
+    assert.equal(twitterDescription, description, file + " debe alinear Twitter description");
+    assert.equal(canonical, expectedCanonical, file + " debe tener canonical autorreferente");
+    assert.match(html, /<meta name="robots" content="index,follow/i);
+    assert.equal([...html.matchAll(/<h1\b/gi)].length, 1, file + " debe tener un H1");
+    assert.equal(webPage?.name, title, file + " debe alinear WebPage.name");
+    assert.equal(webPage?.description, description, file + " debe alinear WebPage.description");
+    assert.equal(webPage?.url, expectedCanonical, file + " debe alinear WebPage.url");
   }
 });
