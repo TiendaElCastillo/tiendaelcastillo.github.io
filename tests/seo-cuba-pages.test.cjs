@@ -68,7 +68,7 @@ test("la guía de Free Fire responde a la búsqueda desde Android y enlaza el Pa
 test("la página Free Fire responde a la búsqueda comercial y a las dudas de pago de Cuba", () => {
   const title = freeFire.match(/<title>([^<]+)<\/title>/i)?.[1] || "";
   const description = freeFire.match(/<meta name="description" content="([^"]+)"/i)?.[1] || "";
-  assert.equal(title, "Recargar diamantes Free Fire en Cuba | Tienda El Castillo");
+  assert.equal(title, "Recargar Free Fire por ID en Cuba | Tienda El Castillo");
   assert.ok(title.length <= 60);
   assert.ok(description.length <= 160);
   assert.match(freeFire, /Recargar diamantes Free Fire en Cuba por UID \(LATAM\)/i);
@@ -209,12 +209,12 @@ test("la página pública Sobre explica cómo verificar identidad del pedido, pa
 
 
 test("la guía Free Fire responde a la búsqueda de recarga desde Cuba y explica comprobaciones reales", () => {
-  assert.ok(freeFire.includes('<title>Recargar diamantes Free Fire en Cuba | Tienda El Castillo</title>'));
+  assert.ok(freeFire.includes('<title>Recargar Free Fire por ID en Cuba | Tienda El Castillo</title>'));
   assert.ok(freeFire.includes('<h1>Recargar diamantes Free Fire en Cuba por UID (LATAM)</h1>'));
   assert.match(freeFire, /Qué se comprueba antes de autorizar la recarga/i);
   assert.match(freeFire, /Una captura por sí sola no confirma que el dinero haya llegado/i);
   assert.match(freeFire, /nombre mostrado/i);
-  assert.match(freeFire, /no compartas la contraseña/i);
+  assert.match(freeFire, /no compartas la contraseña de tu cuenta/i);
   assert.match(freeFire, /no realices otro pago ni crees otro pedido/i);
   assert.ok(freeFire.includes("consultar-estado-recarga-cuba.html"));
   assert.ok(freeFire.includes("como-pagar-recargas-juegos-cuba.html"));
