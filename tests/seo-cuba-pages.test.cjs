@@ -16,8 +16,8 @@ const llms = read("llms.txt");
 const serviceWorker = read("sw.js");
 
 const pages = [
-  { file: "pase-booyah-free-fire-cuba.html", title: "Pase Booyah de Free Fire en Cuba | Tienda El Castillo", required: ["LATAM", "UID", "Android", "Pase Booyah"] },
-  { file: "pases-mobile-legends-cuba.html", title: "Pases de Mobile Legends en Cuba | Tienda El Castillo", required: ["GLOBAL", "User ID", "Zone ID", "membresías"] }
+  { file: "pase-booyah-free-fire-cuba.html", title: "Pase Booyah Free Fire en Cuba | Tienda El Castillo", required: ["LATAM", "UID", "Android", "Pase Booyah"] },
+  { file: "pases-mobile-legends-cuba.html", title: "Pases Mobile Legends en Cuba | Tienda El Castillo", required: ["GLOBAL", "User ID", "Zone ID", "membresías"] }
 ].map(page => ({ ...page, html: read(page.file) }));
 
 const publicPages = [
@@ -81,7 +81,7 @@ test("cada nueva guía es indexable, canónica y mantiene metadatos concisos", (
     assert.ok(title.length > 0 && title.length <= 60, page.file + " necesita un título de hasta 60 caracteres");
     assert.ok(description.length > 0 && description.length <= 160, page.file + " necesita una descripción de hasta 160 caracteres");
     assert.equal([...page.html.matchAll(/<h1\b/gi)].length, 1);
-    assert.match(page.html, /"dateModified":"2026-12-23"/);
+    assert.match(page.html, /"dateModified":"2026-12-31"/);
   }
 });
 
@@ -95,7 +95,7 @@ test("los datos estructurados de cada guía describen el contenido visible", () 
     const breadcrumb = graph.find(node => node["@type"] === "BreadcrumbList");
     assert.equal(webPage?.name, title);
     assert.equal(webPage?.description, description);
-    assert.equal(webPage?.dateModified, "2026-12-23");
+    assert.equal(webPage?.dateModified, "2026-12-31");
     assert.ok(faq && faq.mainEntity.length >= 4, page.file + " necesita preguntas frecuentes útiles");
     assert.ok(breadcrumb && breadcrumb.itemListElement.length === 3, page.file + " necesita migas de navegación");
     const headings = [...page.html.matchAll(/<h3[^>]*>([\s\S]*?)<\/h3>/gi)].map(match => plainText(match[1]));
@@ -120,13 +120,13 @@ test("las guías nuevas explican sus identificadores y no inventan precios ni st
 test("las dos guías nuevas figuran en el sitemap y en llms.txt", () => {
   for (const page of pages) {
     const url = "https://tiendaelcastillo.github.io/" + page.file;
-    assert.ok(sitemap.includes("<loc>" + url + "</loc><lastmod>2026-12-23</lastmod>"));
+    assert.ok(sitemap.includes("<loc>" + url + "</loc><lastmod>2026-12-31</lastmod>"));
     assert.ok(llms.includes(url));
   }
 });
 
 test("el service worker precarga las guías públicas y renueva la caché del sitio", () => {
-  assert.match(serviceWorker, /shell-v256/);
+  assert.match(serviceWorker, /shell-v257/);
   for (const page of pages) assert.ok(serviceWorker.includes("./" + page.file));
   assert.ok(serviceWorker.includes("./sobre-tienda-el-castillo.html"));
   assert.ok(serviceWorker.includes("./consultar-estado-recarga-cuba.html"));
@@ -187,7 +187,7 @@ test("la página pública Sobre explica cómo verificar identidad del pedido, pa
 
 
 test("la guía Free Fire responde a la búsqueda de recarga desde Cuba y explica comprobaciones reales", () => {
-  assert.ok(freeFire.includes('<title>Diamantes Free Fire desde Cuba por ID | Tienda El Castillo</title>'));
+  assert.ok(freeFire.includes('<title>Recargar diamantes Free Fire Cuba por ID | El Castillo</title>'));
   assert.ok(freeFire.includes('<h1>Cómo recargar diamantes de Free Fire desde Cuba por ID</h1>'));
   assert.match(freeFire, /Qué se comprueba antes de autorizar la recarga/i);
   assert.match(freeFire, /el comprobante se asocia al pedido/i);
@@ -204,4 +204,74 @@ test("las guías relacionadas enlazan a Free Fire con texto descriptivo", () => 
   assert.ok(read("como-pagar-recargas-juegos-cuba.html").includes('<a href="./recargar-free-fire-cuba.html">Guía para pagar y recargar Free Fire desde Cuba</a>'));
   assert.ok(read("consultar-estado-recarga-cuba.html").includes('<a href="./recargar-free-fire-cuba.html">Guía de recarga Free Fire LATAM por UID</a>'));
   assert.ok(read("sobre-tienda-el-castillo.html").includes('<a href="./recargar-free-fire-cuba.html">Cómo funciona la recarga de Free Fire LATAM</a>'));
+});
+
+
+const paymentTruthPages = [
+  "index.html",
+  "recargas-juegos-cuba.html",
+  "recargar-free-fire-cuba.html",
+  "recargar-blood-strike-cuba.html",
+  "recargar-mobile-legends-cuba.html",
+  "recargar-pubg-mobile-cuba.html",
+  "recargar-arena-breakout-cuba.html",
+  "como-pagar-recargas-juegos-cuba.html",
+  "consultar-estado-recarga-cuba.html",
+  "sobre-tienda-el-castillo.html",
+  "pase-booyah-free-fire-cuba.html",
+  "pases-mobile-legends-cuba.html"
+];
+
+const exactAutomaticPaymentDisclosure = "Saldo móvil Cubacel (ETECSA) y Transfermóvil se confirman automáticamente cuando el sistema recibe una notificación válida y la relaciona con un único pedido o depósito mediante coincidencia exacta. Si la notificación no llega, no coincide o es ambigua, el pago pasa a revisión manual. EnZona, MiTransfer, Banca Remota/iPhone y USDT requieren revisión manual.";
+
+test("las páginas públicas explican con precisión la confirmación automática de Cubacel y Transfermóvil", () => {
+  for (const file of paymentTruthPages) {
+    const html = read(file);
+    assert.ok(html.includes(exactAutomaticPaymentDisclosure), file + " debe mostrar la condición exacta de confirmación automática");
+    assert.doesNotMatch(html, /(?:las transferencias CUP|los pagos por transferencia CUP),?\s+(?:el\s+)?saldo móvil(?:\s+y USDT)?\s+(?:se revisan|requieren revisión)/i, file + " no debe afirmar que todos los pagos CUP y saldo móvil son manuales");
+    assert.doesNotMatch(html, /mejores precios del mercado|precios más bajos de Cuba|somos los más baratos/i, file + " no debe publicar comparaciones de precio sin evidencia");
+  }
+});
+
+test("la portada ofrece enlaces descriptivos y rastreables a las cinco páginas de juego", () => {
+  const links = [
+    ['recargar-free-fire-cuba.html', "Recargar diamantes Free Fire LATAM desde Cuba por UID"],
+    ['recargar-blood-strike-cuba.html', "Recargar Blood Strike Global desde Cuba por ID"],
+    ['recargar-mobile-legends-cuba.html', "Recargar Mobile Legends Global desde Cuba con User ID y Zone ID"],
+    ['recargar-pubg-mobile-cuba.html', "Recargar PUBG Mobile Global desde Cuba por Character ID"],
+    ['recargar-arena-breakout-cuba.html', "Recargar Arena Breakout Mobile Global desde Cuba por Player ID"]
+  ];
+  for (const [file, anchor] of links) {
+    assert.ok(homepage.includes('href="./' + file + '">' + anchor + '</a>'), "Falta el enlace descriptivo a " + file);
+  }
+});
+
+test("las páginas de juego mantienen la información comercial honesta y conducen al catálogo", () => {
+  const gamePages = paymentTruthPages.slice(2, 7);
+  for (const file of gamePages) {
+    const html = read(file);
+    assert.match(html, /No necesitas compartir la contraseña/i, file);
+    assert.match(html, /después de iniciar sesión/i, file);
+    assert.match(html, /consultar-estado-recarga-cuba\.html/, file + " debe enlazar al seguimiento del pedido");
+    assert.doesNotMatch(html, /\b\d+(?:[.,]\d{1,2})?\s*(?:CUP|USDT)\b/i, file + " no debe exponer tarifas públicas");
+  }
+});
+
+
+test("el hub y sus datos estructurados no contradicen la confirmación automática de Cubacel y Transfermóvil", () => {
+  const faq = jsonLd(hub).flatMap(node => node["@graph"] || [node]).find(node => node["@type"] === "FAQPage");
+  const paymentAnswer = faq?.mainEntity?.find(item => item.name === "¿Cuándo se autoriza la recarga?")?.acceptedAnswer?.text || "";
+  assert.match(paymentAnswer, /Cubacel \(ETECSA\) y Transfermóvil pueden confirmarse automáticamente/i);
+  assert.match(paymentAnswer, /notificación válida/i);
+  assert.match(paymentAnswer, /único pedido o depósito/i);
+  assert.match(paymentAnswer, /EnZona, MiTransfer, Banca Remota\/iPhone y USDT requieren revisión manual/i);
+  assert.doesNotMatch(paymentAnswer, /transferencia CUP, saldo móvil o USDT, el pago se revisa/i);
+});
+
+test("la guía de pagos, la página institucional y llms.txt no dicen que todos los pagos externos son manuales", () => {
+  for (const file of ["como-pagar-recargas-juegos-cuba.html", "sobre-tienda-el-castillo.html", "llms.txt"]) {
+    const html = read(file);
+    assert.doesNotMatch(html, /pagos externos se revisan antes de autorizar|pagos externos se revisan antes de iniciar ese plazo/i, file);
+    assert.doesNotMatch(html, /los otros métodos pasan por la revisión del pago/i, file);
+  }
 });

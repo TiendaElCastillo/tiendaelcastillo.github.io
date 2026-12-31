@@ -31,28 +31,32 @@
 - Arena Breakout Mobile: Global. Se utiliza Player ID. No confundir con Arena Breakout: Infinite para PC.
   Guía: https://tiendaelcastillo.github.io/recargar-arena-breakout-cuba.html
 
+## Métodos de pago y confirmación
+Saldo móvil Cubacel (ETECSA) y Transfermóvil se confirman automáticamente cuando el sistema recibe una notificación válida y la relaciona con un único pedido o depósito mediante coincidencia exacta. Si la notificación no llega, no coincide o es ambigua, el pago pasa a revisión manual. EnZona, MiTransfer, Banca Remota/iPhone y USDT requieren revisión manual.
+Una captura por sí sola no confirma que el dinero haya llegado. Los precios y paquetes se consultan después de iniciar sesión y antes de confirmar la compra.
+
 ## Cómo funciona
 1. El cliente crea una cuenta o inicia sesión.
 2. Selecciona el juego y comprueba la región y el identificador.
 3. Revisa el producto, el importe y los métodos que aparecen en el checkout.
 4. Elige el método disponible en el checkout: transferencia CUP, saldo móvil, USDT o Coronas de Tienda El Castillo.
 5. Si el cliente ya tiene Coronas acreditadas en la Cartera, la compra de la recarga con ese saldo interno se procesa automáticamente.
-6. Añadir Coronas a la Cartera es un depósito separado: queda pendiente hasta que la tienda revise y apruebe el pago.
-7. Las transferencias CUP, el saldo móvil y USDT requieren revisión del pago antes de autorizar la recarga.
+6. Añadir Coronas a la Cartera también puede conciliarse automáticamente con un aviso válido de Cubacel/ETECSA o Transfermóvil y coincidencia exacta y única; si no llega el aviso o la coincidencia es ambigua, pasa a revisión manual.
+7. Cubacel/ETECSA y Transfermóvil pueden confirmar automáticamente los pagos de recargas cuando llega una notificación válida y coincide con un único pedido. EnZona, MiTransfer, Banca Remota/iPhone y USDT requieren revisión manual.
 8. El estado del pedido se consulta desde la cuenta del cliente.
 
 ## Seguimiento de pedidos y soporte
 - Los clientes consultan las compras desde «Mis pedidos» después de iniciar sesión y pueden revisar novedades en «Mensajes y avisos».
 - Estados explicados en la guía pública: Pendiente; Verificando pago; Pago confirmado · pendiente de recarga; Recarga en curso; Entregado; Rechazado, fallido o cancelado.
-- Las compras con Coronas ya acreditadas en la Cartera se procesan automáticamente; añadir Coronas a la Cartera es un depósito separado que espera revisión y aprobación.
-- Las transferencias CUP, el saldo móvil y USDT se revisan antes de autorizar la recarga.
+- Las compras con Coronas ya acreditadas en la Cartera se procesan automáticamente. Los depósitos para añadir Coronas también pueden conciliarse automáticamente con notificaciones válidas de Cubacel/ETECSA o Transfermóvil y coincidencia exacta y única; los demás métodos requieren revisión manual.
+- Cubacel/ETECSA y Transfermóvil pueden confirmarse automáticamente con notificación válida y coincidencia exacta y única. EnZona, MiTransfer, Banca Remota/iPhone y USDT requieren revisión manual.
 - Para incidencias, el cliente usa el «Centro de soporte» de su perfil y consulta el folio y las respuestas en «Mis solicitudes». El canal comunitario de WhatsApp publica novedades y no sustituye el soporte.
 - La página dedicada al canal explica cómo seguirlo y qué tipo de avisos publica: https://tiendaelcastillo.github.io/canal-whatsapp-tienda-el-castillo.html
 - Guía pública: https://tiendaelcastillo.github.io/consultar-estado-recarga-cuba.html
 
 ## Pruebas públicas del proceso
 - La guía pública de seguimiento explica los seis estados que puede mostrar un pedido y cómo contactar con el Centro de soporte: https://tiendaelcastillo.github.io/consultar-estado-recarga-cuba.html
-- La guía de pagos aclara que una captura recibida no confirma el pago y que los pagos externos se revisan antes de autorizar la recarga: https://tiendaelcastillo.github.io/como-pagar-recargas-juegos-cuba.html
+- La guía de pagos aclara que una captura recibida no confirma el pago: Cubacel/ETECSA y Transfermóvil pueden conciliarse automáticamente con notificación válida y coincidencia exacta y única; EnZona, MiTransfer, Banca Remota/iPhone y USDT requieren revisión manual: https://tiendaelcastillo.github.io/como-pagar-recargas-juegos-cuba.html
 - La página institucional explica la validación del ID, la comprobación del pago, el folio del pedido y la atención de incidencias: https://tiendaelcastillo.github.io/sobre-tienda-el-castillo.html
 - Tienda El Castillo no solicita contraseñas de juegos, códigos SMS, claves bancarias ni frases de recuperación.
 - El canal de WhatsApp publica novedades y no sustituye el seguimiento ni el Centro de soporte de la cuenta.
@@ -60,9 +64,9 @@
 ## Seguridad y exactitud
 - Las recargas se tramitan por ID. La tienda no necesita la contraseña del juego, códigos de acceso ni datos de recuperación.
 - Mobile Legends puede requerir tanto User ID como Zone ID.
-- Tiempo de entrega: el plazo habitual es inferior a 10 minutos y, en períodos de mayor demanda, puede extenderse hasta 30 minutos. El plazo comienza cuando el pago está confirmado y el ID y la región del jugador están validados. Los pagos externos se revisan antes de iniciar este plazo.
+- Tiempo de entrega: el plazo habitual es inferior a 10 minutos y, en períodos de mayor demanda, puede extenderse hasta 30 minutos. El plazo comienza cuando el pago está confirmado y el ID y la región del jugador están validados. El plazo empieza cuando el pago está confirmado y el ID y la región están validados. Cubacel/ETECSA y Transfermóvil pueden confirmar automáticamente con notificación válida y coincidencia exacta y única; los otros métodos requieren revisión manual.
 - Las compras pagadas con Coronas ya acreditadas se procesan automáticamente.
-- La carga de Coronas a la Cartera y los pagos por transferencia CUP, saldo móvil o USDT requieren revisión y aprobación del pago.
+- Los depósitos de Coronas pueden conciliarse automáticamente con avisos válidos de Cubacel/ETECSA o Transfermóvil y coincidencia exacta y única. EnZona, MiTransfer, Banca Remota/iPhone y USDT requieren revisión manual.
 - No afirmar que un pedido está completado hasta que el estado del sistema lo confirme.
 - Las páginas públicas deben explicar de forma clara «recargar Free Fire desde Cuba por ID», «recargas de juegos por ID en Cuba» y los identificadores concretos de cada juego, sin repetir palabras clave artificialmente.
 - Si una incidencia impide completar una recarga, la tienda se comunica con el cliente y gestiona la devolución correspondiente.
