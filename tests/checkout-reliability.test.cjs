@@ -1819,9 +1819,9 @@ test("las tarjetas de paquetes mantienen textos legibles y botones táctiles acc
 });
 
 test("el service worker sirve la nueva versión del estilo del catálogo móvil", () => {
-  assert.match(indexHtml, /storefront-polish\.css\?v=36/);
+  assert.match(indexHtml, /storefront-polish\.css\?v=37/);
   assert.match(serviceWorker, /shell-v256/);
-  assert.match(serviceWorker, /storefront-polish\.css\?v=36/);
+  assert.match(serviceWorker, /storefront-polish\.css\?v=37/);
 });
 
 
@@ -1867,9 +1867,9 @@ test("las tarjetas de método forman una composición premium accesible en móvi
 });
 
 test("el selector de métodos se sirve con la nueva versión de CSS y caché PWA", () => {
-  assert.match(indexHtml, /storefront-polish\.css\?v=36/);
+  assert.match(indexHtml, /storefront-polish\.css\?v=37/);
   assert.match(serviceWorker, /shell-v256/);
-  assert.match(serviceWorker, /storefront-polish\.css\?v=36/);
+  assert.match(serviceWorker, /storefront-polish\.css\?v=37/);
 });
 
 
