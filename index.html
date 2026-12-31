@@ -6966,7 +6966,6 @@ function updateWalletDepositMethod(resetFields=false){
  $("walletDepositProofHelp")?.replaceChildren(document.createTextNode(cup&&code==="transfermovil"?"Adjunta la confirmación completa con importe, fecha y Nro. de Transacción.":cup?"Adjunta la confirmación completa del método elegido. La acreditación será manual.":mobile?"Adjunta el SMS de ETECSA que confirma el envío de saldo.":"Adjunta el comprobante de la transferencia USDT."));
  const phoneLabel=$("walletDepositSenderPhoneWrap")?.querySelector("label");
  if(phoneLabel)phoneLabel.textContent=mobile?"Teléfono desde el que enviaste el saldo móvil":"Teléfono desde el que hiciste la transferencia";
- updateWalletDepositReferenceField(cup?code:"");
  const automatic=mobile||(cup&&typeof walletDepositSubmethodIsAutomatic==="function"&&walletDepositSubmethodIsAutomatic(code));
  $("walletDepositMethodHint").textContent=methods.length?(automatic?"Acreditación automática únicamente si el aviso firmado coincide de forma exacta y única; si no, revisión.":"Este método requiere revisión manual antes de acreditar Coronas."):"Los métodos de recarga todavía no están configurados. No envíes dinero.";
  const submit=$("walletDepositSubmit");
