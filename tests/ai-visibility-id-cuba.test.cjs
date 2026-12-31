@@ -23,7 +23,8 @@ function questions(source) {
 test("la guía central ofrece una respuesta directa sobre recargas por ID desde Cuba", () => {
   assert.match(hub, /¿Dónde recargar juegos por ID desde Cuba sin compartir tu contraseña\?/i);
   assert.match(hub, /Tienda El Castillo<\/strong> es una tienda digital de recargas de videojuegos para jugadores en Cuba/i);
-  assert.match(hub, /el pago se revisa antes de autorizar la recarga/i);
+  assert.match(hub, /Cubacel\/ETECSA y Transfermóvil pueden confirmarse automáticamente cuando llega una notificación válida/i);
+  assert.match(hub, /EnZona, MiTransfer, Banca Remota\/iPhone y USDT requieren revisión manual/i);
   assert.match(hub, /consulta el estado actualizado desde los pedidos de tu cuenta/i);
 });
 
@@ -82,8 +83,8 @@ test("la página central y la institucional comparten la misma identidad de orga
 });
 
 test("el sitemap refleja las fechas reales de modificación de ambas páginas", () => {
-  assert.match(sitemap, /<loc>https:\/\/tiendaelcastillo\.github\.io\/recargas-juegos-cuba\.html<\/loc><lastmod>2026-12-23<\/lastmod>/);
-  assert.match(sitemap, /<loc>https:\/\/tiendaelcastillo\.github\.io\/sobre-tienda-el-castillo\.html<\/loc><lastmod>2026-12-23<\/lastmod>/);
+  assert.match(sitemap, /<loc>https:\/\/tiendaelcastillo\.github\.io\/recargas-juegos-cuba\.html<\/loc><lastmod>2026-12-31<\/lastmod>/);
+  assert.match(sitemap, /<loc>https:\/\/tiendaelcastillo\.github\.io\/sobre-tienda-el-castillo\.html<\/loc><lastmod>2026-12-31<\/lastmod>/);
 });
 
 
@@ -127,7 +128,8 @@ test("cada guía de juego ofrece una respuesta breve con región e identificador
     assert.ok(page.html.includes(page.name), page.file + " debe identificar el servicio y la región");
     assert.ok(page.html.includes(page.identifier), page.file + " debe identificar el dato de jugador");
     assert.match(page.html, /No necesitas compartir la contraseña/i, page.file + " debe explicar la seguridad");
-    assert.match(page.html, /el pago se revisa antes de autorizar la recarga/i, page.file + " debe explicar el proceso");
+    assert.match(page.html, /Saldo móvil Cubacel \(ETECSA\) y Transfermóvil se confirman automáticamente cuando el sistema recibe una notificación válida/i, page.file + " debe explicar la conciliación automática condicional");
+    assert.match(page.html, /EnZona, MiTransfer, Banca Remota\/iPhone y USDT requieren revisión manual/i, page.file + " debe explicar la revisión manual de los métodos no conciliados");
   }
 });
 
