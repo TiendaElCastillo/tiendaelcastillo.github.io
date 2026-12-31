@@ -212,7 +212,7 @@ test("la guía Free Fire responde a la búsqueda de recarga desde Cuba y explica
   assert.ok(freeFire.includes('<title>Recargar diamantes Free Fire en Cuba | Tienda El Castillo</title>'));
   assert.ok(freeFire.includes('<h1>Recargar diamantes Free Fire en Cuba por UID (LATAM)</h1>'));
   assert.match(freeFire, /Qué se comprueba antes de autorizar la recarga/i);
-  assert.match(freeFire, /el comprobante se asocia al pedido/i);
+  assert.match(freeFire, /Una captura por sí sola no confirma que el dinero haya llegado/i);
   assert.match(freeFire, /nombre mostrado/i);
   assert.match(freeFire, /no compartas la contraseña/i);
   assert.match(freeFire, /no realices otro pago ni crees otro pedido/i);
