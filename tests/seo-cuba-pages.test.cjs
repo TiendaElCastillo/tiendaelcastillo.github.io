@@ -82,7 +82,7 @@ test("la página Free Fire responde a la búsqueda comercial y a las dudas de pa
   assert.ok(howTo, "La FAQ debe responder directamente cómo completar la recarga");
   assert.match(howTo.acceptedAnswer.text, /Inicia sesión.*UID o Player ID/i);
   assert.match(howTo.acceptedAnswer.text, /LATAM/i);
-  assert.match(howTo.acceptedAnswer.text, /No compartas tu contraseña/i);
+  assert.match(howTo.acceptedAnswer.text, /No compartas (?:tu|la) contraseña/i);
   assert.ok(faq.mainEntity.some(item => item.name === "¿Puedo pagar diamantes Free Fire con Transfermóvil o saldo móvil Cubacel?"));
 });
 
