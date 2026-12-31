@@ -75,3 +75,23 @@ test("la recarga conserva comprobante, validación y respaldo manual existente",
   assert.ok(storefront.includes("if(doneNote)doneNote.textContent=automatic"), "La nota final debe distinguir el flujo automático del manual");
   assert.doesNotMatch(storefront, /La solicitud queda en revisión\. Si es tu primera recarga aprobada/, "No debe afirmar que todos los depósitos quedan manualmente pendientes");
 });
+
+
+test("Transfermóvil muestra las dos guías originales solo en los pasos correspondientes", () => {
+  assert.match(storefront, /assets\/payment-guides\/transfermovil-before-payment\.jpg/);
+  assert.match(storefront, /assets\/payment-guides\/transfermovil-receipt-number\.jpg/);
+  assert.match(storefront, /Antes de pagar en Transfermóvil/);
+  assert.match(storefront, /Móvil a confirmar/);
+  assert.match(storefront, /El destinatario recibe mi número de móvil/);
+  assert.match(storefront, /Este es el móvil de destino; no es el teléfono desde el que tú pagas/);
+  assert.match(storefront, /Nro\. Transacción/);
+  assert.match(storefront, /código que aparece justo debajo del rótulo amarillo/);
+  assert.match(storefront, /width="1080" height="1440" loading="lazy"/);
+  assert.match(storefront, /width="1080" height="810" loading="lazy"/);
+  assert.match(storefront, /function updateWalletDepositReferenceField\(code\)/);
+  assert.match(storefront, /receiptGuide\.classList\.toggle\("hidden",code!=="transfermovil"\)/);
+  assert.match(sw, /transfermovil-before-payment\.jpg/);
+  assert.match(sw, /transfermovil-receipt-number\.jpg/);
+  assert.match(sw, /shell-v257/);
+  assert.match(sw, /storefront-polish\.css\?v=38/);
+});
