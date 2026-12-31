@@ -3772,27 +3772,11 @@ button:not(:disabled):active:not(.game-tile):not(.gift-tile):not(.nav-item):not(
 #gamesView #gameDetailPanel .game-method .game-method-copy>small{
   display:none!important;
 }
-#gamesView #gameDetailPanel .game-method-selected-mark{
-  display:none;
-  flex:0 0 17px;
-  width:17px;
-  height:17px;
-  place-items:center;
-  margin-left:auto;
-  border-radius:50%;
-  background:#dceaff;
-  color:#1d5bb3;
-  font-size:11px;
-  font-weight:950;
-}
 #gamesView #gameDetailPanel .game-method.active{
   border-color:#6e9bea!important;
   background:#edf4ff!important;
   color:#1e4e91!important;
   box-shadow:0 0 0 2px rgba(42,104,197,.10)!important;
-}
-#gamesView #gameDetailPanel .game-method.active .game-method-selected-mark{
-  display:grid;
 }
 #gamesView #gameDetailPanel .game-method:disabled{
   opacity:.42!important;
