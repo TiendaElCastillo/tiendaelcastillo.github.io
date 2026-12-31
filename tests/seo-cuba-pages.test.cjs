@@ -241,7 +241,7 @@ test("las dos guías nuevas figuran en el sitemap y en llms.txt", () => {
 });
 
 test("el service worker precarga las guías públicas y renueva la caché del sitio", () => {
-  assert.match(serviceWorker, /shell-v259/);
+  assert.match(serviceWorker, /shell-v260/);
   for (const page of pages) assert.ok(serviceWorker.includes("./" + page.file));
   assert.ok(serviceWorker.includes("./sobre-tienda-el-castillo.html"));
   assert.ok(serviceWorker.includes("./consultar-estado-recarga-cuba.html"));
@@ -560,4 +560,22 @@ test("las guías de pases explican pagos sin duplicaciones y conservan las condi
     assert.ok(paymentSection.includes("El comprobante recibido no confirma por sí solo"));
     assert.ok(paymentSection.includes("guía de pagos de Tienda El Castillo"));
   }
+});
+
+test("Google recibe el nombre de marca preferido y un favicon PNG coherente", () => {
+  const graph = jsonLd(homepage).flatMap(node => node["@graph"] || [node]);
+  const website = graph.find(node => node["@type"] === "WebSite");
+  assert.equal(website?.name, "Tienda El Castillo");
+  assert.deepEqual(website?.alternateName, ["El Castillo"]);
+  assert.equal(website?.url, "https://tiendaelcastillo.github.io/");
+  for (const file of publicPages) {
+    const html = read(file);
+    assert.match(
+      html,
+      /<link rel="icon" type="image\\/png" sizes="64x64" href="\\/favicon\\.png">/i,
+      "El favicon debe ser único y compatible en " + file
+    );
+  }
+  assert.ok(fs.existsSync(path.join(root, "favicon.png")), "Falta el favicon PNG de 64×64");
+  assert.match(serviceWorker, /shell-v260/);
 });
