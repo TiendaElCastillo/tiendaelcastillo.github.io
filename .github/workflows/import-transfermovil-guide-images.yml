@@ -62,6 +62,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          if [ ! -f tmp/transfermovil-guides-originales.zip ]; then
+            echo "Source ZIP already consumed; no second import is needed."
+            exit 0
+          fi
           if [ ! -f assets/payment-guides/transfermovil-before-payment.jpg ] || [ ! -f assets/payment-guides/transfermovil-receipt-number.jpg ]; then
             exit 1
           fi
