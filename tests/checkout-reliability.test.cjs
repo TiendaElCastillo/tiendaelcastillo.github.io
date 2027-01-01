@@ -2132,3 +2132,42 @@ test("el paso guiado del checkout respeta móvil, foco y movimiento reducido", (
   assert.match(indexHtml, /function focusCheckoutCupPaymentStep\(\)/);
   assert.match(indexHtml, /function focusCheckoutCupMethodChooser\(\)/);
 });
+
+
+test("el orden dinámico de instrucciones solo cambia en el paso guiado CUP", () => {
+  const start = indexHtml.indexOf("function arrangeCheckoutPaymentFieldOrder(method,cupStepOpen)");
+  const end = indexHtml.indexOf("\nfunction updateCheckoutPaymentDetailsVisibility()", start);
+  assert.ok(start >= 0 && end > start, "Debe existir el organizador de campos de pago");
+  const helper = indexHtml.slice(start, end);
+
+  const originalOrder = ["checkoutSummary", "walletCheckoutNote", "senderPhoneWrap", "paymentInstructions", "referenceWrap", "proofWrap"];
+  const details = {
+    children: [],
+    insertBefore(first, second) {
+      const current = this.children.indexOf(first);
+      if (current >= 0) this.children.splice(current, 1);
+      const target = this.children.indexOf(second);
+      this.children.splice(target, 0, first);
+    }
+  };
+  const elements = { checkoutPaymentDetails: details };
+  for (const id of originalOrder) {
+    const node = { id, parentElement: details };
+    Object.defineProperty(node, "nextElementSibling", {
+      get() {
+        const index = details.children.indexOf(node);
+        return details.children[index + 1] || null;
+      }
+    });
+    details.children.push(node);
+    elements[id] = node;
+  }
+  const sandbox = { $: id => elements[id] || null };
+  vm.runInNewContext(helper + "\narrangeCheckoutPaymentFieldOrder('Transferencia CUP', true);", sandbox);
+  assert.deepEqual(details.children.map(node => node.id),
+    ["checkoutSummary", "walletCheckoutNote", "paymentInstructions", "senderPhoneWrap", "referenceWrap", "proofWrap"]);
+
+  vm.runInNewContext(helper + "\narrangeCheckoutPaymentFieldOrder('Saldo móvil', false);", sandbox);
+  assert.deepEqual(details.children.map(node => node.id), originalOrder,
+    "Saldo móvil recupera el orden original del formulario");
+});
