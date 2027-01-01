@@ -507,10 +507,10 @@ test("los pedidos directos sin captura no se mezclan con los pagos por revisar",
   assert.match(indexHtml, /data-proof-present=/);
 });
 
-function makeReliableCheckoutFixture({ game, method, amount, reference, senderPhone, paymentSubmethod = method === "Transferencia CUP" ? "transfermovil" : "", operationAt = ["enzona","mitransfer","banca_remota"].includes(paymentSubmethod) ? "2027-01-01T12:00" : "", sourceHint = "", operationReference = "", zoneId = "", playerId = "123456789", proofFile = true }) {
+function makeReliableCheckoutFixture({ game, method, amount, reference, senderPhone, paymentSubmethod = method === "Transferencia CUP" ? "transfermovil" : "", zoneId = "", playerId = "123456789", proofFile = true }) {
   const elements = Object.fromEntries([
     "placeOrderBtn","product","player","playerZone","payment","paymentProof","reference",
-    "senderPhone","reportedAmount","privacyConsent","ordermsg","operationAt","operationSourceHint","operationReference"
+    "senderPhone","reportedAmount","privacyConsent","ordermsg"
   ].map(id => [id, makeNode(id)]));
   elements.product.value = "test-product";
   elements.player.value = playerId;
@@ -519,9 +519,6 @@ function makeReliableCheckoutFixture({ game, method, amount, reference, senderPh
   elements.paymentProof.files = proofFile ? [{ type: "image/jpeg", size: 2048 }] : [];
   elements.reference.value = reference || "";
   elements.senderPhone.value = senderPhone || "";
-  elements.operationAt.value = operationAt || "";
-  elements.operationSourceHint.value = sourceHint || "";
-  elements.operationReference.value = operationReference || "";
   elements.reportedAmount.value = amount === undefined ? "" : String(amount);
   elements.privacyConsent.checked = true;
   const product = {
@@ -772,31 +769,29 @@ test("los cuatro submétodos CUP validan los campos exactos y mantienen aprobaci
   assert.equal(missingEnZonaReference.placeOrderCalls, 0);
 });
 
-test("EnZona, MiTransfer e iPhone exigen fecha y hora aproximada de la operación", async () => {
+test("EnZona, MiTransfer e iPhone no exigen hora ni datos auxiliares", async () => {
   for (const paymentSubmethod of ["enzona", "mitransfer", "banca_remota"]) {
     const fixture = makeReliableCheckoutFixture({
       game: "Free Fire",
       method: "Transferencia CUP",
       paymentSubmethod,
       reference: paymentSubmethod === "banca_remota" ? "" : "OPERACION123",
-      senderPhone: "",
-      operationAt: ""
+      senderPhone: ""
     });
-    await fixture.window.placeOrder();
-    assert.equal(fixture.placeOrderCalls, 0, paymentSubmethod + " no debe continuar sin fecha y hora");
-    assert.match(fixture.elements.ordermsg.textContent, /fecha y hora aproximada/i);
+    const pending = fixture.window.placeOrder();
+    assert.equal(fixture.placeOrderCalls, 1, paymentSubmethod + " debe aceptar el comprobante sin campos extra");
+    fixture.finish();
+    assert.equal(await pending, "ok");
   }
 });
 
-test("iPhone acepta solo referencia y origen parciales opcionales sin pedir teléfono remitente", async () => {
+test("iPhone solo solicita el comprobante y no fuerza móvil, referencia ni datos adicionales", async () => {
   const fixture = makeReliableCheckoutFixture({
     game: "Free Fire",
     method: "Transferencia CUP",
     paymentSubmethod: "banca_remota",
     reference: "",
-    senderPhone: "",
-    operationReference: "OP-12345",
-    sourceHint: "Tarjeta 1234"
+    senderPhone: ""
   });
   const pending = fixture.window.placeOrder();
   assert.equal(fixture.placeOrderCalls, 1);
