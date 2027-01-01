@@ -4110,3 +4110,61 @@ button:not(:disabled):active:not(.game-tile):not(.gift-tile):not(.nav-item):not(
   }
   #walletView .wallet-add-balance-btn:active{transform:none}
 }
+
+
+/* Originales del propietario: guía de los dos pasos de Transfermóvil en Cartera. */
+.wallet-transfer-guide{
+ display:grid;
+ gap:9px;
+ margin:12px 0;
+ padding:11px;
+ border:1px solid #d9e5f4;
+ border-radius:14px;
+ background:#f7faff;
+ color:#294765;
+}
+.wallet-transfer-guide-copy,
+.wallet-transfer-guide figcaption{
+ display:grid;
+ gap:5px;
+}
+.wallet-transfer-guide-copy strong,
+.wallet-transfer-guide figcaption strong{
+ color:#1e4e8b;
+ font-size:13px;
+ line-height:1.35;
+ font-weight:900;
+}
+.wallet-transfer-guide-copy p,
+.wallet-transfer-guide figcaption span{
+ margin:0;
+ color:#526984;
+ font-size:12px;
+ line-height:1.55;
+}
+.wallet-transfer-guide img{
+ display:block;
+ width:100%;
+ max-width:560px;
+ height:auto;
+ max-height:480px;
+ margin:0 auto;
+ object-fit:contain;
+ object-position:center;
+ border:1px solid #d9e2ef;
+ border-radius:10px;
+ background:#fff;
+}
+.wallet-transfer-guide-before img{
+ max-width:440px;
+ max-height:520px;
+}
+@media(max-width:680px){
+ .wallet-transfer-guide{padding:9px;gap:8px}
+ .wallet-transfer-guide-copy strong,
+ .wallet-transfer-guide figcaption strong{font-size:13px}
+ .wallet-transfer-guide-copy p,
+ .wallet-transfer-guide figcaption span{font-size:12px}
+ .wallet-transfer-guide img{max-height:54dvh}
+ .wallet-transfer-guide-before img{max-height:58dvh}
+}
