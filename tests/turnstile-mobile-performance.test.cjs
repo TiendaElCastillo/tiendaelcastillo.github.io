@@ -77,6 +77,6 @@ test("el hook falla de forma abierta ante un error interno para no dejar a clien
 });
 
 test("el service worker renueva la caché para móviles que ya visitaron la tienda", () => {
-  assert.match(serviceWorker, /shell-v262/);
+  assert.match(serviceWorker, /shell-v263/);
   assert.doesNotMatch(serviceWorker, /shell-v225/);
 });
