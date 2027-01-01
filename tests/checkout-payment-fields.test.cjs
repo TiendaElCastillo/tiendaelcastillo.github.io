@@ -27,32 +27,20 @@ const paymentDetails = sourceBetween(
   '<div id="checkoutStageDone"'
 );
 
-test("el formulario de pago tiene identificadores únicos y un orden DOM coherente", () => {
+test("el formulario de pago conserva IDs únicos y no añade campos operativos no solicitados", () => {
   const ids = [...paymentDetails.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]);
   const duplicates = [...new Set(ids.filter((id, index) => ids.indexOf(id) !== index))];
   assert.deepEqual(duplicates, [], "No puede haber IDs duplicados dentro del formulario de pago");
-
-  for (const id of [
-    "senderPhoneWrap", "senderPhoneLabel", "senderPhone", "senderPhoneHelp",
-    "operationAtWrap", "operationAt", "operationSourceHintWrap",
-    "operationSourceHint", "operationReferenceWrap", "operationReference"
-  ]) {
+  for (const id of ["senderPhoneWrap", "senderPhoneLabel", "senderPhone", "senderPhoneHelp"]) {
     assert.equal(ids.filter(value => value === id).length, 1, id + " debe existir una sola vez");
   }
-
+  assert.doesNotMatch(paymentDetails, /operationAt|operationSourceHint|operationReference|datetime-local|hora aproximada/i);
   assert.doesNotMatch(paymentDetails, /<\/div(?!>)/, "Todas las etiquetas div deben cerrarse correctamente");
-  const orderedIds = [
-    'id="paymentInstructions"',
-    'id="senderPhoneWrap"',
-    'id="referenceWrap"',
-    'id="operationAtWrap"',
-    'id="operationSourceHintWrap"',
-    'id="operationReferenceWrap"',
-    'id="proofWrap"'
-  ].map(marker => paymentDetails.indexOf(marker));
-  assert.ok(orderedIds.every(index => index >= 0), "Todos los grupos de pago deben existir");
+  const orderedIds = ['id="paymentInstructions"', 'id="senderPhoneWrap"', 'id="referenceWrap"', 'id="proofWrap"']
+    .map(marker => paymentDetails.indexOf(marker));
+  assert.ok(orderedIds.every(index => index >= 0), "Instrucciones, campos necesarios y captura deben existir");
   assert.deepEqual(orderedIds, [...orderedIds].sort((a, b) => a - b),
-    "Instrucciones, datos específicos, contexto manual y captura deben aparecer en ese orden");
+    "Las instrucciones y los campos necesarios deben aparecer antes de la captura");
 });
 
 function makeField(id) {
@@ -86,11 +74,7 @@ function getPaymentFieldState(method, submethod = "") {
     "paymentInstructions", "senderPhone", "senderPhoneWrap", "referenceWrap",
     "reference", "reportedAmountWrap", "reportedAmount", "proofWrap",
     "paymentProof", "referenceLabel", "referenceHelp", "senderPhoneLabel",
-    "senderPhoneHelp", "proofLabel", "proofHelp", "payment",
-    "operationAtWrap", "operationAt", "operationAtLabel", "operationAtHelp",
-    "operationSourceHintWrap", "operationSourceHint", "operationSourceHintLabel",
-    "operationSourceHintHelp", "operationReferenceWrap", "operationReference",
-    "operationReferenceLabel", "operationReferenceHelp"
+    "senderPhoneHelp", "proofLabel", "proofHelp", "payment"
   ];
   const fields = Object.fromEntries(ids.map(id => [id, makeField(id)]));
   fields.payment.value = method;
@@ -101,11 +85,7 @@ function getPaymentFieldState(method, submethod = "") {
     checkoutPaymentSubmethod: submethod,
     cubaMobileInputValue: value => value
   };
-  const updateFields = sourceBetween(
-    indexHtml,
-    "function updatePaymentFields(){",
-    "function paymentMethodAdminReadiness("
-  );
+  const updateFields = sourceBetween(indexHtml, "function updatePaymentFields(){", "function paymentMethodAdminReadiness(");
   vm.runInNewContext(updateFields + "\nupdatePaymentFields();", sandbox);
   return {
     referenceVisible: !fields.referenceWrap.classList.contains("hidden"),
@@ -113,91 +93,42 @@ function getPaymentFieldState(method, submethod = "") {
     referenceMinLength: fields.reference.minLength,
     senderVisible: !fields.senderPhoneWrap.classList.contains("hidden"),
     senderRequired: fields.senderPhone.required,
-    operationTimeVisible: !fields.operationAtWrap.classList.contains("hidden"),
-    operationTimeRequired: fields.operationAt.required,
-    sourceHintVisible: !fields.operationSourceHintWrap.classList.contains("hidden"),
-    operationReferenceVisible: !fields.operationReferenceWrap.classList.contains("hidden"),
     proofVisible: !fields.proofWrap.classList.contains("hidden"),
-    proofRequired: fields.paymentProof.required,
-    referenceLabel: fields.referenceLabel.textContent,
-    proofLabel: fields.proofLabel.textContent
+    proofRequired: fields.paymentProof.required
   };
 }
 
-test("cada método solicita solo sus campos, y Coronas no pide datos de pago externo", () => {
+test("cada método solicita únicamente los datos necesarios y su comprobante", () => {
   const cases = [
-    {
-      method: "Transferencia CUP", submethod: "transfermovil",
-      expected: {
-        referenceVisible: true, referenceRequired: true, referenceMinLength: 8,
-        senderVisible: true, senderRequired: true,
-        operationTimeVisible: false, operationTimeRequired: false,
-        sourceHintVisible: false, operationReferenceVisible: false,
-        proofVisible: true, proofRequired: true
-      }
-    },
-    {
-      method: "Transferencia CUP", submethod: "enzona",
-      expected: {
-        referenceVisible: true, referenceRequired: true, referenceMinLength: 8,
-        senderVisible: false, senderRequired: false,
-        operationTimeVisible: true, operationTimeRequired: true,
-        sourceHintVisible: false, operationReferenceVisible: false,
-        proofVisible: true, proofRequired: true
-      }
-    },
-    {
-      method: "Transferencia CUP", submethod: "mitransfer",
-      expected: {
-        referenceVisible: true, referenceRequired: true, referenceMinLength: 3,
-        senderVisible: false, senderRequired: false,
-        operationTimeVisible: true, operationTimeRequired: true,
-        sourceHintVisible: true, operationReferenceVisible: false,
-        proofVisible: true, proofRequired: true
-      }
-    },
-    {
-      method: "Transferencia CUP", submethod: "banca_remota",
-      expected: {
-        referenceVisible: false, referenceRequired: false, referenceMinLength: 0,
-        senderVisible: false, senderRequired: false,
-        operationTimeVisible: true, operationTimeRequired: true,
-        sourceHintVisible: true, operationReferenceVisible: true,
-        proofVisible: true, proofRequired: true
-      }
-    },
-    {
-      method: "Saldo móvil",
-      expected: {
-        referenceVisible: false, referenceRequired: false,
-        senderVisible: true, senderRequired: true,
-        operationTimeVisible: false, operationTimeRequired: false,
-        sourceHintVisible: false, operationReferenceVisible: false,
-        proofVisible: true, proofRequired: true
-      }
-    },
-    {
-      method: "USDT",
-      expected: {
-        referenceVisible: true, referenceRequired: true, referenceMinLength: 64,
-        senderVisible: false, senderRequired: false,
-        operationTimeVisible: false, operationTimeRequired: false,
-        sourceHintVisible: false, operationReferenceVisible: false,
-        proofVisible: true, proofRequired: true
-      }
-    },
-    {
-      method: "Saldo de Tienda El Castillo",
-      expected: {
-        referenceVisible: false, referenceRequired: false,
-        senderVisible: false, senderRequired: false,
-        operationTimeVisible: false, operationTimeRequired: false,
-        sourceHintVisible: false, operationReferenceVisible: false,
-        proofVisible: false, proofRequired: false
-      }
-    }
+    { method: "Transferencia CUP", submethod: "transfermovil", expected: {
+      referenceVisible: true, referenceRequired: true, referenceMinLength: 8,
+      senderVisible: true, senderRequired: true, proofVisible: true, proofRequired: true
+    }},
+    { method: "Transferencia CUP", submethod: "enzona", expected: {
+      referenceVisible: true, referenceRequired: true, referenceMinLength: 8,
+      senderVisible: false, senderRequired: false, proofVisible: true, proofRequired: true
+    }},
+    { method: "Transferencia CUP", submethod: "mitransfer", expected: {
+      referenceVisible: true, referenceRequired: true, referenceMinLength: 3,
+      senderVisible: false, senderRequired: false, proofVisible: true, proofRequired: true
+    }},
+    { method: "Transferencia CUP", submethod: "banca_remota", expected: {
+      referenceVisible: false, referenceRequired: false, referenceMinLength: 0,
+      senderVisible: false, senderRequired: false, proofVisible: true, proofRequired: true
+    }},
+    { method: "Saldo móvil", expected: {
+      referenceVisible: false, referenceRequired: false,
+      senderVisible: true, senderRequired: true, proofVisible: true, proofRequired: true
+    }},
+    { method: "USDT", expected: {
+      referenceVisible: true, referenceRequired: true, referenceMinLength: 64,
+      senderVisible: false, senderRequired: false, proofVisible: true, proofRequired: true
+    }},
+    { method: "Saldo de Tienda El Castillo", expected: {
+      referenceVisible: false, referenceRequired: false,
+      senderVisible: false, senderRequired: false, proofVisible: false, proofRequired: false
+    }}
   ];
-
   for (const item of cases) {
     const actual = getPaymentFieldState(item.method, item.submethod);
     for (const [key, value] of Object.entries(item.expected)) {
@@ -206,29 +137,19 @@ test("cada método solicita solo sus campos, y Coronas no pide datos de pago ext
   }
 });
 
-test("la fecha y hora escrita se convierte a hora real de Cuba, no a la zona del teléfono", () => {
-  const conversion = sourceBetween(
-    indexHtml,
-    "function checkoutCubaLocalDateTimeToIso(value){",
-    "function getCheckoutPaymentOperationContext("
-  );
-  const sandbox = { Intl, Date, window: {} };
-  const winter = vm.runInNewContext(conversion + "\ncheckoutCubaLocalDateTimeToIso('2027-01-01T12:00');", sandbox);
-  const summer = vm.runInNewContext(conversion + "\ncheckoutCubaLocalDateTimeToIso('2027-07-01T12:00');", sandbox);
-  assert.equal(winter, "2027-01-01T17:00:00.000Z");
-  assert.equal(summer, "2027-07-01T16:00:00.000Z");
-  assert.equal(vm.runInNewContext(conversion + "\ncheckoutCubaLocalDateTimeToIso('fecha-inválida');", sandbox), null);
+test("el checkout no solicita fecha/hora ni datos opcionales de origen o referencia", () => {
+  assert.doesNotMatch(paymentDetails, /operationAt|operationSourceHint|operationReference|datetime-local|hora aproximada/i);
+  assert.doesNotMatch(indexHtml, /Fecha y hora aproximada/);
 });
 
-test("la ficha administrativa muestra la hora y los datos parciales guardados", () => {
-  assert.match(indexHtml, /function adminOrderPaymentOperationDetailsHtml\(order\)/);
-  assert.match(indexHtml, /payment_operation_details/);
-  assert.match(indexHtml, /timeZone:"America\/Havana"/);
-  assert.match(indexHtml, /adminOrderPaymentOperationDetailsHtml\(o\)/);
-  assert.match(indexHtml, /Fecha y hora aproximada/);
-  assert.match(indexHtml, /Dato parcial del origen/);
-  assert.match(indexHtml, /Referencia visible de iPhone/);
+test("la administración oculta campos adicionales nuevos y mantiene compatibilidad con datos históricos", () => {
+  const helper = sourceBetween(indexHtml, "function adminOrderPaymentOperationDetailsHtml(order){", "function adminOrderPaymentVerificationGuideHtml(order){");
+  assert.doesNotMatch(helper, /operation_at|Fecha y hora aproximada/);
+  assert.match(helper, /details\.source_hint/);
+  assert.match(helper, /details\.operation_reference/);
+  assert.doesNotMatch(helper, /No indicado|No indicada/);
 });
+
 
 test("los detalles manuales se guardan separados de la referencia usada por la conciliación", () => {
   assert.match(migration, /ADD COLUMN IF NOT EXISTS payment_operation_details jsonb/);
