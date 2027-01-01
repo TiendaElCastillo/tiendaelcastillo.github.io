@@ -28,7 +28,7 @@ test("el checkout nuevo sube y verifica la captura antes de crear el pedido", ()
   assert.doesNotMatch(placeOrder, /db\.from\(["']orders["']\)\.insert/);
   const uploadFlow = functionSource("async function uploadAndCreateDirectOrderWithProof(args){", "\nfunction getWalletRequestIdentity");
   assert.ok(uploadFlow.indexOf('db.rpc("prepare_direct_order_proof"') < uploadFlow.indexOf("castleUploadProofBinary"));
-  assert.ok(uploadFlow.indexOf("castleUploadProofBinary") < uploadFlow.indexOf('db.rpc("create_direct_order_with_payment_proof"'));
+  assert.ok(uploadFlow.indexOf("castleUploadProofBinary") < uploadFlow.indexOf('db.rpc("create_direct_order_with_payment_context"'));
   assert.ok(uploadFlow.includes("clearDirectOrderProofAttempt(requestInfo)"));
 });
 
@@ -95,11 +95,11 @@ test("los pedidos antiguos pendientes conservan la opción de adjuntar el compro
 });
 
 test("la versión nueva de los recursos y la caché se publicará a los móviles", () => {
-  assert.ok(indexHtml.includes("checkout-reliability.js?v=7"));
-  assert.ok(indexHtml.includes("checkout-reliability.css?v=3"));
-  assert.ok(serviceWorker.includes('shell-v262'));
-  assert.ok(serviceWorker.includes("checkout-reliability.js?v=7"));
-  assert.ok(serviceWorker.includes("checkout-reliability.css?v=3"));
+  assert.ok(indexHtml.includes("checkout-reliability.js?v=8"));
+  assert.ok(indexHtml.includes("checkout-reliability.css?v=4"));
+  assert.ok(serviceWorker.includes('shell-v264'));
+  assert.ok(serviceWorker.includes("checkout-reliability.js?v=8"));
+  assert.ok(serviceWorker.includes("checkout-reliability.css?v=4"));
 });
 
 
@@ -112,6 +112,6 @@ test("los clientes no pueden crear pedidos directamente sin pasar por el RPC pro
   assert.ok(insertRollback.includes('CREATE POLICY "Pedidos: insertar propio o admin"'));
   const placeOrder = functionSource("async function placeOrder(){", "\nasync function ");
   assert.doesNotMatch(placeOrder, /db\.from\(["']orders["']\)\.insert/);
-  assert.ok(indexHtml.includes('db.rpc("create_direct_order_with_payment_proof"'));
+  assert.ok(indexHtml.includes('db.rpc("create_direct_order_with_payment_context"'));
   assert.ok(indexHtml.includes('db.rpc("create_wallet_order"'));
 });
