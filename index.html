@@ -5346,10 +5346,12 @@ function previewPaymentProof(){
  if(file.type.startsWith("image/")){window.proofPreviewUrl=URL.createObjectURL(file);preview.src=window.proofPreviewUrl;preview.classList.remove("hidden");if(icon)icon.classList.add("hidden")}
 }
 function checkoutCubaLocalDateTimeToIso(value){
- const match=/^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2})$/.exec(String(value||""));
+ const match=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(String(value||""));
  if(!match)return null;
  const target=[Number(match[1]),Number(match[2]),Number(match[3]),Number(match[4]),Number(match[5])];
  if(target[1]<1||target[1]>12||target[2]<1||target[2]>31||target[3]>23||target[4]>59)return null;
+ const dateCheck=new Date(Date.UTC(target[0],target[1]-1,target[2],target[3],target[4]));
+ if(dateCheck.getUTCFullYear()!==target[0]||dateCheck.getUTCMonth()!==target[1]-1||dateCheck.getUTCDate()!==target[2])return null;
  const wantedUtc=Date.UTC(target[0],target[1]-1,target[2],target[3],target[4],0);
  let candidate=wantedUtc;
  try{
