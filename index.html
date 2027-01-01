@@ -2499,6 +2499,7 @@ body{min-width:0}
    <p>Comprueba primero el destinatario y el importe. Después realiza la transferencia, completa los datos solicitados y adjunta tu comprobante.</p>
   </div>
   <div id="checkoutSummary" class="checkout-summary" aria-live="polite"></div><p id="walletCheckoutNote" class="track-note" aria-live="polite"></p>
+  <div class="field hidden" id="senderPhoneWrap"><label id="senderPhoneLabel" for="senderPhone">¿Desde qué número haces el pago? (obligatorio)</label><div class="cuba-phone-control"><span class="cuba-phone-prefix">🇨🇺 +53</span><input id="senderPhone" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="xxxxxxxx" maxlength="20" aria-label="Ocho dígitos del móvil cubano desde el que pagaste"></div><small class="field-hint" id="senderPhoneHelp">Escribe los 8 dígitos de la línea desde la que realizaste el pago.</small></div
   <div id="paymentInstructions" class="payment-data-panel" role="status" aria-live="polite"></div>
   <div class="field hidden" id="senderPhoneWrap"><label id="senderPhoneLabel" for="senderPhone">¿Desde qué número haces el pago? (obligatorio)</label><div class="cuba-phone-control"><span class="cuba-phone-prefix">🇨🇺 +53</span><input id="senderPhone" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="xxxxxxxx" maxlength="20" aria-label="Ocho dígitos del móvil cubano desde el que pagaste"></div><small class="field-hint" id="senderPhoneHelp">Escribe los 8 dígitos de la línea desde la que realizaste el pago.</small></div>
   <div class="field hidden" id="referenceWrap"><label id="referenceLabel" for="reference">Nro. Transacción (obligatorio)</label><input id="reference" inputmode="text" autocapitalize="characters" autocomplete="off" minlength="3" maxlength="100" placeholder="Ej. AY600UJ716R999" oninput="this.value=this.value.toUpperCase().replace(/\s/g,'')"><small id="referenceHelp" class="field-hint">Copia el código que aparece junto a «Nro. Transacción» en el comprobante del banco. Es único para cada pago.</small></div>
@@ -5056,11 +5057,21 @@ function isTransferCupSubmethodReady(value){
  }
  return false;
 }
+function arrangeCheckoutPaymentFieldOrder(method,cupStepOpen){
+ const details=$("checkoutPaymentDetails"),sender=$("senderPhoneWrap"),instructions=$("paymentInstructions");
+ if(!details||!sender||!instructions)return;
+ const showInstructionsFirst=method==="Transferencia CUP"&&cupStepOpen;
+ const first=showInstructionsFirst?instructions:sender;
+ const second=showInstructionsFirst?sender:instructions;
+ if(first.parentElement!==details||second.parentElement!==details)return;
+ if(first.nextElementSibling!==second)details.insertBefore(first,second);
+}
 function updateCheckoutPaymentDetailsVisibility(){
  const method=String(checkoutLockedPaymentMethod||$("payment")?.value||"");
  const selected=transferCupSubmethodChoices.find(item=>item.id===String(checkoutPaymentSubmethod||""));
  const canUseDetails=Boolean(method)&&(method!=="Transferencia CUP"||Boolean(selected&&isTransferCupSubmethodReady(selected.id)));
  const cupStepOpen=method==="Transferencia CUP"&&canUseDetails&&checkoutCupPaymentStepOpen;
+ arrangeCheckoutPaymentFieldOrder(method,cupStepOpen);
  const canShow=canUseDetails&&(method!=="Transferencia CUP"||checkoutCupPaymentStepOpen);
  $("checkoutPaymentChooser")?.classList.toggle("hidden",cupStepOpen);
  $("checkoutPaymentStageTitle")?.classList.toggle("hidden",cupStepOpen);
