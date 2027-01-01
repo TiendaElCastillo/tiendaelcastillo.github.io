@@ -1,0 +1,73 @@
+name: Import verified Transfermovil guide images
+
+on:
+  push:
+    branches:
+      - feature/transfermovil-guides-main-sync
+    paths:
+      - "tmp/transfermovil-guides-originales.zip"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: transfermovil-guide-images-import
+  cancel-in-progress: false
+
+jobs:
+  import-original-images:
+    if: github.ref == 'refs/heads/feature/transfermovil-guides-main-sync'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout the feature branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          persist-credentials: true
+
+      - name: Verify ZIP and extract untouched JPG files
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import hashlib
+          import pathlib
+          import zipfile
+
+          archive = pathlib.Path("tmp/transfermovil-guides-originales.zip")
+          if not archive.exists():
+              print("ZIP was already extracted; nothing to do.")
+              raise SystemExit(0)
+
+          expected = {
+              "transfermovil-before-payment.jpg": (246471, "4684e09fe4395a99527a5adfcbabb495be5a704ce9636c458dc3ee969265b695"),
+              "transfermovil-receipt-number.jpg": (98864, "58406061c5a3f868a0fcd2a0954af051908c8a9c190c33e7463b10156a19a7aa"),
+          }
+          with zipfile.ZipFile(archive) as zf:
+              names = {pathlib.PurePosixPath(name).name: name for name in zf.namelist() if not name.endswith("/")}
+              out = pathlib.Path("assets/payment-guides")
+              out.mkdir(parents=True, exist_ok=True)
+              for filename, (size, digest) in expected.items():
+                  if filename not in names:
+                      raise SystemExit(f"Missing {filename} in source archive")
+                  data = zf.read(names[filename])
+                  actual = hashlib.sha256(data).hexdigest()
+                  if len(data) != size or actual != digest:
+                      raise SystemExit(f"Integrity check failed for {filename}: {len(data)} bytes, SHA-256 {actual}")
+                  (out / filename).write_bytes(data)
+                  print(f"Verified {filename}: {size} bytes SHA-256 {actual}")
+          PY
+
+      - name: Commit the verified images
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -f assets/payment-guides/transfermovil-before-payment.jpg ] || [ ! -f assets/payment-guides/transfermovil-receipt-number.jpg ]; then
+            exit 1
+          fi
+          rm -f tmp/transfermovil-guides-originales.zip
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/payment-guides/transfermovil-before-payment.jpg assets/payment-guides/transfermovil-receipt-number.jpg tmp/transfermovil-guides-originales.zip
+          git commit -m "assets: add original Transfermovil payment guides"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
