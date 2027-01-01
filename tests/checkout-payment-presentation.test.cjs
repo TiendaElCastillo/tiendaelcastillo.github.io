@@ -38,8 +38,8 @@ test("el checkout ya no solicita ni muestra fecha u hora aproximada en ningún m
 });
 
 test("el checkout elimina todas las ilustraciones SVG inventadas de los submétodos", () => {
-  assert.doesNotMatch(html, /paymentGuideHtml|payment-guide|(?:transfermovil|enzona|mitransfer|iphone)-guide\\.svg/i);
-  assert.doesNotMatch(serviceWorker, /assets\\/payment-guides\\/(?:transfermovil|enzona|mitransfer|iphone)-guide\\.svg/i);
+  assert.doesNotMatch(html, /paymentGuideHtml|payment-guide|(?:transfermovil|enzona|mitransfer|iphone)-guide\.svg/i);
+  for (const guide of ['transfermovil-guide.svg','enzona-guide.svg','mitransfer-guide.svg','iphone-guide.svg']) {\n    assert.equal(serviceWorker.includes('assets/payment-guides/' + guide), false, guide + ' no debe precargarse');\n  }
 });
 
 test("el asistente de Transfermóvil muestra las dos capturas reales y ningún otro método recibe esas fotos", () => {
@@ -53,8 +53,8 @@ test("el asistente de Transfermóvil muestra las dos capturas reales y ningún o
     { clean: value => String(value) }
   );
 
-  assert.match(render.transfer, /transfermovil-before-payment\\.jpg/);
-  assert.match(render.transfer, /transfermovil-transaction-number\\.jpg/);
+  assert.ok(render.transfer.includes("transfermovil-before-payment.jpg"));
+  assert.ok(render.transfer.includes("transfermovil-transaction-number.jpg"));
   assert.equal((render.transfer.match(/<img\\b/g) || []).length, 2);
   assert.match(render.transfer, /width="1080"/);
   assert.match(render.transfer, /height="1448"/);
@@ -73,7 +73,7 @@ test("los datos auxiliares opcionales continúan separados y se guardan sin exig
     "function getWalletRequestIdentity("
   );
   assert.match(upload, /create_direct_order_with_payment_context/);
-  assert.match(upload, /p_operation_at:\\s*null/);
+  assert.match(upload, /p_operation_at:\s*null/);
   assert.match(upload, /p_source_hint:/);
   assert.match(upload, /p_operation_reference:/);
   assert.doesNotMatch(upload, /operationAt/);
