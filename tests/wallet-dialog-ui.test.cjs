@@ -98,8 +98,8 @@ test("las guías originales se precargan para el checkout sin conexión", () => 
   assert.ok(serviceWorker.includes("./assets/payment-guides/transfermovil-before-payment.jpg"));
   assert.ok(serviceWorker.includes("./assets/payment-guides/transfermovil-transaction-number.jpg"));
   assert.match(serviceWorker, /shell-v266/);
-  assert.match(serviceWorker, /storefront-polish\.css\?v=38/);
-  assert.match(storefront, /storefront-polish\.css\?v=38/);
+  assert.match(serviceWorker, /storefront-polish\\.css\\?v=39/);
+  assert.match(storefront, /storefront-polish\\.css\\?v=39/);
 });
 
 
@@ -151,7 +151,7 @@ test("la recarga conserva la selección dinámica, el cálculo, el bono y los da
   assert.match(storefront, /walletSettings\.cup_per_corona/);
   assert.match(storefront, /walletMobileUnitsPerCorona\(\)/);
   assert.match(storefront, /walletDepositCreditedAmount\(method,amount\)/);
-  assert.match(storefront, /firstStatus==="available"/);
+  assert.match(storefront, /firstStatus=String\(walletReferralSummary\?\.first_deposit_status\|\|"available"\)/);
   assert.match(storefront, /firstStatus==="pending"/);
   assert.match(storefront, /firstStatus==="obtained"/);
   assert.match(storefront, /requestWalletDeposit\(\)/);
