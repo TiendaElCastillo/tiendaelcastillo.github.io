@@ -17,6 +17,7 @@ const coronasPromoCssSource = fs.readFileSync(path.join(root, "assets/coronas-pr
 const serviceWorker = fs.readFileSync(path.join(root, "sw.js"), "utf8");
 const signupGuardMigrationSource = fs.readFileSync(path.join(root, "supabase/migrations/20261221203946_silent_signup_bot_protection.sql"), "utf8");
 const checkoutReliabilitySource = fs.readFileSync(path.join(root, "assets/checkout-reliability.js"), "utf8");
+const checkoutReliabilityCssSource = fs.readFileSync(path.join(root, "assets/checkout-reliability.css"), "utf8");
 const checkoutGuardMigrationSource = fs.readFileSync(path.join(root, "supabase/migrations/20261123170000_harden_checkout_proof_transition.sql"), "utf8");
 const directPaymentProofMigrationSource = fs.readFileSync(path.join(root, "supabase/migrations/20261201205147_remove_declared_amount_from_direct_checkout.sql"), "utf8");
 const playerValidationEdgeSource = fs.readFileSync(path.join(root, "supabase/functions/central-one-player-validate/index.ts"), "utf8");
@@ -246,7 +247,7 @@ test("los juegos que usan un solo ID conservan la validación sin Zone ID", () =
 test("la actualización de los bloqueos se descarga también en teléfonos con caché anterior", () => {
   assert.ok(indexHtml.includes("./assets/offline-guard.js?v=3"));
   assert.ok(indexHtml.includes("./assets/admin-panel.js?v=34"));
-  assert.ok(serviceWorker.includes("shell-v261"));
+  assert.ok(serviceWorker.includes("shell-v262"));
   assert.ok(serviceWorker.includes('./assets/coronas-promotions.css?v=6'));
   assert.ok(serviceWorker.includes("./assets/offline-guard.js?v=3"));
   assert.ok(serviceWorker.includes("./assets/admin-panel.js?v=34"));
@@ -256,7 +257,7 @@ test("la actualización de los bloqueos se descarga también en teléfonos con c
   assert.ok(serviceWorker.includes("./assets/customer-orders-view.js?v=4"));
   assert.ok(indexHtml.includes('id="proofUploadCircuit"'));
   assert.ok(serviceWorker.includes("./assets/checkout-reliability.js?v=7"));
-  assert.ok(serviceWorker.includes("./assets/checkout-reliability.css?v=2"));
+  assert.ok(serviceWorker.includes("./assets/checkout-reliability.css?v=3"));
 });
 
 
@@ -1265,10 +1266,10 @@ test("las miniaturas conservan el escudo pequeño y la cartera muestra una sola 
   assert.match(indexHtml, /EnZona, MiTransfer, iPhone y USDT requieren revisión manual/);
   assert.match(indexHtml, /la tasa vigente aparecerá antes de continuar/);
   assert.doesNotMatch(indexHtml, /cuando tú lo apruebes|hasta que revises y apruebes la recepción real del pago/i);
-  assert.ok(serviceWorker.includes("shell-v261"));
+  assert.ok(serviceWorker.includes("shell-v262"));
   assert.match(storefrontPolishSource, /\.coronas-referral-share/);
   assert.ok(indexHtml.includes("./assets/storefront-polish.css?v=38"));
-  assert.ok(serviceWorker.includes("shell-v261"));
+  assert.ok(serviceWorker.includes("shell-v262"));
   assert.ok(serviceWorker.includes("./assets/storefront-polish.css?v=38"));
   assert.ok(serviceWorker.includes("./assets/el-castillo-icon.webp"));
 });
@@ -1295,7 +1296,7 @@ test("Gestión de Coronas se separa en apartados y solo carga la pestaña abiert
   assert.match(adminPanelSource, /if\(loadData&&activeWalletAdminSection==="deposits"/);
   assert.match(adminPanelSource, /if\(loadData&&activeWalletAdminSection==="referrals"/);
   assert.match(adminPanelSource, /if\(loadData&&activeWalletAdminSection==="purchases"/);
-  assert.ok(serviceWorker.includes("shell-v261"));
+  assert.ok(serviceWorker.includes("shell-v262"));
   assert.ok(indexHtml.includes("./assets/admin-panel.css?v=37"));
   assert.ok(indexHtml.includes("./assets/admin-panel.js?v=34"));
 });
@@ -1370,7 +1371,7 @@ test("el historial de recargas del cliente usa tarjetas desplegables ligeras", (
   assert.match(coronasPromoCssSource, /\.wallet-customer-deposit-list/);
   assert.match(coronasPromoCssSource, /\.wallet-customer-deposit-card\[open\]/);
   assert.ok(indexHtml.includes("./assets/coronas-promotions.css?v=6"));
-  assert.ok(serviceWorker.includes("shell-v261"));
+  assert.ok(serviceWorker.includes("shell-v262"));
   assert.ok(serviceWorker.includes("./assets/coronas-promotions.css?v=6"));
 });
 
@@ -1515,8 +1516,8 @@ test("los avisos de pedidos se entregan por Realtime y se recuperan al volver a 
   assert.ok(indexHtml.includes('table:"user_notifications",filter:"user_id=eq."+userId'));
   assert.ok(indexHtml.includes('event:"INSERT"'));
   assert.ok(indexHtml.includes('Promise.resolve(loadNotifications())'));
-  assert.ok(indexHtml.includes("shell-v261") || serviceWorker.includes("shell-v261"));
-  assert.ok(serviceWorker.includes("shell-v261"));
+  assert.ok(indexHtml.includes("shell-v262") || serviceWorker.includes("shell-v262"));
+  assert.ok(serviceWorker.includes("shell-v262"));
 });
 
 
@@ -1603,9 +1604,9 @@ test("la defensa de registros limita por dispositivo sin bloquear una IP compart
 });
 
 test("la caché de la tienda se renueva para distribuir el acceso sin CAPTCHA", () => {
-  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v261"'));
+  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v262"'));
   assert.ok(serviceWorker.includes("./index.html"));
-  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v261"'));
+  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v262"'));
 });
 
 test("el cambio entre secciones es fluido, ligero y respeta movimiento reducido", () => {
@@ -1737,7 +1738,7 @@ test("cambiar de Transferencia CUP a USDT no deja minLength mayor que maxLength"
 
 test("the locked checkout payment choice spans the full grid", () => {
   assert.ok(indexHtml.includes("#checkoutView .checkout-method-choice.checkout-method-locked{grid-column:1 / -1}"));
-  assert.ok(serviceWorker.includes("shell-v261"));
+  assert.ok(serviceWorker.includes("shell-v262"));
 });
 
 
@@ -1820,7 +1821,7 @@ test("las tarjetas de paquetes mantienen textos legibles y botones táctiles acc
 
 test("el service worker sirve la nueva versión del estilo del catálogo móvil", () => {
   assert.match(indexHtml, /storefront-polish\.css\?v=38/);
-  assert.match(serviceWorker, /shell-v261/);
+  assert.match(serviceWorker, /shell-v262/);
   assert.match(serviceWorker, /storefront-polish\.css\?v=38/);
 });
 
@@ -1868,7 +1869,7 @@ test("las tarjetas de método forman una composición premium accesible en móvi
 
 test("el selector de métodos se sirve con la nueva versión de CSS y caché PWA", () => {
   assert.match(indexHtml, /storefront-polish\.css\?v=38/);
-  assert.match(serviceWorker, /shell-v261/);
+  assert.match(serviceWorker, /shell-v262/);
   assert.match(serviceWorker, /storefront-polish\.css\?v=38/);
 });
 
@@ -2061,3 +2062,112 @@ test("el selector de soporte usa motivos breves sin cambiar las categorías inte
   }
 });
 
+
+
+test("Transferencia CUP abre un paso guiado al elegir submétodo y permite regresar al selector", () => {
+  const chooserStart = indexHtml.indexOf('id="checkoutPaymentChooser"');
+  const detailsStart = indexHtml.indexOf('<div id="checkoutPaymentDetails" class="checkout-payment-details hidden">');
+  assert.ok(chooserStart >= 0 && detailsStart > chooserStart,
+    "Los selectores deben formar un panel independiente del formulario de pago");
+  const chooser = indexHtml.slice(chooserStart, detailsStart);
+  assert.match(chooser, /id="checkoutPaymentMethods"/);
+  assert.match(chooser, /id="transferCupSubmethodWrap"/);
+
+  const headerStart = indexHtml.indexOf('id="checkoutCupPaymentStepHeader"');
+  assert.ok(headerStart > detailsStart, "El encabezado de pago debe estar dentro del panel de detalles existente");
+  const header = indexHtml.slice(headerStart, indexHtml.indexOf('id="checkoutSummary"', headerStart));
+  assert.match(header, /id="checkoutCupPaymentStepTitle"/);
+  assert.match(header, /id="checkoutCupSelectedMethodLabel"/);
+  assert.match(header, /id="checkoutCupChangeMethodBtn"/);
+  assert.match(header, /backToTransferCupMethods\(\)/);
+
+  const gateStart = indexHtml.indexOf("function updateCheckoutPaymentDetailsVisibility()");
+  const gateEnd = indexHtml.indexOf("function renderTransferCupSubmethods()", gateStart);
+  const gate = indexHtml.slice(gateStart, gateEnd);
+  assert.match(gate, /checkoutCupPaymentStepOpen/);
+  assert.match(gate, /checkoutPaymentChooser/);
+  assert.match(gate, /checkoutCupPaymentStepHeader/);
+  assert.match(gate, /isTransferCupSubmethodReady\(selected\.id\)/);
+
+  const chooseStart = indexHtml.indexOf("function chooseTransferCupSubmethod(value)");
+  const chooseEnd = indexHtml.indexOf("\nfunction updateCheckoutSummary()", chooseStart);
+  const choose = indexHtml.slice(chooseStart, chooseEnd);
+  assert.match(choose, /checkoutCupPaymentStepOpen=true/);
+  assert.match(choose, /focusCheckoutCupPaymentStep\(\)/);
+
+  const backStart = indexHtml.indexOf("function backToTransferCupMethods()");
+  const backEnd = indexHtml.indexOf("\nfunction focusCheckoutCupPaymentStep()", backStart);
+  const back = indexHtml.slice(backStart, backEnd);
+  assert.match(back, /checkoutCupPaymentStepOpen=false/);
+  assert.match(back, /renderTransferCupSubmethods\(\)/);
+  assert.match(back, /focusCheckoutCupMethodChooser\(\)/);
+});
+
+test("Transferencia CUP reordena instrucciones antes del formulario sin alterar el orden de otros métodos", () => {
+  const detailsStart = indexHtml.indexOf('id="checkoutPaymentDetails"');
+  const senderIndex = indexHtml.indexOf('id="senderPhoneWrap"', detailsStart);
+  const instructionsIndex = indexHtml.indexOf('id="paymentInstructions"', detailsStart);
+  const referenceIndex = indexHtml.indexOf('id="referenceWrap"', detailsStart);
+  const proofIndex = indexHtml.indexOf('id="proofWrap"', detailsStart);
+  assert.ok(detailsStart >= 0 && senderIndex > detailsStart);
+  assert.ok(senderIndex < instructionsIndex && instructionsIndex < referenceIndex && referenceIndex < proofIndex,
+    "El DOM conserva el orden original del resto de los métodos de pago");
+
+  const arrangeStart = indexHtml.indexOf("function arrangeCheckoutPaymentFieldOrder(method,cupStepOpen)");
+  const arrangeEnd = indexHtml.indexOf("\nfunction updateCheckoutPaymentDetailsVisibility()", arrangeStart);
+  assert.ok(arrangeStart >= 0 && arrangeEnd > arrangeStart, "Debe existir un organizador explícito de campos por método");
+  const arrange = indexHtml.slice(arrangeStart, arrangeEnd);
+  assert.match(arrange, /method==="Transferencia CUP"&&cupStepOpen/);
+  assert.match(arrange, /details\.insertBefore\(first,second\)/);
+  const gateStart = indexHtml.indexOf("function updateCheckoutPaymentDetailsVisibility()");
+  const gateEnd = indexHtml.indexOf("function renderTransferCupSubmethods()", gateStart);
+  assert.match(indexHtml.slice(gateStart,gateEnd), /arrangeCheckoutPaymentFieldOrder\(method,cupStepOpen\)/);
+});
+
+test("el paso guiado del checkout respeta móvil, foco y movimiento reducido", () => {
+  assert.match(checkoutReliabilityCssSource, /\.checkout-cup-payment-step-header/);
+  assert.match(checkoutReliabilityCssSource, /scroll-margin-top/);
+  assert.match(checkoutReliabilityCssSource, /min-height:\s*44px/);
+  assert.match(checkoutReliabilityCssSource, /prefers-reduced-motion:\s*reduce/);
+  assert.match(indexHtml, /function focusCheckoutCupPaymentStep\(\)/);
+  assert.match(indexHtml, /function focusCheckoutCupMethodChooser\(\)/);
+});
+
+
+test("el orden dinámico de instrucciones solo cambia en el paso guiado CUP", () => {
+  const start = indexHtml.indexOf("function arrangeCheckoutPaymentFieldOrder(method,cupStepOpen)");
+  const end = indexHtml.indexOf("\nfunction updateCheckoutPaymentDetailsVisibility()", start);
+  assert.ok(start >= 0 && end > start, "Debe existir el organizador de campos de pago");
+  const helper = indexHtml.slice(start, end);
+
+  const originalOrder = ["checkoutSummary", "walletCheckoutNote", "senderPhoneWrap", "paymentInstructions", "referenceWrap", "proofWrap"];
+  const details = {
+    children: [],
+    insertBefore(first, second) {
+      const current = this.children.indexOf(first);
+      if (current >= 0) this.children.splice(current, 1);
+      const target = this.children.indexOf(second);
+      this.children.splice(target, 0, first);
+    }
+  };
+  const elements = { checkoutPaymentDetails: details };
+  for (const id of originalOrder) {
+    const node = { id, parentElement: details };
+    Object.defineProperty(node, "nextElementSibling", {
+      get() {
+        const index = details.children.indexOf(node);
+        return details.children[index + 1] || null;
+      }
+    });
+    details.children.push(node);
+    elements[id] = node;
+  }
+  const sandbox = { $: id => elements[id] || null };
+  vm.runInNewContext(helper + "\narrangeCheckoutPaymentFieldOrder('Transferencia CUP', true);", sandbox);
+  assert.deepEqual(details.children.map(node => node.id),
+    ["checkoutSummary", "walletCheckoutNote", "paymentInstructions", "senderPhoneWrap", "referenceWrap", "proofWrap"]);
+
+  vm.runInNewContext(helper + "\narrangeCheckoutPaymentFieldOrder('Saldo móvil', false);", sandbox);
+  assert.deepEqual(details.children.map(node => node.id), originalOrder,
+    "Saldo móvil recupera el orden original del formulario");
+});
