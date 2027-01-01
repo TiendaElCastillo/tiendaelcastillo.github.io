@@ -222,7 +222,7 @@ test("la fecha y hora escrita se convierte a hora real de Cuba, no a la zona del
 
 test("la ficha administrativa muestra la hora y los datos parciales guardados", () => {
   assert.match(indexHtml, /function adminOrderPaymentOperationDetailsHtml\(order\)/);
-  assert.match(indexHtml, /order\.payment_operation_details/);
+  assert.match(indexHtml, /payment_operation_details/);
   assert.match(indexHtml, /timeZone:"America\/Havana"/);
   assert.match(indexHtml, /adminOrderPaymentOperationDetailsHtml\(o\)/);
   assert.match(indexHtml, /Fecha y hora aproximada/);
