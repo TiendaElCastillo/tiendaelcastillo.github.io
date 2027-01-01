@@ -9,6 +9,7 @@ const vm = require("node:vm");
 const root = path.join(__dirname, "..");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 const serviceWorker = fs.readFileSync(path.join(root, "sw.js"), "utf8");
+const paymentContextMigration = fs.readFileSync(path.join(root, "supabase/migrations/20270101194705_allow_manual_cup_without_operation_time.sql"), "utf8");
 
 function sourceBetween(source, start, end) {
   const from = source.indexOf(start);
@@ -81,4 +82,16 @@ test("el RPC mantiene compatibilidad histórica pero el checkout no envía datos
   assert.match(upload, /p_operation_reference:\s*null/);
   assert.doesNotMatch(form, /operationSourceHint|operationReference|operationAt/);
   assert.doesNotMatch(upload, /sourceHint|operationReference|operationAt/);
+});
+
+
+test("el RPC permite comprobantes manuales sin hora y conserva seguridad y detalles históricos", () => {
+  assert.doesNotMatch(paymentContextMigration, /IF p_operation_at IS NULL/i);
+  assert.match(paymentContextMigration, /IF p_operation_at IS NOT NULL\s+AND p_operation_at > now\(\) \+ interval '5 minutes'/i);
+  assert.match(paymentContextMigration, /IF v_context = '\{\}'::jsonb THEN/i);
+  assert.match(paymentContextMigration, /CREATE OR REPLACE FUNCTION private\.create_direct_order_with_payment_context/i);
+  assert.match(paymentContextMigration, /SECURITY DEFINER/i);
+  assert.match(paymentContextMigration, /SET search_path = ''/i);
+  assert.match(paymentContextMigration, /REVOKE ALL ON FUNCTION private\.create_direct_order_with_payment_context[\s\S]*FROM PUBLIC, anon/i);
+  assert.match(paymentContextMigration, /GRANT EXECUTE ON FUNCTION private\.create_direct_order_with_payment_context[\s\S]*TO authenticated/i);
 });
