@@ -48,7 +48,7 @@ test("maintenance gate reappears when the browser restores the page from history
 
 test("PWA cache is refreshed and includes the maintenance gate assets", () => {
   const sw = fs.readFileSync(path.join(root, "sw.js"), "utf8");
-  assert.match(sw, /shell-v262/);
+  assert.match(sw, /shell-v263/);
   assert.match(sw, /maintenance-mode\.css\?v=2/);
   assert.match(sw, /maintenance-mode\.js\?v=2/);
 });
