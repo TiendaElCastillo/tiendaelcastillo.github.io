@@ -2502,6 +2502,21 @@ body{min-width:0}
   <div id="paymentInstructions" class="payment-data-panel" role="status" aria-live="polite"></div>
   <div class="field hidden" id="senderPhoneWrap"><label id="senderPhoneLabel" for="senderPhone">¿Desde qué número haces el pago? (obligatorio)</label><div class="cuba-phone-control"><span class="cuba-phone-prefix">🇨🇺 +53</span><input id="senderPhone" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="xxxxxxxx" maxlength="20" aria-label="Ocho dígitos del móvil cubano desde el que pagaste"></div><small class="field-hint" id="senderPhoneHelp">Escribe los 8 dígitos de la línea desde la que realizaste el pago.</small></div>
   <div class="field hidden" id="referenceWrap"><label id="referenceLabel" for="reference">Nro. Transacción (obligatorio)</label><input id="reference" inputmode="text" autocapitalize="characters" autocomplete="off" minlength="3" maxlength="100" placeholder="Ej. AY600UJ716R999" oninput="this.value=this.value.toUpperCase().replace(/\s/g,'')"><small id="referenceHelp" class="field-hint">Copia el código que aparece junto a «Nro. Transacción» en el comprobante del banco. Es único para cada pago.</small></div>
+  <div class="field hidden checkout-operation-context-field" id="operationAtWrap">
+   <label id="operationAtLabel" for="operationAt">Fecha y hora aproximada de la operación (obligatoria)</label>
+   <input id="operationAt" type="datetime-local" autocomplete="off" aria-describedby="operationAtHelp">
+   <small id="operationAtHelp" class="field-hint">Indica la fecha y hora aproximada que aparece en la confirmación. Usa la hora de Cuba.</small>
+  </div>
+  <div class="field hidden checkout-operation-context-field" id="operationSourceHintWrap">
+   <label id="operationSourceHintLabel" for="operationSourceHint">Dato parcial del origen (opcional)</label>
+   <input id="operationSourceHint" type="text" maxlength="80" autocomplete="off" placeholder="Nombre o últimos 4 dígitos, si aparecen" aria-describedby="operationSourceHintHelp">
+   <small id="operationSourceHintHelp" class="field-hint">Solo el nombre o los últimos 4 dígitos que muestre la aplicación. Nunca escribas el número completo, PIN, OTP o contraseña.</small>
+  </div>
+  <div class="field hidden checkout-operation-context-field" id="operationReferenceWrap">
+   <label id="operationReferenceLabel" for="operationReference">Referencia de operación (opcional)</label>
+   <input id="operationReference" type="text" maxlength="100" autocomplete="off" placeholder="Solo si aparece en la confirmación" aria-describedby="operationReferenceHelp">
+   <small id="operationReferenceHelp" class="field-hint">Escribe únicamente la referencia visible de la operación. No introduzcas PIN, OTP ni códigos de seguridad.</small>
+  </div>
   <div class="field hidden" id="reportedAmountWrap"><label for="reportedAmount">Cantidad exacta de saldo móvil enviada</label><input id="reportedAmount" type="number" inputmode="decimal" min="1" step="0.01" placeholder="Escribe el importe exacto"></div>
   <div class="field proof-field" id="proofWrap"><label id="proofLabel" for="paymentProof">Captura del comprobante (obligatoria)</label><input class="proof-input" id="paymentProof" type="file" accept="image/jpeg,image/png,image/webp" onchange="previewPaymentProof()"><label class="proof-dropzone" for="paymentProof"><span class="proof-icon" aria-hidden="true">↑</span><span class="proof-copy"><strong id="proofTitle">Añadir comprobante</strong><small id="proofHelp">La captura debe mostrar el importe, la fecha, el destinatario y el Nro. de transacción. JPG, PNG o WEBP; máximo 5 MB.</small><small class="proof-limits">No recortes ni tapes los datos de la operación.</small></span><img id="proofPreview" class="proof-preview hidden" alt="Vista previa del comprobante seleccionado"></label><div id="proofUploadCircuit" class="proof-upload-circuit hidden" aria-live="polite" aria-atomic="true">
    <div class="proof-upload-circuit-head"><strong id="proofUploadStage">Preparando captura</strong><b id="proofUploadPercent">0%</b></div>
@@ -5329,6 +5344,34 @@ function previewPaymentProof(){
  if(!file){title.textContent="Añadir comprobante";help.textContent="Toca aquí para elegir una captura de tu teléfono";preview.removeAttribute("src");preview.classList.add("hidden");if(icon)icon.classList.remove("hidden");return}
  title.textContent=file.name;help.textContent=(file.size/1024/1024).toFixed(2)+" MB · Archivo seleccionado";
  if(file.type.startsWith("image/")){window.proofPreviewUrl=URL.createObjectURL(file);preview.src=window.proofPreviewUrl;preview.classList.remove("hidden");if(icon)icon.classList.add("hidden")}
+}
+function checkoutCubaLocalDateTimeToIso(value){
+ const match=/^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2})$/.exec(String(value||""));
+ if(!match)return null;
+ const target=[Number(match[1]),Number(match[2]),Number(match[3]),Number(match[4]),Number(match[5])];
+ if(target[1]<1||target[1]>12||target[2]<1||target[2]>31||target[3]>23||target[4]>59)return null;
+ const wantedUtc=Date.UTC(target[0],target[1]-1,target[2],target[3],target[4],0);
+ let candidate=wantedUtc;
+ try{
+  const formatter=new Intl.DateTimeFormat("en-US",{timeZone:"America/Havana",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"});
+  for(let attempt=0;attempt<4;attempt++){
+   const parts=Object.fromEntries(formatter.formatToParts(new Date(candidate)).filter(part=>part.type!=="literal").map(part=>[part.type,Number(part.value)]));
+   const representedUtc=Date.UTC(parts.year,parts.month-1,parts.day,parts.hour,parts.minute,parts.second);
+   const difference=wantedUtc-representedUtc;
+   if(difference===0)return new Date(candidate).toISOString();
+   candidate+=difference;
+  }
+ }catch(error){return null;}
+ return null;
+}
+window.castleCubaLocalDateTimeToIso=checkoutCubaLocalDateTimeToIso;
+function getCheckoutPaymentOperationContext(method,paymentSubmethod){
+ const manual=method==="Transferencia CUP"&&["enzona","mitransfer","banca_remota"].includes(String(paymentSubmethod||""));
+ if(!manual)return {operationAt:null,sourceHint:null,operationReference:null};
+ const operationAt=checkoutCubaLocalDateTimeToIso($("operationAt")?.value||"");
+ const sourceHint=["mitransfer","banca_remota"].includes(paymentSubmethod)?String($("operationSourceHint")?.value||"").trim():null;
+ const operationReference=paymentSubmethod==="banca_remota"?String($("operationReference")?.value||"").trim():null;
+ return {operationAt,sourceHint:sourceHint||null,operationReference:operationReference||null};
 }
 function updatePaymentFields(){
  const copyBox=$("paymentInstructions");
