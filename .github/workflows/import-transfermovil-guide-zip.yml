@@ -5,7 +5,7 @@ on:
     branches:
       - feature/transfermovil-guides-release-20270101
     paths:
-      - "tmp/transfermovil-guide-source.zip"
+      - "tmp/*.zip"
 
 permissions:
   contents: write
@@ -29,22 +29,28 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python - <<'PY'
+          shopt -s nullglob
+          zips=(tmp/*.zip)
+          if [ "${#zips[@]}" -ne 1 ]; then
+            echo "::error::Upload exactly one ZIP with the two original Transfermovil photos into tmp/."
+            exit 1
+          fi
+          archive="${zips[0]}"
+          SOURCE_ZIP="$archive" python - <<'PY'
           import hashlib
+          import os
           import pathlib
           import zipfile
 
-          archive = pathlib.Path("tmp/transfermovil-guide-source.zip")
-          if not archive.is_file() or archive.stat().st_size != 260125:
-              raise SystemExit("The uploaded source ZIP is missing or has an unexpected size.")
-
+          archive = pathlib.Path(os.environ["SOURCE_ZIP"])
+          if archive.stat().st_size != 260125:
+              raise SystemExit(f"Unexpected ZIP size: {archive.stat().st_size} bytes")
           expected = {
               "1798469568534.jpg": ("transfermovil-before-payment.jpg", 246471, "4684e09fe4395a99527a5adfcbabb495be5a704ce9636c458dc3ee969265b695"),
               "1798469568508.jpg": ("transfermovil-transaction-number.jpg", 98864, "58406061c5a3f868a0fcd2a0954af051908c8a9c190c33e7463b10156a19a7aa"),
           }
           output = pathlib.Path("assets/payment-guides")
           output.mkdir(parents=True, exist_ok=True)
-
           with zipfile.ZipFile(archive) as zf:
               bad = zf.testzip()
               if bad:
@@ -52,7 +58,7 @@ jobs:
               names = set(zf.namelist())
               missing = set(expected) - names
               if missing:
-                  raise SystemExit(f"Missing expected original JPG(s): {sorted(missing)}")
+                  raise SystemExit(f"Missing original JPG(s): {sorted(missing)}")
               for source, (target, size, digest) in expected.items():
                   data = zf.read(source)
                   actual = hashlib.sha256(data).hexdigest()
@@ -62,17 +68,10 @@ jobs:
                   print(f"VERIFIED {target}: {len(data)} bytes SHA-256 {actual}")
           PY
 
-      - name: Commit verified photos and remove temporary source
-        shell: bash
-        run: |
-          set -euo pipefail
-          test -s assets/payment-guides/transfermovil-before-payment.jpg
-          test -s assets/payment-guides/transfermovil-transaction-number.jpg
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add assets/payment-guides/transfermovil-before-payment.jpg assets/payment-guides/transfermovil-transaction-number.jpg
-          git rm tmp/transfermovil-guide-source.zip
-          git rm tmp/.gitkeep
+          git rm -r tmp/
           git rm .github/workflows/import-transfermovil-guide-zip.yml
           git commit -m "assets: add verified original Transfermovil guide photos"
           git push origin "HEAD:${GITHUB_REF_NAME}"
