@@ -94,3 +94,44 @@
  #checkoutView #checkoutPaymentDetails,
  #checkoutView #checkoutPaymentChooser{scroll-behavior:auto}
 }
+
+
+/* Original Transfermóvil reference screenshots in the checkout. */
+#checkoutView .checkout-transfermovil-photos{
+ display:grid;
+ grid-template-columns:repeat(2,minmax(0,1fr));
+ gap:12px;
+ margin:14px 0 4px;
+}
+#checkoutView .checkout-transfermovil-photo{
+ min-width:0;
+ margin:0;
+ overflow:hidden;
+ border:1px solid #dbe5f2;
+ border-radius:13px;
+ background:#fff;
+}
+#checkoutView .checkout-transfermovil-photo img{
+ display:block;
+ width:100%;
+ height:auto;
+ object-fit:contain;
+ background:#f7f9fc;
+}
+#checkoutView .checkout-transfermovil-photo figcaption{
+ display:grid;
+ gap:4px;
+ padding:10px 11px 12px;
+ color:#334b6b;
+ font-size:12px;
+ line-height:1.45;
+}
+#checkoutView .checkout-transfermovil-photo figcaption strong{
+ color:#193c68;
+ font-size:13px;
+ font-weight:800;
+}
+@media(max-width:560px){
+ #checkoutView .checkout-transfermovil-photos{grid-template-columns:minmax(0,1fr);gap:10px}
+ #checkoutView .checkout-transfermovil-photo figcaption{padding:9px 10px 11px}
+}
