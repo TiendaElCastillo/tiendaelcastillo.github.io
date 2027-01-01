@@ -82,7 +82,7 @@ test("las clases visuales del resumen tienen ajustes móviles", () => {
 
 test("la versión de estilos y caché se renueva junto con la página", () => {
   assert.match(html, /admin-panel\.css\?v=37/);
-  assert.match(sw, /shell-v264/);
+  assert.match(sw, /shell-v265/);
   assert.match(sw, /admin-panel\.css\?v=37/);
 });
 
@@ -203,7 +203,7 @@ test("el servidor exige los datos receptores mínimos de Transfermóvil y MiTran
 test("los iconos del método CUP quedan alineados en checkout e historial y se precargan offline", () => {
   assert.match(html, /brand-identity\.css\?v=6/);
   assert.match(sw, /brand-identity\.css\?v=6/);
-  assert.match(sw, /shell-v264/);
+  assert.match(sw, /shell-v265/);
   assert.match(brandCss, /\.checkout-method-icon\{[\s\S]*?width:42px;[\s\S]*?height:42px/);
   assert.match(brandCss, /\.checkout-method-icon \.payment-brand-logo/);
   assert.match(brandCss, /\.customer-order-payment-brand\{[\s\S]*?display:inline-flex/);
@@ -211,16 +211,17 @@ test("los iconos del método CUP quedan alineados en checkout e historial y se p
 });
 
 
-test("los métodos CUP muestran las guías disponibles y todos los pagos externos exigen captura", () => {
+test("solo Transfermóvil muestra las capturas originales y los pagos externos exigen comprobante", () => {
   for (const asset of [
-    "assets/payment-guides/transfermovil-guide.svg",
-    "assets/payment-guides/enzona-guide.svg",
-    "assets/payment-guides/mitransfer-guide.svg"
+    "assets/payment-guides/transfermovil-before-payment.jpg",
+    "assets/payment-guides/transfermovil-transaction-number.jpg"
   ]) {
-    assert.ok(fs.existsSync(path.join(root, asset)), "Falta la guía visual " + asset);
+    assert.ok(fs.existsSync(path.join(root, asset)), "Falta la captura original " + asset);
   }
-  assert.match(html, /function paymentGuideHtml\(submethod\)/);
-  assert.match(html, /paymentGuideHtml\(submethod\)/);
+  assert.match(html, /function transfermovilCheckoutPhotosHtml\(submethod\)/);
+  assert.match(html, /transfermovilCheckoutPhotosHtml\(submethod\)/);
+  assert.match(html, /if\(submethod!==\"transfermovil\"\)return \"\"/);
+  assert.doesNotMatch(html, /paymentGuideHtml|(?:transfermovil|enzona|mitransfer|iphone)-guide\.svg/i);
   assert.match(html, /\$\("paymentProof"\)\.required=!isWallet/);
   assert.match(html, /Captura completa de Transfermóvil \(obligatoria\)/);
   assert.match(html, /Captura completa del mensaje de confirmación EnZona \(obligatoria\)/);
@@ -388,7 +389,7 @@ test("el selector inicial informa automatización y plazo manual antes de que el
   assert.match(html, /checkout-method-locked[\s\S]*?paymentMethodGuidance\(method\)/);
   assert.match(brandCss, /\.game-method-copy[\s\S]*?text-align:left/);
   assert.match(brandCss, /\.payment-method-guidance[\s\S]*?overflow-wrap:anywhere/);
-  assert.match(sw, /shell-v264/);
+  assert.match(sw, /shell-v265/);
   assert.match(sw, /brand-identity\.css\?v=6/);
 });
 
@@ -433,7 +434,7 @@ test("el panel admin permite generar el código y revocar el lector ETECSA", () 
 
 test("la caché PWA entrega el panel de pairing con su versión nueva", () => {
   assert.ok(html.includes("./assets/admin-panel.js?v=34"));
-  assert.ok(sw.includes("shell-v264"));
+  assert.ok(sw.includes("shell-v265"));
   assert.ok(sw.includes("./assets/admin-panel.js?v=34"));
 });
 

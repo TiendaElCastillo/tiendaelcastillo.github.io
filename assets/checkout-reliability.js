@@ -139,22 +139,6 @@
   const phone=String($("senderPhone")?.value||"").trim();
   const national=typeof cubaMobileNational==="function"?cubaMobileNational(phone):"";
   const reference=String($("reference")?.value||"").trim().toUpperCase().replace(/\\s+/g,"");
-  const operationAt=String($("operationAt")?.value||"").trim();
-  const sourceHint=String($("operationSourceHint")?.value||"").trim();
-  const operationReference=String($("operationReference")?.value||"").trim();
-  const manualCup=method==="Transferencia CUP"&&["enzona","mitransfer","banca_remota"].includes(cupSubmethod);
-  if(manualCup){
-   if(!operationAt)return fail("Indica la fecha y hora aproximada de la operación para que podamos revisarla.","operationAt");
-   const operationAtIso=typeof window.castleCubaLocalDateTimeToIso==="function"?window.castleCubaLocalDateTimeToIso(operationAt):null;
-   if(!operationAtIso)return fail("Comprueba la fecha y hora aproximada. Debe ser una fecha y hora válida de Cuba.","operationAt");
-  }
-  if(sourceHint&&(!["mitransfer","banca_remota"].includes(cupSubmethod)||sourceHint.length>80||/[0-9]{5,}/.test(sourceHint)||/(otp|pin|password|contraseña|clave|token)/i.test(sourceHint))){
-   return fail("En el dato de origen escribe solo el nombre o hasta los últimos 4 dígitos visibles. No introduzcas claves.","operationSourceHint");
-  }
-  if(operationReference&&(cupSubmethod!=="banca_remota"||operationReference.length<3||operationReference.length>100||/(otp|pin|password|contraseña|clave|token)/i.test(operationReference))){
-   return fail("En iPhone escribe solo la referencia visible de la operación, nunca un PIN, OTP o contraseña.","operationReference");
-  }
-  if(!manualCup&&(operationAt||sourceHint||operationReference))return fail("Estos datos adicionales no corresponden al método seleccionado. Vuelve a elegir el método.","payment");
   if(method==="Transferencia CUP"){
     const shortReference=["transfermovil","enzona"].includes(cupSubmethod);
     const referenceRequired=shortReference||cupSubmethod==="mitransfer";

@@ -2,7 +2,7 @@ const APP_ROOT = self.registration.scope;
 const scopePath = new URL(APP_ROOT).pathname.replace(/\/+$/, "") || "/";
 const scopeName = scopePath === "/" ? "root" : scopePath.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "");
 const CACHE_PREFIX = "el-castillo-" + scopeName + "-";
-const CACHE_NAME = CACHE_PREFIX + "shell-v264";
+const CACHE_NAME = CACHE_PREFIX + "shell-v265";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -37,12 +37,8 @@ const APP_SHELL = [
   "./assets/payment-logos/mitransfer.svg",
   "./assets/payment-logos/hipone-placeholder.svg",
   "./assets/payment-logos/iphone-device.svg",
-  "./assets/payment-guides/transfermovil-guide.svg",
   "./assets/payment-guides/transfermovil-before-payment.jpg",
   "./assets/payment-guides/transfermovil-transaction-number.jpg",
-  "./assets/payment-guides/enzona-guide.svg",
-  "./assets/payment-guides/mitransfer-guide.svg",
-  "./assets/payment-guides/iphone-guide.svg",
   "./assets/games/free-fire.webp?v=2",
   "./assets/games/free-fire-tienda.webp?v=2",
   "./assets/games/mobile-legends-bang-bang.webp?v=2",
@@ -59,7 +55,7 @@ const APP_SHELL = [
   "./assets/games/mlbb-twilight.svg",
   "./assets/brand-identity.css?v=6",
   "./assets/admin-panel.css?v=37",
-  "./assets/checkout-reliability.css?v=4",
+  "./assets/checkout-reliability.css?v=5",
   "./assets/storefront-polish.css?v=38",
   "./assets/coronas-promotions.css?v=6",
   "./assets/coronas-promotions.js?v=2",
