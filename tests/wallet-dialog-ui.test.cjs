@@ -97,8 +97,64 @@ test("el checkout de Coronas muestra las dos guías originales de Transfermóvil
 test("las guías originales se precargan para el checkout sin conexión", () => {
   assert.ok(serviceWorker.includes("./assets/payment-guides/transfermovil-before-payment.jpg"));
   assert.ok(serviceWorker.includes("./assets/payment-guides/transfermovil-transaction-number.jpg"));
-  assert.match(serviceWorker, /shell-v265/);
+  assert.match(serviceWorker, /shell-v266/);
   assert.match(serviceWorker, /storefront-polish\.css\?v=38/);
   assert.match(storefront, /storefront-polish\.css\?v=38/);
 });
 
+
+
+test("la recarga de Coronas organiza los métodos en pestañas con iconos como la ficha de juego", () => {
+  assert.match(storefront, /id="walletDepositMethodChoices"[^>]*role="tablist"/);
+  assert.match(storefront, /id="walletDepositMethodPanel"[^>]*role="tabpanel"/);
+  assert.match(storefront, /role="tab"[^>]*data-wallet-method/);
+  assert.match(storefront, /function walletDepositMethodTabKeydown\(event\)/);
+  assert.match(storefront, /gamePaymentMethodIcon\(name\)/);
+  assert.match(storefront, /aria-selected=/);
+  assert.match(storefront, /aria-controls="walletDepositMethodPanel"/);
+  assert.match(storefront, /walletDepositAvailableMethods\(\)/);
+});
+
+test("Transferencia CUP separa sus aplicaciones en una segunda fila de pestañas accesibles", () => {
+  assert.match(storefront, /id="walletDepositSubmethodChoices"[^>]*role="tablist"/);
+  assert.match(storefront, /id="walletDepositSubmethodPanel"[^>]*role="tabpanel"/);
+  assert.match(storefront, /role="tab"[^>]*data-wallet-submethod/);
+  assert.match(storefront, /function walletDepositSubmethodTabKeydown\(event\)/);
+  assert.match(storefront, /aria-controls="walletDepositSubmethodPanel"/);
+  for (const label of ["Transfermóvil", "EnZona", "Bolsa MiTransfer", "iPhone · Banca Remota"]) {
+    assert.ok(storefront.includes(label), "Debe conservar la opción " + label);
+  }
+});
+
+test("la primera pantalla explica la selección y presenta tasa, mínimo y revisión por separado", () => {
+  assert.match(storefront, /Elige cómo pagar y cuánto recargar/);
+  assert.match(storefront, /Elige tu método de pago/);
+  assert.match(storefront, /Aplicación de pago/);
+  assert.match(storefront, /¿Cuánto vas a recargar\?/);
+  assert.match(storefront, /wallet-deposit-rate-main/);
+  assert.match(storefront, /wallet-deposit-rate-minimum/);
+  assert.match(storefront, /wallet-deposit-rate-status/);
+  assert.match(storefront, /Método e importe/);
+  assert.match(storefront, /Pago y comprobante/);
+  assert.match(storefront, /Solicitud recibida/);
+});
+
+test("las pestañas de métodos se adaptan a móvil sin desplazamiento horizontal y conservan foco visible", () => {
+  assert.match(styles, /\.wallet-deposit-method-choices[\s\S]*?grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
+  assert.match(styles, /\.wallet-deposit-submethod-choices[\s\S]*?grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+  assert.match(styles, /\.wallet-deposit-method-choice:focus-visible/);
+  assert.match(styles, /\.wallet-deposit-submethod-choice:focus-visible/);
+  assert.match(styles, /@media\(prefers-reduced-motion:reduce\)/);
+});
+
+test("la recarga conserva la selección dinámica, el cálculo, el bono y los datos de envío existentes", () => {
+  assert.match(storefront, /walletSettings\.cup_per_corona/);
+  assert.match(storefront, /walletMobileUnitsPerCorona\(\)/);
+  assert.match(storefront, /walletDepositCreditedAmount\(method,amount\)/);
+  assert.match(storefront, /firstStatus==="available"/);
+  assert.match(storefront, /firstStatus==="pending"/);
+  assert.match(storefront, /firstStatus==="obtained"/);
+  assert.match(storefront, /requestWalletDeposit\(\)/);
+  assert.match(storefront, /submit_wallet_deposit_proofs/);
+  assert.match(storefront, /admin_review_wallet_deposit/);
+});
