@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const crypto = require("node:crypto");
 
 const root = path.join(__dirname, "..");
 const storefront = fs.readFileSync(path.join(root, "index.html"), "utf8");
@@ -74,4 +75,25 @@ test("la recarga conserva comprobante, validación y respaldo manual existente",
   assert.ok(storefront.includes('id="walletDepositDoneNote"'), "La confirmación debe incluir una nota específica para el método");
   assert.ok(storefront.includes("if(doneNote)doneNote.textContent=automatic"), "La nota final debe distinguir el flujo automático del manual");
   assert.doesNotMatch(storefront, /La solicitud queda en revisión\. Si es tu primera recarga aprobada/, "No debe afirmar que todos los depósitos quedan manualmente pendientes");
+});
+
+
+test("Transfermóvil muestra las dos fotos originales correctas y conserva sus bytes", () => {
+  const beforePath = path.join(root, "assets", "payment-guides", "transfermovil-before-payment.jpg");
+  const receiptPath = path.join(root, "assets", "payment-guides", "transfermovil-receipt-number.jpg");
+  const before = fs.readFileSync(beforePath);
+  const receipt = fs.readFileSync(receiptPath);
+  assert.equal(before.length, 246471, "La guía previa conserva el tamaño original");
+  assert.equal(receipt.length, 98864, "La guía del comprobante conserva el tamaño original");
+  assert.equal(crypto.createHash("sha256").update(before).digest("hex"), "4684e09fe4395a99527a5adfcbabb495be5a704ce9636c458dc3ee969265b695");
+  assert.equal(crypto.createHash("sha256").update(receipt).digest("hex"), "58406061c5a3f868a0fcd2a0954af051908c8a9c190c33e7463b10156a19a7aa");
+  assert.match(storefront, /Antes de pagar en Transfermóvil[\s\S]*?Móvil a confirmar[\s\S]*?El destinatario recibe mi número de móvil/);
+  assert.match(storefront, /código que aparece justo debajo del rótulo amarillo/);
+  assert.match(storefront, /width="1080" height="1448" loading="lazy"/);
+  assert.match(storefront, /width="1080" height="810" loading="lazy"/);
+  assert.match(storefront, /receiptGuide\.classList\.toggle\("hidden",code!=="transfermovil"\)/);
+  assert.match(sw, /transfermovil-before-payment\.jpg/);
+  assert.match(sw, /transfermovil-receipt-number\.jpg/);
+  assert.match(sw, /shell-v261/);
+  assert.match(sw, /storefront-polish\.css\?v=38/);
 });
