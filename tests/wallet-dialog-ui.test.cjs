@@ -89,6 +89,7 @@ test("Transfermóvil muestra las dos fotos originales correctas y conserva sus b
   assert.equal(crypto.createHash("sha256").update(before).digest("hex"), "4684e09fe4395a99527a5adfcbabb495be5a704ce9636c458dc3ee969265b695");
   assert.equal(crypto.createHash("sha256").update(receipt).digest("hex"), "58406061c5a3f868a0fcd2a0954af051908c8a9c190c33e7463b10156a19a7aa");
   assert.match(storefront, /Antes de pagar en Transfermóvil[\s\S]*?Móvil a confirmar[\s\S]*?El destinatario recibe mi número de móvil/);
+  assert.match(storefront, /el móvil, la tarjeta y el importe que aparecen en la foto son solo ejemplos/);
   assert.match(storefront, /código que aparece justo debajo del rótulo amarillo/);
   assert.match(storefront, /width="1080" height="1448" loading="lazy"/);
   assert.match(storefront, /width="1080" height="810" loading="lazy"/);
