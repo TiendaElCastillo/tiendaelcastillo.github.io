@@ -5385,6 +5385,14 @@ function updatePaymentFields(){
   senderField.addEventListener("input",()=>{senderField.value=cubaMobileInputValue(senderField.value);window.updateCheckoutSubmitState?.();});
  }
  if(senderField){senderField.inputMode="numeric";senderField.placeholder="xxxxxxxx";}
+ ["operationAt","operationSourceHint","operationReference"].forEach(fieldId=>{
+  const field=$(fieldId);
+  if(field&&!field.dataset.checkoutOperationContextHandler){
+   field.dataset.checkoutOperationContextHandler="1";
+   field.addEventListener("input",()=>window.updateCheckoutSubmitState?.());
+   field.addEventListener("change",()=>window.updateCheckoutSubmitState?.());
+  }
+ });
  const method=checkoutLockedPaymentMethod||$("payment")?.value||"";
  const submethod=method==="Transferencia CUP"?checkoutPaymentSubmethod:"";
  const isWallet=method==="Saldo de Tienda El Castillo",isTransfer=method==="Transferencia CUP",isMobile=method==="Saldo móvil",isUsdt=method==="USDT";
@@ -5392,10 +5400,21 @@ function updatePaymentFields(){
  const cupRequiredReference=isTransfer&&submethod==="mitransfer";
  const cupOptionalReference=isTransfer&&submethod==="banca_remota";
  const hasCupSubmethod=isTransfer&&Boolean(submethod);
+ const needsOperationAt=isTransfer&&["enzona","mitransfer","banca_remota"].includes(submethod);
+ const showOperationSourceHint=isTransfer&&["mitransfer","banca_remota"].includes(submethod);
+ const showOperationReference=isTransfer&&submethod==="banca_remota";
  $("referenceWrap")?.classList.toggle("hidden",isWallet||(!isTransfer&&!isUsdt)||(isTransfer&&(!hasCupSubmethod||submethod==="banca_remota")));
  $("senderPhoneWrap")?.classList.toggle("hidden",isWallet||(!isMobile&&!(isTransfer&&submethod==="transfermovil")));
  $("reportedAmountWrap")?.classList.add("hidden");
  $("proofWrap")?.classList.toggle("hidden",isWallet||(isTransfer&&!hasCupSubmethod));
+ $("operationAtWrap")?.classList.toggle("hidden",!needsOperationAt);
+ $("operationSourceHintWrap")?.classList.toggle("hidden",!showOperationSourceHint);
+ $("operationReferenceWrap")?.classList.toggle("hidden",!showOperationReference);
+ $("operationAt").required=needsOperationAt;
+ $("operationSourceHint").required=false;
+ $("operationReference").required=false;
+ $("operationSourceHint").maxLength=80;
+ $("operationReference").maxLength=100;
  $("reference").required=!isWallet&&(isUsdt||cupShortReference||cupRequiredReference);
  const referenceField=$("reference");
  referenceField.minLength=0;
@@ -5407,13 +5426,19 @@ function updatePaymentFields(){
  $("reportedAmount").min=isUsdt?"0.000001":"1";$("reportedAmount").step=isUsdt?"0.000001":"0.01";
  $("paymentProof").required=!isWallet&&(!isTransfer||hasCupSubmethod);
  $("referenceLabel").textContent=isUsdt?"Hash de transacción USDT (64 caracteres)":submethod==="enzona"?"N.º de operación EnZona (obligatorio)":submethod==="transfermovil"?"N.º de transferencia Transfermóvil (obligatorio)":cupRequiredReference?"N.º de transferencia MiTransfer (obligatorio)":isTransfer?"Referencia no utilizada en iPhone":"N.º de transacción bancaria (obligatorio)";
- $("referenceHelp").textContent=isUsdt?"Copia el hash/TxID de la operación en BNB Smart Chain. Debe tener 64 caracteres hexadecimales.":submethod==="enzona"?"Copia el número de transferencia del mensaje de confirmación EnZona. Es obligatorio.":submethod==="transfermovil"?"Copia el N.º de transferencia del comprobante bancario. Debe ser único para esta operación.":cupRequiredReference?"Copia el número de transferencia de MiTransfer. Es obligatorio para identificar el pedido.":isTransfer?"iPhone no pide número de transferencia ni referencia.":"Copia el código que aparece junto a «Nro. Transacción» en el comprobante del banco.";
+ $("referenceHelp").textContent=isUsdt?"Copia el hash/TxID de la operación en BNB Smart Chain. Debe tener 64 caracteres hexadecimales.":submethod==="enzona"?"Copia el número de transferencia del mensaje de confirmación EnZona. Es obligatorio.":submethod==="transfermovil"?"Copia el N.º de transferencia del comprobante bancario. Debe ser único para esta operación.":cupRequiredReference?"Copia el número de transferencia de MiTransfer. Es obligatorio para identificar el pedido.":isTransfer?"iPhone no pide número de transferencia en este campo; si aparece una referencia, usa el campo opcional de iPhone.":"Copia el código que aparece junto a «Nro. Transacción» en el comprobante del banco.";
+ $("operationAtLabel").textContent=submethod==="enzona"?"Fecha y hora aproximada de la operación EnZona (obligatoria)":submethod==="mitransfer"?"Fecha y hora aproximada de la operación MiTransfer (obligatoria)":"Fecha y hora aproximada de la operación iPhone (obligatoria)";
+ $("operationAtHelp").textContent="Indica la fecha y hora aproximada que aparece en la confirmación. Usa la hora local de Cuba; no importa que tu teléfono esté configurado en otro país.";
+ $("operationSourceHintLabel").textContent=submethod==="mitransfer"?"Dato parcial del origen en MiTransfer (opcional)":"Dato parcial del origen en iPhone (opcional)";
+ $("operationSourceHintHelp").textContent="Escribe solo el nombre o los últimos 4 dígitos visibles, si aparecen. Nunca introduzcas el número completo de una tarjeta o cuenta, PIN, OTP ni contraseña.";
+ $("operationReferenceLabel").textContent="Referencia de operación iPhone (solo si aparece)";
+ $("operationReferenceHelp").textContent="Copia únicamente la referencia visible en la confirmación. Si no aparece, déjalo vacío. Nunca escribas PIN, OTP, contraseña ni códigos de seguridad.";
  $("senderPhoneLabel").textContent=isMobile?"Tu número móvil desde el que enviaste el saldo (obligatorio)":isTransfer&&submethod==="transfermovil"?"Tu móvil desde el que realizaste la transferencia (obligatorio)":"Este método no solicita tu móvil de origen";
  $("senderPhoneHelp").textContent=isMobile?"Escribe los 8 dígitos de la línea desde la que enviaste el saldo. La tienda comparará este número con el SMS que recibe al cobrar. Ejemplo: 55886764.":"Para Transfermóvil, escribe obligatoriamente los 8 dígitos de la línea desde la que realizaste la transferencia.";
  $("senderPhone").placeholder="xxxxxxxx";
  if($("reportedAmount").previousElementSibling)$("reportedAmount").previousElementSibling.textContent="El precio del paquete ya muestra el importe que debes enviar.";
  $("proofLabel").textContent=isUsdt?"Captura del envío USDT (obligatoria)":isMobile?"Captura de la confirmación del envío (obligatoria)":submethod==="banca_remota"?"Captura que demuestre que realizaste el pago (obligatoria)":submethod==="mitransfer"?"Captura de confirmación de MiTransfer (obligatoria)":submethod==="enzona"?"Captura completa del mensaje de confirmación EnZona (obligatoria)":"Captura completa de Transfermóvil (obligatoria)";
- $("proofHelp").textContent=isUsdt?"La captura debe mostrar la red, la dirección receptora, el importe y el hash de la transacción. La tienda comprobará el pago manualmente. JPG, PNG o WEBP; máximo 5 MB.":isMobile?"Adjunta una captura de la confirmación de la transferencia desde tu teléfono. Debe verse el envío realizado y el importe. La tienda comprobará el ingreso con el SMS recibido en su línea, comparando la cantidad esperada y tu número remitente. No se pide número de transacción. JPG, PNG o WEBP; máximo 5 MB.":submethod==="banca_remota"?"Adjunta una captura que demuestre que realizaste el pago. No exigimos un número de transferencia ni un móvil remitente. JPG, PNG o WEBP; máximo 5 MB.":submethod==="mitransfer"?"Adjunta una captura completa y sin recortar en la que se vea la confirmación y los datos que permitan comprobar que la transferencia se realizó. JPG, PNG o WEBP; máximo 5 MB.":submethod==="enzona"?"Adjunta una captura completa y sin recortar del mensaje de confirmación. Deben verse la tarjeta a la que transferiste, el importe y el número de transferencia. JPG, PNG o WEBP; máximo 5 MB.":"La captura debe mostrar la confirmación de la transferencia, el importe, la fecha, la tarjeta destinataria y el N.º de transacción. JPG, PNG o WEBP; máximo 5 MB.";
+ $("proofHelp").textContent=isUsdt?"La captura debe mostrar la red, la dirección receptora, el importe y el hash de la transacción. La tienda comprobará el pago manualmente. JPG, PNG o WEBP; máximo 5 MB.":isMobile?"Adjunta una captura de la confirmación de la transferencia desde tu teléfono. Debe verse el envío realizado y el importe. La tienda comprobará el ingreso con el SMS recibido en su línea, comparando la cantidad esperada y tu número remitente. No se pide número de transacción. JPG, PNG o WEBP; máximo 5 MB.":submethod==="banca_remota"?"Adjunta una captura completa de la confirmación. La fecha y hora aproximada son obligatorias; la referencia y el dato parcial del origen solo si aparecen. No escribas datos completos de tarjeta, PIN, OTP ni contraseñas. JPG, PNG o WEBP; máximo 5 MB.":submethod==="mitransfer"?"Adjunta una captura completa y sin recortar que muestre la confirmación. La fecha y hora aproximada son obligatorias; el nombre o los últimos 4 dígitos del origen son opcionales si aparecen. JPG, PNG o WEBP; máximo 5 MB.":submethod==="enzona"?"Adjunta una captura completa y sin recortar del mensaje de confirmación. Deben verse la tarjeta a la que transferiste, el importe y el número de transferencia. La fecha y hora aproximada es obligatoria. JPG, PNG o WEBP; máximo 5 MB.":"La captura debe mostrar la confirmación de la transferencia, el importe, la fecha, la tarjeta destinataria y el N.º de transacción. JPG, PNG o WEBP; máximo 5 MB.";
  window.updateCheckoutSubmitState?.();
 }
 function paymentMethodAdminReadiness(method){
