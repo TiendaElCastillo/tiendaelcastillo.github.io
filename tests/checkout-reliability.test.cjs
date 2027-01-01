@@ -2103,15 +2103,25 @@ test("Transferencia CUP abre un paso guiado al elegir submétodo y permite regre
   assert.match(back, /focusCheckoutCupMethodChooser\(\)/);
 });
 
-test("las instrucciones de pago CUP aparecen antes de los datos que el cliente debe enviar después de pagar", () => {
+test("Transferencia CUP reordena instrucciones antes del formulario sin alterar el orden de otros métodos", () => {
   const detailsStart = indexHtml.indexOf('id="checkoutPaymentDetails"');
-  const instructionsIndex = indexHtml.indexOf('id="paymentInstructions"', detailsStart);
   const senderIndex = indexHtml.indexOf('id="senderPhoneWrap"', detailsStart);
+  const instructionsIndex = indexHtml.indexOf('id="paymentInstructions"', detailsStart);
   const referenceIndex = indexHtml.indexOf('id="referenceWrap"', detailsStart);
   const proofIndex = indexHtml.indexOf('id="proofWrap"', detailsStart);
-  assert.ok(detailsStart >= 0 && instructionsIndex > detailsStart);
-  assert.ok(instructionsIndex < senderIndex && senderIndex < referenceIndex && referenceIndex < proofIndex,
-    "Primero se muestran el destino y el importe; después se completan teléfono, referencia y comprobante");
+  assert.ok(detailsStart >= 0 && senderIndex > detailsStart);
+  assert.ok(senderIndex < instructionsIndex && instructionsIndex < referenceIndex && referenceIndex < proofIndex,
+    "El DOM conserva el orden original del resto de los métodos de pago");
+
+  const arrangeStart = indexHtml.indexOf("function arrangeCheckoutPaymentFieldOrder(method,cupStepOpen)");
+  const arrangeEnd = indexHtml.indexOf("\nfunction updateCheckoutPaymentDetailsVisibility()", arrangeStart);
+  assert.ok(arrangeStart >= 0 && arrangeEnd > arrangeStart, "Debe existir un organizador explícito de campos por método");
+  const arrange = indexHtml.slice(arrangeStart, arrangeEnd);
+  assert.match(arrange, /method==="Transferencia CUP"&&cupStepOpen/);
+  assert.match(arrange, /details\.insertBefore\(first,second\)/);
+  const gateStart = indexHtml.indexOf("function updateCheckoutPaymentDetailsVisibility()");
+  const gateEnd = indexHtml.indexOf("function renderTransferCupSubmethods()", gateStart);
+  assert.match(indexHtml.slice(gateStart,gateEnd), /arrangeCheckoutPaymentFieldOrder\(method,cupStepOpen\)/);
 });
 
 test("el paso guiado del checkout respeta móvil, foco y movimiento reducido", () => {
