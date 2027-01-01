@@ -66,7 +66,7 @@ const APP_SHELL = [
   "./assets/posthog.js?v=4",
   "./assets/offline-guard.js?v=3",
   "./assets/admin-panel.js?v=34",
-  "./assets/checkout-reliability.js?v=7",
+  "./assets/checkout-reliability.js?v=8",
   "./assets/corona-coin.svg",
   "./assets/promo-first-coronas.svg",
   "./assets/promo-invite-coronas.svg",
