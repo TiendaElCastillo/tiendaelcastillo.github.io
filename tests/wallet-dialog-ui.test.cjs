@@ -98,8 +98,8 @@ test("las guías originales se precargan para el checkout sin conexión", () => 
   assert.ok(serviceWorker.includes("./assets/payment-guides/transfermovil-before-payment.jpg"));
   assert.ok(serviceWorker.includes("./assets/payment-guides/transfermovil-transaction-number.jpg"));
   assert.match(serviceWorker, /shell-v266/);
-  assert.match(serviceWorker, /storefront-polish\\.css\\?v=39/);
-  assert.match(storefront, /storefront-polish\\.css\\?v=39/);
+  assert.match(serviceWorker, /storefront-polish\.css\?v=39/);
+  assert.match(storefront, /storefront-polish\.css\?v=39/);
 });
 
 
