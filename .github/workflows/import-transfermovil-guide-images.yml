@@ -5,7 +5,7 @@ on:
     branches:
       - feature/transfermovil-guides-main-sync
     paths:
-      - "tmp/transfermovil-guide-zip-parts/*.b64"
+      - "tmp/transfermovil-guide-zip-import.ready"
 
 permissions:
   contents: write
@@ -35,6 +35,10 @@ jobs:
           import pathlib
           import zipfile
 
+          ready = pathlib.Path("tmp/transfermovil-guide-zip-import.ready")
+          if not ready.exists():
+              print("No complete import marker; nothing to do.")
+              raise SystemExit(0)
           archive = pathlib.Path("tmp/transfermovil-guides-originales.zip")
           parts = sorted(pathlib.Path("tmp/transfermovil-guide-zip-parts").glob("*.b64"))
           if not archive.exists() and parts:
@@ -75,9 +79,11 @@ jobs:
           if [ ! -f assets/payment-guides/transfermovil-before-payment.jpg ] || [ ! -f assets/payment-guides/transfermovil-receipt-number.jpg ]; then
             exit 1
           fi
-          rm -f tmp/transfermovil-guides-originales.zip tmp/transfermovil-guide-zip-parts/*.b64
+          rm -f tmp/transfermovil-guides-originales.zip tmp/transfermovil-guide-zip-import.ready
+          rm -f tmp/transfermovil-guide-zip-parts/*.b64
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add assets/payment-guides/transfermovil-before-payment.jpg assets/payment-guides/transfermovil-receipt-number.jpg tmp/transfermovil-guides-originales.zip
+          git add assets/payment-guides/transfermovil-before-payment.jpg assets/payment-guides/transfermovil-receipt-number.jpg
+          git add -A tmp/transfermovil-guide-zip-parts/
           git commit -m "assets: add original Transfermovil payment guides"
           git push origin "HEAD:${GITHUB_REF_NAME}"
