@@ -1759,7 +1759,7 @@ test("cambiar de Transferencia CUP a USDT no deja minLength mayor que maxLength"
   const updateFields = indexHtml.slice(start, end);
   const clearMin = updateFields.indexOf("referenceField.minLength=0");
   const setMax = updateFields.indexOf("referenceField.maxLength=isUsdt?64:cupShortReference?32:100");
-  const setMin = updateFields.indexOf("referenceField.minLength=isUsdt?64:cupShortReference?8:cupRequiredReference?3:cupOptionalReference?0:0");
+  const setMin = updateFields.indexOf("referenceField.minLength=isUsdt?64:cupShortReference?8:cupRequiredReference?3:0");
   assert.ok(clearMin >= 0 && setMax > clearMin && setMin > setMax,
     "Primero se limpia minLength, luego se ajusta maxLength y finalmente el mínimo del método elegido");
   assert.match(updateFields, /referenceField\.maxLength=isUsdt\?64:cupShortReference\?32:100/);
