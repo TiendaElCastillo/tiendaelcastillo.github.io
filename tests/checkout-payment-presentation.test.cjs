@@ -68,15 +68,17 @@ test("el asistente de Transfermóvil muestra las dos capturas reales y ningún o
   }
 });
 
-test("los datos auxiliares opcionales continúan separados y se guardan sin exigir fecha/hora", () => {
+test("el RPC mantiene compatibilidad histórica pero el checkout no envía datos auxiliares nuevos", () => {
   const upload = sourceBetween(
     html,
     "async function uploadAndCreateDirectOrderWithProof(args){",
     "function getWalletRequestIdentity("
   );
+  const form = sourceBetween(html, '<div id="checkoutPaymentDetails"', '<div id="checkoutStageDone"');
   assert.match(upload, /create_direct_order_with_payment_context/);
   assert.match(upload, /p_operation_at:\s*null/);
-  assert.match(upload, /p_source_hint:/);
-  assert.match(upload, /p_operation_reference:/);
-  assert.doesNotMatch(upload, /operationAt/);
+  assert.match(upload, /p_source_hint:\s*null/);
+  assert.match(upload, /p_operation_reference:\s*null/);
+  assert.doesNotMatch(form, /operationSourceHint|operationReference|operationAt/);
+  assert.doesNotMatch(upload, /sourceHint|operationReference|operationAt/);
 });
