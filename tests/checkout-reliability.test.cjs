@@ -2114,7 +2114,7 @@ test("Transferencia CUP reordena instrucciones antes del formulario sin alterar 
   const referenceIndex = indexHtml.indexOf('id="referenceWrap"', detailsStart);
   const proofIndex = indexHtml.indexOf('id="proofWrap"', detailsStart);
   assert.ok(detailsStart >= 0 && senderIndex > detailsStart);
-  assert.ok(senderIndex < instructionsIndex && instructionsIndex < referenceIndex && referenceIndex < proofIndex,
+  assert.ok(instructionsIndex < senderIndex && senderIndex < referenceIndex && referenceIndex < proofIndex,
     "El DOM conserva el orden original del resto de los métodos de pago");
 
   const arrangeStart = indexHtml.indexOf("function arrangeCheckoutPaymentFieldOrder(method,cupStepOpen)");
