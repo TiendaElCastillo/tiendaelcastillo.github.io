@@ -4955,7 +4955,7 @@ function openCheckout(productId,preferredMethod){
  productField.innerHTML='<option value="'+clean(p.id)+'">'+clean(p.game)+' - '+clean(freeFireDisplayName(p))+'</option>';
  productField.value=String(p.id);productField.disabled=true;
  if($("playerZone"))$("playerZone").value="";
- $("player").value="";$("playername").value="";$("reference").value="";$("senderPhone").value="";
+ $("player").value="";$("playername").value="";$("reference").value="";$("senderPhone").value="";$("operationAt").value="";$("operationSourceHint").value="";$("operationReference").value="";
  $("reportedAmount").value="";$("paymentProof").value="";previewPaymentProof();window.castleResetProofUploadProgress?.();
  $("selectedProductText").textContent=p.game+" · "+freeFireDisplayName(p);$("ordermsg").textContent="";
  updateCheckoutSummary();syncPlayerRegionUI();showView("checkout");
@@ -5016,6 +5016,29 @@ function adminOrderPaymentReviewLabel(order){
  if(item.id==="mitransfer")return "MiTransfer · revisión manual · objetivo <10 min";
  return "Revisión manual";
 }
+function adminOrderPaymentOperationDetailsHtml(order){
+ const method=String(order?.payment_method||"");
+ const submethod=String(order?.payment_submethod||"");
+ if(method!=="Transferencia CUP"||!["enzona","mitransfer","banca_remota"].includes(submethod))return "";
+ const details=order?.payment_operation_details&&typeof order.payment_operation_details==="object"?order.payment_operation_details:{};
+ let operationAtLabel="No registrada en este pedido";
+ if(details.operation_at){
+  const date=new Date(details.operation_at);
+  if(Number.isFinite(date.getTime())){
+   operationAtLabel=date.toLocaleString("es-CU",{timeZone:"America/Havana",dateStyle:"medium",timeStyle:"short"});
+  }
+ }
+ const sourceLabel=details.source_hint?clean(details.source_hint):"No indicado";
+ const referenceLabel=details.operation_reference?clean(details.operation_reference):"No indicada";
+ let html='<div class="admin-order-field"><span>Fecha y hora aproximada ('+({enzona:"EnZona",mitransfer:"MiTransfer",banca_remota:"iPhone"}[submethod])+')</span><strong>'+clean(operationAtLabel)+'</strong></div>';
+ if(submethod==="mitransfer"||submethod==="banca_remota"){
+  html+='<div class="admin-order-field"><span>Dato parcial del origen</span><strong>'+sourceLabel+'</strong></div>';
+ }
+ if(submethod==="banca_remota"){
+  html+='<div class="admin-order-field"><span>Referencia visible de iPhone</span><strong>'+referenceLabel+'</strong></div>';
+ }
+ return html;
+}
 function adminOrderPaymentVerificationGuideHtml(order){
  const method=String(order?.payment_method||"");
  const submethod=String(order?.payment_submethod||"");
@@ -5026,13 +5049,13 @@ function adminOrderPaymentVerificationGuideHtml(order){
   return '<div class="payment-transfer-note admin-payment-verification-note"><strong>Verificación automática · Transfermóvil:</strong> PAGOxMOVIL debe coincidir exactamente con la cuenta receptora BANDEC registrada, el importe, el N.º de transacción y el móvil remitente obligatorio que el cliente escribió en el pedido. Si el aviso no contiene el móvil o es distinto, no se acredita automáticamente y queda para revisión manual. Los pedidos antiguos sin submétodo no entran en la cola automática.</div>';
  }
  if(method==="Transferencia CUP"&&submethod==="enzona"){
-  return '<div class="payment-transfer-note admin-payment-verification-note"><strong>Revisión manual · EnZona:</strong> abre la cuenta o tarjeta receptora de la tienda y confirma que el abono real aparece allí. Contrasta el importe, la hora y el número de operación con el pedido y la captura. El SMS o la imagen del cliente no bastan.</div>';
+  return '<div class="payment-transfer-note admin-payment-verification-note"><strong>Revisión manual · EnZona:</strong> abre la cuenta o tarjeta receptora de la tienda y confirma que el abono real aparece allí. Contrasta el importe, la fecha y hora aproximada registrada, el número de operación y la captura con el abono real. El SMS o la imagen del cliente no bastan.</div>';
  }
  if(method==="Transferencia CUP"&&submethod==="banca_remota"){
-  return '<div class="payment-transfer-note admin-payment-verification-note"><strong>Revisión manual · iPhone:</strong> muestra el importe y la tarjeta receptora en las instrucciones, y revisa la captura aportada por el cliente. No exijas número de transferencia, móvil remitente ni una pantalla específica. Comprueba manualmente que el abono real llegó al destino antes de confirmar.</div>';
+  return '<div class="payment-transfer-note admin-payment-verification-note"><strong>Revisión manual · iPhone:</strong> muestra el importe y la tarjeta receptora en las instrucciones, y revisa la captura aportada por el cliente. No exijas una referencia ni móvil remitente como obligatorios: revisa la fecha y hora aproximada y, si el cliente aportó, la referencia visible o el dato parcial del origen. No solicites ni aceptes PIN, OTP, contraseña ni números completos de origen. Comprueba manualmente que el abono real llegó al destino antes de confirmar.</div>';
  }
  if(method==="Transferencia CUP"&&submethod==="mitransfer"){
-  return '<div class="payment-transfer-note admin-payment-verification-note"><strong>Revisión manual · MiTransfer:</strong> comprueba el abono real en la Bolsa receptora 56923122. Contrasta el importe, el número de transferencia obligatorio, la fecha y los datos visibles en la captura. La captura no sustituye la comprobación del saldo recibido.</div>';
+  return '<div class="payment-transfer-note admin-payment-verification-note"><strong>Revisión manual · MiTransfer:</strong> comprueba el abono real en la Bolsa receptora 56923122. Contrasta el importe, el número de transferencia obligatorio, la fecha y hora aproximada registrada, el dato parcial del origen si fue aportado y los datos visibles en la captura. La captura no sustituye la comprobación del saldo recibido.</div>';
  }
  if(method==="Transferencia CUP"&&!submethod){
   return '<div class="payment-transfer-note admin-payment-verification-note"><strong>Pedido CUP antiguo sin submétodo:</strong> no lo trates como Transfermóvil automático. Identifica el canal de pago y verifica el abono manualmente en la cuenta receptora antes de confirmar.</div>';
@@ -9239,6 +9262,7 @@ async function loadAllOrders(options={}){
       '<div class="admin-order-field"><span>'+(o.payment_method==="Saldo móvil"?"Móvil remitente (SMS ETECSA)":o.payment_method==="Transferencia CUP"&&o.payment_submethod==="transfermovil"?"Móvil remitente (opcional)":"Dato de remitente")+'</span><strong>'+clean(o.payment_sender_phone||(o.payment_method==="Transferencia CUP"&&o.payment_submethod!=="transfermovil"?"No requerido por este flujo":"No indicado"))+'</strong></div>'+
       (o.payment_method==="Saldo móvil"?'<div class="admin-order-field"><span>Importe esperado (CUP)</span><strong>'+money(o.price)+' CUP</strong></div><div class="admin-order-field"><span>Compara con el SMS que recibes</span><strong>Usted ha recibido '+money(o.price)+' CUP del numero '+clean(String(o.payment_sender_phone||"").replace(/^\+?53/,""))+'</strong></div>':"")+
       ((o.payment_method==="Transferencia CUP"||o.payment_method==="USDT")?'<div class="admin-order-field"><span>'+(o.payment_method==="USDT"?"Hash / TxID":o.payment_submethod==="enzona"?"N.º de operación EnZona":o.payment_submethod==="transfermovil"?"N.º de transacción Transfermóvil":"Referencia disponible")+'</span><strong>'+clean(o.payment_reference||"No indicado")+'</strong></div>':"")+
+      adminOrderPaymentOperationDetailsHtml(o)+
       '<div class="admin-order-field admin-order-proof"><span>Comprobante</span><strong>'+proofLink+'</strong></div>'+
      '</div>'+
      adminRejectionInfo+providerInfo+priceCheckHtml+adminOrderPaymentVerificationGuideHtml(o)+safeCancelAction+walletRefundAction+
