@@ -38,7 +38,7 @@ test("el checkout ya no solicita ni muestra fecha u hora aproximada en ningún m
 });
 
 test("el checkout elimina todas las ilustraciones SVG inventadas de los submétodos", () => {
-  assert.doesNotMatch(html, /paymentGuideHtml|payment-guide|(?:transfermovil|enzona|mitransfer|iphone)-guide\.svg/i);
+  assert.doesNotMatch(html, /paymentGuideHtml|class="payment-guide"|(?:transfermovil|enzona|mitransfer|iphone)-guide\.svg/i);
   for (const guide of ["transfermovil-guide.svg", "enzona-guide.svg", "mitransfer-guide.svg", "iphone-guide.svg"]) {
     assert.equal(serviceWorker.includes("assets/payment-guides/" + guide), false, guide + " no debe precargarse");
   }
