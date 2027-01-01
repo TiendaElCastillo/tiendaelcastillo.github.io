@@ -34,3 +34,63 @@
 .payment-transfer-ack label{display:flex;align-items:flex-start;gap:9px;color:#243f60;font-size:13px;font-weight:650;line-height:1.45;cursor:pointer}
 .payment-transfer-ack input{flex:0 0 auto;width:18px;height:18px;margin:1px 0 0;accent-color:#2468b4}
 .payment-transfer-ack small{display:block;margin:7px 0 0 27px;color:#5a6e86;font-size:11px;line-height:1.45}
+
+
+/* Checkout CUP: subpaso guiado para realizar el pago. */
+#checkoutView .checkout-cup-payment-step-header{
+ display:grid;
+ gap:9px;
+ margin:0 0 14px;
+ padding:14px 15px;
+ border:1px solid #d7e4f5;
+ border-radius:16px;
+ background:linear-gradient(145deg,#f7faff,#edf4fd);
+ color:#263f61;
+ scroll-margin-top:88px;
+}
+#checkoutView .checkout-cup-payment-step-top{
+ display:flex;
+ align-items:flex-start;
+ justify-content:space-between;
+ gap:12px;
+}
+#checkoutView .checkout-cup-payment-step-title-wrap{min-width:0}
+#checkoutView .checkout-cup-payment-step-eyebrow{
+ display:block;
+ margin:0 0 4px;
+ color:#52739c;
+ font-size:10px;
+ font-weight:850;
+ letter-spacing:.08em;
+}
+#checkoutView .checkout-cup-payment-step-title-wrap h3{
+ margin:0;
+ color:#173d6c;
+ font-size:18px;
+ font-weight:850;
+ line-height:1.3;
+}
+#checkoutView .checkout-cup-payment-step-header>p{
+ margin:0;
+ color:#516782;
+ font-size:12px;
+ line-height:1.5;
+}
+#checkoutView .checkout-cup-change-method-btn{
+ flex:0 0 auto;
+ min-height:44px;
+ min-width:44px;
+ padding:9px 13px;
+ white-space:nowrap;
+}
+#checkoutView #checkoutPaymentDetails,
+#checkoutView #checkoutPaymentChooser{scroll-margin-top:88px}
+@media(max-width:480px){
+ #checkoutView .checkout-cup-payment-step-top{align-items:flex-start;flex-direction:column}
+ #checkoutView .checkout-cup-payment-step-title-wrap h3{font-size:17px}
+ #checkoutView .checkout-cup-change-method-btn{align-self:flex-start}
+}
+@media(prefers-reduced-motion:reduce){
+ #checkoutView #checkoutPaymentDetails,
+ #checkoutView #checkoutPaymentChooser{scroll-behavior:auto}
+}

@@ -247,7 +247,7 @@ test("los juegos que usan un solo ID conservan la validación sin Zone ID", () =
 test("la actualización de los bloqueos se descarga también en teléfonos con caché anterior", () => {
   assert.ok(indexHtml.includes("./assets/offline-guard.js?v=3"));
   assert.ok(indexHtml.includes("./assets/admin-panel.js?v=34"));
-  assert.ok(serviceWorker.includes("shell-v261"));
+  assert.ok(serviceWorker.includes("shell-v262"));
   assert.ok(serviceWorker.includes('./assets/coronas-promotions.css?v=6'));
   assert.ok(serviceWorker.includes("./assets/offline-guard.js?v=3"));
   assert.ok(serviceWorker.includes("./assets/admin-panel.js?v=34"));
@@ -257,7 +257,7 @@ test("la actualización de los bloqueos se descarga también en teléfonos con c
   assert.ok(serviceWorker.includes("./assets/customer-orders-view.js?v=4"));
   assert.ok(indexHtml.includes('id="proofUploadCircuit"'));
   assert.ok(serviceWorker.includes("./assets/checkout-reliability.js?v=7"));
-  assert.ok(serviceWorker.includes("./assets/checkout-reliability.css?v=2"));
+  assert.ok(serviceWorker.includes("./assets/checkout-reliability.css?v=3"));
 });
 
 
@@ -1266,10 +1266,10 @@ test("las miniaturas conservan el escudo pequeño y la cartera muestra una sola 
   assert.match(indexHtml, /EnZona, MiTransfer, iPhone y USDT requieren revisión manual/);
   assert.match(indexHtml, /la tasa vigente aparecerá antes de continuar/);
   assert.doesNotMatch(indexHtml, /cuando tú lo apruebes|hasta que revises y apruebes la recepción real del pago/i);
-  assert.ok(serviceWorker.includes("shell-v261"));
+  assert.ok(serviceWorker.includes("shell-v262"));
   assert.match(storefrontPolishSource, /\.coronas-referral-share/);
   assert.ok(indexHtml.includes("./assets/storefront-polish.css?v=38"));
-  assert.ok(serviceWorker.includes("shell-v261"));
+  assert.ok(serviceWorker.includes("shell-v262"));
   assert.ok(serviceWorker.includes("./assets/storefront-polish.css?v=38"));
   assert.ok(serviceWorker.includes("./assets/el-castillo-icon.webp"));
 });
@@ -1296,7 +1296,7 @@ test("Gestión de Coronas se separa en apartados y solo carga la pestaña abiert
   assert.match(adminPanelSource, /if\(loadData&&activeWalletAdminSection==="deposits"/);
   assert.match(adminPanelSource, /if\(loadData&&activeWalletAdminSection==="referrals"/);
   assert.match(adminPanelSource, /if\(loadData&&activeWalletAdminSection==="purchases"/);
-  assert.ok(serviceWorker.includes("shell-v261"));
+  assert.ok(serviceWorker.includes("shell-v262"));
   assert.ok(indexHtml.includes("./assets/admin-panel.css?v=37"));
   assert.ok(indexHtml.includes("./assets/admin-panel.js?v=34"));
 });
@@ -1371,7 +1371,7 @@ test("el historial de recargas del cliente usa tarjetas desplegables ligeras", (
   assert.match(coronasPromoCssSource, /\.wallet-customer-deposit-list/);
   assert.match(coronasPromoCssSource, /\.wallet-customer-deposit-card\[open\]/);
   assert.ok(indexHtml.includes("./assets/coronas-promotions.css?v=6"));
-  assert.ok(serviceWorker.includes("shell-v261"));
+  assert.ok(serviceWorker.includes("shell-v262"));
   assert.ok(serviceWorker.includes("./assets/coronas-promotions.css?v=6"));
 });
 
@@ -1516,8 +1516,8 @@ test("los avisos de pedidos se entregan por Realtime y se recuperan al volver a 
   assert.ok(indexHtml.includes('table:"user_notifications",filter:"user_id=eq."+userId'));
   assert.ok(indexHtml.includes('event:"INSERT"'));
   assert.ok(indexHtml.includes('Promise.resolve(loadNotifications())'));
-  assert.ok(indexHtml.includes("shell-v261") || serviceWorker.includes("shell-v261"));
-  assert.ok(serviceWorker.includes("shell-v261"));
+  assert.ok(indexHtml.includes("shell-v262") || serviceWorker.includes("shell-v262"));
+  assert.ok(serviceWorker.includes("shell-v262"));
 });
 
 
@@ -1604,9 +1604,9 @@ test("la defensa de registros limita por dispositivo sin bloquear una IP compart
 });
 
 test("la caché de la tienda se renueva para distribuir el acceso sin CAPTCHA", () => {
-  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v261"'));
+  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v262"'));
   assert.ok(serviceWorker.includes("./index.html"));
-  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v261"'));
+  assert.ok(serviceWorker.includes('const CACHE_NAME = CACHE_PREFIX + "shell-v262"'));
 });
 
 test("el cambio entre secciones es fluido, ligero y respeta movimiento reducido", () => {
@@ -1738,7 +1738,7 @@ test("cambiar de Transferencia CUP a USDT no deja minLength mayor que maxLength"
 
 test("the locked checkout payment choice spans the full grid", () => {
   assert.ok(indexHtml.includes("#checkoutView .checkout-method-choice.checkout-method-locked{grid-column:1 / -1}"));
-  assert.ok(serviceWorker.includes("shell-v261"));
+  assert.ok(serviceWorker.includes("shell-v262"));
 });
 
 
@@ -1821,7 +1821,7 @@ test("las tarjetas de paquetes mantienen textos legibles y botones táctiles acc
 
 test("el service worker sirve la nueva versión del estilo del catálogo móvil", () => {
   assert.match(indexHtml, /storefront-polish\.css\?v=38/);
-  assert.match(serviceWorker, /shell-v261/);
+  assert.match(serviceWorker, /shell-v262/);
   assert.match(serviceWorker, /storefront-polish\.css\?v=38/);
 });
 
@@ -1869,7 +1869,7 @@ test("las tarjetas de método forman una composición premium accesible en móvi
 
 test("el selector de métodos se sirve con la nueva versión de CSS y caché PWA", () => {
   assert.match(indexHtml, /storefront-polish\.css\?v=38/);
-  assert.match(serviceWorker, /shell-v261/);
+  assert.match(serviceWorker, /shell-v262/);
   assert.match(serviceWorker, /storefront-polish\.css\?v=38/);
 });
 

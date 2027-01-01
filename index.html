@@ -251,7 +251,7 @@ body{background:radial-gradient(ellipse at 50% -15%,#e8effd 0,transparent 48%),v
 .blood-strike-status-card{display:flex;gap:14px;align-items:flex-start;margin:14px 0 22px;padding:20px 18px;border:1px solid #e4dce5;border-radius:18px;background:linear-gradient(135deg,#151c2b 0%,#263448 62%,#4a2430 100%);color:#fff;box-shadow:0 14px 30px rgba(16,28,48,.12)}.blood-strike-status-mark{flex:0 0 42px;width:42px;height:42px;display:grid;place-items:center;border-radius:13px;background:rgba(255,255,255,.13);font-size:24px}.blood-strike-status-copy{min-width:0}.blood-strike-status-kicker{display:block;margin:1px 0 7px;color:#ffbd9c;font-size:10px;font-weight:900;letter-spacing:.12em}.blood-strike-status-copy h2{margin:0 0 8px;color:#fff;font-size:19px;line-height:1.15}.blood-strike-status-copy p{margin:0;color:#e5eaf2;font-size:13px;line-height:1.55}.blood-strike-region-note{display:inline-flex;margin-top:12px;padding:7px 9px;border:1px solid rgba(255,255,255,.16);border-radius:9px;background:rgba(255,255,255,.08);color:#fff;font-size:10px;font-weight:750}.page-view-title{display:block;font-size:2em;font-weight:700;margin-block-start:.67em;margin-block-end:.67em;line-height:normal}
 </style>
 
-<link rel="preload" as="image" href="./assets/el-castillo-logo.webp" type="image/webp"><link rel="stylesheet" href="./assets/admin-panel.css?v=37"><link rel="stylesheet" href="./assets/checkout-reliability.css?v=2">
+<link rel="preload" as="image" href="./assets/el-castillo-logo.webp" type="image/webp"><link rel="stylesheet" href="./assets/admin-panel.css?v=37"><link rel="stylesheet" href="./assets/checkout-reliability.css?v=3">
 <script>
 /* Salvavidas independiente: incluso si falla otro script externo, la pantalla inicial no queda bloqueada. */
 window.addEventListener("DOMContentLoaded",function(){
@@ -2485,12 +2485,22 @@ body{min-width:0}
   <p id="checkoutPlayerMsg" class="msg" role="status" aria-live="polite"></p>
  </div>
  <div id="checkoutStagePayment" class="checkout-stage-panel hidden">
-  <div class="checkout-stage-title"><strong>Elige tu método de pago</strong><small>Primero selecciona cómo pagarás. Después verás los datos, instrucciones y comprobante.</small></div>
-  <div class="field"><label>Selecciona el método de pago</label><div id="checkoutPaymentMethods" class="checkout-payment-methods" role="group" aria-label="Método de pago"></div><select id="payment" class="hidden" aria-hidden="true" tabindex="-1" onchange="updateCheckoutSummary()"><option value="Transferencia CUP">Transferencia CUP</option><option value="Saldo móvil">Saldo móvil</option><option value="USDT">USDT</option><option value="Saldo de Tienda El Castillo">Coronas</option></select></div><section id="transferCupSubmethodWrap" class="field hidden" aria-labelledby="transferCupSubmethodTitle"><label id="transferCupSubmethodTitle">¿Con qué aplicación vas a pagar la Transferencia CUP?</label><div id="transferCupSubmethods" class="checkout-payment-methods" role="group" aria-label="Selecciona uno de los cuatro métodos de transferencia CUP"></div><small id="transferCupSubmethodNote" class="field-hint">Elige exactamente el método que utilizarás. El pedido quedará identificado con esa selección.</small></section>
+  <div id="checkoutPaymentStageTitle" class="checkout-stage-title"><strong>Elige tu método de pago</strong><small>Primero selecciona cómo pagarás. Después verás los datos, instrucciones y comprobante.</small></div>
+  <div id="checkoutPaymentChooser" class="checkout-payment-chooser">
+   <div class="field"><label>Selecciona el método de pago</label><div id="checkoutPaymentMethods" class="checkout-payment-methods" role="group" aria-label="Método de pago"></div><select id="payment" class="hidden" aria-hidden="true" tabindex="-1" onchange="updateCheckoutSummary()"><option value="Transferencia CUP">Transferencia CUP</option><option value="Saldo móvil">Saldo móvil</option><option value="USDT">USDT</option><option value="Saldo de Tienda El Castillo">Coronas</option></select></div>
+   <section id="transferCupSubmethodWrap" class="field hidden" aria-labelledby="transferCupSubmethodTitle"><label id="transferCupSubmethodTitle" tabindex="-1">¿Con qué aplicación vas a pagar la Transferencia CUP?</label><div id="transferCupSubmethods" class="checkout-payment-methods" role="group" aria-label="Selecciona uno de los cuatro métodos de transferencia CUP"></div><small id="transferCupSubmethodNote" class="field-hint">Elige exactamente el método que utilizarás. El pedido quedará identificado con esa selección.</small></section>
+  </div>
   <div id="checkoutPaymentDetails" class="checkout-payment-details hidden">
+  <div id="checkoutCupPaymentStepHeader" class="checkout-cup-payment-step-header hidden" aria-labelledby="checkoutCupPaymentStepTitle">
+   <div class="checkout-cup-payment-step-top">
+    <div class="checkout-cup-payment-step-title-wrap"><small class="checkout-cup-payment-step-eyebrow">TRANSFERENCIA CUP</small><h3 id="checkoutCupPaymentStepTitle" tabindex="-1">Realiza tu pago con <span id="checkoutCupSelectedMethodLabel"></span></h3></div>
+    <button id="checkoutCupChangeMethodBtn" class="secondary-btn checkout-cup-change-method-btn" type="button" onclick="backToTransferCupMethods()" aria-label="Cambiar método de pago CUP">← Cambiar método</button>
+   </div>
+   <p>Comprueba primero el destinatario y el importe. Después realiza la transferencia, completa los datos solicitados y adjunta tu comprobante.</p>
+  </div>
   <div id="checkoutSummary" class="checkout-summary" aria-live="polite"></div><p id="walletCheckoutNote" class="track-note" aria-live="polite"></p>
-  <div class="field hidden" id="senderPhoneWrap"><label id="senderPhoneLabel" for="senderPhone">¿Desde qué número haces el pago? (obligatorio)</label><div class="cuba-phone-control"><span class="cuba-phone-prefix">🇨🇺 +53</span><input id="senderPhone" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="xxxxxxxx" maxlength="20" aria-label="Ocho dígitos del móvil cubano desde el que pagaste"></div><small class="field-hint" id="senderPhoneHelp">Escribe los 8 dígitos de la línea desde la que realizaste el pago.</small></div>
   <div id="paymentInstructions" class="payment-data-panel" role="status" aria-live="polite"></div>
+  <div class="field hidden" id="senderPhoneWrap"><label id="senderPhoneLabel" for="senderPhone">¿Desde qué número haces el pago? (obligatorio)</label><div class="cuba-phone-control"><span class="cuba-phone-prefix">🇨🇺 +53</span><input id="senderPhone" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="xxxxxxxx" maxlength="20" aria-label="Ocho dígitos del móvil cubano desde el que pagaste"></div><small class="field-hint" id="senderPhoneHelp">Escribe los 8 dígitos de la línea desde la que realizaste el pago.</small></div>
   <div class="field hidden" id="referenceWrap"><label id="referenceLabel" for="reference">Nro. Transacción (obligatorio)</label><input id="reference" inputmode="text" autocapitalize="characters" autocomplete="off" minlength="3" maxlength="100" placeholder="Ej. AY600UJ716R999" oninput="this.value=this.value.toUpperCase().replace(/\s/g,'')"><small id="referenceHelp" class="field-hint">Copia el código que aparece junto a «Nro. Transacción» en el comprobante del banco. Es único para cada pago.</small></div>
   <div class="field hidden" id="reportedAmountWrap"><label for="reportedAmount">Cantidad exacta de saldo móvil enviada</label><input id="reportedAmount" type="number" inputmode="decimal" min="1" step="0.01" placeholder="Escribe el importe exacto"></div>
   <div class="field proof-field" id="proofWrap"><label id="proofLabel" for="paymentProof">Captura del comprobante (obligatoria)</label><input class="proof-input" id="paymentProof" type="file" accept="image/jpeg,image/png,image/webp" onchange="previewPaymentProof()"><label class="proof-dropzone" for="paymentProof"><span class="proof-icon" aria-hidden="true">↑</span><span class="proof-copy"><strong id="proofTitle">Añadir comprobante</strong><small id="proofHelp">La captura debe mostrar el importe, la fecha, el destinatario y el Nro. de transacción. JPG, PNG o WEBP; máximo 5 MB.</small><small class="proof-limits">No recortes ni tapes los datos de la operación.</small></span><img id="proofPreview" class="proof-preview hidden" alt="Vista previa del comprobante seleccionado"></label><div id="proofUploadCircuit" class="proof-upload-circuit hidden" aria-live="polite" aria-atomic="true">
@@ -3071,7 +3081,7 @@ const STORE_SUPABASE_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhY
 function storeFunctionUrl(name){
  return STORE_SUPABASE_URL+"/functions/v1/"+name;
 }
-let db=null, currentUser=null, currentProfile=null, products=[], paymentMethods=[], paymentLoadError=null, editingProductId=null, pendingCheckoutAfterLogin=false, pendingCheckoutProductId="", pendingCheckoutPaymentMethod="", checkoutPaymentMethodPrevious="", checkoutLockedPaymentMethod="", checkoutPaymentSubmethod="", activeAdminPaymentSubmethodFilter="all", walletBalanceUSD=0, walletRequestMemory={}, walletDepositMethodPrevious="Transferencia CUP", walletSettings={cup_per_corona:1200,mobile_units_per_corona:255,usdt_network:"BNB Smart Chain (BEP20)",usdt_address:""}, validatedPlayerCheckout=null, adminOrderPoll=null, adminOrderChannel=null, customerOrderChannel=null, customerOrderPoll=null, playerValidationRequest=0, playerValidationInFlightKey="", playerValidationDebounceTimer=null, activeFreeFireCategory="diamonds", activeMobileLegendsCategory="diamonds", notificationPoll=null;
+let db=null, currentUser=null, currentProfile=null, products=[], paymentMethods=[], paymentLoadError=null, editingProductId=null, pendingCheckoutAfterLogin=false, pendingCheckoutProductId="", pendingCheckoutPaymentMethod="", checkoutPaymentMethodPrevious="", checkoutLockedPaymentMethod="", checkoutPaymentSubmethod="", checkoutCupPaymentStepOpen=false, activeAdminPaymentSubmethodFilter="all", walletBalanceUSD=0, walletRequestMemory={}, walletDepositMethodPrevious="Transferencia CUP", walletSettings={cup_per_corona:1200,mobile_units_per_corona:255,usdt_network:"BNB Smart Chain (BEP20)",usdt_address:""}, validatedPlayerCheckout=null, adminOrderPoll=null, adminOrderChannel=null, customerOrderChannel=null, customerOrderPoll=null, playerValidationRequest=0, playerValidationInFlightKey="", playerValidationDebounceTimer=null, activeFreeFireCategory="diamonds", activeMobileLegendsCategory="diamonds", notificationPoll=null;
 
 const $=id=>document.getElementById(id);
 const clean=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -4559,6 +4569,7 @@ function renderSearchProducts(){
 
 function updateCheckoutStage(stage){
  const current=["player","payment","review"].includes(stage)?stage:"player";
+ if(current!=="payment")checkoutCupPaymentStepOpen=false;
  $("checkoutStagePlayer")?.classList.toggle("hidden",current!=="player");
  $("checkoutStagePayment")?.classList.toggle("hidden",current!=="payment");
  $("checkoutStageDone")?.classList.toggle("hidden",current!=="review");
@@ -4923,7 +4934,7 @@ function openCheckout(productId,preferredMethod){
  }
  const productField=$("product"),paymentField=$("payment");
  if(!productField||!paymentField)return false;
- checkoutLockedPaymentMethod=method;checkoutPaymentSubmethod="";paymentField.value=method;paymentField.disabled=true;
+ checkoutLockedPaymentMethod=method;checkoutPaymentSubmethod="";checkoutCupPaymentStepOpen=false;paymentField.value=method;paymentField.disabled=true;
  resetPlayerValidation();updateCheckoutStage("player");
  if($("checkoutPlayerMsg"))$("checkoutPlayerMsg").textContent="";
  productField.innerHTML='<option value="'+clean(p.id)+'">'+clean(p.game)+' - '+clean(freeFireDisplayName(p))+'</option>';
@@ -5048,7 +5059,12 @@ function isTransferCupSubmethodReady(value){
 function updateCheckoutPaymentDetailsVisibility(){
  const method=String(checkoutLockedPaymentMethod||$("payment")?.value||"");
  const selected=transferCupSubmethodChoices.find(item=>item.id===String(checkoutPaymentSubmethod||""));
- const canShow=Boolean(method)&&(method!=="Transferencia CUP"||Boolean(selected&&isTransferCupSubmethodReady(selected.id)));
+ const canUseDetails=Boolean(method)&&(method!=="Transferencia CUP"||Boolean(selected&&isTransferCupSubmethodReady(selected.id)));
+ const cupStepOpen=method==="Transferencia CUP"&&canUseDetails&&checkoutCupPaymentStepOpen;
+ const canShow=canUseDetails&&(method!=="Transferencia CUP"||checkoutCupPaymentStepOpen);
+ $("checkoutPaymentChooser")?.classList.toggle("hidden",cupStepOpen);
+ $("checkoutPaymentStageTitle")?.classList.toggle("hidden",cupStepOpen);
+ $("checkoutCupPaymentStepHeader")?.classList.toggle("hidden",!cupStepOpen);
  $("checkoutPaymentDetails")?.classList.toggle("hidden",!canShow);
  return canShow;
 }
@@ -5083,9 +5099,45 @@ function chooseTransferCupSubmethod(value){
   if($("ordermsg"))$("ordermsg").textContent="";
  }
  checkoutPaymentSubmethod=id;
+ checkoutCupPaymentStepOpen=true;
+ const selected=transferCupSubmethodChoices.find(item=>item.id===id);
+ const selectedLabel=$("checkoutCupSelectedMethodLabel");
+ if(selectedLabel&&selected)selectedLabel.textContent=selected.label;
  updateCheckoutSummary();
  window.updateCheckoutSubmitState?.();
+ focusCheckoutCupPaymentStep();
  return true;
+}
+function backToTransferCupMethods(){
+ if(checkoutLockedPaymentMethod!=="Transferencia CUP"||!checkoutCupPaymentStepOpen)return false;
+ checkoutCupPaymentStepOpen=false;
+ updateCheckoutPaymentDetailsVisibility();
+ renderTransferCupSubmethods();
+ window.updateCheckoutSubmitState?.();
+ focusCheckoutCupMethodChooser();
+ return true;
+}
+function focusCheckoutCupPaymentStep(){
+ const panel=$("checkoutPaymentDetails"),heading=$("checkoutCupPaymentStepTitle");
+ if(!panel||!heading||panel.classList.contains("hidden"))return;
+ const reducedMotion=typeof window.matchMedia==="function"&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+ const reveal=()=>{
+  heading.focus?.({preventScroll:true});
+  panel.scrollIntoView?.({behavior:reducedMotion?"auto":"smooth",block:"start"});
+ };
+ if(typeof window.requestAnimationFrame==="function")window.requestAnimationFrame(reveal);else reveal();
+}
+function focusCheckoutCupMethodChooser(){
+ const chooser=$("checkoutPaymentChooser"),box=$("transferCupSubmethods");
+ if(!chooser||chooser.classList.contains("hidden"))return;
+ const buttons=box?.querySelectorAll?.("[data-transfer-cup-submethod]")||[];
+ const selected=Array.from(buttons).find(button=>button.dataset.transferCupSubmethod===String(checkoutPaymentSubmethod||""));
+ const reducedMotion=typeof window.matchMedia==="function"&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+ const reveal=()=>{
+  selected?.focus?.({preventScroll:true});
+  chooser.scrollIntoView?.({behavior:reducedMotion?"auto":"smooth",block:"start"});
+ };
+ if(typeof window.requestAnimationFrame==="function")window.requestAnimationFrame(reveal);else reveal();
 }
 function updateCheckoutSummary(){
  updateCheckoutSafetyNote();
