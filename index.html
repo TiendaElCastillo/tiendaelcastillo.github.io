@@ -5097,11 +5097,10 @@ function isTransferCupSubmethodReady(value){
 function arrangeCheckoutPaymentFieldOrder(method,cupStepOpen){
  const details=$("checkoutPaymentDetails"),sender=$("senderPhoneWrap"),instructions=$("paymentInstructions");
  if(!details||!sender||!instructions)return;
- const showInstructionsFirst=method==="Transferencia CUP"&&cupStepOpen;
- const first=showInstructionsFirst?instructions:sender;
- const second=showInstructionsFirst?sender:instructions;
- if(first.parentElement!==details||second.parentElement!==details)return;
- if(first.nextElementSibling!==second)details.insertBefore(first,second);
+ if(instructions.parentElement!==details||sender.parentElement!==details)return;
+ // Every external payment follows the same visual sequence:
+ // payment instructions and receiver first, then customer-specific fields.
+ if(instructions.nextElementSibling!==sender)details.insertBefore(instructions,sender);
 }
 function updateCheckoutPaymentDetailsVisibility(){
  const method=String(checkoutLockedPaymentMethod||$("payment")?.value||"");
