@@ -772,6 +772,38 @@ test("los cuatro submétodos CUP validan los campos exactos y mantienen aprobaci
   assert.equal(missingEnZonaReference.placeOrderCalls, 0);
 });
 
+test("EnZona, MiTransfer e iPhone exigen fecha y hora aproximada de la operación", async () => {
+  for (const paymentSubmethod of ["enzona", "mitransfer", "banca_remota"]) {
+    const fixture = makeReliableCheckoutFixture({
+      game: "Free Fire",
+      method: "Transferencia CUP",
+      paymentSubmethod,
+      reference: paymentSubmethod === "banca_remota" ? "" : "OPERACION123",
+      senderPhone: "",
+      operationAt: ""
+    });
+    await fixture.window.placeOrder();
+    assert.equal(fixture.placeOrderCalls, 0, paymentSubmethod + " no debe continuar sin fecha y hora");
+    assert.match(fixture.elements.ordermsg.textContent, /fecha y hora aproximada/i);
+  }
+});
+
+test("iPhone acepta solo referencia y origen parciales opcionales sin pedir teléfono remitente", async () => {
+  const fixture = makeReliableCheckoutFixture({
+    game: "Free Fire",
+    method: "Transferencia CUP",
+    paymentSubmethod: "banca_remota",
+    reference: "",
+    senderPhone: "",
+    operationReference: "OP-12345",
+    sourceHint: "Tarjeta 1234"
+  });
+  const pending = fixture.window.placeOrder();
+  assert.equal(fixture.placeOrderCalls, 1);
+  fixture.finish();
+  assert.equal(await pending, "ok");
+});
+
 test("la captura es obligatoria en los métodos de pago externos", async () => {
   const fixture = makeReliableCheckoutFixture({
     game: "Free Fire", method: "Transferencia CUP",
