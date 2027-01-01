@@ -2065,7 +2065,7 @@ test("el selector de soporte usa motivos breves sin cambiar las categorías inte
 
 
 test("Transferencia CUP abre un paso guiado al elegir submétodo y permite regresar al selector", () => {
-  const chooserStart = indexHtml.indexOf('<div id="checkoutPaymentChooser">');
+  const chooserStart = indexHtml.indexOf('id="checkoutPaymentChooser"');
   const detailsStart = indexHtml.indexOf('<div id="checkoutPaymentDetails" class="checkout-payment-details hidden">');
   assert.ok(chooserStart >= 0 && detailsStart > chooserStart,
     "Los selectores deben formar un panel independiente del formulario de pago");
