@@ -1763,7 +1763,7 @@ test("cambiar de Transferencia CUP a USDT no deja minLength mayor que maxLength"
   assert.ok(clearMin >= 0 && setMax > clearMin && setMin > setMax,
     "Primero se limpia minLength, luego se ajusta maxLength y finalmente el mínimo del método elegido");
   assert.match(updateFields, /referenceField\.maxLength=isUsdt\?64:cupShortReference\?32:100/);
-  assert.match(updateFields, /referenceField\.minLength=isUsdt\?64:cupShortReference\?8:cupRequiredReference\?3:cupOptionalReference\?0:0/);
+  assert.match(updateFields, /referenceField\.minLength=isUsdt\?64:cupShortReference\?8:cupRequiredReference\?3:0/);
 });
 
 
