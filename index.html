@@ -1847,7 +1847,7 @@ body{min-width:0}
 
 
 
-  <link rel="stylesheet" href="./assets/storefront-polish.css?v=37">
+  <link rel="stylesheet" href="./assets/storefront-polish.css?v=38">
 <link rel="stylesheet" href="./assets/coronas-promotions.css?v=6">
 <script src="./assets/posthog.js?v=4" defer></script>
 
@@ -7082,6 +7082,22 @@ function updateWalletDepositMethod(resetFields=false){
  if(typeof renderWalletDepositMethodChoices==="function")renderWalletDepositMethodChoices();
  if(typeof renderWalletDepositRateSummary==="function")renderWalletDepositRateSummary();
 }
+function walletDepositTransfermovilGuideHtml(){
+ return '<section class="wallet-transfer-guide" aria-labelledby="walletTransferGuideTitle">'
+  +'<h4 id="walletTransferGuideTitle">Guía visual para pagar con Transfermóvil</h4>'
+  +'<div class="wallet-transfer-guide-grid">'
+  +'<figure class="wallet-transfer-guide-step">'
+  +'<figcaption><strong>1. Antes de enviar</strong><p>En «Móvil a confirmar», escribe el teléfono que la tienda muestra arriba. Marca obligatoriamente «El destinatario recibe mi número de móvil». Comprueba también la tarjeta y el importe exactos que aparecen en esta solicitud.</p></figcaption>'
+  +'<img src="./assets/payment-guides/transfermovil-before-payment.jpg" alt="Pantalla de Transfermóvil con el campo Móvil a confirmar y la casilla El destinatario recibe mi número de móvil resaltados en amarillo." width="1080" height="1448" loading="lazy" decoding="async">'
+  +'</figure>'
+  +'<figure class="wallet-transfer-guide-step">'
+  +'<figcaption><strong>2. Después de enviar</strong><p>En el mensaje de confirmación busca «Nro. Transaccion» dentro del recuadro amarillo y copia el código que aparece justo debajo. Ese número cambia en cada transferencia.</p></figcaption>'
+  +'<img src="./assets/payment-guides/transfermovil-transaction-number.jpg" alt="Mensaje de confirmación de Banco Bandec con el rótulo Nro. Transaccion y el código que aparece debajo, resaltados en amarillo." width="1080" height="810" loading="lazy" decoding="async">'
+  +'</figure>'
+  +'</div>'
+  +'<p class="wallet-transfer-guide-note">Las cantidades y los números que aparecen en las fotos son ejemplos. Usa siempre el teléfono, la tarjeta y el importe que muestra tu solicitud, y copia el número de tu propio comprobante; no copies el código de la imagen.</p>'
+  +'</section>';
+}
 function updateWalletDepositInstructions(){
  const box=$("walletDepositInstructions");if(!box)return;
  if(!box.dataset.copyHandler){box.dataset.copyHandler="1";box.addEventListener("click",event=>{const button=event.target.closest("[data-copy]");if(button)copyPaymentButton(button);});}
@@ -7096,7 +7112,7 @@ function updateWalletDepositInstructions(){
   const confirm=raw.match(/m[oó]vil\s+a\s+confirmar[^+0-9]*([+]?[0-9][0-9\s-]{7,})/i)?.[1]?.trim().replace(/[.\s]+$/,"")||"";
   const warning=(!card||!cubaMobileNational(confirm))?'<div class="wallet-warning">Los datos para Transfermóvil están incompletos. No envíes dinero.</div>':"";
   const rows=paymentCopyCard("Tarjeta bancaria para transferir",card,"payment-card-number")+paymentCopyCard("Importe exacto",money(amount)+" CUP","payment-card-amount")+paymentCopyCubaPhoneCard("Móvil a confirmar en Transfermóvil",confirm,"payment-card-confirm","Introduce estos 8 dígitos en «Móvil a confirmar».");
-  box.innerHTML='<strong>Transfermóvil · conciliación automática condicionada</strong>'+warning+'<div class="payment-copy-grid">'+rows+'</div><p class="wallet-field-hint">Después de pagar, escribe tu móvil remitente y el número de transferencia que aparece como «Nro. de transferencia» en el comprobante. Adjunta la captura completa. Solo se acreditará si el lector encuentra una coincidencia firmada y única.</p>';
+  box.innerHTML='<strong>Transfermóvil · conciliación automática condicionada</strong>'+warning+'<div class="payment-copy-grid">'+rows+'</div>'+walletDepositTransfermovilGuideHtml()+'<p class="wallet-field-hint">Después de transferir, escribe tu móvil remitente y el código que aparece debajo de «Nro. Transaccion» en el mensaje de confirmación. Adjunta esa captura completa. Solo se acreditará si el lector encuentra una coincidencia firmada y única.</p>';
   return;
  }
  if(method==="Transferencia CUP"){

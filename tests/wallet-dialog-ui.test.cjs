@@ -75,3 +75,29 @@ test("la recarga conserva comprobante, validación y respaldo manual existente",
   assert.ok(storefront.includes("if(doneNote)doneNote.textContent=automatic"), "La nota final debe distinguir el flujo automático del manual");
   assert.doesNotMatch(storefront, /La solicitud queda en revisión\. Si es tu primera recarga aprobada/, "No debe afirmar que todos los depósitos quedan manualmente pendientes");
 });
+
+test("el checkout de Coronas muestra las dos guías originales de Transfermóvil en el orden correcto", () => {
+  const guide = storefront.slice(storefront.indexOf("function walletDepositTransfermovilGuideHtml"), storefront.indexOf("function updateWalletDepositInstructions"));
+  assert.match(guide, /Antes de enviar/);
+  assert.match(guide, /Móvil a confirmar/);
+  assert.match(guide, /El destinatario recibe mi número de móvil/);
+  assert.match(guide, /transfermovil-before-payment\.jpg/);
+  assert.match(guide, /Después de enviar/);
+  assert.match(guide, /Nro\. Transaccion/);
+  assert.match(guide, /transfermovil-transaction-number\.jpg/);
+  assert.match(guide, /no copies el código de la imagen/i);
+  assert.match(guide, /1500|ejemplos/i);
+  const paymentBlock = storefront.slice(storefront.indexOf("function updateWalletDepositInstructions"), storefront.indexOf("async function uploadWalletDepositProofs"));
+  assert.match(paymentBlock, /walletDepositTransfermovilGuideHtml\(\)/);
+  assert.match(styles, /\.wallet-transfer-guide-grid/);
+  assert.match(styles, /@media\(max-width:680px\)\{[\s\S]*?\.wallet-transfer-guide-grid\{grid-template-columns:minmax\(0,1fr\)/);
+});
+
+test("las guías originales se precargan para el checkout sin conexión", () => {
+  assert.ok(serviceWorker.includes("./assets/payment-guides/transfermovil-before-payment.jpg"));
+  assert.ok(serviceWorker.includes("./assets/payment-guides/transfermovil-transaction-number.jpg"));
+  assert.match(serviceWorker, /shell-v261/);
+  assert.match(serviceWorker, /storefront-polish\.css\?v=38/);
+  assert.match(storefront, /storefront-polish\.css\?v=38/);
+});
+

@@ -4110,3 +4110,68 @@ button:not(:disabled):active:not(.game-tile):not(.gift-tile):not(.nav-item):not(
   }
   #walletView .wallet-add-balance-btn:active{transform:none}
 }
+
+.wallet-transfer-guide{
+ margin:16px 0;
+ padding:14px;
+ border:1px solid #dce7f3;
+ border-radius:18px;
+ background:#fff;
+ color:#273d5d;
+}
+.wallet-transfer-guide h4{
+ margin:0 0 12px;
+ color:#17365f;
+ font-size:16px;
+ font-weight:850;
+ line-height:1.35;
+}
+.wallet-transfer-guide-grid{
+ display:grid;
+ grid-template-columns:repeat(2,minmax(0,1fr));
+ gap:14px;
+ align-items:start;
+}
+.wallet-transfer-guide-step{
+ min-width:0;
+ margin:0;
+ padding:12px;
+ border:1px solid #dce7f3;
+ border-radius:14px;
+ background:#f7faff;
+}
+.wallet-transfer-guide-step figcaption{
+ color:#435873;
+ font-size:13px;
+ line-height:1.55;
+}
+.wallet-transfer-guide-step figcaption strong{
+ display:block;
+ margin-bottom:5px;
+ color:#1d4679;
+ font-size:14px;
+ font-weight:850;
+}
+.wallet-transfer-guide-step figcaption p{margin:0}
+.wallet-transfer-guide-step img{
+ display:block;
+ width:100%;
+ max-width:100%;
+ height:auto;
+ margin-top:10px;
+ border:1px solid #d6e1ef;
+ border-radius:10px;
+ background:#fff;
+ object-fit:contain;
+}
+.wallet-transfer-guide-note{
+ margin:12px 2px 0;
+ color:#65758c;
+ font-size:12px;
+ line-height:1.5;
+}
+@media(max-width:680px){
+ .wallet-transfer-guide{padding:12px}
+ .wallet-transfer-guide-grid{grid-template-columns:minmax(0,1fr);gap:12px}
+ .wallet-transfer-guide-step{padding:10px}
+}
