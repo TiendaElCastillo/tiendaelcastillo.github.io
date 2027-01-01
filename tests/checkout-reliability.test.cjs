@@ -507,10 +507,10 @@ test("los pedidos directos sin captura no se mezclan con los pagos por revisar",
   assert.match(indexHtml, /data-proof-present=/);
 });
 
-function makeReliableCheckoutFixture({ game, method, amount, reference, senderPhone, paymentSubmethod = method === "Transferencia CUP" ? "transfermovil" : "", zoneId = "", playerId = "123456789", proofFile = true }) {
+function makeReliableCheckoutFixture({ game, method, amount, reference, senderPhone, paymentSubmethod = method === "Transferencia CUP" ? "transfermovil" : "", operationAt = ["enzona","mitransfer","banca_remota"].includes(paymentSubmethod) ? "2027-01-01T12:00" : "", sourceHint = "", operationReference = "", zoneId = "", playerId = "123456789", proofFile = true }) {
   const elements = Object.fromEntries([
     "placeOrderBtn","product","player","playerZone","payment","paymentProof","reference",
-    "senderPhone","reportedAmount","privacyConsent","ordermsg"
+    "senderPhone","reportedAmount","privacyConsent","ordermsg","operationAt","operationSourceHint","operationReference"
   ].map(id => [id, makeNode(id)]));
   elements.product.value = "test-product";
   elements.player.value = playerId;
@@ -519,6 +519,9 @@ function makeReliableCheckoutFixture({ game, method, amount, reference, senderPh
   elements.paymentProof.files = proofFile ? [{ type: "image/jpeg", size: 2048 }] : [];
   elements.reference.value = reference || "";
   elements.senderPhone.value = senderPhone || "";
+  elements.operationAt.value = operationAt || "";
+  elements.operationSourceHint.value = sourceHint || "";
+  elements.operationReference.value = operationReference || "";
   elements.reportedAmount.value = amount === undefined ? "" : String(amount);
   elements.privacyConsent.checked = true;
   const product = {
@@ -532,6 +535,7 @@ function makeReliableCheckoutFixture({ game, method, amount, reference, senderPh
     __castleCheckoutSubmitting: false,
     updateCheckoutSubmitState() {},
     castleSetProofUploadProgress() {},
+    castleCubaLocalDateTimeToIso(value) { return value ? "2027-01-01T17:00:00.000Z" : null; },
     placeOrder() {
       placeOrderCalls++;
       return new Promise(resolve => { resolveOrder = resolve; });
