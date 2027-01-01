@@ -252,11 +252,11 @@ test("la actualización de los bloqueos se descarga también en teléfonos con c
   assert.ok(serviceWorker.includes("./assets/offline-guard.js?v=3"));
   assert.ok(serviceWorker.includes("./assets/admin-panel.js?v=34"));
   assert.match(serviceWorker, /keys\.filter\(key =>[\s\S]*key !== CACHE_NAME[\s\S]*key.startsWith\(CACHE_PREFIX\)/);
-  assert.ok(indexHtml.includes("./assets/checkout-reliability.js?v=7"));
+  assert.ok(indexHtml.includes("./assets/checkout-reliability.js?v=8"));
   assert.ok(indexHtml.includes("./assets/customer-orders-view.js?v=4"));
   assert.ok(serviceWorker.includes("./assets/customer-orders-view.js?v=4"));
   assert.ok(indexHtml.includes('id="proofUploadCircuit"'));
-  assert.ok(serviceWorker.includes("./assets/checkout-reliability.js?v=7"));
+  assert.ok(serviceWorker.includes("./assets/checkout-reliability.js?v=8"));
   assert.ok(serviceWorker.includes("./assets/checkout-reliability.css?v=4"));
 });
 
