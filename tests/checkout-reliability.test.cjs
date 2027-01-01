@@ -2172,7 +2172,7 @@ test("el paso guiado del checkout respeta móvil, foco y movimiento reducido", (
 
 test("todos los métodos muestran instrucciones antes de los campos del cliente", () => {
   const helperStart = indexHtml.indexOf("function arrangeCheckoutPaymentFieldOrder(method,cupStepOpen)");
-  const helperEnd = indexHtml.indexOf("\\nfunction updateCheckoutPaymentDetailsVisibility()", helperStart);
+  const helperEnd = indexHtml.indexOf("\nfunction updateCheckoutPaymentDetailsVisibility()", helperStart);
   assert.ok(helperStart >= 0 && helperEnd > helperStart, "Debe existir el organizador de campos de pago");
   const helper = indexHtml.slice(helperStart, helperEnd);
 
@@ -2201,7 +2201,7 @@ test("todos los métodos muestran instrucciones antes de los campos del cliente"
   }
   const sandbox = { $: id => elements[id] || null };
   for (const [method, cupStepOpen] of [["Transferencia CUP", true], ["Saldo móvil", false], ["USDT", false], ["Saldo de Tienda El Castillo", false]]) {
-    vm.runInNewContext(helper + "\\narrangeCheckoutPaymentFieldOrder(" + JSON.stringify(method) + "," + String(cupStepOpen) + ");", sandbox);
+    vm.runInNewContext(helper + "\narrangeCheckoutPaymentFieldOrder(" + JSON.stringify(method) + "," + String(cupStepOpen) + ");", sandbox);
     assert.deepEqual(details.children.map(node => node.id), expectedOrder, method + " debe mostrar instrucciones antes de sus campos");
     details.insertBefore(elements.senderPhoneWrap, elements.paymentInstructions);
   }
