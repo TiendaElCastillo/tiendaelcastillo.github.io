@@ -1,0 +1,73 @@
+name: Recover original Transfermovil images from previous feature branch
+
+on:
+  push:
+    branches:
+      - feature/transfermovil-guides-main-sync
+    paths:
+      - "tmp/transfermovil-guide-zip-import.ready"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: recover-transfermovil-images
+  cancel-in-progress: false
+
+jobs:
+  recover:
+    if: github.ref == 'refs/heads/feature/transfermovil-guides-main-sync'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout current main-synchronized feature branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          persist-credentials: true
+
+      - name: Retrieve and verify unmodified JPG blobs
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin feature/transfermovil-original-visual-guides-20261231
+          prior="FETCH_HEAD"
+          mkdir -p assets/payment-guides
+          files=(
+            "transfermovil-before-payment.jpg"
+            "transfermovil-receipt-number.jpg"
+          )
+          for file in "${files[@]}"; do
+            source="assets/payment-guides/$file"
+            if ! git cat-file -e "$prior:$source" 2>/dev/null; then
+              echo "::error::The prior feature branch does not contain $source"
+              exit 1
+            fi
+            git show "$prior:$source" > "$source"
+          done
+
+          python - <<'PY'
+          import hashlib
+          import pathlib
+
+          expected = {
+              "transfermovil-before-payment.jpg": (246471, "4684e09fe4395a99527a5adfcbabb495be5a704ce9636c458dc3ee969265b695"),
+              "transfermovil-receipt-number.jpg": (98864, "58406061c5a3f868a0fcd2a0954af051908c8a9c190c33e7463b10156a19a7aa"),
+          }
+          for name, (size, digest) in expected.items():
+              path = pathlib.Path("assets/payment-guides") / name
+              data = path.read_bytes()
+              actual = hashlib.sha256(data).hexdigest()
+              if len(data) != size or actual != digest:
+                  raise SystemExit(f"Source branch bytes do not match original attachment for {name}: {len(data)} bytes, SHA-256 {actual}")
+              print(f"Verified unchanged original: {name} ({size} bytes, SHA-256 {actual})")
+          PY
+
+      - name: Commit verified images on the current feature branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/payment-guides/transfermovil-before-payment.jpg assets/payment-guides/transfermovil-receipt-number.jpg
+          git commit -m "assets: reuse verified original Transfermovil guides"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
