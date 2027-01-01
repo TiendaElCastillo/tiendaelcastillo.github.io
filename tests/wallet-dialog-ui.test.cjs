@@ -7,6 +7,7 @@ const crypto = require("node:crypto");
 const root = path.join(__dirname, "..");
 const storefront = fs.readFileSync(path.join(root, "index.html"), "utf8");
 const styles = fs.readFileSync(path.join(root, "assets", "storefront-polish.css"), "utf8");
+const sw = fs.readFileSync(path.join(root, "sw.js"), "utf8");
 
 test("los métodos de pago de la ficha de juego son compactos y dejan las ofertas inmediatamente debajo", () => {
   assert.ok(storefront.includes('id="gamePaymentSummary"'), "Debe existir una única línea de detalle para el método activo");
