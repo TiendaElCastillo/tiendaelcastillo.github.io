@@ -5634,7 +5634,7 @@ async function convertProofToWebP(file){
  }finally{try{bitmap.close();}catch(e){}}
 }
 async function uploadAndCreateDirectOrderWithProof(args){
- const {requestInfo,product,player,playerName,method,paymentSubmethod,file,reference,senderPhone,sourceHint,operationReference,playerValidationToken,privacyPolicyVersion}=args||{};
+ const {requestInfo,product,player,playerName,method,paymentSubmethod,file,reference,senderPhone,playerValidationToken,privacyPolicyVersion}=args||{};
  if(!currentUser||!requestInfo?.orderId||!product||!player)throw new Error("Faltan datos para identificar la compra.");
  const invalid=validateProofFile(file);if(invalid)throw new Error(invalid);
  const tx=String(reference||"").trim().toUpperCase().replace(/\s+/g,"");
@@ -5643,9 +5643,7 @@ async function uploadAndCreateDirectOrderWithProof(args){
  if(method==="Transferencia CUP"&&!["transfermovil","enzona","mitransfer","banca_remota"].includes(String(paymentSubmethod||"")))throw new Error("Selecciona un método CUP válido.");
  if(method==="Transferencia CUP"&&shortReference&&!/^[A-Z0-9]{8,32}$/.test(tx))throw new Error("Copia el número de transferencia completo (8 a 32 letras o números).");
  if(method==="Transferencia CUP"&&requiredCupReference&&(tx.length<3||tx.length>100))throw new Error("Copia el número de transferencia de MiTransfer (3 a 100 caracteres).");
- if(method==="Transferencia CUP"&&paymentSubmethod==="banca_remota"&&tx)throw new Error("iPhone no solicita número de transferencia en el campo general; usa la referencia opcional solo si aparece en la confirmación.");
- const manualCup=method==="Transferencia CUP"&&["enzona","mitransfer","banca_remota"].includes(String(paymentSubmethod||""));
- if(!manualCup&&(sourceHint||operationReference))throw new Error("Este método de pago no utiliza esos datos adicionales.");
+ if(method==="Transferencia CUP"&&paymentSubmethod==="banca_remota"&&tx)throw new Error("iPhone no solicita número de transferencia. Deja ese campo vacío.");
  if(method==="Saldo móvil"&&tx)throw new Error("Saldo móvil no utiliza número de transferencia. Deja ese campo vacío.");
  if(method==="USDT"&&!/^[A-F0-9]{64}$/i.test(tx))throw new Error("Escribe el hash/TxID válido de 64 caracteres hexadecimales.");
  const nationalPhone=cubaMobileNational(senderPhone),phone=nationalPhone?"+53"+nationalPhone:"";
@@ -5686,8 +5684,8 @@ async function uploadAndCreateDirectOrderWithProof(args){
   p_reference:(method==="Transferencia CUP"||method==="USDT")?tx:null,
   p_sender_phone:method==="USDT"?null:phone,
   p_operation_at:null,
-  p_source_hint:manualCup&&["mitransfer","banca_remota"].includes(paymentSubmethod)?sourceHint||null:null,
-  p_operation_reference:manualCup&&paymentSubmethod==="banca_remota"?operationReference||null:null
+  p_source_hint:null,
+  p_operation_reference:null
  });
  if(result.error){window.castleSetProofUploadProgress?.("error",100,result.error.message||"No se pudo asociar el comprobante.");throw new Error("La captura se subió, pero el servidor no pudo terminar de crear y asociar el pedido: "+result.error.message);}
  if(!result.data?.order_id||!result.data?.order_code||(result.data.status!=="payment_review"&&result.data.already_processed!==true)){window.castleSetProofUploadProgress?.("error",100,"El servidor no confirmó el pedido y su comprobante.");throw new Error("El servidor no confirmó el pedido y su comprobante. Vuelve a intentarlo sin repetir el pago.");}
