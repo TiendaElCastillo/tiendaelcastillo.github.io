@@ -220,6 +220,16 @@ test("la fecha y hora escrita se convierte a hora real de Cuba, no a la zona del
   assert.equal(vm.runInNewContext(conversion + "\ncheckoutCubaLocalDateTimeToIso('fecha-inválida');", sandbox), null);
 });
 
+test("la ficha administrativa muestra la hora y los datos parciales guardados", () => {
+  assert.match(indexHtml, /function adminOrderPaymentOperationDetailsHtml\(order\)/);
+  assert.match(indexHtml, /order\.payment_operation_details/);
+  assert.match(indexHtml, /timeZone:"America\/Havana"/);
+  assert.match(indexHtml, /adminOrderPaymentOperationDetailsHtml\(o\)/);
+  assert.match(indexHtml, /Fecha y hora aproximada/);
+  assert.match(indexHtml, /Dato parcial del origen/);
+  assert.match(indexHtml, /Referencia visible de iPhone/);
+});
+
 test("los detalles manuales se guardan separados de la referencia usada por la conciliación", () => {
   assert.match(migration, /ADD COLUMN IF NOT EXISTS payment_operation_details jsonb/);
   assert.match(migration, /private\.create_direct_order_with_payment_context/);
