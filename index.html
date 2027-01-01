@@ -1847,7 +1847,7 @@ body{min-width:0}
 
 
 
-  <link rel="stylesheet" href="./assets/storefront-polish.css?v=37">
+  <link rel="stylesheet" href="./assets/storefront-polish.css?v=38">
 <link rel="stylesheet" href="./assets/coronas-promotions.css?v=6">
 <script src="./assets/posthog.js?v=4" defer></script>
 
@@ -2653,7 +2653,7 @@ body{min-width:0}
      <div id="walletDepositInstructions" class="wallet-instructions">Cargando las instrucciones de pago…</div>
      <div class="wallet-deposit-form-intro"><strong id="walletDepositFormIntroTitle">Cuando hayas realizado el pago</strong><small id="walletDepositFormIntroHelp">Completa los datos y adjunta el comprobante correspondiente. Las Coronas se acreditan después de verificar el pago.</small></div>
      <div class="field" id="walletDepositSenderPhoneWrap"><label for="walletDepositSenderPhone">Teléfono desde el que hiciste la transferencia</label><div class="cuba-phone-control"><span class="cuba-phone-prefix">🇨🇺 +53</span><input id="walletDepositSenderPhone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="20" placeholder="xxxxxxxx" aria-label="Ocho dígitos del móvil cubano desde el que pagaste"></div><small class="wallet-field-hint">Escribe solo los 8 dígitos de tu línea de origen; el +53 ya aparece separado.</small></div>
-     <div class="field" id="walletDepositReferenceWrap"><label id="walletDepositReferenceLabel" for="walletDepositReference">Número de transferencia o de operación</label><input id="walletDepositReference" inputmode="text" maxlength="100" placeholder="Número que aparece en el comprobante"><small id="walletDepositReferenceHelp" class="wallet-field-hint">Copia el número que aparece en la confirmación del método elegido.</small></div>
+     <div class="field" id="walletDepositReferenceWrap"><label id="walletDepositReferenceLabel" for="walletDepositReference">Número de transferencia o de operación</label><input id="walletDepositReference" inputmode="text" maxlength="100" placeholder="Número que aparece en el comprobante"><small id="walletDepositReferenceHelp" class="wallet-field-hint">Copia el número que aparece en la confirmación del método elegido.</small><figure id="walletTransferReceiptReferenceGuide" class="wallet-transfer-guide hidden"><figcaption><strong>¿Qué número debes copiar?</strong><span>Después de pagar, busca «Nro. Transacción» y copia el código que aparece justo debajo del rótulo amarillo. No copies las palabras del rótulo.</span></figcaption><img src="./assets/payment-guides/transfermovil-receipt-number.jpg" alt="Comprobante de Transfermóvil con el rótulo «Nro. Transacción» resaltado; copia el código que aparece debajo." width="1080" height="810" loading="lazy" decoding="async"></figure></div>
      <div class="field hidden" id="walletDepositTxidWrap"><label for="walletDepositTxid">TxID de la transferencia USDT (64 caracteres)</label><input id="walletDepositTxid" inputmode="text" maxlength="64" autocapitalize="none" spellcheck="false" placeholder="Pega el hash/TxID completo"></div>
      <div class="field proof-field wallet-proof-field" id="walletDepositProofWrap">
       <label for="walletDepositProof">Captura del mensaje de confirmación (obligatorio)</label>
@@ -6930,6 +6930,8 @@ function walletDepositReferencePresentation(code){
 }
 function updateWalletDepositReferenceField(code){
  const presentation=walletDepositReferencePresentation(code);
+ const receiptGuide=$("walletTransferReceiptReferenceGuide");
+ if(receiptGuide)receiptGuide.classList.toggle("hidden",code!=="transfermovil");
  const label=$("walletDepositReferenceLabel");
  const field=$("walletDepositReference");
  const help=$("walletDepositReferenceHelp");
@@ -7096,7 +7098,7 @@ function updateWalletDepositInstructions(){
   const confirm=raw.match(/m[oó]vil\s+a\s+confirmar[^+0-9]*([+]?[0-9][0-9\s-]{7,})/i)?.[1]?.trim().replace(/[.\s]+$/,"")||"";
   const warning=(!card||!cubaMobileNational(confirm))?'<div class="wallet-warning">Los datos para Transfermóvil están incompletos. No envíes dinero.</div>':"";
   const rows=paymentCopyCard("Tarjeta bancaria para transferir",card,"payment-card-number")+paymentCopyCard("Importe exacto",money(amount)+" CUP","payment-card-amount")+paymentCopyCubaPhoneCard("Móvil a confirmar en Transfermóvil",confirm,"payment-card-confirm","Introduce estos 8 dígitos en «Móvil a confirmar».");
-  box.innerHTML='<strong>Transfermóvil · conciliación automática condicionada</strong>'+warning+'<div class="payment-copy-grid">'+rows+'</div><p class="wallet-field-hint">Después de pagar, escribe tu móvil remitente y el número de transferencia que aparece como «Nro. de transferencia» en el comprobante. Adjunta la captura completa. Solo se acreditará si el lector encuentra una coincidencia firmada y única.</p>';
+  box.innerHTML='<strong>Transfermóvil · conciliación automática condicionada</strong>'+warning+'<div class="payment-copy-grid">'+rows+'</div><section class="wallet-transfer-guide wallet-transfer-guide-before"><div class="wallet-transfer-guide-copy"><strong>Antes de pagar en Transfermóvil</strong><p>En «Móvil a confirmar», escribe el móvil de la tienda que aparece arriba. Marca obligatoriamente «El destinatario recibe mi número de móvil». Este es el móvil de destino; no es el teléfono desde el que tú pagas.</p></div><img src="./assets/payment-guides/transfermovil-before-payment.jpg" alt="Pantalla de Transfermóvil con el campo «Móvil a confirmar» y la casilla «El destinatario recibe mi número de móvil» resaltados en amarillo." width="1080" height="1448" loading="lazy" decoding="async"></section><p class="wallet-field-hint">Después de pagar, escribe tu móvil remitente y copia el código que aparece debajo de «Nro. Transacción» en el comprobante. Adjunta la captura completa. Solo se acreditará si el lector encuentra una coincidencia firmada y única.</p>';
   return;
  }
  if(method==="Transferencia CUP"){
