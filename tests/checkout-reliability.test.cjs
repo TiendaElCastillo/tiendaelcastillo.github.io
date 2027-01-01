@@ -2139,7 +2139,7 @@ test("Transferencia CUP abre un paso guiado al elegir submétodo y permite regre
   assert.match(back, /focusCheckoutCupMethodChooser\(\)/);
 });
 
-test("Transferencia CUP reordena instrucciones antes del formulario sin alterar el orden de otros métodos", () => {
+test("el checkout mantiene un orden común de instrucciones y campos en todos los métodos", () => {
   const detailsStart = indexHtml.indexOf('id="checkoutPaymentDetails"');
   const senderIndex = indexHtml.indexOf('id="senderPhoneWrap"', detailsStart);
   const instructionsIndex = indexHtml.indexOf('id="paymentInstructions"', detailsStart);
@@ -2153,8 +2153,8 @@ test("Transferencia CUP reordena instrucciones antes del formulario sin alterar 
   const arrangeEnd = indexHtml.indexOf("\nfunction updateCheckoutPaymentDetailsVisibility()", arrangeStart);
   assert.ok(arrangeStart >= 0 && arrangeEnd > arrangeStart, "Debe existir un organizador explícito de campos por método");
   const arrange = indexHtml.slice(arrangeStart, arrangeEnd);
-  assert.match(arrange, /method==="Transferencia CUP"&&cupStepOpen/);
-  assert.match(arrange, /details\.insertBefore\(first,second\)/);
+  assert.match(arrange, /instructions\.nextElementSibling!==sender/);
+  assert.match(arrange, /details\.insertBefore\(instructions,sender\)/);
   const gateStart = indexHtml.indexOf("function updateCheckoutPaymentDetailsVisibility()");
   const gateEnd = indexHtml.indexOf("function renderTransferCupSubmethods()", gateStart);
   assert.match(indexHtml.slice(gateStart,gateEnd), /arrangeCheckoutPaymentFieldOrder\(method,cupStepOpen\)/);
