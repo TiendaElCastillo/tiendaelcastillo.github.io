@@ -2629,13 +2629,13 @@ body{min-width:0}
      <button class="wallet-deposit-dialog-close" type="button" onclick="closeWalletDepositDialog()">Cerrar</button>
     </div>
     <section class="wallet-panel wallet-deposit-wizard">
-    <h3>Completa tu recarga</h3>
-    <p>Selecciona un método, revisa su tasa y calcula cuántas Coronas recibirás. La acreditación automática solo se realiza cuando el pago coincide de forma exacta y única; los demás casos pasan a revisión manual.</p>
+    <h3>Recarga tu cartera</h3>
+    <p>Elige el método de pago, indica el importe y sigue las instrucciones. La tienda comprobará el ingreso antes de acreditar tus Coronas.</p>
     <div id="walletDepositPendingLock" class="wallet-warning hidden" role="status" aria-live="polite"></div>
     <ol id="walletDepositStepper" class="wallet-deposit-stepper" aria-label="Pasos para acreditar Coronas">
-     <li class="active" data-step="1"><b>1</b><span>Importe</span></li>
-     <li data-step="2"><b>2</b><span>Pagar y enviar datos</span></li>
-     <li data-step="3"><b>3</b><span>Confirmación</span></li>
+     <li class="active" data-step="1"><b>1</b><span>Método e importe</span></li>
+     <li data-step="2"><b>2</b><span>Pago y comprobante</span></li>
+     <li data-step="3"><b>3</b><span>Solicitud recibida</span></li>
     </ol>
     <div id="walletDepositStep1" class="wallet-deposit-stage">
      <div class="checkout-stage-title"><strong id="walletDepositStep1Title">1. Método e importe</strong><small id="walletDepositStep1Help">Elige cómo pagar y después indica cuánto vas a recargar. La tasa y el mínimo se actualizan según tu selección.</small></div>
@@ -7168,7 +7168,7 @@ function updateWalletDepositMethod(resetFields=false){
  const stepOneHelp=$("walletDepositStep1Help");
  if(stepOneHelp)stepOneHelp.textContent="Elige cómo pagar y después indica cuánto vas a recargar. La tasa y el mínimo se actualizan automáticamente.";
  const stepTwoTitle=$("walletDepositStep2Title");
- if(stepTwoTitle)stepTwoTitle.textContent="2. Realiza el pago con "+methodTitle+" y completa el formulario";
+ if(stepTwoTitle)stepTwoTitle.textContent="2. Paga con "+methodTitle+" y adjunta tu comprobante";
  const stepTwoHelp=$("walletDepositStep2Help");
  if(stepTwoHelp)stepTwoHelp.textContent=cup?"Sigue las instrucciones de "+methodTitle+", realiza el pago exacto y adjunta la confirmación.":mobile?"Envía las unidades indicadas y adjunta la captura de la confirmación de ETECSA.":"Revisa la dirección y la red BEP20, envía el importe exacto y pega el TxID.";
  const introTitle=$("walletDepositFormIntroTitle");
