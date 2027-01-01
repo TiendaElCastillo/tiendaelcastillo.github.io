@@ -4175,3 +4175,326 @@ button:not(:disabled):active:not(.game-tile):not(.gift-tile):not(.nav-item):not(
  .wallet-transfer-guide-grid{grid-template-columns:minmax(0,1fr);gap:12px}
  .wallet-transfer-guide-step{padding:10px}
 }
+
+
+/* 2027-01-01 · Recarga de Coronas: pestañas de pago y jerarquía del primer paso */
+.wallet-deposit-dialog .wallet-deposit-stepper li:first-child span{font-size:11px}
+.wallet-deposit-dialog .wallet-deposit-stepper li:nth-child(2) span,
+.wallet-deposit-dialog .wallet-deposit-stepper li:nth-child(3) span{font-size:11px}
+.wallet-deposit-dialog .wallet-deposit-method-field{
+ margin:12px 0 0!important;
+ padding:13px!important;
+ border:1px solid #dbe6f4;
+ border-radius:16px;
+ background:#fff;
+}
+.wallet-deposit-method-field>label:first-child{
+ display:block;
+ margin:0 0 9px;
+ color:#203a5d;
+ font-size:14px;
+ font-weight:900;
+}
+.wallet-deposit-method-choices{
+ display:grid;
+ grid-template-columns:repeat(3,minmax(0,1fr));
+ gap:8px;
+ margin:0;
+}
+.wallet-deposit-method-choice{
+ position:relative;
+ display:flex;
+ flex-direction:row;
+ align-items:center;
+ justify-content:flex-start;
+ gap:9px;
+ min-width:0;
+ min-height:62px;
+ padding:9px 10px;
+ border:1px solid #d7e3f2;
+ border-radius:13px;
+ background:#f8faff;
+ color:#284363;
+ text-align:left;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.92);
+ transition:background .16s ease,border-color .16s ease,box-shadow .16s ease;
+}
+.wallet-deposit-method-icon{
+ display:grid;
+ place-items:center;
+ flex:0 0 30px;
+ width:30px;
+ height:30px;
+ border:1px solid #dce7f4;
+ border-radius:10px;
+ background:#edf4fd;
+ color:#245fae;
+}
+.wallet-deposit-method-icon .method-icon-svg{
+ display:block;
+ width:21px;
+ height:21px;
+}
+.wallet-deposit-method-copy{
+ display:grid;
+ gap:3px;
+ min-width:0;
+}
+.wallet-deposit-method-copy strong{
+ color:inherit;
+ font-size:12px;
+ font-weight:900;
+ line-height:1.25;
+ overflow-wrap:anywhere;
+}
+.wallet-deposit-method-copy small{
+ color:#667b96;
+ font-size:10px;
+ font-weight:700;
+ line-height:1.25;
+}
+.wallet-deposit-method-choice.active{
+ border-color:#6e9bea;
+ background:#edf4ff;
+ color:#1e4e91;
+ box-shadow:0 0 0 2px rgba(42,104,197,.10);
+}
+.wallet-deposit-method-choice.active .wallet-deposit-method-icon{
+ border-color:#c8daf5;
+ background:#fff;
+ color:#1e58a7;
+}
+.wallet-deposit-method-choice.active .wallet-deposit-method-copy small{color:#365c8d}
+.wallet-deposit-method-choice:focus-visible,
+.wallet-deposit-submethod-choice:focus-visible{
+ z-index:1;
+ outline:3px solid rgba(42,104,197,.34);
+ outline-offset:2px;
+}
+.wallet-deposit-method-panel{
+ min-width:0;
+ margin-top:11px;
+}
+.wallet-deposit-method-panel:focus,
+.wallet-deposit-submethod-panel:focus{outline:none}
+.wallet-deposit-method-panel>.wallet-field-hint{
+ display:block;
+ margin:0 0 8px;
+ color:#5d718a;
+ font-size:11px;
+ line-height:1.45;
+}
+.wallet-deposit-submethod-field{
+ margin:0 0 11px!important;
+ padding:11px!important;
+ border:1px solid #e1e9f4;
+ border-radius:13px;
+ background:#f7f9fd;
+}
+.wallet-deposit-submethod-field>label:first-child{
+ display:block;
+ margin:0 0 8px;
+ color:#304967;
+ font-size:12px;
+ font-weight:900;
+}
+.wallet-deposit-submethod-choices{
+ display:grid;
+ grid-template-columns:repeat(4,minmax(0,1fr));
+ gap:7px;
+ margin:0 0 8px;
+}
+.wallet-deposit-submethod-choice{
+ display:flex;
+ flex-direction:column;
+ align-items:flex-start;
+ justify-content:center;
+ gap:4px;
+ min-width:0;
+ min-height:54px;
+ padding:8px 9px;
+ border:1px solid #dce6f2;
+ border-radius:11px;
+ background:#fff;
+ color:#284363;
+ text-align:left;
+ transition:background .16s ease,border-color .16s ease,box-shadow .16s ease;
+}
+.wallet-deposit-submethod-choice strong{
+ color:inherit;
+ font-size:11px;
+ font-weight:900;
+ line-height:1.25;
+ overflow-wrap:anywhere;
+}
+.wallet-deposit-submethod-choice small{
+ color:#687c97;
+ font-size:9px;
+ font-weight:700;
+ line-height:1.3;
+}
+.wallet-deposit-submethod-choice.active{
+ border-color:#6e9bea;
+ background:#edf4ff;
+ color:#1e4f94;
+ box-shadow:0 0 0 2px rgba(42,104,197,.09);
+}
+.wallet-deposit-submethod-panel>.wallet-field-hint{display:block;margin:4px 0 0}
+.wallet-deposit-rate-summary{
+ display:grid;
+ grid-template-columns:1fr 1fr;
+ gap:8px;
+ margin:12px 0!important;
+ padding:0!important;
+ border:0!important;
+ background:transparent!important;
+}
+.wallet-deposit-rate-main,
+.wallet-deposit-rate-minimum,
+.wallet-deposit-rate-status{
+ display:grid;
+ align-content:start;
+ gap:4px;
+ min-width:0;
+ padding:10px 11px;
+ border:1px solid #dce7f5;
+ border-radius:12px;
+ background:#f4f8ff;
+ color:#425b7b;
+}
+.wallet-deposit-rate-main>small,
+.wallet-deposit-rate-minimum>small,
+.wallet-deposit-rate-status>small{
+ color:#61758f;
+ font-size:10px;
+ font-weight:850;
+ line-height:1.25;
+}
+.wallet-deposit-rate-main>strong,
+.wallet-deposit-rate-minimum>strong{
+ color:#244f8e;
+ font-size:14px;
+ font-weight:950;
+ line-height:1.3;
+ font-variant-numeric:tabular-nums;
+ overflow-wrap:anywhere;
+}
+.wallet-deposit-rate-main>span,
+.wallet-deposit-rate-minimum>span,
+.wallet-deposit-rate-status>span{
+ color:#5d718e;
+ font-size:10px;
+ line-height:1.4;
+}
+.wallet-deposit-rate-status{
+ grid-column:1/-1;
+ grid-template-columns:auto minmax(0,1fr);
+ align-items:start;
+ gap:7px 10px;
+ background:#f7f9fc;
+}
+.wallet-deposit-rate-status>small{white-space:nowrap}
+.wallet-deposit-rate-status.is-conditional-auto{
+ border-color:#cfe9dc;
+ background:#f1faf5;
+}
+.wallet-deposit-rate-status.is-conditional-auto>small{color:#23724e}
+.wallet-deposit-rate-status.is-manual{
+ border-color:#e0e6ef;
+ background:#f7f9fc;
+}
+.wallet-deposit-amount-heading{
+ display:grid;
+ gap:3px;
+ margin:14px 0 7px;
+}
+.wallet-deposit-amount-heading h4{
+ margin:0;
+ color:#203a5d;
+ font-size:15px;
+ font-weight:950;
+ line-height:1.3;
+}
+.wallet-deposit-amount-heading small{
+ color:#657790;
+ font-size:11px;
+ line-height:1.4;
+}
+.wallet-deposit-amount-field{
+ margin:0!important;
+ padding:12px;
+ border:1px solid #dce7f5;
+ border-radius:13px;
+ background:#fff;
+}
+.wallet-deposit-amount-field>label{
+ color:#314b6d;
+ font-size:12px;
+ font-weight:850;
+}
+.wallet-deposit-amount-field input{
+ min-height:48px;
+ font-size:18px;
+ font-weight:850;
+ font-variant-numeric:tabular-nums;
+}
+.wallet-deposit-preview-result{
+ display:grid;
+ gap:3px;
+ margin-bottom:6px;
+}
+.wallet-deposit-preview-result>small{
+ color:#61758f;
+ font-size:10px;
+ font-weight:850;
+}
+.wallet-deposit-preview-result>strong{
+ color:#245cb0;
+ font-size:24px;
+ font-weight:950;
+ line-height:1.15;
+ font-variant-numeric:tabular-nums;
+}
+.wallet-deposit-preview-amount,
+.wallet-deposit-preview-bonus{
+ display:block;
+ color:#5e718b;
+ font-size:10px;
+ line-height:1.45;
+}
+.wallet-deposit-preview-bonus{
+ margin-top:5px;
+ color:#536987;
+}
+@media(max-width:680px){
+ .wallet-deposit-dialog .wallet-deposit-wizard>p{font-size:11px}
+ .wallet-deposit-method-field{padding:10px!important}
+ .wallet-deposit-method-choices{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .wallet-deposit-method-choice{min-height:56px;padding:8px 9px;gap:7px}
+ .wallet-deposit-method-icon{flex-basis:27px;width:27px;height:27px}
+ .wallet-deposit-method-icon .method-icon-svg{width:19px;height:19px}
+ .wallet-deposit-method-copy strong{font-size:12px}
+ .wallet-deposit-method-copy small{font-size:9px}
+ .wallet-deposit-submethod-choices{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .wallet-deposit-submethod-choice{min-height:52px;padding:8px}
+ .wallet-deposit-rate-summary{gap:7px}
+ .wallet-deposit-rate-main,
+ .wallet-deposit-rate-minimum,
+ .wallet-deposit-rate-status{padding:9px}
+ .wallet-deposit-rate-main>strong,
+ .wallet-deposit-rate-minimum>strong{font-size:13px}
+ .wallet-deposit-rate-status{grid-template-columns:minmax(0,1fr);gap:3px}
+ .wallet-deposit-preview-result>strong{font-size:22px}
+}
+@media(max-width:360px){
+ .wallet-deposit-method-choice{gap:6px;padding:7px}
+ .wallet-deposit-method-icon{flex-basis:24px;width:24px;height:24px}
+ .wallet-deposit-method-copy strong{font-size:11px}
+ .wallet-deposit-method-copy small{font-size:8.5px}
+ .wallet-deposit-rate-main>strong,
+ .wallet-deposit-rate-minimum>strong{font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){
+ .wallet-deposit-method-choice,
+ .wallet-deposit-submethod-choice{transition:none!important}
+}

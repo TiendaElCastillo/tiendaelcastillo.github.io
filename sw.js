@@ -2,7 +2,7 @@ const APP_ROOT = self.registration.scope;
 const scopePath = new URL(APP_ROOT).pathname.replace(/\/+$/, "") || "/";
 const scopeName = scopePath === "/" ? "root" : scopePath.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "");
 const CACHE_PREFIX = "el-castillo-" + scopeName + "-";
-const CACHE_NAME = CACHE_PREFIX + "shell-v265";
+const CACHE_NAME = CACHE_PREFIX + "shell-v266";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -56,7 +56,7 @@ const APP_SHELL = [
   "./assets/brand-identity.css?v=6",
   "./assets/admin-panel.css?v=37",
   "./assets/checkout-reliability.css?v=5",
-  "./assets/storefront-polish.css?v=38",
+  "./assets/storefront-polish.css?v=39",
   "./assets/coronas-promotions.css?v=6",
   "./assets/coronas-promotions.js?v=2",
   "./assets/posthog.js?v=4",
