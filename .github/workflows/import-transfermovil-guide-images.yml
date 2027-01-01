@@ -5,7 +5,7 @@ on:
     branches:
       - feature/transfermovil-guides-main-sync
     paths:
-      - "tmp/transfermovil-guides-originales.zip"
+      - "tmp/transfermovil-guide-zip-parts/*.b64"
 
 permissions:
   contents: write
@@ -30,13 +30,19 @@ jobs:
         run: |
           set -euo pipefail
           python - <<'PY'
+          import base64
           import hashlib
           import pathlib
           import zipfile
 
           archive = pathlib.Path("tmp/transfermovil-guides-originales.zip")
+          parts = sorted(pathlib.Path("tmp/transfermovil-guide-zip-parts").glob("*.b64"))
+          if not archive.exists() and parts:
+              encoded = "".join(part.read_text(encoding="ascii").strip() for part in parts)
+              archive.parent.mkdir(parents=True, exist_ok=True)
+              archive.write_bytes(base64.b64decode(encoded, validate=True))
           if not archive.exists():
-              print("ZIP was already extracted; nothing to do.")
+              print("Source parts already consumed; no second import is needed.")
               raise SystemExit(0)
 
           expected = {
@@ -69,7 +75,7 @@ jobs:
           if [ ! -f assets/payment-guides/transfermovil-before-payment.jpg ] || [ ! -f assets/payment-guides/transfermovil-receipt-number.jpg ]; then
             exit 1
           fi
-          rm -f tmp/transfermovil-guides-originales.zip
+          rm -f tmp/transfermovil-guides-originales.zip tmp/transfermovil-guide-zip-parts/*.b64
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add assets/payment-guides/transfermovil-before-payment.jpg assets/payment-guides/transfermovil-receipt-number.jpg tmp/transfermovil-guides-originales.zip
