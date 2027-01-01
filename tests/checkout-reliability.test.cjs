@@ -2170,13 +2170,14 @@ test("el paso guiado del checkout respeta móvil, foco y movimiento reducido", (
 });
 
 
-test("el orden dinámico de instrucciones solo cambia en el paso guiado CUP", () => {
-  const start = indexHtml.indexOf("function arrangeCheckoutPaymentFieldOrder(method,cupStepOpen)");
-  const end = indexHtml.indexOf("\nfunction updateCheckoutPaymentDetailsVisibility()", start);
-  assert.ok(start >= 0 && end > start, "Debe existir el organizador de campos de pago");
-  const helper = indexHtml.slice(start, end);
+test("todos los métodos muestran instrucciones antes de los campos del cliente", () => {
+  const helperStart = indexHtml.indexOf("function arrangeCheckoutPaymentFieldOrder(method,cupStepOpen)");
+  const helperEnd = indexHtml.indexOf("\\nfunction updateCheckoutPaymentDetailsVisibility()", helperStart);
+  assert.ok(helperStart >= 0 && helperEnd > helperStart, "Debe existir el organizador de campos de pago");
+  const helper = indexHtml.slice(helperStart, helperEnd);
 
   const originalOrder = ["checkoutSummary", "walletCheckoutNote", "senderPhoneWrap", "paymentInstructions", "referenceWrap", "proofWrap"];
+  const expectedOrder = ["checkoutSummary", "walletCheckoutNote", "paymentInstructions", "senderPhoneWrap", "referenceWrap", "proofWrap"];
   const details = {
     children: [],
     insertBefore(first, second) {
@@ -2199,11 +2200,9 @@ test("el orden dinámico de instrucciones solo cambia en el paso guiado CUP", ()
     elements[id] = node;
   }
   const sandbox = { $: id => elements[id] || null };
-  vm.runInNewContext(helper + "\narrangeCheckoutPaymentFieldOrder('Transferencia CUP', true);", sandbox);
-  assert.deepEqual(details.children.map(node => node.id),
-    ["checkoutSummary", "walletCheckoutNote", "paymentInstructions", "senderPhoneWrap", "referenceWrap", "proofWrap"]);
-
-  vm.runInNewContext(helper + "\narrangeCheckoutPaymentFieldOrder('Saldo móvil', false);", sandbox);
-  assert.deepEqual(details.children.map(node => node.id), originalOrder,
-    "Saldo móvil recupera el orden original del formulario");
+  for (const [method, cupStepOpen] of [["Transferencia CUP", true], ["Saldo móvil", false], ["USDT", false], ["Saldo de Tienda El Castillo", false]]) {
+    vm.runInNewContext(helper + "\\narrangeCheckoutPaymentFieldOrder(" + JSON.stringify(method) + "," + String(cupStepOpen) + ");", sandbox);
+    assert.deepEqual(details.children.map(node => node.id), expectedOrder, method + " debe mostrar instrucciones antes de sus campos");
+    details.insertBefore(elements.senderPhoneWrap, elements.paymentInstructions);
+  }
 });
