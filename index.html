@@ -2502,11 +2502,6 @@ body{min-width:0}
   <div id="paymentInstructions" class="payment-data-panel" role="status" aria-live="polite"></div>
   <div class="field hidden" id="senderPhoneWrap"><label id="senderPhoneLabel" for="senderPhone">¿Desde qué número haces el pago? (obligatorio)</label><div class="cuba-phone-control"><span class="cuba-phone-prefix">🇨🇺 +53</span><input id="senderPhone" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="xxxxxxxx" maxlength="20" aria-label="Ocho dígitos del móvil cubano desde el que pagaste"></div><small class="field-hint" id="senderPhoneHelp">Escribe los 8 dígitos de la línea desde la que realizaste el pago.</small></div>
   <div class="field hidden" id="referenceWrap"><label id="referenceLabel" for="reference">Nro. Transacción (obligatorio)</label><input id="reference" inputmode="text" autocapitalize="characters" autocomplete="off" minlength="3" maxlength="100" placeholder="Ej. AY600UJ716R999" oninput="this.value=this.value.toUpperCase().replace(/\s/g,'')"><small id="referenceHelp" class="field-hint">Copia el código que aparece junto a «Nro. Transacción» en el comprobante del banco. Es único para cada pago.</small></div>
-  <div class="field hidden checkout-operation-context-field" id="operationAtWrap">
-   <label id="operationAtLabel" for="operationAt">Fecha y hora aproximada de la operación (obligatoria)</label>
-   <input id="operationAt" type="datetime-local" autocomplete="off" aria-describedby="operationAtHelp">
-   <small id="operationAtHelp" class="field-hint">Indica la fecha y hora aproximada que aparece en la confirmación. Usa la hora de Cuba.</small>
-  </div>
   <div class="field hidden checkout-operation-context-field" id="operationSourceHintWrap">
    <label id="operationSourceHintLabel" for="operationSourceHint">Dato parcial del origen (opcional)</label>
    <input id="operationSourceHint" type="text" maxlength="80" autocomplete="off" placeholder="Nombre o últimos 4 dígitos, si aparecen" aria-describedby="operationSourceHintHelp">
@@ -4955,7 +4950,7 @@ function openCheckout(productId,preferredMethod){
  productField.innerHTML='<option value="'+clean(p.id)+'">'+clean(p.game)+' - '+clean(freeFireDisplayName(p))+'</option>';
  productField.value=String(p.id);productField.disabled=true;
  if($("playerZone"))$("playerZone").value="";
- $("player").value="";$("playername").value="";$("reference").value="";$("senderPhone").value="";$("operationAt").value="";$("operationSourceHint").value="";$("operationReference").value="";
+ $("player").value="";$("playername").value="";$("reference").value="";$("senderPhone").value="";$("operationSourceHint").value="";$("operationReference").value="";
  $("reportedAmount").value="";$("paymentProof").value="";previewPaymentProof();window.castleResetProofUploadProgress?.();
  $("selectedProductText").textContent=p.game+" · "+freeFireDisplayName(p);$("ordermsg").textContent="";
  updateCheckoutSummary();syncPlayerRegionUI();showView("checkout");
@@ -5019,21 +5014,11 @@ function adminOrderPaymentReviewLabel(order){
 function adminOrderPaymentOperationDetailsHtml(order){
  const method=String(order?.payment_method||"");
  const submethod=String(order?.payment_submethod||"");
- if(method!=="Transferencia CUP"||!["enzona","mitransfer","banca_remota"].includes(submethod))return "";
+ if(method!=="Transferencia CUP"||!["mitransfer","banca_remota"].includes(submethod))return "";
  const details=order?.payment_operation_details&&typeof order.payment_operation_details==="object"?order.payment_operation_details:{};
- let operationAtLabel="No registrada en este pedido";
- if(details.operation_at){
-  const date=new Date(details.operation_at);
-  if(Number.isFinite(date.getTime())){
-   operationAtLabel=date.toLocaleString("es-CU",{timeZone:"America/Havana",dateStyle:"medium",timeStyle:"short"});
-  }
- }
  const sourceLabel=details.source_hint?clean(details.source_hint):"No indicado";
  const referenceLabel=details.operation_reference?clean(details.operation_reference):"No indicada";
- let html='<div class="admin-order-field"><span>Fecha y hora aproximada ('+({enzona:"EnZona",mitransfer:"MiTransfer",banca_remota:"iPhone"}[submethod])+')</span><strong>'+clean(operationAtLabel)+'</strong></div>';
- if(submethod==="mitransfer"||submethod==="banca_remota"){
-  html+='<div class="admin-order-field"><span>Dato parcial del origen</span><strong>'+sourceLabel+'</strong></div>';
- }
+ let html='<div class="admin-order-field"><span>Dato parcial del origen</span><strong>'+sourceLabel+'</strong></div>';
  if(submethod==="banca_remota"){
   html+='<div class="admin-order-field"><span>Referencia visible de iPhone</span><strong>'+referenceLabel+'</strong></div>';
  }
@@ -5049,13 +5034,13 @@ function adminOrderPaymentVerificationGuideHtml(order){
   return '<div class="payment-transfer-note admin-payment-verification-note"><strong>Verificación automática · Transfermóvil:</strong> PAGOxMOVIL debe coincidir exactamente con la cuenta receptora BANDEC registrada, el importe, el N.º de transacción y el móvil remitente obligatorio que el cliente escribió en el pedido. Si el aviso no contiene el móvil o es distinto, no se acredita automáticamente y queda para revisión manual. Los pedidos antiguos sin submétodo no entran en la cola automática.</div>';
  }
  if(method==="Transferencia CUP"&&submethod==="enzona"){
-  return '<div class="payment-transfer-note admin-payment-verification-note"><strong>Revisión manual · EnZona:</strong> abre la cuenta o tarjeta receptora de la tienda y confirma que el abono real aparece allí. Contrasta el importe, la fecha y hora aproximada registrada, el número de operación y la captura con el abono real. El SMS o la imagen del cliente no bastan.</div>';
+  return '<div class="payment-transfer-note admin-payment-verification-note"><strong>Revisión manual · EnZona:</strong> abre la cuenta o tarjeta receptora de la tienda y confirma que el abono real aparece allí. Contrasta el importe, el número de operación y la captura con el abono real. El SMS o la imagen del cliente no bastan.</div>';
  }
  if(method==="Transferencia CUP"&&submethod==="banca_remota"){
-  return '<div class="payment-transfer-note admin-payment-verification-note"><strong>Revisión manual · iPhone:</strong> muestra el importe y la tarjeta receptora en las instrucciones, y revisa la captura aportada por el cliente. No exijas una referencia ni móvil remitente como obligatorios: revisa la fecha y hora aproximada y, si el cliente aportó, la referencia visible o el dato parcial del origen. No solicites ni aceptes PIN, OTP, contraseña ni números completos de origen. Comprueba manualmente que el abono real llegó al destino antes de confirmar.</div>';
+  return '<div class="payment-transfer-note admin-payment-verification-note"><strong>Revisión manual · iPhone:</strong> muestra el importe y la tarjeta receptora en las instrucciones, y revisa la captura aportada por el cliente. No exijas una referencia ni móvil remitente como obligatorios: revisa la captura y, si el cliente aportó, la referencia visible o el dato parcial del origen. No solicites ni aceptes PIN, OTP, contraseña ni números completos de origen. Comprueba manualmente que el abono real llegó al destino antes de confirmar.</div>';
  }
  if(method==="Transferencia CUP"&&submethod==="mitransfer"){
-  return '<div class="payment-transfer-note admin-payment-verification-note"><strong>Revisión manual · MiTransfer:</strong> comprueba el abono real en la Bolsa receptora 56923122. Contrasta el importe, el número de transferencia obligatorio, la fecha y hora aproximada registrada, el dato parcial del origen si fue aportado y los datos visibles en la captura. La captura no sustituye la comprobación del saldo recibido.</div>';
+  return '<div class="payment-transfer-note admin-payment-verification-note"><strong>Revisión manual · MiTransfer:</strong> comprueba el abono real en la Bolsa receptora 56923122. Contrasta el importe, el número de transferencia obligatorio, el dato parcial del origen si fue aportado y los datos visibles en la captura. La captura no sustituye la comprobación del saldo recibido.</div>';
  }
  if(method==="Transferencia CUP"&&!submethod){
   return '<div class="payment-transfer-note admin-payment-verification-note"><strong>Pedido CUP antiguo sin submétodo:</strong> no lo trates como Transfermóvil automático. Identifica el canal de pago y verifica el abono manualmente en la cuenta receptora antes de confirmar.</div>';
@@ -5141,7 +5126,7 @@ function chooseTransferCupSubmethod(value){
  const id=String(value||"");
  if(!transferCupSubmethodChoices.some(item=>item.id===id)||!isTransferCupSubmethodReady(id))return false;
  if(checkoutPaymentSubmethod!==id){
-  ["reference","senderPhone","paymentProof","operationAt","operationSourceHint","operationReference"].forEach(fieldId=>{const field=$(fieldId);if(field)field.value="";});
+  ["reference","senderPhone","paymentProof","operationSourceHint","operationReference"].forEach(fieldId=>{const field=$(fieldId);if(field)field.value="";});
   previewPaymentProof();
   if($("ordermsg"))$("ordermsg").textContent="";
  }
@@ -5207,7 +5192,7 @@ function updateCheckoutSummary(){
  }
  if(checkoutPaymentMethodPrevious&&checkoutPaymentMethodPrevious!==method){
 
-  ["reference","senderPhone","reportedAmount","paymentProof","operationAt","operationSourceHint","operationReference"].forEach(id=>{const field=$(id);if(field)field.value="";});
+  ["reference","senderPhone","reportedAmount","paymentProof","operationSourceHint","operationReference"].forEach(id=>{const field=$(id);if(field)field.value="";});
   previewPaymentProof();if($("ordermsg"))$("ordermsg").textContent="";
  }
  checkoutPaymentMethodPrevious=method;
@@ -5348,16 +5333,20 @@ function updatePaymentInstructions(){
  box.classList.remove("hidden");
  const instructionTitle=isCup?({transfermovil:"Datos para Transfermóvil",enzona:"Datos para EnZona",mitransfer:"Datos para Bolsa MiTransfer",banca_remota:"Datos para iPhone"}[submethod]||"Datos de pago CUP"):name==="USDT"?"Datos para pago USDT":"Datos para enviar saldo";
  box.classList.remove("hidden");
- box.innerHTML='<div class="payment-panel-head"><span class="payment-panel-icon">↗</span><div><strong>'+instructionTitle+'</strong><small>Copia los datos y paga exactamente el importe indicado</small></div></div>'+warning+'<div class="payment-copy-grid">'+rows+'</div>'+transferNotice+paymentGuideHtml(submethod)+fallback
+ box.innerHTML='<div class="payment-panel-head"><span class="payment-panel-icon">↗</span><div><strong>'+instructionTitle+'</strong><small>Copia los datos y paga exactamente el importe indicado</small></div></div>'+warning+'<div class="payment-copy-grid">'+rows+'</div>'+transferNotice+transfermovilCheckoutPhotosHtml(submethod)+fallback
 }
-function paymentGuideHtml(submethod){
- const guides={
-  transfermovil:{src:"./assets/payment-guides/transfermovil-guide.svg",alt:"Guía ilustrativa de Transfermóvil: revisa destinatario, importe, móvil a confirmar y mensaje final.",title:"Guía visual para Transfermóvil",caption:"Ejemplo orientativo; la pantalla real puede variar según la versión de la aplicación."},
-  enzona:{src:"./assets/payment-guides/enzona-guide.svg",alt:"Guía ilustrativa de EnZona: comprueba el importe, localiza la operación realizada y adjunta la captura.",title:"Guía visual para EnZona",caption:"Revisión manual: la tienda revisará el comprobante en menos de 10 minutos y comprobará el abono real."},
-  mitransfer:{src:"./assets/payment-guides/mitransfer-guide.svg",alt:"Guía orientativa de MiTransfer: revisa el importe, teléfono receptor y mensaje final de operación realizada.",title:"Guía visual para MiTransfer",caption:"Revisión manual: la tienda revisará el comprobante en menos de 10 minutos y comprobará el saldo real en la Bolsa receptora."},
- };
- const guide=guides[submethod];if(!guide)return "";
- return '<figure class="payment-guide"><img src="'+guide.src+'" alt="'+clean(guide.alt)+'" loading="lazy" decoding="async"><figcaption><strong>'+clean(guide.title)+'</strong><span>'+clean(guide.caption)+'</span></figcaption></figure>';
+function transfermovilCheckoutPhotosHtml(submethod){
+ if(submethod!=="transfermovil")return "";
+ return '<section class="checkout-transfermovil-photos" aria-label="Fotos de referencia de Transfermóvil">'
+  +'<figure class="checkout-transfermovil-photo">'
+  +'<img src="./assets/payment-guides/transfermovil-before-payment.jpg" alt="Captura real de Transfermóvil: destinatario e importe, campo Móvil a confirmar y casilla El destinatario recibe mi número de móvil." width="1080" height="1448" loading="lazy" decoding="async">'
+  +'<figcaption><strong>Antes de enviar</strong><span>Comprueba los campos que aparecen en tu aplicación y utiliza los datos de esta compra.</span></figcaption>'
+  +'</figure>'
+  +'<figure class="checkout-transfermovil-photo">'
+  +'<img src="./assets/payment-guides/transfermovil-transaction-number.jpg" alt="Captura real de un SMS de confirmación de Banco Bandec con el número de transacción resaltado." width="1080" height="810" loading="lazy" decoding="async">'
+  +'<figcaption><strong>Después de enviar</strong><span>Busca el N.º de transacción en tu propio SMS de confirmación; el código de esta foto es solo un ejemplo.</span></figcaption>'
+  +'</figure>'
+  +'</section>';
 }
 function previewPaymentProof(){
  const input=$("paymentProof"),file=input?.files?.[0],title=$("proofTitle"),help=$("proofHelp"),preview=$("proofPreview"),icon=document.querySelector(".proof-icon");
@@ -5367,35 +5356,12 @@ function previewPaymentProof(){
  title.textContent=file.name;help.textContent=(file.size/1024/1024).toFixed(2)+" MB · Archivo seleccionado";
  if(file.type.startsWith("image/")){window.proofPreviewUrl=URL.createObjectURL(file);preview.src=window.proofPreviewUrl;preview.classList.remove("hidden");if(icon)icon.classList.add("hidden")}
 }
-function checkoutCubaLocalDateTimeToIso(value){
- const match=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(String(value||""));
- if(!match)return null;
- const target=[Number(match[1]),Number(match[2]),Number(match[3]),Number(match[4]),Number(match[5])];
- if(target[1]<1||target[1]>12||target[2]<1||target[2]>31||target[3]>23||target[4]>59)return null;
- const dateCheck=new Date(Date.UTC(target[0],target[1]-1,target[2],target[3],target[4]));
- if(dateCheck.getUTCFullYear()!==target[0]||dateCheck.getUTCMonth()!==target[1]-1||dateCheck.getUTCDate()!==target[2])return null;
- const wantedUtc=Date.UTC(target[0],target[1]-1,target[2],target[3],target[4],0);
- let candidate=wantedUtc;
- try{
-  const formatter=new Intl.DateTimeFormat("en-US",{timeZone:"America/Havana",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"});
-  for(let attempt=0;attempt<4;attempt++){
-   const parts=Object.fromEntries(formatter.formatToParts(new Date(candidate)).filter(part=>part.type!=="literal").map(part=>[part.type,Number(part.value)]));
-   const representedUtc=Date.UTC(parts.year,parts.month-1,parts.day,parts.hour,parts.minute,parts.second);
-   const difference=wantedUtc-representedUtc;
-   if(difference===0)return new Date(candidate).toISOString();
-   candidate+=difference;
-  }
- }catch(error){return null;}
- return null;
-}
-window.castleCubaLocalDateTimeToIso=checkoutCubaLocalDateTimeToIso;
-function getCheckoutPaymentOperationContext(method,paymentSubmethod){
- const manual=method==="Transferencia CUP"&&["enzona","mitransfer","banca_remota"].includes(String(paymentSubmethod||""));
- if(!manual)return {operationAt:null,sourceHint:null,operationReference:null};
- const operationAt=checkoutCubaLocalDateTimeToIso($("operationAt")?.value||"");
- const sourceHint=["mitransfer","banca_remota"].includes(paymentSubmethod)?String($("operationSourceHint")?.value||"").trim():null;
- const operationReference=paymentSubmethod==="banca_remota"?String($("operationReference")?.value||"").trim():null;
- return {operationAt,sourceHint:sourceHint||null,operationReference:operationReference||null};
+function getCheckoutPaymentOptionalDetails(method,paymentSubmethod){
+ const manual=method==="Transferencia CUP"&&["mitransfer","banca_remota"].includes(String(paymentSubmethod||""));
+ if(!manual)return {sourceHint:null,operationReference:null};
+ const sourceHint=String($("operationSourceHint")?.value||"").trim()||null;
+ const operationReference=paymentSubmethod==="banca_remota"?String($("operationReference")?.value||"").trim()||null:null;
+ return {sourceHint,operationReference};
 }
 function updatePaymentFields(){
  const copyBox=$("paymentInstructions");
@@ -5409,7 +5375,7 @@ function updatePaymentFields(){
   senderField.addEventListener("input",()=>{senderField.value=cubaMobileInputValue(senderField.value);window.updateCheckoutSubmitState?.();});
  }
  if(senderField){senderField.inputMode="numeric";senderField.placeholder="xxxxxxxx";}
- ["operationAt","operationSourceHint","operationReference"].forEach(fieldId=>{
+ ["operationSourceHint","operationReference"].forEach(fieldId=>{
   const field=$(fieldId);
   if(field&&!field.dataset.checkoutOperationContextHandler){
    field.dataset.checkoutOperationContextHandler="1";
@@ -5424,17 +5390,14 @@ function updatePaymentFields(){
  const cupRequiredReference=isTransfer&&submethod==="mitransfer";
  const cupOptionalReference=isTransfer&&submethod==="banca_remota";
  const hasCupSubmethod=isTransfer&&Boolean(submethod);
- const needsOperationAt=isTransfer&&["enzona","mitransfer","banca_remota"].includes(submethod);
  const showOperationSourceHint=isTransfer&&["mitransfer","banca_remota"].includes(submethod);
  const showOperationReference=isTransfer&&submethod==="banca_remota";
  $("referenceWrap")?.classList.toggle("hidden",isWallet||(!isTransfer&&!isUsdt)||(isTransfer&&(!hasCupSubmethod||submethod==="banca_remota")));
  $("senderPhoneWrap")?.classList.toggle("hidden",isWallet||(!isMobile&&!(isTransfer&&submethod==="transfermovil")));
  $("reportedAmountWrap")?.classList.add("hidden");
  $("proofWrap")?.classList.toggle("hidden",isWallet||(isTransfer&&!hasCupSubmethod));
- $("operationAtWrap")?.classList.toggle("hidden",!needsOperationAt);
  $("operationSourceHintWrap")?.classList.toggle("hidden",!showOperationSourceHint);
  $("operationReferenceWrap")?.classList.toggle("hidden",!showOperationReference);
- $("operationAt").required=needsOperationAt;
  $("operationSourceHint").required=false;
  $("operationReference").required=false;
  $("operationSourceHint").maxLength=80;
@@ -5451,8 +5414,6 @@ function updatePaymentFields(){
  $("paymentProof").required=!isWallet&&(!isTransfer||hasCupSubmethod);
  $("referenceLabel").textContent=isUsdt?"Hash de transacción USDT (64 caracteres)":submethod==="enzona"?"N.º de operación EnZona (obligatorio)":submethod==="transfermovil"?"N.º de transferencia Transfermóvil (obligatorio)":cupRequiredReference?"N.º de transferencia MiTransfer (obligatorio)":isTransfer?"Referencia no utilizada en iPhone":"N.º de transacción bancaria (obligatorio)";
  $("referenceHelp").textContent=isUsdt?"Copia el hash/TxID de la operación en BNB Smart Chain. Debe tener 64 caracteres hexadecimales.":submethod==="enzona"?"Copia el número de transferencia del mensaje de confirmación EnZona. Es obligatorio.":submethod==="transfermovil"?"Copia el N.º de transferencia del comprobante bancario. Debe ser único para esta operación.":cupRequiredReference?"Copia el número de transferencia de MiTransfer. Es obligatorio para identificar el pedido.":isTransfer?"iPhone no pide número de transferencia en este campo; si aparece una referencia, usa el campo opcional de iPhone.":"Copia el código que aparece junto a «Nro. Transacción» en el comprobante del banco.";
- $("operationAtLabel").textContent=submethod==="enzona"?"Fecha y hora aproximada de la operación EnZona (obligatoria)":submethod==="mitransfer"?"Fecha y hora aproximada de la operación MiTransfer (obligatoria)":"Fecha y hora aproximada de la operación iPhone (obligatoria)";
- $("operationAtHelp").textContent="Indica la fecha y hora aproximada que aparece en la confirmación. Usa la hora local de Cuba; no importa que tu teléfono esté configurado en otro país.";
  $("operationSourceHintLabel").textContent=submethod==="mitransfer"?"Dato parcial del origen en MiTransfer (opcional)":"Dato parcial del origen en iPhone (opcional)";
  $("operationSourceHintHelp").textContent="Escribe solo el nombre o los últimos 4 dígitos visibles, si aparecen. Nunca introduzcas el número completo de una tarjeta o cuenta, PIN, OTP ni contraseña.";
  $("operationReferenceLabel").textContent="Referencia de operación iPhone (solo si aparece)";
@@ -5462,7 +5423,7 @@ function updatePaymentFields(){
  $("senderPhone").placeholder="xxxxxxxx";
  if($("reportedAmount").previousElementSibling)$("reportedAmount").previousElementSibling.textContent="El precio del paquete ya muestra el importe que debes enviar.";
  $("proofLabel").textContent=isUsdt?"Captura del envío USDT (obligatoria)":isMobile?"Captura de la confirmación del envío (obligatoria)":submethod==="banca_remota"?"Captura que demuestre que realizaste el pago (obligatoria)":submethod==="mitransfer"?"Captura de confirmación de MiTransfer (obligatoria)":submethod==="enzona"?"Captura completa del mensaje de confirmación EnZona (obligatoria)":"Captura completa de Transfermóvil (obligatoria)";
- $("proofHelp").textContent=isUsdt?"La captura debe mostrar la red, la dirección receptora, el importe y el hash de la transacción. La tienda comprobará el pago manualmente. JPG, PNG o WEBP; máximo 5 MB.":isMobile?"Adjunta una captura de la confirmación de la transferencia desde tu teléfono. Debe verse el envío realizado y el importe. La tienda comprobará el ingreso con el SMS recibido en su línea, comparando la cantidad esperada y tu número remitente. No se pide número de transacción. JPG, PNG o WEBP; máximo 5 MB.":submethod==="banca_remota"?"Adjunta una captura completa de la confirmación. La fecha y hora aproximada son obligatorias; la referencia y el dato parcial del origen solo si aparecen. No escribas datos completos de tarjeta, PIN, OTP ni contraseñas. JPG, PNG o WEBP; máximo 5 MB.":submethod==="mitransfer"?"Adjunta una captura completa y sin recortar que muestre la confirmación. La fecha y hora aproximada son obligatorias; el nombre o los últimos 4 dígitos del origen son opcionales si aparecen. JPG, PNG o WEBP; máximo 5 MB.":submethod==="enzona"?"Adjunta una captura completa y sin recortar del mensaje de confirmación. Deben verse la tarjeta a la que transferiste, el importe y el número de transferencia. La fecha y hora aproximada es obligatoria. JPG, PNG o WEBP; máximo 5 MB.":"La captura debe mostrar la confirmación de la transferencia, el importe, la fecha, la tarjeta destinataria y el N.º de transacción. JPG, PNG o WEBP; máximo 5 MB.";
+ $("proofHelp").textContent=isUsdt?"La captura debe mostrar la red, la dirección receptora, el importe y el hash de la transacción. La tienda comprobará el pago manualmente. JPG, PNG o WEBP; máximo 5 MB.":isMobile?"Adjunta una captura de la confirmación de la transferencia desde tu teléfono. Debe verse el envío realizado y el importe. La tienda comprobará el ingreso con el SMS recibido en su línea, comparando la cantidad esperada y tu número remitente. No se pide número de transacción. JPG, PNG o WEBP; máximo 5 MB.":submethod==="banca_remota"?"Adjunta una captura completa de la confirmación. La referencia y el dato parcial del origen solo si aparecen. No escribas datos completos de tarjeta, PIN, OTP ni contraseñas. JPG, PNG o WEBP; máximo 5 MB.":submethod==="mitransfer"?"Adjunta una captura completa y sin recortar que muestre la confirmación. El nombre o los últimos 4 dígitos del origen son opcionales si aparecen. JPG, PNG o WEBP; máximo 5 MB.":submethod==="enzona"?"Adjunta una captura completa y sin recortar del mensaje de confirmación. Deben verse la tarjeta a la que transferiste, el importe y el número de transferencia. JPG, PNG o WEBP; máximo 5 MB.":"La captura debe mostrar la confirmación de la transferencia, el importe, la fecha, la tarjeta destinataria y el N.º de transacción. JPG, PNG o WEBP; máximo 5 MB.";
  window.updateCheckoutSubmitState?.();
 }
 function paymentMethodAdminReadiness(method){
@@ -5713,7 +5674,7 @@ async function convertProofToWebP(file){
  }finally{try{bitmap.close();}catch(e){}}
 }
 async function uploadAndCreateDirectOrderWithProof(args){
- const {requestInfo,product,player,playerName,method,paymentSubmethod,file,reference,senderPhone,operationAt,sourceHint,operationReference,playerValidationToken,privacyPolicyVersion}=args||{};
+ const {requestInfo,product,player,playerName,method,paymentSubmethod,file,reference,senderPhone,sourceHint,operationReference,playerValidationToken,privacyPolicyVersion}=args||{};
  if(!currentUser||!requestInfo?.orderId||!product||!player)throw new Error("Faltan datos para identificar la compra.");
  const invalid=validateProofFile(file);if(invalid)throw new Error(invalid);
  const tx=String(reference||"").trim().toUpperCase().replace(/\s+/g,"");
@@ -5724,8 +5685,7 @@ async function uploadAndCreateDirectOrderWithProof(args){
  if(method==="Transferencia CUP"&&requiredCupReference&&(tx.length<3||tx.length>100))throw new Error("Copia el número de transferencia de MiTransfer (3 a 100 caracteres).");
  if(method==="Transferencia CUP"&&paymentSubmethod==="banca_remota"&&tx)throw new Error("iPhone no solicita número de transferencia en el campo general; usa la referencia opcional solo si aparece en la confirmación.");
  const manualCup=method==="Transferencia CUP"&&["enzona","mitransfer","banca_remota"].includes(String(paymentSubmethod||""));
- if(manualCup&&!operationAt)throw new Error("Indica la fecha y hora aproximada de la operación.");
- if(!manualCup&&(operationAt||sourceHint||operationReference))throw new Error("Este método de pago no utiliza esos datos adicionales.");
+ if(!manualCup&&(sourceHint||operationReference))throw new Error("Este método de pago no utiliza esos datos adicionales.");
  if(method==="Saldo móvil"&&tx)throw new Error("Saldo móvil no utiliza número de transferencia. Deja ese campo vacío.");
  if(method==="USDT"&&!/^[A-F0-9]{64}$/i.test(tx))throw new Error("Escribe el hash/TxID válido de 64 caracteres hexadecimales.");
  const nationalPhone=cubaMobileNational(senderPhone),phone=nationalPhone?"+53"+nationalPhone:"";
@@ -5765,7 +5725,7 @@ async function uploadAndCreateDirectOrderWithProof(args){
   p_privacy_policy_version:privacyPolicyVersion||"2026-11-06-v1",
   p_reference:(method==="Transferencia CUP"||method==="USDT")?tx:null,
   p_sender_phone:method==="USDT"?null:phone,
-  p_operation_at:manualCup?operationAt:null,
+  p_operation_at:null,
   p_source_hint:manualCup&&["mitransfer","banca_remota"].includes(paymentSubmethod)?sourceHint||null:null,
   p_operation_reference:manualCup&&paymentSubmethod==="banca_remota"?operationReference||null:null
  });
@@ -5848,7 +5808,7 @@ async function placeOrder(){
  const method=String(checkoutLockedPaymentMethod||""),isWallet=method==="Saldo de Tienda El Castillo";
  const paymentSubmethod=method==="Transferencia CUP"?String(checkoutPaymentSubmethod||""):null;
  if(method==="Transferencia CUP"&&(!["transfermovil","enzona","mitransfer","banca_remota"].includes(paymentSubmethod)||!isTransferCupSubmethodReady(paymentSubmethod))){$("ordermsg").textContent="Selecciona un método CUP que esté configurado antes de continuar.";window.updateCheckoutSubmitState?.();return;}
- const operationContext=getCheckoutPaymentOperationContext(method,paymentSubmethod);
+ const operationDetails=getCheckoutPaymentOptionalDetails(method,paymentSubmethod);
  if(!method||$("payment").value!==method){$("ordermsg").textContent="La forma de pago seleccionada no coincide. Vuelve al catálogo y elige el método antes de continuar.";return;}
  const price=isWallet||method==="USDT"?product.price_usdt:method==="Saldo móvil"?product.price_mobile:method==="Transferencia CUP"?product.price_transfer:null;
  if(!(Number(price)>0)){$("ordermsg").textContent="Este producto no tiene precio para este método de pago.";return;}
@@ -5951,7 +5911,7 @@ async function placeOrder(){
    data=await uploadAndCreateDirectOrderWithProof({
     requestInfo,product,player,playerName:validatedPlayerCheckout?.playerName||$("playername").value.trim(),
     method,paymentSubmethod,file,reference,senderPhone,
-    operationAt:operationContext.operationAt,sourceHint:operationContext.sourceHint,operationReference:operationContext.operationReference,
+    sourceHint:operationDetails.sourceHint,operationReference:operationDetails.operationReference,
     playerValidationToken:product.provider_product_id?validatedPlayerCheckout?.token||null:null,
     privacyPolicyVersion:"2026-11-06-v1"
    });
@@ -5964,7 +5924,7 @@ async function placeOrder(){
   window.castleAnalytics?.capture?.("store_order_submitted",{game:product.game,package:product.name,payment_method:method,payment_submethod:paymentSubmethod||null});
   $("ordermsg").textContent="Comprobante y datos recibidos. El sistema cotejará el aviso de tu método de pago con los datos del pedido. Si todos los campos obligatorios coinciden en Saldo móvil o Transfermóvil, la confirmación será automática; si falta o difiere algún dato, o elegiste otro submétodo CUP o USDT, quedará para revisión manual.";
   $("checkoutDoneMessage").textContent="Tu pedido "+data.order_code+" fue recibido. Se comprobará el aviso del método elegido con los datos que escribiste; si no coinciden todos los campos obligatorios, permanecerá en revisión manual.";
-  $("player").value="";$("playername").value="";resetPlayerValidation();$("reference").value="";$("senderPhone").value="";$("reportedAmount").value="";$("paymentProof").value="";$("operationAt").value="";$("operationSourceHint").value="";$("operationReference").value="";checkoutPaymentSubmethod="";previewPaymentProof();
+  $("player").value="";$("playername").value="";resetPlayerValidation();$("reference").value="";$("senderPhone").value="";$("reportedAmount").value="";$("paymentProof").value="";$("operationSourceHint").value="";$("operationReference").value="";checkoutPaymentSubmethod="";previewPaymentProof();
   try{await loadMyOrders();}catch(refreshError){
    console.warn("Pedido y comprobante recibidos; no se pudo refrescar el historial:",refreshError);
    $("checkoutDoneMessage").textContent+=" Tu pedido está registrado, pero el historial no pudo actualizarse todavía. Vuelve a abrir «Pedidos» y no repitas el pago.";
