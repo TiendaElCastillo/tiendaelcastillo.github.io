@@ -211,16 +211,17 @@ test("los iconos del método CUP quedan alineados en checkout e historial y se p
 });
 
 
-test("los métodos CUP muestran las guías disponibles y todos los pagos externos exigen captura", () => {
+test("solo Transfermóvil muestra las capturas originales y los pagos externos exigen comprobante", () => {
   for (const asset of [
-    "assets/payment-guides/transfermovil-guide.svg",
-    "assets/payment-guides/enzona-guide.svg",
-    "assets/payment-guides/mitransfer-guide.svg"
+    "assets/payment-guides/transfermovil-before-payment.jpg",
+    "assets/payment-guides/transfermovil-transaction-number.jpg"
   ]) {
-    assert.ok(fs.existsSync(path.join(root, asset)), "Falta la guía visual " + asset);
+    assert.ok(fs.existsSync(path.join(root, asset)), "Falta la captura original " + asset);
   }
-  assert.match(html, /function paymentGuideHtml\(submethod\)/);
-  assert.match(html, /paymentGuideHtml\(submethod\)/);
+  assert.match(html, /function transfermovilCheckoutPhotosHtml\(submethod\)/);
+  assert.match(html, /transfermovilCheckoutPhotosHtml\(submethod\)/);
+  assert.match(html, /if\(submethod!==\"transfermovil\"\)return \"\"/);
+  assert.doesNotMatch(html, /paymentGuideHtml|(?:transfermovil|enzona|mitransfer|iphone)-guide\.svg/i);
   assert.match(html, /\$\("paymentProof"\)\.required=!isWallet/);
   assert.match(html, /Captura completa de Transfermóvil \(obligatoria\)/);
   assert.match(html, /Captura completa del mensaje de confirmación EnZona \(obligatoria\)/);
