@@ -24,7 +24,7 @@ const paymentDetails = sourceBetween(
 );
 
 test("el formulario de pago tiene identificadores únicos y un orden DOM coherente", () => {
-  const ids = [...paymentDetails.matchAll(/\\bid="([^"]+)"/g)].map(match => match[1]);
+  const ids = [...paymentDetails.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]);
   const duplicates = [...new Set(ids.filter((id, index) => ids.indexOf(id) !== index))];
   assert.deepEqual(duplicates, [], "No puede haber IDs duplicados dentro del formulario de pago");
 
@@ -32,7 +32,7 @@ test("el formulario de pago tiene identificadores únicos y un orden DOM coheren
     assert.equal(ids.filter(value => value === id).length, 1, id + " debe existir una sola vez");
   }
 
-  assert.doesNotMatch(paymentDetails, /<\\/div(?!>)/, "Todas las etiquetas div deben cerrarse correctamente");
+  assert.doesNotMatch(paymentDetails, /<\/div(?!>)/, "Todas las etiquetas div deben cerrarse correctamente");
   const instructionsIndex = paymentDetails.indexOf('id="paymentInstructions"');
   const senderIndex = paymentDetails.indexOf('id="senderPhoneWrap"');
   const referenceIndex = paymentDetails.indexOf('id="referenceWrap"');
@@ -62,6 +62,8 @@ function makeField(id) {
         if (force) classes.add(name);
         else classes.delete(name);
       },
+      add(name) { classes.add(name); },
+      remove(name) { classes.delete(name); },
       contains(name) { return classes.has(name); }
     }
   };
