@@ -17,6 +17,7 @@ const coronasPromoCssSource = fs.readFileSync(path.join(root, "assets/coronas-pr
 const serviceWorker = fs.readFileSync(path.join(root, "sw.js"), "utf8");
 const signupGuardMigrationSource = fs.readFileSync(path.join(root, "supabase/migrations/20261221203946_silent_signup_bot_protection.sql"), "utf8");
 const checkoutReliabilitySource = fs.readFileSync(path.join(root, "assets/checkout-reliability.js"), "utf8");
+const checkoutReliabilityCssSource = fs.readFileSync(path.join(root, "assets/checkout-reliability.css"), "utf8");
 const checkoutGuardMigrationSource = fs.readFileSync(path.join(root, "supabase/migrations/20261123170000_harden_checkout_proof_transition.sql"), "utf8");
 const directPaymentProofMigrationSource = fs.readFileSync(path.join(root, "supabase/migrations/20261201205147_remove_declared_amount_from_direct_checkout.sql"), "utf8");
 const playerValidationEdgeSource = fs.readFileSync(path.join(root, "supabase/functions/central-one-player-validate/index.ts"), "utf8");
@@ -2061,3 +2062,63 @@ test("el selector de soporte usa motivos breves sin cambiar las categorías inte
   }
 });
 
+
+
+test("Transferencia CUP abre un paso guiado al elegir submétodo y permite regresar al selector", () => {
+  const chooserStart = indexHtml.indexOf('<div id="checkoutPaymentChooser">');
+  const detailsStart = indexHtml.indexOf('<div id="checkoutPaymentDetails" class="checkout-payment-details hidden">');
+  assert.ok(chooserStart >= 0 && detailsStart > chooserStart,
+    "Los selectores deben formar un panel independiente del formulario de pago");
+  const chooser = indexHtml.slice(chooserStart, detailsStart);
+  assert.match(chooser, /id="checkoutPaymentMethods"/);
+  assert.match(chooser, /id="transferCupSubmethodWrap"/);
+
+  const headerStart = indexHtml.indexOf('id="checkoutCupPaymentStepHeader"');
+  assert.ok(headerStart > detailsStart, "El encabezado de pago debe estar dentro del panel de detalles existente");
+  const header = indexHtml.slice(headerStart, indexHtml.indexOf('id="checkoutSummary"', headerStart));
+  assert.match(header, /id="checkoutCupPaymentStepTitle"/);
+  assert.match(header, /id="checkoutCupSelectedMethodLabel"/);
+  assert.match(header, /id="checkoutCupChangeMethodBtn"/);
+  assert.match(header, /backToTransferCupMethods\(\)/);
+
+  const gateStart = indexHtml.indexOf("function updateCheckoutPaymentDetailsVisibility()");
+  const gateEnd = indexHtml.indexOf("function renderTransferCupSubmethods()", gateStart);
+  const gate = indexHtml.slice(gateStart, gateEnd);
+  assert.match(gate, /checkoutCupPaymentStepOpen/);
+  assert.match(gate, /checkoutPaymentChooser/);
+  assert.match(gate, /checkoutCupPaymentStepHeader/);
+  assert.match(gate, /isTransferCupSubmethodReady\(selected\.id\)/);
+
+  const chooseStart = indexHtml.indexOf("function chooseTransferCupSubmethod(value)");
+  const chooseEnd = indexHtml.indexOf("\nfunction updateCheckoutSummary()", chooseStart);
+  const choose = indexHtml.slice(chooseStart, chooseEnd);
+  assert.match(choose, /checkoutCupPaymentStepOpen=true/);
+  assert.match(choose, /focusCheckoutCupPaymentStep\(\)/);
+
+  const backStart = indexHtml.indexOf("function backToTransferCupMethods()");
+  const backEnd = indexHtml.indexOf("\nfunction focusCheckoutCupPaymentStep()", backStart);
+  const back = indexHtml.slice(backStart, backEnd);
+  assert.match(back, /checkoutCupPaymentStepOpen=false/);
+  assert.match(back, /renderTransferCupSubmethods\(\)/);
+  assert.match(back, /focusCheckoutCupMethodChooser\(\)/);
+});
+
+test("las instrucciones de pago CUP aparecen antes de los datos que el cliente debe enviar después de pagar", () => {
+  const detailsStart = indexHtml.indexOf('id="checkoutPaymentDetails"');
+  const instructionsIndex = indexHtml.indexOf('id="paymentInstructions"', detailsStart);
+  const senderIndex = indexHtml.indexOf('id="senderPhoneWrap"', detailsStart);
+  const referenceIndex = indexHtml.indexOf('id="referenceWrap"', detailsStart);
+  const proofIndex = indexHtml.indexOf('id="proofWrap"', detailsStart);
+  assert.ok(detailsStart >= 0 && instructionsIndex > detailsStart);
+  assert.ok(instructionsIndex < senderIndex && senderIndex < referenceIndex && referenceIndex < proofIndex,
+    "Primero se muestran el destino y el importe; después se completan teléfono, referencia y comprobante");
+});
+
+test("el paso guiado del checkout respeta móvil, foco y movimiento reducido", () => {
+  assert.match(checkoutReliabilityCssSource, /\.checkout-cup-payment-step-header/);
+  assert.match(checkoutReliabilityCssSource, /scroll-margin-top/);
+  assert.match(checkoutReliabilityCssSource, /min-height:\s*44px/);
+  assert.match(checkoutReliabilityCssSource, /prefers-reduced-motion:\s*reduce/);
+  assert.match(indexHtml, /function focusCheckoutCupPaymentStep\(\)/);
+  assert.match(indexHtml, /function focusCheckoutCupMethodChooser\(\)/);
+});
