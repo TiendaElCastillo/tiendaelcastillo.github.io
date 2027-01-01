@@ -97,7 +97,7 @@ test("el checkout de Coronas muestra las dos guías originales de Transfermóvil
 test("las guías originales se precargan para el checkout sin conexión", () => {
   assert.ok(serviceWorker.includes("./assets/payment-guides/transfermovil-before-payment.jpg"));
   assert.ok(serviceWorker.includes("./assets/payment-guides/transfermovil-transaction-number.jpg"));
-  assert.match(serviceWorker, /shell-v264/);
+  assert.match(serviceWorker, /shell-v265/);
   assert.match(serviceWorker, /storefront-polish\.css\?v=38/);
   assert.match(storefront, /storefront-polish\.css\?v=38/);
 });
