@@ -1,0 +1,78 @@
+name: Import original Transfermovil photos from ZIP
+
+on:
+  push:
+    branches:
+      - feature/transfermovil-guides-release-20270101
+    paths:
+      - "tmp/transfermovil-guide-source.zip"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: transfermovil-guide-zip-release
+  cancel-in-progress: false
+
+jobs:
+  import:
+    if: github.ref == 'refs/heads/feature/transfermovil-guides-release-20270101'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout feature branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          persist-credentials: true
+
+      - name: Verify and extract original JPG bytes
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import hashlib
+          import pathlib
+          import zipfile
+
+          archive = pathlib.Path("tmp/transfermovil-guide-source.zip")
+          if not archive.is_file() or archive.stat().st_size != 260125:
+              raise SystemExit("The uploaded source ZIP is missing or has an unexpected size.")
+
+          expected = {
+              "1798469568534.jpg": ("transfermovil-before-payment.jpg", 246471, "4684e09fe4395a99527a5adfcbabb495be5a704ce9636c458dc3ee969265b695"),
+              "1798469568508.jpg": ("transfermovil-transaction-number.jpg", 98864, "58406061c5a3f868a0fcd2a0954af051908c8a9c190c33e7463b10156a19a7aa"),
+          }
+          output = pathlib.Path("assets/payment-guides")
+          output.mkdir(parents=True, exist_ok=True)
+
+          with zipfile.ZipFile(archive) as zf:
+              bad = zf.testzip()
+              if bad:
+                  raise SystemExit(f"Corrupt ZIP member: {bad}")
+              names = set(zf.namelist())
+              missing = set(expected) - names
+              if missing:
+                  raise SystemExit(f"Missing expected original JPG(s): {sorted(missing)}")
+              for source, (target, size, digest) in expected.items():
+                  data = zf.read(source)
+                  actual = hashlib.sha256(data).hexdigest()
+                  if len(data) != size or actual != digest:
+                      raise SystemExit(f"Integrity mismatch for {source}: {len(data)} bytes SHA-256 {actual}")
+                  (output / target).write_bytes(data)
+                  print(f"VERIFIED {target}: {len(data)} bytes SHA-256 {actual}")
+          PY
+
+      - name: Commit verified photos and remove temporary source
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s assets/payment-guides/transfermovil-before-payment.jpg
+          test -s assets/payment-guides/transfermovil-transaction-number.jpg
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/payment-guides/transfermovil-before-payment.jpg assets/payment-guides/transfermovil-transaction-number.jpg
+          git rm tmp/transfermovil-guide-source.zip
+          git rm tmp/.gitkeep
+          git rm .github/workflows/import-transfermovil-guide-zip.yml
+          git commit -m "assets: add verified original Transfermovil guide photos"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
