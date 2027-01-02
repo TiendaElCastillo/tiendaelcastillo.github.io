@@ -144,6 +144,7 @@
     const lines = [
       {
         account_id: assetAccountId,
+        asset_code: currency,
         side: "debit",
         amount: formatFixed(nativeAmount, AMOUNT_SCALE),
         fx_rate_to_usdt: rate,
@@ -154,6 +155,7 @@
       },
       {
         account_id: liabilityAccountId,
+        asset_code: "CORONA",
         side: "credit",
         amount: formatFixed(creditedAmount + bonusAmount, AMOUNT_SCALE),
         fx_rate_to_usdt: "1",
@@ -167,6 +169,7 @@
     if (bonusAmount > 0n) {
       lines.push({
         account_id: promotionAccountId,
+        asset_code: "USDT",
         side: "debit",
         amount: formatFixed(bonusAmount, AMOUNT_SCALE),
         fx_rate_to_usdt: "1",
@@ -183,6 +186,7 @@
       if (!conversionClearingAccountId) return fail("Falta la cuenta puente para diferencias de conversión pendientes de conciliar.");
       lines.push({
         account_id: conversionClearingAccountId,
+        asset_code: "USDT",
         side: conversionDifference > 0n ? "credit" : "debit",
         amount: formatFixed(conversionDifference > 0n ? conversionDifference : -conversionDifference, FUNCTIONAL_SCALE),
         fx_rate_to_usdt: "1",
