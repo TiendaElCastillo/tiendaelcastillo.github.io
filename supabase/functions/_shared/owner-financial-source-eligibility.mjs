@@ -1,0 +1,159 @@
+/**
+ * Deterministic, read-only eligibility gates for owner-finance source postings.
+ * This module never writes to the database, confirms payments, or dispatches orders.
+ * Inputs are canonical rows already read from the payment engine's existing tables.
+ */
+
+const isNonEmpty = (value) => typeof value === "string" && value.trim().length > 0;
+const isUuid = (value) => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+const isTimestamp = (value) => isNonEmpty(value) && Number.isFinite(Date.parse(value));
+const isPositiveAmount = (value) => {
+  if (value === null || value === undefined || value === "") return false;
+  const normalized = String(value).trim();
+  return /^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/.test(normalized) && /[1-9]/.test(normalized);
+};
+
+const blocked = (reason, details = {}) => ({
+  eligible: false,
+  status: "manual_review",
+  reason,
+  ...details,
+});
+
+const ready = (posting) => ({
+  eligible: true,
+  status: "ready_for_accounting_review",
+  posting,
+});
+
+function hasOnePaymentEvidenceLink(order) {
+  const ids = [
+    order?.payment_confirmation_event_id,
+    order?.payment_confirmation_transfer_event_id,
+    order?.payment_confirmation_enzona_event_id,
+  ].filter(isNonEmpty);
+  return ids.length <= 1;
+}
+
+/**
+ * Classify an already-confirmed direct payment against its exact canonical event.
+ * No raw SMS, sender phone, bank account, proof path, or customer data is copied.
+ */
+export function evaluateDirectPayment(order, evidence) {
+  if (!order || !isUuid(order.id)) return blocked("invalid_order_reference");
+  if (!isTimestamp(order.payment_confirmed_at)) return blocked("payment_not_confirmed");
+  if (!hasOnePaymentEvidenceLink(order)) return blocked("multiple_payment_evidence_links");
+
+  const source = order.payment_confirmation_source;
+  if (source === "enzona") {
+    return blocked("enzona_requires_independent_credit_confirmation");
+  }
+  if (source !== "ete_cubacel" && source !== "transfermovil") {
+    return blocked("payment_source_not_automatically_supported");
+  }
+  if (!evidence || !isUuid(evidence.id)) return blocked("canonical_payment_event_missing");
+
+  let sourceTable;
+  let sourceId;
+  let sourceSystem;
+  let expectedOrderId;
+  let paymentEventLink;
+
+  if (source === "ete_cubacel") {
+    sourceTable = "private.ete_cubacel_events";
+    sourceSystem = "ete_cubacel";
+    sourceId = order.payment_confirmation_event_id;
+    paymentEventLink = sourceId;
+    expectedOrderId = evidence.matched_order_id;
+    if (!isNonEmpty(paymentEventLink) || paymentEventLink !== evidence.id) {
+      return blocked("ete_event_reference_mismatch");
+    }
+    if (evidence.status !== "matched" || expectedOrderId !== order.id) {
+      return blocked("ete_event_not_matched_to_this_order");
+    }
+    if (evidence.sender !== "ETECSA" || evidence.currency !== "CUP") {
+      return blocked("ete_event_source_or_currency_invalid");
+    }
+  } else {
+    sourceTable = "private.transfer_cup_events";
+    sourceSystem = "transfermovil";
+    sourceId = order.payment_confirmation_transfer_event_id;
+    paymentEventLink = sourceId;
+    expectedOrderId = evidence.candidate_order_id;
+    if (!isNonEmpty(paymentEventLink) || paymentEventLink !== evidence.id) {
+      return blocked("transfer_event_reference_mismatch");
+    }
+    if (order.payment_submethod && order.payment_submethod !== "transfermovil") {
+      return blocked("transfer_submethod_mismatch");
+    }
+    if (evidence.status !== "matched" || expectedOrderId !== order.id) {
+      return blocked("transfer_event_not_matched_to_this_order");
+    }
+    if (evidence.source_sender !== "PAGOxMOVIL" || evidence.currency !== "CUP") {
+      return blocked("transfer_event_source_or_currency_invalid");
+    }
+    if (!isTimestamp(evidence.credit_verified_at) || !isNonEmpty(evidence.bank_credit_event_ref)) {
+      return blocked("transfer_credit_not_independently_verified");
+    }
+    if (!isNonEmpty(evidence.transaction_reference)) {
+      return blocked("transfer_transaction_reference_missing");
+    }
+  }
+
+  if (!isPositiveAmount(evidence.amount)) return blocked("payment_event_amount_invalid");
+  // Never substitute received_at for the original operation timestamp: SMS can arrive late.
+  if (!isTimestamp(evidence.posted_at)) return blocked("payment_operation_timestamp_untrusted");
+
+  return ready({
+    source_system: sourceSystem,
+    source_table: sourceTable,
+    source_id: sourceId,
+    posting_type: "payment_received",
+    order_id: order.id,
+    idempotency_key: `owner-finance:v1:${sourceSystem}:${sourceId}:payment_received`,
+    amount: String(evidence.amount),
+    currency: "CUP",
+    occurred_at: evidence.posted_at,
+    confirmed_at: order.payment_confirmed_at,
+    evidence_quality: source === "transfermovil" ? "bank_credit_independently_verified" : "matched_inbound_ete_sms",
+  });
+}
+
+/**
+ * Delivery is a separate lifecycle posting, not a second payment receipt.
+ * The provider's terminal status is required; a mere paid/processing order is not enough.
+ */
+export function evaluateOrderDelivery(order) {
+  if (!order || !isUuid(order.id)) return blocked("invalid_order_reference");
+  if (order.status !== "completed" || order.central_one_status !== "completed") {
+    return blocked("provider_delivery_not_completed");
+  }
+  if (!isNonEmpty(order.central_one_order_id) &&
+      !isNonEmpty(order.central_one_reference_code) &&
+      !isNonEmpty(order.central_one_request_id)) {
+    return blocked("provider_completion_reference_missing");
+  }
+  if (!isTimestamp(order.central_one_checked_at)) {
+    return blocked("provider_completion_confirmation_time_missing");
+  }
+
+  return ready({
+    source_system: "central_one",
+    source_table: "public.orders",
+    source_id: order.id,
+    posting_type: "delivery_completed",
+    order_id: order.id,
+    idempotency_key: `owner-finance:v1:central_one:${order.id}:delivery_completed`,
+    provider_reference: order.central_one_order_id || order.central_one_reference_code || order.central_one_request_id,
+    // This is when the completed state was confirmed, not a claim about the provider's exact fulfilment instant.
+    occurred_at: order.central_one_checked_at,
+    time_basis: "provider_completion_observed_at",
+  });
+}
+
+export function evaluateOrderLifecycle(order, paymentEvidence) {
+  return {
+    payment: evaluateDirectPayment(order, paymentEvidence),
+    delivery: evaluateOrderDelivery(order),
+  };
+}
