@@ -325,5 +325,5 @@ test("la cola omite pagos manuales y limita el resultado sin cambiar los conteos
   assert.equal(limited.counts.eligible_payment,2);
   assert.equal(limited.counts.manual_review,0);
   assert.equal(buildOwnerFinanceDirectPaymentQueue({orders:[{payment_confirmation_source:"enzona"}]}).total,0);
-  assert.equal(buildOwnerFinanceDirectPaymentQueue({orders,limit:0}).items.length,2);
+  assert.equal(buildOwnerFinanceDirectPaymentQueue({orders,limit:0}).items.length,1,"El límite inferior se normaliza a una fila");
 });
