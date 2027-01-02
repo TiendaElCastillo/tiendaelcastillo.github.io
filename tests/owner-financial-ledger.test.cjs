@@ -547,6 +547,7 @@ test("la recarga de saldo móvil aprobada usa unidades MOBILE y no se confunde c
       welcome_bonus_amount: "0.03",
       created_at: "2027-01-02T10:00:00.000Z",
       reviewed_at: "2027-01-02T10:02:00.000Z",
+      reviewed_by: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
     },
     walletTransaction: {
       id:"a2a2a2a2-a2a2-42a2-82a2-a2a2a2a2a2a2",
@@ -589,6 +590,7 @@ test("la recarga USDT usa tasa base uno y separa el bono de bienvenida del efect
       welcome_bonus_amount: "0.3037",
       created_at: "2027-01-02T10:00:00.000Z",
       reviewed_at: "2027-01-02T10:02:00.000Z",
+      reviewed_by: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
     },
     walletTransaction: {
       id:"a3a3a3a3-a3a3-43a3-83a3-a3a3a3a3a3a3",
@@ -630,6 +632,7 @@ test("la recarga Corona se bloquea si no está aprobada, faltan fechas, tasa o c
     welcome_bonus_amount: "0",
     created_at: "2027-01-02T10:00:00.000Z",
     reviewed_at: "2027-01-02T10:02:00.000Z",
+      reviewed_by: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
   };
   const walletTransaction = {
     id:"a6a6a6a6-a6a6-46a6-86a6-a6a6a6a6a6a6",
@@ -704,6 +707,7 @@ test("la plantilla de recarga Corona registra el bono como gasto y no como efect
       welcome_bonus_amount: "0.03",
       created_at: "2027-01-02T10:00:00.000Z",
       reviewed_at: "2027-01-02T10:02:00.000Z",
+      reviewed_by: "abababab-abab-4bab-8bab-abababababab",
     },
     walletTransaction: {
       id:"a4a4a4a4-a4a4-44a4-84a4-a4a4a4a4a4a4",
@@ -739,7 +743,7 @@ test("la plantilla Corona exige el movimiento real de cartera exacto y del mismo
     amount: "5",
     exchange_rate: "1",
     credited_amount: "5",
-    welcome_bonus_amount: "0.03",
+    welcome_bonus_amount: "0",
     created_at: "2027-01-02T10:00:00.000Z",
     reviewed_at: "2027-01-02T10:02:00.000Z",
   };
@@ -1245,13 +1249,16 @@ test("las plantillas verifican unidad, clase y estado de las cuentas antes de pr
       welcome_bonus_amount:"0.03",
       created_at:"2027-01-02T10:00:00.000Z",
       reviewed_at:"2027-01-02T10:02:00.000Z",
+      reviewed_by: "abababab-abab-4bab-8bab-abababababab",
     },
     walletTransaction:{
+      id:"a7a7a7a7-a7a7-47a7-87a7-a7a7a7a7a7a7",
       deposit_id:"eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
       user_id:"abababab-abab-4bab-8bab-abababababab",
       kind:"deposit",
       currency:"USD",
       amount:"1.03",
+      created_at:"2027-01-02T10:02:00.000Z",
     },
     accounts:{
       assetAccounts:{USDT:financeAccountRef("adadadad-adad-4dad-8dad-adadadadadad","USDT","asset")},
