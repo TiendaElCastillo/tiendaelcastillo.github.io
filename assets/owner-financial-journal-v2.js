@@ -157,8 +157,12 @@
     const providerReference = order.central_one_order_id || order.central_one_reference_code || order.central_one_request_id;
     const refundConfirmed = order.central_one_response?.refund?.refunded === true ||
       order.central_one_response?.refund?.refunded === "true";
+    const walletRefund = order.central_one_response?.wallet_refund || {};
     if (!refundConfirmed || !isNonEmpty(order.central_one_order_id)) {
       return fail("Central One no conserva una confirmación verificable de devolución para este pedido.");
+    }
+    if (walletRefund.refunded !== true || walletRefund.currency !== "USD") {
+      return fail("La base aún no confirma que la devolución se haya acreditado en la cartera del cliente.");
     }
     if (!Array.isArray(saleJournalTransactions)) {
       return fail("Debe comprobarse el diario para descartar una venta reconocida previamente.");
@@ -182,6 +186,10 @@
     const refundAmount = parseFixed(refund.amount,AMOUNT_SCALE,16);
     if (purchaseAmount === null || refundAmount === null || purchaseAmount !== refundAmount) {
       return fail("El importe restaurado en cartera no coincide con el débito original.");
+    }
+    const walletRefundAmount = parseFixed(walletRefund.credited_amount,AMOUNT_SCALE,16);
+    if (walletRefundAmount === null || walletRefundAmount !== refundAmount) {
+      return fail("El importe de la confirmación de wallet_refund no coincide con el movimiento acreditado.");
     }
     const occurredAt = normalizeTimestamp(refund.created_at);
     if (!occurredAt) return fail("Falta la fecha del abono de devolución en cartera.");
@@ -379,6 +387,9 @@
     if (refundTransactions.some((row) => row && row.kind === "refund" && row.order_id === order.id &&
         row.user_id === order.user_id && row.currency === "USD")) {
       return "El pedido tiene un reembolso registrado y no debe generar un nuevo anticipo.";
+    }
+    if (order.central_one_response?.wallet_refund?.refunded === true) {
+      return "El pedido ya registra una devolución confirmada a la cartera.";
     }
     const orderId = String(order.id || "").trim();
     const userId = String(order.user_id || "").trim();
