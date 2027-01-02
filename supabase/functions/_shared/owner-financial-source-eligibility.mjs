@@ -121,6 +121,8 @@ export function evaluateDirectPayment(order, evidence) {
     if (evidence.source_sender !== "PAGOxMOVIL" || evidence.currency !== "CUP") {
       return blocked("transfer_event_source_or_currency_invalid");
     }
+    // The current payment contract stamps these fields after the approved exact
+    // PAGOxMOVIL match; they are not evidence from a separate bank statement API.
     if (!isTimestamp(evidence.credit_verified_at) ||
         !isNonEmpty(evidence.bank_credit_event_ref) ||
         !isNonEmpty(evidence.transaction_reference) ||
