@@ -85,6 +85,7 @@
   function buildCoronaDepositPayload(input) {
     const data = input || {};
     const deposit = data.deposit || {};
+    const walletTransaction = data.walletTransaction || {};
     const accounts = data.accounts || {};
     const fail = (error) => ({
       payload: null,
@@ -119,6 +120,20 @@
     if (nativeAmount === null || nativeAmount <= 0n) return fail("El importe recibido no es válido.");
     if (creditedAmount === null || creditedAmount <= 0n) return fail("El crédito base de Coronas no es válido.");
     if (bonusAmount === null || bonusAmount < 0n) return fail("El bono de bienvenida no es válido.");
+
+    const expectedWalletAmount = creditedAmount + bonusAmount;
+    const walletAmount = parseFixed(walletTransaction.amount, AMOUNT_SCALE, 16);
+    if (walletTransaction.deposit_id !== depositId ||
+        walletTransaction.kind !== "deposit" ||
+        walletTransaction.currency !== "USD" ||
+        walletAmount === null ||
+        walletAmount !== expectedWalletAmount) {
+      return fail("El movimiento USD acreditado en la cartera no coincide con la recarga aprobada.");
+    }
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(deposit.user_id || "")) ||
+        walletTransaction.user_id !== deposit.user_id) {
+      return fail("La recarga y su movimiento de cartera no pertenecen al mismo cliente.");
+    }
 
     const assetAccountId = String((accounts.assetAccounts || {})[currency] || "").trim();
     const liabilityAccountId = String(accounts.coronaLiabilityAccountId || "").trim();
