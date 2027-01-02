@@ -134,7 +134,7 @@
     if (advanceAccount.error) return fail(advanceAccount.error);
     if (coronaAccount.error) return fail(coronaAccount.error);
 
-    const key = stableSourceKey("wallet_refund",refundId,"customer_advance_reversal");
+    const key = stableSourceKey("wallet_refund",refundId,"advance_refund");
     if (!key) return fail("No se pudo crear la clave idempotente de la devolución.");
 
     const amount = formatFixed(refundAmount,AMOUNT_SCALE);
@@ -296,7 +296,7 @@
           memo:"Activo recibido por el método de pago directo; importe nativo del evento conciliado.",
         },
         {
-          account_id:advanceAccount,asset_code:posting.asset_code,side:"credit",amount:nativeAmount,
+          account_id:advanceAccount.id,asset_code:posting.asset_code,side:"credit",
           fx_rate_to_usdt:formatFixed(rateUnits,RATE_SCALE),
           rate_source:rateSource,rate_quality:rateQuality,rate_observed_at:rateObservedAt,
           memo:"Anticipo del pedido; no es ingreso hasta que se confirme la entrega.",
