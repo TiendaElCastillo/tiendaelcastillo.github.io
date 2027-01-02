@@ -9,7 +9,7 @@ function isRecord(value) {
 }
 
 /**
- * @typedef {{ ok: true; limit: number; offset: number } | { ok: false; error: string }} QueueRequestResult
+ * @typedef {{ ok: true, limit: number, offset: number } | { ok: false, error: string }} QueueRequestResult
  *
  * Validate a small, read-only pagination request. Unknown parameters are rejected
  * so a browser cannot influence SQL filters or pass source identifiers.
@@ -27,10 +27,10 @@ export function parseOwnerFinancialQueueRequest(input = {}) {
   const limit = input.limit === undefined ? 100 : input.limit;
   const offset = input.offset === undefined ? 0 : input.offset;
 
-  if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_LIMIT) {
+  if (typeof limit !== "number" || !Number.isSafeInteger(limit) || limit < 1 || limit > MAX_LIMIT) {
     return { ok: false, error: "invalid_limit" };
   }
-  if (!Number.isSafeInteger(offset) || offset < 0 || offset > MAX_OFFSET) {
+  if (typeof offset !== "number" || !Number.isSafeInteger(offset) || offset < 0 || offset > MAX_OFFSET) {
     return { ok: false, error: "invalid_offset" };
   }
 
