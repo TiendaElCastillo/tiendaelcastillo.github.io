@@ -109,6 +109,21 @@ test("el saldo inicial puede documentarse en cero sin inventar un saldo", () => 
   assert.equal(opening.entries[0].amount, "0");
 });
 
+test("la clave idempotente permanece estable al reintentar el mismo movimiento y cambia al editarlo", () => {
+  assert.equal(typeof utils.stableIdempotencyKey, "function");
+  assert.equal(typeof utils.clearIdempotencyKey, "function");
+  const form = { dataset: {} };
+  const firstPayload = { transaction_type: "income", amount: "1200", reference: "abc" };
+  const firstKey = utils.stableIdempotencyKey(form, firstPayload);
+  const retryKey = utils.stableIdempotencyKey(form, firstPayload);
+  assert.equal(retryKey, firstKey, "Un reintento idéntico debe reutilizar la clave");
+  const changedKey = utils.stableIdempotencyKey(form, { ...firstPayload, amount: "1300" });
+  assert.notEqual(changedKey, firstKey, "Cambiar el movimiento requiere una clave nueva");
+  utils.clearIdempotencyKey(form);
+  const nextKey = utils.stableIdempotencyKey(form, firstPayload);
+  assert.notEqual(nextKey, changedKey, "Tras guardar correctamente debe comenzar un movimiento nuevo");
+});
+
 test("el panel administrativo incorpora Libro financiero sin alterar sus ocho paneles originales", () => {
   assert.match(adminScript, /\["finance","Libro financiero"\]/);
   assert.match(adminScript, /window\.initOwnerFinancialLedgerPanel\(admin\)/);
