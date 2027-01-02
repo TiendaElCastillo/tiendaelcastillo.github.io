@@ -82,6 +82,94 @@
     return rateUnits > 0n ? rateUnits : null;
   }
 
+  function buildWalletOrderRefundPayload(input) {
+    const data = input || {};
+    const order = data.order || {};
+    const purchase = data.walletTransaction || {};
+    const refund = data.refundTransaction || {};
+    const saleJournalTransactions = data.saleJournalTransactions;
+    const accounts = data.accounts || {};
+    const fail = (error) => ({payload:null,error,debit_usdt:null,credit_usdt:null});
+
+    // Validate the original purchase without treating the expected refund row as a conflict.
+    const purchaseError = validateWalletPurchaseEvidence(order,purchase,[]);
+    if (purchaseError) return fail(purchaseError);
+
+    const terminalStatuses = ["failed","cancelled","rejected"];
+    if (!terminalStatuses.includes(order.status) || !terminalStatuses.includes(order.central_one_status)) {
+      return fail("La devolución solo se reconoce con pedido y Central One en estado fallido, cancelado o rechazado.");
+    }
+    const refundConfirmed = order.central_one_response?.refund?.refunded === true ||
+      order.central_one_response?.refund?.refunded === "true";
+    if (!refundConfirmed || !isNonEmpty(order.central_one_order_id)) {
+      return fail("Central One no conserva una confirmación verificable de devolución para este pedido.");
+    }
+    if (!Array.isArray(saleJournalTransactions)) {
+      return fail("Debe comprobarse el diario para descartar una venta reconocida previamente.");
+    }
+    if (saleJournalTransactions.some((tx) => tx && tx.transaction_type === "sale_recognition" &&
+        tx.ledger_version === 2 && tx.external_source === "central_one_order")) {
+      return fail("El pedido ya tiene una venta reconocida; requiere reversión explícita de esa venta antes del reembolso.");
+    }
+
+    const refundId = String(refund.id || "").trim();
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    if (!uuid.test(refundId) ||
+        refund.order_id !== order.id ||
+        refund.user_id !== order.user_id ||
+        refund.kind !== "refund" ||
+        refund.currency !== "USD") {
+      return fail("La devolución de cartera no coincide con el pedido, propietario o tipo de movimiento.");
+    }
+    const purchaseAmount = parseFixed(purchase.amount,AMOUNT_SCALE,16);
+    const refundAmount = parseFixed(refund.amount,AMOUNT_SCALE,16);
+    if (purchaseAmount === null || refundAmount === null || purchaseAmount !== refundAmount) {
+      return fail("El importe restaurado en cartera no coincide con el débito original.");
+    }
+    const occurredAt = normalizeTimestamp(refund.created_at);
+    if (!occurredAt) return fail("Falta la fecha del abono de devolución en cartera.");
+
+    const advanceAccount = String(accounts.customerAdvanceUsdtAccountId || "").trim();
+    const coronaAccount = String(accounts.coronaLiabilityAccountId || "").trim();
+    if (!advanceAccount || !coronaAccount) return fail("Faltan las cuentas de anticipo USDT o pasivo Corona.");
+
+    const key = stableSourceKey("wallet_refund",refundId,"customer_advance_reversal");
+    if (!key) return fail("No se pudo crear la clave idempotente de la devolución.");
+
+    const amount = formatFixed(refundAmount,AMOUNT_SCALE);
+    return buildJournalPayload({
+      header:{
+        transaction_type:"refund",
+        description:"Reembolso a la cartera tras devolución confirmada del pedido",
+        occurred_at:occurredAt,
+        external_source:"wallet_transactions",
+        external_reference:refundId,
+        idempotency_key:key,
+        metadata:{
+          order_reference:String(order.order_code || order.id),
+          provider_refund_confirmed:true,
+          provider_refund_value_not_represented:true,
+          phase:"restore_corona_liability_from_wallet_refund",
+          cogs_status:"no_sale_recognition",
+        },
+      },
+      lines:[
+        {
+          account_id:advanceAccount,asset_code:"USDT",side:"debit",amount,
+          fx_rate_to_usdt:"1",rate_source:"base_currency",rate_quality:"confirmed",
+          rate_observed_at:occurredAt,
+          memo:"Cancela el anticipo del pedido fallido.",
+        },
+        {
+          account_id:coronaAccount,asset_code:"CORONA",side:"credit",amount,
+          fx_rate_to_usdt:"1",rate_source:"contractual_parity",rate_quality:"confirmed",
+          rate_observed_at:occurredAt,
+          memo:"Restaura la obligación de Coronas después del abono exacto en la cartera.",
+        },
+      ],
+    });
+  }
+
   function buildDirectPaymentAdvancePayload(input) {
     const data = input || {};
     const order = data.order || {};
@@ -669,5 +757,6 @@
     buildWalletOrderAdvancePayload,
     buildWalletOrderSaleRecognitionPayload,
     buildDirectPaymentAdvancePayload,
+    buildWalletOrderRefundPayload,
   };
 })();
