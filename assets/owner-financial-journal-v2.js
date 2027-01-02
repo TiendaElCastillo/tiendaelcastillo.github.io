@@ -564,6 +564,10 @@
     }
 
     const rate = formatFixed(rateUnits, RATE_SCALE);
+    // The deposit exchange_rate proves the customer-credit pricing snapshot,
+    // not the owner's independently realizable FX value for CUP/MOBILE.
+    // Keep those valuations partial until a real conversion reference is captured.
+    const assetRateQuality = currency === "USDT" ? "confirmed" : "partial";
     const lines = [
       {
         account_id: assetAccount.id,
@@ -572,9 +576,11 @@
         amount: formatFixed(nativeAmount, AMOUNT_SCALE),
         fx_rate_to_usdt: rate,
         rate_source: rateSource,
-        rate_quality: "confirmed",
+        rate_quality: assetRateQuality,
         rate_observed_at: rateObservedAt,
-        memo: "Activo recibido en la recarga; importe nativo de wallet_deposits.",
+        memo: currency === "USDT"
+          ? "Activo recibido en USDT; unidad funcional base."
+          : "Activo recibido. Tasa aplicada al crédito del cliente; valoración del activo en USDT parcial hasta evidencia de conversión.",
       },
       {
         account_id: liabilityAccount.id,
@@ -638,6 +644,7 @@
           credited_amount_corona: formatFixed(creditedAmount, AMOUNT_SCALE),
           welcome_bonus_amount_corona: formatFixed(bonusAmount, AMOUNT_SCALE),
           exchange_rate_snapshot: String(deposit.exchange_rate),
+          valuation_basis: currency === "USDT" ? "base_currency" : "customer_credit_rate_snapshot_partial_fx",
         },
       },
       lines,
