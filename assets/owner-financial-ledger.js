@@ -78,7 +78,21 @@ function buildEntryPlan(input){
  return fail("El tipo de movimiento no está admitido.");
 }
 
-window.castleOwnerFinanceUtils={normalizeDecimalInput,formatDecimalExact,buildEntryPlan};
+function stableIdempotencyKey(form,payload){
+ const fingerprint=JSON.stringify(payload);
+ if(!form.dataset.ownerFinancePayloadFingerprint||
+    form.dataset.ownerFinancePayloadFingerprint!==fingerprint||
+    !form.dataset.ownerFinanceIdempotencyKey){
+  form.dataset.ownerFinancePayloadFingerprint=fingerprint;
+  form.dataset.ownerFinanceIdempotencyKey=randomId();
+ }
+ return form.dataset.ownerFinanceIdempotencyKey;
+}
+function clearIdempotencyKey(form){
+ delete form.dataset.ownerFinancePayloadFingerprint;
+ delete form.dataset.ownerFinanceIdempotencyKey;
+}
+window.castleOwnerFinanceUtils={normalizeDecimalInput,formatDecimalExact,buildEntryPlan,stableIdempotencyKey,clearIdempotencyKey};
 
 let panelRoot=null;
 let accounts=[];
@@ -327,22 +341,24 @@ async function submitMovement(event){
  const dateValue=$("ownerFinanceOccurredAt").value;
  const occurredAt=new Date(dateValue);
  if(!dateValue||!Number.isFinite(occurredAt.getTime()))return status("ownerFinanceMovementMessage","Indica una fecha y hora válidas.","error");
- const payload={
+ const movementForm=$("ownerFinanceMovementForm");
+ const payloadBase={
   transaction_type:type,
   description:$("ownerFinanceDescription").value.trim(),
   occurred_at:occurredAt.toISOString(),
   external_source:$("ownerFinanceExternalSource").value.trim()||null,
   external_reference:$("ownerFinanceExternalReference").value.trim()||null,
-  idempotency_key:randomId(),
   entries:plan.entries
  };
- const button=$("ownerFinanceMovementForm").querySelector('button[type="submit"]');
+ const payload={...payloadBase,idempotency_key:stableIdempotencyKey(movementForm,payloadBase)};
+ const button=movementForm.querySelector('button[type="submit"]');
  button.disabled=true;
  try{
   const {data,error}=await db.rpc("owner_financial_post_transaction",{p_payload:payload});
   if(error)throw error;
   status("ownerFinanceMovementMessage","Movimiento guardado. Referencia interna: "+String(data||"—"),"success");
   $("ownerFinanceMovementForm").reset();
+  clearIdempotencyKey(movementForm);
   $("ownerFinanceOccurredAt").value=localDateTimeValue();
   updateMovementForm();
   await loadOwnerFinancialLedger();
