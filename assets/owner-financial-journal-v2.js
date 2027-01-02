@@ -87,6 +87,7 @@
     const order = data.order || {};
     const purchase = data.walletTransaction || {};
     const refund = data.refundTransaction || {};
+    const advanceJournalTransaction = data.advanceJournalTransaction || {};
     const saleJournalTransactions = data.saleJournalTransactions;
     const accounts = data.accounts || {};
     const fail = (error) => ({payload:null,error,debit_usdt:null,credit_usdt:null});
@@ -99,6 +100,14 @@
     if (!terminalStatuses.includes(order.status) || !terminalStatuses.includes(order.central_one_status)) {
       return fail("La devolución solo se reconoce con pedido y Central One en estado fallido, cancelado o rechazado.");
     }
+    if (advanceJournalTransaction.transaction_type !== "customer_advance" ||
+        advanceJournalTransaction.ledger_version !== 2 ||
+        advanceJournalTransaction.external_source !== "wallet_transactions" ||
+        advanceJournalTransaction.external_reference !== purchase.id) {
+      return fail("El anticipo original de la cartera no consta en el diario v2.");
+    }
+
+    const providerReference = order.central_one_order_id || order.central_one_reference_code || order.central_one_request_id;
     const refundConfirmed = order.central_one_response?.refund?.refunded === true ||
       order.central_one_response?.refund?.refunded === "true";
     if (!refundConfirmed || !isNonEmpty(order.central_one_order_id)) {
@@ -108,7 +117,8 @@
       return fail("Debe comprobarse el diario para descartar una venta reconocida previamente.");
     }
     if (saleJournalTransactions.some((tx) => tx && tx.transaction_type === "sale_recognition" &&
-        tx.ledger_version === 2 && tx.external_source === "central_one_order")) {
+        tx.ledger_version === 2 && tx.external_source === "central_one_order" &&
+        tx.external_reference === providerReference)) {
       return fail("El pedido ya tiene una venta reconocida; requiere reversión explícita de esa venta antes del reembolso.");
     }
 
