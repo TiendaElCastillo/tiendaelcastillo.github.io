@@ -4,6 +4,7 @@ const {
   evaluateDirectPayment,
   evaluateOrderDelivery,
   evaluateOrderLifecycle,
+  buildOwnerFinanceDirectPaymentQueue,
 } = require("../supabase/functions/_shared/owner-financial-source-eligibility.mjs");
 
 const orderId = "11111111-1111-4111-8111-111111111111";
@@ -225,4 +226,104 @@ test("la entrega requiere referencia y hora confirmada de Central One", () => {
     central_one_order_id: "provider-order-001",
     central_one_checked_at: completedAt,
   }).eligible, false);
+});
+
+
+test("la cola financiera devuelve estados ETECSA y Transfermóvil sin exponer datos personales o de pago", () => {
+  const mobileOrder = eteOrder({order_code:"TC-MOBILE-01"});
+  const cupOrder = transferOrder({
+    order_code:"TC-CUP-01",
+    status:"completed",
+    central_one_status:"completed",
+    central_one_order_id:"44444444-4444-4444-8444-444444444444",
+    central_one_checked_at:completedAt,
+  });
+  const queue = buildOwnerFinanceDirectPaymentQueue({
+    orders:[mobileOrder,cupOrder],
+    eteEvents:[eteEvidence()],
+    transferEvents:[transferEvidence()],
+  });
+  assert.equal(queue.total,2);
+  assert.equal(queue.items.length,2);
+  assert.equal(queue.counts.eligible_payment,2);
+  assert.equal(queue.counts.delivery_ready,1);
+  const mobile = queue.items.find(row => row.order_reference==="TC-MOBILE-01");
+  const cup = queue.items.find(row => row.order_reference==="TC-CUP-01");
+  assert.equal(mobile.payment_status,"ready_for_accounting_review");
+  assert.equal(mobile.asset_code,"MOBILE");
+  assert.equal(mobile.payment_reason,null);
+  assert.equal(mobile.delivery_status,"not_ready");
+  assert.equal(cup.payment_status,"ready_for_accounting_review");
+  assert.equal(cup.asset_code,"CUP");
+  assert.equal(cup.delivery_status,"ready_for_accounting_review");
+  assert.equal(cup.provider_reference,"44444444-4444-4444-8444-444444444444");
+  for (const row of queue.items) {
+    for (const forbidden of [
+      "user_id","sender_phone","payment_sender_phone","payment_reference",
+      "recipient_account_hash","recipient_account_last4","proof_path","raw_message",
+    ]) assert.equal(forbidden in row,false,"La cola no debe exponer "+forbidden);
+  }
+});
+
+test("la cola marca evento ausente, duplicado o de otro pedido como revisión manual", () => {
+  const order=eteOrder({order_code:"TC-EDGE-01"});
+  const duplicate=eteEvidence();
+  const queue=buildOwnerFinanceDirectPaymentQueue({
+    orders:[
+      order,
+      eteOrder({id:"55555555-5555-4555-8555-555555555555",order_code:"TC-MISSING-01"}),
+    ],
+    eteEvents:[duplicate,{...duplicate}],
+    transferEvents:[],
+  });
+  assert.equal(queue.total,2);
+  const duplicated=queue.items.find(row=>row.order_reference==="TC-EDGE-01");
+  assert.equal(duplicated.payment_status,"manual_review");
+  assert.equal(duplicated.payment_reason,"duplicate_canonical_event_reference");
+
+  const missingOrder=eteOrder({
+    id:"55555555-5555-4555-8555-555555555555",
+    order_code:"TC-MISSING-01",
+    payment_confirmation_event_id:"66666666-6666-4666-8666-666666666666",
+  });
+  const missing=buildOwnerFinanceDirectPaymentQueue({
+    orders:[missingOrder],
+    eteEvents:[],
+    transferEvents:[],
+  }).items[0];
+  assert.equal(missing.event_status,"missing");
+  assert.equal(missing.payment_status,"manual_review");
+  assert.equal(missing.payment_reason,"canonical_payment_event_missing");
+
+  const mismatched=buildOwnerFinanceDirectPaymentQueue({
+    orders:[order],
+    eteEvents:[{...duplicate,matched_order_id:"77777777-7777-4777-8777-777777777777"}],
+    transferEvents:[],
+  }).items[0];
+  assert.equal(mismatched.payment_reason,"ete_event_not_matched_to_this_order");
+});
+
+test("la cola omite pagos manuales y limita el resultado sin cambiar los conteos", () => {
+  const orders=[
+    eteOrder({order_code:"TC-01"}),
+    transferOrder({order_code:"TC-02"}),
+    {
+      id:"88888888-8888-4888-8888-888888888888",
+      order_code:"TC-MANUAL",
+      payment_confirmation_source:"enzona",
+    },
+  ];
+  const limited=buildOwnerFinanceDirectPaymentQueue({
+    orders,
+    eteEvents:[eteEvidence()],
+    transferEvents:[transferEvidence()],
+    limit:1,
+  });
+  assert.equal(limited.total,2);
+  assert.equal(limited.items.length,1);
+  assert.equal(limited.truncated,true);
+  assert.equal(limited.counts.eligible_payment,2);
+  assert.equal(limited.counts.manual_review,0);
+  assert.equal(buildOwnerFinanceDirectPaymentQueue({orders:[{payment_confirmation_source:"enzona"}]}).total,0);
+  assert.equal(buildOwnerFinanceDirectPaymentQueue({orders,limit:0}).items.length,2);
 });
