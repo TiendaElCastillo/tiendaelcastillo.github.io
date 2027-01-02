@@ -1080,7 +1080,7 @@ test("la devolución a Coronas requiere fallo final, reembolso del proveedor y a
       status:"failed",
       central_one_status:"failed",
       central_one_order_id:"67676767-6767-4676-8676-676767676767",
-      central_one_response:{refund:{refunded:true}},
+      central_one_response:{refund:{refunded:true},wallet_refund:{refunded:true,credited_amount:"1.00",currency:"USD"}},
     },
   });
   const refundTransaction = {
@@ -1124,7 +1124,7 @@ test("el reembolso bloquea falta de devolución del proveedor, importe incorrect
       status:"cancelled",
       central_one_status:"cancelled",
       central_one_order_id:"67676767-6767-4676-8676-676767676767",
-      central_one_response:{refund:{refunded:true}},
+      central_one_response:{refund:{refunded:true},wallet_refund:{refunded:true,credited_amount:"1.00",currency:"USD"}},
     },
   });
   const refundTransaction={
@@ -1158,6 +1158,12 @@ test("el reembolso bloquea falta de devolución del proveedor, importe incorrect
   assert.match(journalV2.buildWalletOrderRefundPayload({
     ...base,refundTransaction:{...refundTransaction,amount:"0.99"},
   }).error,/no coincide con el débito original/);
+  assert.match(journalV2.buildWalletOrderRefundPayload({
+    ...base,order:{...fixture.order,central_one_response:{refund:{refunded:true},wallet_refund:{refunded:false,credited_amount:"1",currency:"USD"}}},
+  }).error,/no confirma que la devolución se haya acreditado/);
+  assert.match(journalV2.buildWalletOrderRefundPayload({
+    ...base,order:{...fixture.order,central_one_response:{refund:{refunded:true},wallet_refund:{refunded:true,credited_amount:"0.99",currency:"USD"}}},
+  }).error,/no coincide con el movimiento acreditado/);
   assert.match(journalV2.buildWalletOrderRefundPayload({
     ...base,saleJournalTransactions:[{
       transaction_type:"sale_recognition",ledger_version:2,external_source:"central_one_order",
