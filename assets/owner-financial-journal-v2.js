@@ -129,9 +129,10 @@
     const occurredAt = normalizeTimestamp(refund.created_at);
     if (!occurredAt) return fail("Falta la fecha del abono de devolución en cartera.");
 
-    const advanceAccount = String(accounts.customerAdvanceUsdtAccountId || "").trim();
-    const coronaAccount = String(accounts.coronaLiabilityAccountId || "").trim();
-    if (!advanceAccount || !coronaAccount) return fail("Faltan las cuentas de anticipo USDT o pasivo Corona.");
+    const advanceAccount = resolveJournalAccount(accounts.customerAdvanceUsdtAccount,"USDT",["liability"],"anticipo USDT");
+    const coronaAccount = resolveJournalAccount(accounts.coronaLiabilityAccount,"CORONA",["liability"],"obligación de Coronas");
+    if (advanceAccount.error) return fail(advanceAccount.error);
+    if (coronaAccount.error) return fail(coronaAccount.error);
 
     const key = stableSourceKey("wallet_refund",refundId,"customer_advance_reversal");
     if (!key) return fail("No se pudo crear la clave idempotente de la devolución.");
@@ -155,19 +156,38 @@
       },
       lines:[
         {
-          account_id:advanceAccount,asset_code:"USDT",side:"debit",amount,
+          account_id:advanceAccount.id,asset_code:"USDT",side:"debit",amount,
           fx_rate_to_usdt:"1",rate_source:"base_currency",rate_quality:"confirmed",
           rate_observed_at:occurredAt,
           memo:"Cancela el anticipo del pedido fallido.",
         },
         {
-          account_id:coronaAccount,asset_code:"CORONA",side:"credit",amount,
+          account_id:coronaAccount.id,asset_code:"CORONA",side:"credit",amount,
           fx_rate_to_usdt:"1",rate_source:"contractual_parity",rate_quality:"confirmed",
           rate_observed_at:occurredAt,
           memo:"Restaura la obligación de Coronas después del abono exacto en la cartera.",
         },
       ],
     });
+  }
+
+  function resolveJournalAccount(reference, expectedAsset, allowedClasses, label) {
+    if (!reference || typeof reference !== "object" || Array.isArray(reference)) {
+      return {id:null,error:`Falta la ficha contable de ${label}.`};
+    }
+    const id = String(reference.account_id || reference.id || "").trim();
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    if (!uuid.test(id)) return {id:null,error:`El identificador de ${label} no es válido.`};
+    if (reference.asset_code !== expectedAsset) {
+      return {id:null,error:`La cuenta de ${label} no utiliza la unidad ${expectedAsset}.`};
+    }
+    if (!allowedClasses.includes(reference.account_class)) {
+      return {id:null,error:`La clasificación de ${label} no es válida.`};
+    }
+    if (reference.is_active !== true || reference.is_posting_enabled !== true) {
+      return {id:null,error:`La cuenta de ${label} está inactiva o bloqueada para contabilización.`};
+    }
+    return {id,error:null};
   }
 
   function buildDirectPaymentAdvancePayload(input) {
@@ -240,11 +260,10 @@
       return fail("La tasa no puede observarse después del pago.");
     }
 
-    const assetAccountId = String((accounts.assetAccounts || {})[posting.asset_code] || "").trim();
-    const advanceAccountId = String((accounts.customerAdvanceAccounts || {})[posting.asset_code] || "").trim();
-    if (!assetAccountId || !advanceAccountId) {
-      return fail("Faltan las cuentas de activo y anticipo correspondientes a la unidad recibida.");
-    }
+    const assetAccount = resolveJournalAccount((accounts.assetAccounts || {})[posting.asset_code],posting.asset_code,["asset"],"activo recibido");
+    const advanceAccount = resolveJournalAccount((accounts.customerAdvanceAccounts || {})[posting.asset_code],posting.asset_code,["liability"],"anticipo del pedido");
+    if (assetAccount.error) return fail(assetAccount.error);
+    if (advanceAccount.error) return fail(advanceAccount.error);
     const key = stableSourceKey(posting.source_system,posting.source_id,"payment_received");
     if (!key) return fail("No se pudo crear la clave idempotente del pago.");
     const nativeAmount = formatFixed(amount,AMOUNT_SCALE);
@@ -271,7 +290,7 @@
       },
       lines:[
         {
-          account_id:assetAccountId,asset_code:posting.asset_code,side:"debit",amount:nativeAmount,
+          account_id:assetAccount.id,asset_code:posting.asset_code,side:"debit",amount:nativeAmount,
           fx_rate_to_usdt:formatFixed(rateUnits,RATE_SCALE),
           rate_source:rateSource,rate_quality:rateQuality,rate_observed_at:rateObservedAt,
           memo:"Activo recibido por el método de pago directo; importe nativo del evento conciliado.",
@@ -341,9 +360,10 @@
     if (["completed","failed","cancelled","rejected"].includes(order.central_one_status)) {
       return fail("El estado final del proveedor no admite crear un anticipo pendiente.");
     }
-    const coronaAccount = String(accounts.coronaLiabilityAccountId || "").trim();
-    const advanceAccount = String(accounts.customerAdvanceUsdtAccountId || "").trim();
-    if (!coronaAccount || !advanceAccount) return fail("Faltan las cuentas de obligación Corona o anticipo USDT.");
+    const coronaAccount = resolveJournalAccount(accounts.coronaLiabilityAccount,"CORONA",["liability"],"obligación de Coronas");
+    const advanceAccount = resolveJournalAccount(accounts.customerAdvanceUsdtAccount,"USDT",["liability"],"anticipo USDT");
+    if (coronaAccount.error) return fail(coronaAccount.error);
+    if (advanceAccount.error) return fail(advanceAccount.error);
 
     const amount = formatFixed(parseFixed(purchase.amount,AMOUNT_SCALE,16),AMOUNT_SCALE);
     const occurredAt = normalizeTimestamp(purchase.created_at);
@@ -366,13 +386,13 @@
       },
       lines:[
         {
-          account_id:coronaAccount,asset_code:"CORONA",side:"debit",amount,
+          account_id:coronaAccount.id,asset_code:"CORONA",side:"debit",amount,
           fx_rate_to_usdt:"1",rate_source:"contractual_parity",rate_quality:"confirmed",
           rate_observed_at:occurredAt,
           memo:"Reduce la obligación de Coronas gastadas por el cliente.",
         },
         {
-          account_id:advanceAccount,asset_code:"USDT",side:"credit",amount,
+          account_id:advanceAccount.id,asset_code:"USDT",side:"credit",amount,
           fx_rate_to_usdt:"1",rate_source:"base_currency",rate_quality:"confirmed",
           rate_observed_at:occurredAt,
           memo:"Crea el anticipo del pedido que aún no se ha entregado.",
@@ -405,9 +425,10 @@
     if (!isNonEmpty(providerReference) || !isNonEmptyTimestamp(order.central_one_checked_at)) {
       return fail("Falta la referencia del proveedor o la hora observada de entrega.");
     }
-    const advanceAccount = String(accounts.customerAdvanceUsdtAccountId || "").trim();
-    const revenueAccount = String(accounts.salesRevenueAccountId || "").trim();
-    if (!advanceAccount || !revenueAccount) return fail("Faltan las cuentas de anticipo USDT o ingresos por ventas.");
+    const advanceAccount = resolveJournalAccount(accounts.customerAdvanceUsdtAccount,"USDT",["liability"],"anticipo USDT");
+    const revenueAccount = resolveJournalAccount(accounts.salesRevenueAccount,"USDT",["revenue"],"ingresos por ventas");
+    if (advanceAccount.error) return fail(advanceAccount.error);
+    if (revenueAccount.error) return fail(revenueAccount.error);
 
     const amount = formatFixed(parseFixed(purchase.amount,AMOUNT_SCALE,16),AMOUNT_SCALE);
     const occurredAt = normalizeTimestamp(order.central_one_checked_at);
@@ -433,13 +454,13 @@
       },
       lines:[
         {
-          account_id:advanceAccount,asset_code:"USDT",side:"debit",amount,
+          account_id:advanceAccount.id,asset_code:"USDT",side:"debit",amount,
           fx_rate_to_usdt:"1",rate_source:"base_currency",rate_quality:"confirmed",
           rate_observed_at:occurredAt,
           memo:"Liquida el anticipo generado cuando se consumió la cartera.",
         },
         {
-          account_id:revenueAccount,asset_code:"USDT",side:"credit",amount,
+          account_id:revenueAccount.id,asset_code:"USDT",side:"credit",amount,
           fx_rate_to_usdt:"1",rate_source:"base_currency",rate_quality:"confirmed",
           rate_observed_at:occurredAt,
           memo:"Venta reconocida al observar la entrega completada.",
