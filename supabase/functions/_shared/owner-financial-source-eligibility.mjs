@@ -7,6 +7,10 @@
 const isNonEmpty = (value) => typeof value === "string" && value.trim().length > 0;
 const isUuid = (value) => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 const isTimestamp = (value) => isNonEmpty(value) && Number.isFinite(Date.parse(value));
+const normalizeCubanPhone = (value) => {
+  const digits = String(value ?? "").replace(/[^0-9]/g, "");
+  return digits.length === 10 && digits.startsWith("53") ? digits.slice(2) : digits;
+};
 
 const normalizeDecimal = (value) => {
   if (value === null || value === undefined || value === "") return null;
@@ -94,6 +98,10 @@ export function evaluateDirectPayment(order, evidence) {
         order.payment_method !== "Saldo móvil") {
       return blocked("ete_event_source_or_currency_invalid");
     }
+    if (!isNonEmpty(evidence.sender_phone) || !isNonEmpty(order.payment_sender_phone) ||
+        normalizeCubanPhone(evidence.sender_phone) !== normalizeCubanPhone(order.payment_sender_phone)) {
+      return blocked("ete_sender_phone_no_longer_matches_order");
+    }
   } else {
     sourceTable = "private.transfer_cup_events";
     sourceSystem = "transfermovil";
@@ -113,11 +121,15 @@ export function evaluateDirectPayment(order, evidence) {
     if (evidence.source_sender !== "PAGOxMOVIL" || evidence.currency !== "CUP") {
       return blocked("transfer_event_source_or_currency_invalid");
     }
-    if (!isTimestamp(evidence.credit_verified_at) || !isNonEmpty(evidence.bank_credit_event_ref)) {
-      return blocked("transfer_credit_not_independently_verified");
+    if (!isTimestamp(evidence.credit_verified_at) ||
+        !isNonEmpty(evidence.bank_credit_event_ref) ||
+        !isNonEmpty(evidence.transaction_reference) ||
+        evidence.bank_credit_event_ref !== evidence.transaction_reference) {
+      return blocked("transfer_operational_match_markers_missing");
     }
-    if (!isNonEmpty(evidence.transaction_reference)) {
-      return blocked("transfer_transaction_reference_missing");
+    if (evidence.sender_phone && order.payment_sender_phone &&
+        normalizeCubanPhone(evidence.sender_phone) !== normalizeCubanPhone(order.payment_sender_phone)) {
+      return blocked("transfer_sender_phone_no_longer_matches_order");
     }
   }
 
