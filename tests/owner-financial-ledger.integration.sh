@@ -553,7 +553,23 @@ BEGIN
     v_denied := true;
   END;
   IF NOT v_denied THEN
-    RAISE EXCEPTION 'A customer was not denied the ledger RPC';
+    RAISE EXCEPTION 'A customer was not denied the legacy ledger RPC';
+  END IF;
+  v_denied := false;
+  BEGIN
+    PERFORM public.owner_financial_post_journal_v2(
+      jsonb_build_object(
+        'transaction_type','payment_received',
+        'description','Intento de cliente sobre diario v2',
+        'idempotency_key','test-customer-v2-denied',
+        'lines',jsonb_build_array()
+      )
+    );
+  EXCEPTION WHEN insufficient_privilege THEN
+    v_denied := true;
+  END;
+  IF NOT v_denied THEN
+    RAISE EXCEPTION 'A customer was not denied the v2 journal RPC';
   END IF;
 END
 $customer$;
