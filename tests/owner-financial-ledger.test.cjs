@@ -13,7 +13,7 @@ const financeScript = read("assets/owner-financial-ledger.js");
 const journalV2Script = read("assets/owner-financial-journal-v2.js");
 const migration = read("supabase/migrations/20270101210000_owner_financial_ledger.sql");
 const indexMigration = read("supabase/migrations/20270102022500_owner_financial_fk_indexes.sql");
-const journalMigration = read("supabase/migrations/20270102032222_financial_journal_v2.sql");
+const journalMigration = read("supabase/migrations/20270102033039_financial_journal_v2.sql");
 const adminScript = read("assets/admin-panel.js");
 const html = read("index.html");
 const sw = read("sw.js");
@@ -273,7 +273,7 @@ test("la migración v2 no modifica pedidos, pagos, precios ni cartera de cliente
 
 test("la integración PostgreSQL ejecuta también la migración y escenarios v2", () => {
   const integration = read("tests/owner-financial-ledger.integration.sh");
-  assert.ok(integration.includes("20270102032222_financial_journal_v2.sql"));
+  assert.ok(integration.includes("20270102033039_financial_journal_v2.sql"));
   assert.ok(integration.includes("owner_financial_post_journal_v2"));
   assert.ok(integration.includes("owner_financial_reverse_journal_v2"));
   assert.ok(integration.includes("Unbalanced v2 journal"));
