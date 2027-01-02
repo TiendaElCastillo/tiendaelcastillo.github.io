@@ -9,8 +9,8 @@ set -euo pipefail
 export PGHOST PGPORT PGUSER PGPASSWORD PGDATABASE
 
 TEST_DATABASE="owner_finance_queue_test"
-CONTRACT_SQL="supabase/finance/owner_finance_direct_payment_queue_sources_v1.sql"
-test -f "$CONTRACT_SQL"
+MIGRATION_SQL="$(find supabase/migrations -maxdepth 1 -type f -name '*_owner_finance_direct_payment_queue_sources_v1.sql' -print | sort | tail -n 1)"
+test -n "$MIGRATION_SQL"
 
 export PGDATABASE=postgres
 dropdb --if-exists "$TEST_DATABASE" >/dev/null 2>&1 || true
@@ -160,7 +160,7 @@ INSERT INTO private.transfer_cup_events(
 SQL
 
 echo "==> Crear contrato RPC de servidor (sin privilegios directos sobre inboxes privadas)"
-psql -v ON_ERROR_STOP=1 -f "$CONTRACT_SQL"
+psql -v ON_ERROR_STOP=1 -f "$MIGRATION_SQL"
 
 echo "==> Verificar grants, aislamiento y propiedad"
 psql -v ON_ERROR_STOP=1 <<'SQL'
