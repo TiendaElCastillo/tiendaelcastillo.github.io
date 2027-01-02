@@ -82,12 +82,66 @@
     return rateUnits > 0n ? rateUnits : null;
   }
 
+  function validatePostedWalletAdvance(order,purchase,transaction,entries,reversals,coronaAccountId,advanceAccountId) {
+    if (!transaction || transaction.transaction_type !== "customer_advance" ||
+        transaction.ledger_version !== 2 ||
+        transaction.external_source !== "wallet_transactions" ||
+        transaction.external_reference !== purchase.id ||
+        transaction.metadata?.order_reference !== String(order.order_code || order.id)) {
+      return "El anticipo original no coincide con esta orden y su débito de cartera.";
+    }
+    if (!Array.isArray(entries) || entries.length !== 2) {
+      return "El anticipo original no contiene exactamente las dos partidas esperadas.";
+    }
+    if (!Array.isArray(reversals)) {
+      return "Debe comprobarse que el anticipo original no fue revertido.";
+    }
+    if (reversals.some((row) => row && row.reversal_of === transaction.id)) {
+      return "El anticipo original ya fue revertido y no puede reutilizarse.";
+    }
+
+    const purchaseAmount = parseFixed(purchase.amount,AMOUNT_SCALE,16);
+    if (purchaseAmount === null || purchaseAmount <= 0n) {
+      return "El importe del débito original de cartera no es válido.";
+    }
+    const amount = formatFixed(purchaseAmount,AMOUNT_SCALE);
+    const functional = formatFixed(purchaseAmount,FUNCTIONAL_SCALE);
+    const corona = entries.find((entry) =>
+      entry && entry.account_id === coronaAccountId && entry.asset_code === "CORONA" && entry.side === "debit");
+    const advance = entries.find((entry) =>
+      entry && entry.account_id === advanceAccountId && entry.asset_code === "USDT" && entry.side === "credit");
+
+    if (!corona || !advance || entries.some((entry) => !entry || entry.transaction_id !== transaction.id)) {
+      return "Las partidas del anticipo no corresponden a las cuentas de Coronas y anticipo USDT.";
+    }
+    for (const [entry,label,side,asset,source] of [
+      [corona,"obligación Corona","debit","CORONA","contractual_parity"],
+      [advance,"anticipo USDT","credit","USDT","base_currency"],
+    ]) {
+      if (entry.side !== side || entry.asset_code !== asset ||
+          parseFixed(entry.native_amount,AMOUNT_SCALE,16) !== purchaseAmount ||
+          parseFixed(entry.fx_rate_to_usdt,RATE_SCALE,12) !== RATE_FACTOR ||
+          parseFixed(entry.functional_amount_usdt,FUNCTIONAL_SCALE,16) !== purchaseAmount ||
+          entry.rate_source !== source || entry.rate_quality !== "confirmed") {
+        return `La partida de ${label} no coincide exactamente con el débito original.`;
+      }
+    }
+    if (corona.id === advance.id || corona.account_id === advance.account_id ||
+        formatFixed(purchaseAmount,AMOUNT_SCALE) !== amount ||
+        formatFixed(purchaseAmount,FUNCTIONAL_SCALE) !== functional) {
+      return "Las partidas del anticipo no forman un asiento válido.";
+    }
+    return null;
+  }
+
   function buildWalletOrderRefundPayload(input) {
     const data = input || {};
     const order = data.order || {};
     const purchase = data.walletTransaction || {};
     const refund = data.refundTransaction || {};
     const advanceJournalTransaction = data.advanceJournalTransaction || {};
+    const advanceJournalEntries = data.advanceJournalEntries;
+    const advanceReversalTransactions = data.advanceReversalTransactions;
     const saleJournalTransactions = data.saleJournalTransactions;
     const accounts = data.accounts || {};
     const fail = (error) => ({payload:null,error,debit_usdt:null,credit_usdt:null});
@@ -100,13 +154,6 @@
     if (!terminalStatuses.includes(order.status) || !terminalStatuses.includes(order.central_one_status)) {
       return fail("La devolución solo se reconoce con pedido y Central One en estado fallido, cancelado o rechazado.");
     }
-    if (advanceJournalTransaction.transaction_type !== "customer_advance" ||
-        advanceJournalTransaction.ledger_version !== 2 ||
-        advanceJournalTransaction.external_source !== "wallet_transactions" ||
-        advanceJournalTransaction.external_reference !== purchase.id) {
-      return fail("El anticipo original de la cartera no consta en el diario v2.");
-    }
-
     const providerReference = order.central_one_order_id || order.central_one_reference_code || order.central_one_request_id;
     const refundConfirmed = order.central_one_response?.refund?.refunded === true ||
       order.central_one_response?.refund?.refunded === "true";
@@ -143,6 +190,11 @@
     const coronaAccount = resolveJournalAccount(accounts.coronaLiabilityAccount,"CORONA",["liability"],"obligación de Coronas");
     if (advanceAccount.error) return fail(advanceAccount.error);
     if (coronaAccount.error) return fail(coronaAccount.error);
+    const advanceError = validatePostedWalletAdvance(
+      order,purchase,advanceJournalTransaction,advanceJournalEntries,advanceReversalTransactions,
+      coronaAccount.id,advanceAccount.id
+    );
+    if (advanceError) return fail(advanceError);
 
     const key = stableSourceKey("wallet_refund",refundId,"advance_refund");
     if (!key) return fail("No se pudo crear la clave idempotente de la devolución.");
@@ -423,17 +475,13 @@
     const purchase = data.walletTransaction || {};
     const refundTransactions = data.refundTransactions;
     const advanceJournalTransaction = data.advanceJournalTransaction || {};
+    const advanceJournalEntries = data.advanceJournalEntries;
+    const advanceReversalTransactions = data.advanceReversalTransactions;
     const accounts = data.accounts || {};
     const fail = (error) => ({payload:null,error,debit_usdt:null,credit_usdt:null});
 
     const evidenceError = validateWalletPurchaseEvidence(order,purchase,refundTransactions);
     if (evidenceError) return fail(evidenceError);
-    if (advanceJournalTransaction.transaction_type !== "customer_advance" ||
-        advanceJournalTransaction.ledger_version !== 2 ||
-        advanceJournalTransaction.external_source !== "wallet_transactions" ||
-        advanceJournalTransaction.external_reference !== purchase.id) {
-      return fail("El anticipo original de la cartera no consta en el diario v2.");
-    }
     if (order.status !== "completed" || order.central_one_status !== "completed") {
       return fail("La venta solo se reconoce cuando pedido y Central One están ambos completados.");
     }
@@ -443,8 +491,15 @@
     }
     const advanceAccount = resolveJournalAccount(accounts.customerAdvanceUsdtAccount,"USDT",["liability"],"anticipo USDT");
     const revenueAccount = resolveJournalAccount(accounts.salesRevenueAccount,"USDT",["revenue"],"ingresos por ventas");
+    const coronaAccount = resolveJournalAccount(accounts.coronaLiabilityAccount,"CORONA",["liability"],"obligación de Coronas");
     if (advanceAccount.error) return fail(advanceAccount.error);
     if (revenueAccount.error) return fail(revenueAccount.error);
+    if (coronaAccount.error) return fail(coronaAccount.error);
+    const advanceError = validatePostedWalletAdvance(
+      order,purchase,advanceJournalTransaction,advanceJournalEntries,advanceReversalTransactions,
+      coronaAccount.id,advanceAccount.id
+    );
+    if (advanceError) return fail(advanceError);
 
     const amount = formatFixed(parseFixed(purchase.amount,AMOUNT_SCALE,16),AMOUNT_SCALE);
     const occurredAt = normalizeTimestamp(order.central_one_checked_at);
