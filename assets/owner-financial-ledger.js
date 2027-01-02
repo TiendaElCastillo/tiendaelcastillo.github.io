@@ -92,7 +92,52 @@ function clearIdempotencyKey(form){
  delete form.dataset.ownerFinancePayloadFingerprint;
  delete form.dataset.ownerFinanceIdempotencyKey;
 }
-window.castleOwnerFinanceUtils={normalizeDecimalInput,formatDecimalExact,buildEntryPlan,stableIdempotencyKey,clearIdempotencyKey};
+function buildBalanceDisplay(row){
+ const value=row||{};
+ const accountClass=String(value.account_class||"");
+ const balanceSheet=["asset","liability","equity","clearing"].includes(accountClass);
+ const resultAccount=["revenue","cost_of_sales","expense"].includes(accountClass);
+ const hasLegacy=value.has_unvalued_v1_history===true;
+ const allRatesConfirmed=value.all_v2_rates_confirmed!==false;
+ const functionComplete=value.functional_balance_complete===true;
+ let functionalAmount=null;
+ let functionalLabel="Valoración funcional no disponible";
+ let functionalStatus="";
+ if(hasLegacy){
+  functionalStatus="Incompleta: el historial v1 contiene movimientos sin tasa histórica.";
+ }else if(!allRatesConfirmed){
+  functionalStatus="Incompleta: hay tasas parciales o estimadas.";
+ }else if(balanceSheet&&!functionComplete){
+  functionalStatus=value.functional_balance_status==="incomplete_missing_opening_balance"
+   ?"Falta registrar el saldo inicial real de esta cuenta."
+   :"Saldo funcional incompleto; requiere conciliación.";
+ }else if(balanceSheet&&functionComplete){
+  functionalAmount=formatDecimalExact(value.calculated_functional_balance_usdt??"0");
+  functionalLabel="Saldo equivalente en USDT";
+  functionalStatus="Valoración funcional completa con tasas confirmadas.";
+ }else if(resultAccount){
+  functionalAmount=formatDecimalExact(value.calculated_functional_balance_usdt??"0");
+  functionalLabel="Acumulado v2 en USDT";
+  functionalStatus="Solo asientos v2 con tasas confirmadas; no representa por sí solo el beneficio neto.";
+ }else{
+  functionalStatus="Cuenta sin clasificación contable para valoración funcional.";
+ }
+ const nativeStatus=balanceSheet&&!value.opening_balance_recorded_at
+  ?"Sin saldo inicial real: el saldo nativo es parcial."
+  :hasLegacy
+   ?"Incluye movimientos históricos v1 sin valoración funcional."
+   :"Saldo nativo calculado; debe contrastarse con una observación externa.";
+ return {
+  nativeAmount:formatDecimalExact(value.calculated_native_balance??"0"),
+  nativeStatus,
+  functionalAmount,
+  functionalLabel,
+  functionalStatus,
+  observedAmount:value.latest_observed_balance===null||value.latest_observed_balance===undefined
+   ?null:formatDecimalExact(value.latest_observed_balance),
+ };
+}
+window.castleOwnerFinanceUtils={normalizeDecimalInput,formatDecimalExact,buildEntryPlan,buildBalanceDisplay,stableIdempotencyKey,clearIdempotencyKey};
 
 let panelRoot=null;
 let accounts=[];
@@ -169,7 +214,7 @@ function initOwnerFinancialLedgerPanel(admin){
  panelRoot.append(node("div","admin-kicker","CONTROL INTERNO DEL NEGOCIO"));
  panelRoot.append(node("h2","","Libro financiero del propietario"));
  panelRoot.append(node("p","subtle","Registra por separado CUP, Cubacel, QUSD, USDT, Central One y las obligaciones en Coronas. Los saldos calculados no se presentan como confirmados si faltan saldos iniciales o una conciliación."));
- const warning=node("div","owner-finance-notice","Este libro es independiente de la cartera de Coronas de los clientes. No compra, retira ni transfiere dinero. Solo guarda movimientos que el administrador registra y saldos observados.");
+ const warning=node("div","owner-finance-notice","Este libro es independiente de la cartera de Coronas de los clientes. El diario v2 conserva importes nativos y valoración histórica en USDT. Las cifras incompletas se marcan y no se presentan como beneficio confirmado. El módulo no compra, retira, transfiere dinero ni confirma pedidos.");
  panelRoot.append(warning);
 
  const queueSection=node("section","owner-finance-section owner-finance-queue");
@@ -218,6 +263,7 @@ function initOwnerFinancialLedgerPanel(admin){
  panelRoot.append(queueSection);
  const top=node("div","owner-finance-section");
  top.append(node("div","owner-finance-section-heading","Cuentas y saldos"));
+ top.append(node("p","subtle","Saldo nativo calculado y valoración funcional en USDT cuando la apertura, el historial y las tasas están completos. El saldo observado se muestra aparte y no reescribe el libro."));
  top.append(node("div","owner-finance-account-grid","Cargando cuentas…"));
  top.querySelector(".owner-finance-account-grid").id="ownerFinanceAccounts";
  panelRoot.append(top);
@@ -243,8 +289,8 @@ function initOwnerFinancialLedgerPanel(admin){
  accountSection.append(accountForm);panelRoot.append(accountSection);
 
  const movementSection=node("section","owner-finance-section");
- movementSection.append(node("h3","","Registrar movimiento"));
- movementSection.append(node("p","subtle","Cada operación queda fechada y no se edita ni borra. Para corregirla se crea una reversión con motivo."));
+ movementSection.append(node("h3","","Movimiento histórico (v1)"));
+ movementSection.append(node("p","subtle owner-finance-v1-warning","Este formulario conserva el registro antiguo sin valoración funcional en USDT. Úsalo solo para documentar movimientos históricos anteriores al diario v2. No lo uses para contabilizar nuevas ventas, costes, conversiones ni gastos del negocio; el formulario contable v2 se habilitará por separado."));
  const movementForm=node("form","owner-finance-form");
  movementForm.id="ownerFinanceMovementForm";
  const type=select("ownerFinanceType",[
@@ -271,7 +317,7 @@ function initOwnerFinancialLedgerPanel(admin){
  extSource.maxLength=80;extRef.maxLength=120;
  movementForm.append(field("Origen o método (opcional)",extSource),field("Referencia externa (opcional)",extRef));
  const movementStatus=node("p","owner-finance-message","");movementStatus.id="ownerFinanceMovementMessage";
- const movementButton=node("button","owner-finance-button primary","Guardar movimiento");movementButton.type="submit";
+ const movementButton=node("button","owner-finance-button primary","Guardar movimiento histórico v1");movementButton.type="submit";
  movementForm.append(movementButton,movementStatus);
  movementSection.append(movementForm);panelRoot.append(movementSection);
 
@@ -449,50 +495,99 @@ function renderBalances(rows){
  const container=$("ownerFinanceAccounts");if(!container)return;
  container.replaceChildren();
  if(!rows.length){container.append(node("p","empty-note","No hay cuentas registradas."));return;}
+ const classLabels={
+  asset:"Activo",liability:"Obligación",equity:"Capital",revenue:"Ingreso",
+  cost_of_sales:"Coste de ventas",expense:"Gasto",clearing:"Cuenta puente",
+  unclassified:"Sin clasificar"
+ };
+ const sourceLabels={
+  owner_manual:"Registro manual",provider_api:"API de proveedor",
+  bank_reader:"Lector bancario",phone_reader:"Lector telefónico",
+  external_statement:"Extracto externo"
+ };
  rows.forEach(row=>{
+  const display=buildBalanceDisplay(row);
   const card=node("article","owner-finance-account-card");
   const head=node("div","owner-finance-account-head");
   head.append(node("strong","",row.name),node("span","owner-finance-unit",row.asset_code));
   card.append(head);
-  card.append(node("div","owner-finance-balance",formatDecimalExact(row.calculated_balance)+" "+row.asset_code));
-  let quality="Saldo calculado";
-  if(!row.opening_balance_recorded_at)quality="Falta registrar el saldo inicial";
-  else if(row.latest_observed_balance===null||row.latest_observed_balance===undefined)quality="Sin saldo externo observado";
-  else if(row.latest_snapshot_confidence==="partial")quality="Observación parcial";
-  else if(row.latest_snapshot_confidence==="estimated")quality="Observación estimada";
-  else if(row.latest_snapshot_confidence==="manual")quality="Observación manual";
-  else if(row.latest_snapshot_confidence==="confirmed")quality="Observación confirmada";
-  card.append(node("small","owner-finance-quality",quality));
-  if(row.latest_observed_balance!==null&&row.latest_observed_balance!==undefined){
-   card.append(node("small","owner-finance-observed","Observado: "+formatDecimalExact(row.latest_observed_balance)+" "+row.asset_code));
-   if(row.reconciliation_difference!==null&&row.reconciliation_difference!==undefined){
-    const match=node("small","owner-finance-difference","Diferencia: "+formatDecimalExact(row.reconciliation_difference)+" "+row.asset_code);
-    if(row.reconciliation_difference!=="0")match.classList.add("is-warning");
-    card.append(match);
+  card.append(node("small","owner-finance-class",classLabels[row.account_class]||"Cuenta"));
+  card.append(node("div","owner-finance-balance",display.nativeAmount+" "+row.asset_code));
+  card.append(node("small","owner-finance-quality",display.nativeStatus));
+  const functional=node("div","owner-finance-functional"+(display.functionalAmount===null?" is-unavailable":""));
+  functional.append(node("span","owner-finance-functional-label",display.functionalLabel));
+  if(display.functionalAmount===null){
+   functional.append(node("small","owner-finance-functional-status",display.functionalStatus));
+  }else{
+   functional.append(node("strong","",display.functionalAmount+" USDT"));
+   functional.append(node("small","owner-finance-functional-status",display.functionalStatus));
+  }
+  card.append(functional);
+  if(display.observedAmount!==null){
+   card.append(node("small","owner-finance-observed","Saldo observado: "+display.observedAmount+" "+row.asset_code));
+   const snapshotParts=[
+    sourceLabels[row.latest_snapshot_source]||row.latest_snapshot_source,
+    row.latest_snapshot_confidence
+   ].filter(Boolean);
+   if(row.latest_snapshot_at){
+    const captured=new Date(row.latest_snapshot_at);
+    if(Number.isFinite(captured.getTime()))snapshotParts.push(captured.toLocaleString("es-CU",{dateStyle:"medium",timeStyle:"short"}));
    }
+   if(snapshotParts.length)card.append(node("small","owner-finance-observed-meta",snapshotParts.join(" · ")));
+  }else{
+   card.append(node("small","owner-finance-observed-meta","Sin observación externa registrada."));
   }
   if(!row.is_active)card.classList.add("is-inactive");
+  if(display.functionalAmount===null)card.classList.add("is-incomplete");
+  if(row.is_posting_enabled===false)card.classList.add("is-nonposting");
   container.append(card);
  });
 }
-function renderHistory(rows,entries){
+function renderHistory(rows,entries,journalEntries){
  const container=$("ownerFinanceHistory");if(!container)return;
  container.replaceChildren();
  if(!rows.length){container.append(node("p","empty-note","Todavía no hay movimientos en el libro."));return;}
+ const legacyEntries=entries||[];
+ const v2Entries=journalEntries||[];
  rows.forEach(tx=>{
-  const card=node("article","owner-finance-history-card");
+  const isV2=Number(tx.ledger_version)===2;
+  const card=node("article","owner-finance-history-card"+(isV2?" is-v2":""));
   const title=node("div","owner-finance-history-title");
   title.append(node("strong","",tx.description));
-  title.append(node("span","",tx.transaction_type));
+  title.append(node("span","",tx.transaction_type+(isV2?" · Diario v2":" · Histórico v1")));
   card.append(title);
   const date=new Date(tx.occurred_at).toLocaleString("es-CU",{dateStyle:"medium",timeStyle:"short"});
   card.append(node("small","owner-finance-quality",date+" · "+tx.id));
-  const txEntries=entries.filter(entry=>entry.transaction_id===tx.id);
-  txEntries.forEach(entry=>{
-   const account=getAccount(entry.account_id);
-   const label=(account?.name||"Cuenta")+": "+(entry.direction==="in"?"+":"−")+formatDecimalExact(entry.amount)+" "+entry.asset_code;
-   card.append(node("div","owner-finance-entry",label));
-  });
+  if(isV2){
+   const txEntries=v2Entries.filter(entry=>entry.transaction_id===tx.id);
+   if(!txEntries.length)card.append(node("small","owner-finance-quality","El asiento no tiene líneas visibles; revisar permisos o integridad."));
+   txEntries.forEach(entry=>{
+    const account=getAccount(entry.account_id);
+    const side=entry.side==="debit"?"Débito":"Crédito";
+    const label=side+" · "+(account?.name||"Cuenta")+": "+
+     formatDecimalExact(entry.native_amount)+" "+entry.asset_code+
+     " (≈ "+formatDecimalExact(entry.functional_amount_usdt)+" USDT)";
+    card.append(node("div","owner-finance-entry",label));
+    const rateDate=new Date(entry.rate_observed_at);
+    const rateParts=[
+     "Tasa "+formatDecimalExact(entry.fx_rate_to_usdt)+" USDT",
+     entry.rate_source,
+     entry.rate_quality
+    ];
+    if(Number.isFinite(rateDate.getTime()))rateParts.push(rateDate.toLocaleString("es-CU",{dateStyle:"medium",timeStyle:"short"}));
+    if(entry.memo)rateParts.push(entry.memo);
+    card.append(node("small","owner-finance-quality",rateParts.join(" · ")));
+   });
+  }else{
+   card.append(node("small","owner-finance-legacy-notice","Registro histórico v1: no contiene valoración funcional en USDT."));
+   const txEntries=legacyEntries.filter(entry=>entry.transaction_id===tx.id);
+   txEntries.forEach(entry=>{
+    const account=getAccount(entry.account_id);
+    const label=(account?.name||"Cuenta")+": "+(entry.direction==="in"?"+":"−")+
+     formatDecimalExact(entry.amount)+" "+entry.asset_code;
+    card.append(node("div","owner-finance-entry",label));
+   });
+  }
   if(tx.external_source||tx.external_reference){
    card.append(node("small","owner-finance-quality",[tx.external_source,tx.external_reference].filter(Boolean).join(" · ")));
   }
@@ -505,7 +600,8 @@ function renderHistory(rows,entries){
     if(!window.confirm("Se creará un movimiento contrario. El original se conservará."))return;
     reverse.disabled=true;
     try{
-     const {error}=await db.rpc("owner_financial_reverse_transaction",{p_transaction_id:tx.id,p_reason:reason.trim()});
+     const rpcName=isV2?"owner_financial_reverse_journal_v2":"owner_financial_reverse_transaction";
+     const {error}=await db.rpc(rpcName,{p_transaction_id:tx.id,p_reason:reason.trim()});
      if(error)throw error;
      await loadOwnerFinancialLedger();
     }catch(error){window.alert(error.message||"No se pudo revertir.");}
@@ -643,12 +739,12 @@ async function loadOwnerFinancialLedger(){
   return;
  }
  const accountTarget=$("ownerFinanceAccounts");
- if(accountTarget)accountTarget.replaceChildren(node("p","empty-note","Actualizando saldos…"));
+ if(accountTarget)accountTarget.replaceChildren(node("p","empty-note","Actualizando saldos y valoración…"));
  try{
   const [balanceResult,accountResult,transactionResult]=await Promise.all([
-   db.from("owner_financial_account_balances").select("*").order("display_order"),
-   db.from("owner_financial_accounts").select("id,code,name,asset_code,account_kind,is_active,is_system,display_order").order("display_order"),
-   db.from("owner_financial_transactions").select("id,transaction_type,occurred_at,description,external_source,external_reference,reversal_of,created_at").order("occurred_at",{ascending:false}).limit(40)
+   db.from("owner_financial_account_balances_v2").select("*").order("name"),
+   db.from("owner_financial_accounts").select("id,code,name,asset_code,account_kind,account_class,normal_side,is_active,is_system,is_posting_enabled,display_order").order("display_order"),
+   db.from("owner_financial_transactions").select("id,transaction_type,occurred_at,description,external_source,external_reference,reversal_of,created_at,ledger_version,functional_currency").order("occurred_at",{ascending:false}).limit(40)
   ]);
   for(const result of [balanceResult,accountResult,transactionResult])if(result.error)throw result.error;
   latestBalances=balanceResult.data||[];
@@ -658,12 +754,16 @@ async function loadOwnerFinancialLedger(){
   ["ownerFinanceSourceAccount","ownerFinanceDestinationAccount","ownerFinanceSnapshotAccount"].forEach(id=>addAccountOptions($(id),false));
   if(recentTransactions.length){
    const ids=recentTransactions.map(row=>row.id);
-   const entryResult=await db.from("owner_financial_entries").select("transaction_id,account_id,direction,amount,asset_code,note").in("transaction_id",ids);
+   const [entryResult,journalEntryResult]=await Promise.all([
+    db.from("owner_financial_entries").select("transaction_id,account_id,direction,amount,asset_code,note").in("transaction_id",ids),
+    db.from("owner_financial_journal_entries").select("transaction_id,account_id,asset_code,side,native_amount,fx_rate_to_usdt,functional_amount_usdt,rate_source,rate_quality,rate_observed_at,memo").in("transaction_id",ids)
+   ]);
    if(entryResult.error)throw entryResult.error;
-   renderHistory(recentTransactions,entryResult.data||[]);
-  }else renderHistory([],[]);
+   if(journalEntryResult.error)throw journalEntryResult.error;
+   renderHistory(recentTransactions,entryResult.data||[],journalEntryResult.data||[]);
+  }else renderHistory([],[],[]);
  }catch(error){
-  if(accountTarget)accountTarget.replaceChildren(node("p","empty-note","No se pudo cargar el libro: "+(error.message||"error de conexión")));
+  if(accountTarget)accountTarget.replaceChildren(node("p","empty-note","No se pudo cargar el libro financiero v2: "+(error.message||"error de conexión")));
  }
  await loadOwnerFinancialQueue();
 }

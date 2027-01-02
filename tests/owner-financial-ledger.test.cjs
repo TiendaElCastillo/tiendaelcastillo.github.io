@@ -151,14 +151,14 @@ test("el módulo se carga antes del organizador del panel y nunca se incluye en 
   const adminIndex = html.indexOf("admin-panel.js?v=35");
   assert.ok(financeIndex >= 0, "index.html debe cargar el nuevo módulo");
   assert.ok(adminIndex > financeIndex, "El módulo financiero debe definirse antes de organizar el panel");
-  assert.match(html, /admin-panel\.css\?v=39/);
+  assert.match(html, /admin-panel\.css\?v=40/);
 });
 
 test("la caché PWA incluye el nuevo script y renueva el shell", () => {
-  assert.match(sw, /shell-v268/);
+  assert.match(sw, /shell-v269/);
   assert.match(sw, /owner-financial-ledger\.js/);
   assert.match(sw, /admin-panel\.js\?v=35/);
-  assert.match(sw, /admin-panel\.css\?v=39/);
+  assert.match(sw, /admin-panel\.css\?v=40/);
 });
 
 test("el ledger propio usa NUMERIC, RLS, autorización administrativa y privilegios mínimos", () => {

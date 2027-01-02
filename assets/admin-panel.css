@@ -941,3 +941,19 @@
  #admin .owner-finance-queue-pagination{gap:7px}
  #admin .owner-finance-queue-pagination .owner-finance-button{width:auto;min-width:96px;padding:9px 10px}
 }
+
+
+/* Libro financiero v2: valoración funcional y calidad de la información. */
+#admin .owner-finance-class{display:block;margin-top:5px;color:#718198;font-size:10px;font-weight:800;letter-spacing:.02em;text-transform:uppercase}
+#admin .owner-finance-functional{display:grid;gap:4px;margin-top:10px;padding:10px 11px;border:1px solid #dce7f2;border-radius:11px;background:#f5f8fc}
+#admin .owner-finance-functional-label{color:#526a87;font-size:10px;font-weight:800}
+#admin .owner-finance-functional strong{color:#183d68;font-size:17px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#admin .owner-finance-functional-status{color:#61758e;font-size:10px;line-height:1.4}
+#admin .owner-finance-functional.is-unavailable{background:#f8f9fb;border-style:dashed}
+#admin .owner-finance-functional.is-unavailable .owner-finance-functional-status{color:#7b5a32}
+#admin .owner-finance-observed-meta{display:block;margin-top:3px;color:#718198;font-size:10px;line-height:1.4}
+#admin .owner-finance-v1-warning{padding:10px 12px;border-left:3px solid #c9a46a;border-radius:8px;background:#fbf8f2;color:#6c5737}
+#admin .owner-finance-legacy-notice{display:block;margin-top:8px;color:#81633f;font-size:10px;line-height:1.4}
+#admin .owner-finance-history-card.is-v2{border-color:#dce7f2}
+#admin .owner-finance-account-card.is-incomplete{border-color:#e8dfcf}
+#admin .owner-finance-account-card.is-nonposting .owner-finance-class:after{content:" · solo consulta";font-weight:600;text-transform:none}
