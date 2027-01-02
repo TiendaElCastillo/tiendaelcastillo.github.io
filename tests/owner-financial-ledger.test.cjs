@@ -494,8 +494,7 @@ test("la recarga CUP aprobada registra activo, obligación Corona, bono y difere
       assetAccounts: { CUP: "66666666-6666-4666-8666-666666666666" },
       coronaLiabilityAccountId: "77777777-7777-4777-8777-777777777777",
       promotionExpenseAccountId: "88888888-8888-4888-8888-888888888888",
-      conversionGainAccountId: "99999999-9999-4999-8999-999999999999",
-      conversionLossAccountId: "abababab-abab-4bab-8bab-abababababab",
+      conversionClearingAccountId: "99999999-9999-4999-8999-999999999999",
     },
   });
   assert.equal(result.error, null);
@@ -504,13 +503,15 @@ test("la recarga CUP aprobada registra activo, obligación Corona, bono y difere
   assert.equal(result.payload.transaction_type, "corona_deposit");
   assert.equal(result.payload.external_source, "wallet_deposits");
   assert.match(result.payload.idempotency_key, /wallet_deposit:11111111-1111-4111-8111-111111111111:corona_deposit$/);
-  assert.equal(result.payload.lines[0].asset_code, "CUP");
+  assert.equal(result.payload.metadata.source_currency, "CUP");
+  assert.equal(result.payload.lines[0].account_id, "66666666-6666-4666-8666-666666666666");
   assert.equal(result.payload.lines[0].side, "debit");
-  assert.equal(result.payload.lines[1].asset_code, "CORONA");
+  assert.equal(result.payload.lines[1].account_id, "77777777-7777-4777-8777-777777777777");
   assert.equal(result.payload.lines[1].side, "credit");
   assert.equal(result.payload.lines[1].amount, "0.7828");
   assert.ok(result.payload.lines.some(line => line.account_id === "88888888-8888-4888-8888-888888888888" && line.side === "debit" && line.amount === "0.0228"));
   assert.ok(result.payload.lines.some(line => line.account_id === "99999999-9999-4999-8999-999999999999" && line.side === "credit" && line.amount === "0.00923077"));
+  assert.equal(result.payload.lines.some(line => line.account_id === "99999999-9999-4999-8999-999999999999" && line.memo?.includes("no se reconoce como beneficio")), true);
   assert.equal(result.payload.metadata.time_basis, "deposit_approval_observed_at");
   assert.equal("user_id" in result.payload.metadata, false);
 });
@@ -538,7 +539,8 @@ test("la recarga de saldo móvil aprobada usa unidades MOBILE y no se confunde c
   assert.equal(result.error, null);
   assert.equal(result.debit_usdt, "1.03");
   assert.equal(result.credit_usdt, "1.03");
-  assert.equal(result.payload.lines[0].asset_code, "MOBILE");
+  assert.equal(result.payload.metadata.source_currency, "MOBILE");
+  assert.equal(result.payload.lines[0].account_id, "acacacac-acac-4cac-8cac-acacacacacac");
   assert.equal(result.payload.lines[0].fx_rate_to_usdt, "0.008333333333");
   assert.equal(result.payload.lines[1].amount, "1.03");
   assert.equal(result.payload.lines[2].account_id, "88888888-8888-4888-8888-888888888888");
@@ -562,11 +564,14 @@ test("la recarga USDT usa tasa base uno y separa el bono de bienvenida del efect
       assetAccounts: { USDT: "adadadad-adad-4dad-8dad-adadadadadad" },
       coronaLiabilityAccountId: "77777777-7777-4777-8777-777777777777",
       promotionExpenseAccountId: "88888888-8888-4888-8888-888888888888",
+      conversionClearingAccountId: "99999999-9999-4999-8999-999999999999",
     },
   });
   assert.equal(result.error, null);
   assert.equal(result.debit_usdt, "10.4271");
   assert.equal(result.credit_usdt, "10.4271");
+  assert.equal(result.payload.metadata.source_currency, "USDT");
+  assert.equal(result.payload.lines[0].account_id, "adadadad-adad-4dad-8dad-adadadadadad");
   assert.equal(result.payload.lines[0].rate_source, "base_currency");
   assert.equal(result.payload.lines[0].fx_rate_to_usdt, "1");
   assert.equal(result.payload.lines[1].amount, "10.4271");
