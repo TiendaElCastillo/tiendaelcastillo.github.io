@@ -11,6 +11,8 @@ const normalizeCubanPhone = (value) => {
   const digits = String(value ?? "").replace(/[^0-9]/g, "");
   return digits.length === 10 && digits.startsWith("53") ? digits.slice(2) : digits;
 };
+const normalizeTransferReference = (value) =>
+  String(value ?? "").trim().replace(/[\\s]+/g, "").toUpperCase();
 
 const normalizeDecimal = (value) => {
   if (value === null || value === undefined || value === "") return null;
@@ -74,6 +76,9 @@ export function evaluateDirectPayment(order, evidence) {
   if (order.payment_confirmed_by !== null && order.payment_confirmed_by !== undefined) {
     return blocked("payment_was_not_confirmed_by_automatic_source");
   }
+  if (order.payment_reported_amount !== null && order.payment_reported_amount !== undefined) {
+    return blocked("customer_reported_amount_requires_manual_review");
+  }
   if (!evidence || !isUuid(evidence.id)) return blocked("canonical_payment_event_missing");
 
   let sourceTable;
@@ -128,6 +133,10 @@ export function evaluateDirectPayment(order, evidence) {
         !isNonEmpty(evidence.transaction_reference) ||
         evidence.bank_credit_event_ref !== evidence.transaction_reference) {
       return blocked("transfer_operational_match_markers_missing");
+    }
+    if (!isNonEmpty(order.payment_reference) ||
+        normalizeTransferReference(order.payment_reference) !== evidence.transaction_reference) {
+      return blocked("transfer_transaction_reference_no_longer_matches_order");
     }
     if (evidence.sender_phone && order.payment_sender_phone &&
         normalizeCubanPhone(evidence.sender_phone) !== normalizeCubanPhone(order.payment_sender_phone)) {
