@@ -98,6 +98,9 @@ let panelRoot=null;
 let accounts=[];
 let latestBalances=[];
 let recentTransactions=[];
+let ownerFinanceQueueOffset=0;
+const OWNER_FINANCE_QUEUE_PAGE_SIZE=50;
+let ownerFinanceQueueHasMore=false;
 
 function node(tag,className,label){
  const element=document.createElement(tag);
@@ -168,6 +171,51 @@ function initOwnerFinancialLedgerPanel(admin){
  panelRoot.append(node("p","subtle","Registra por separado CUP, Cubacel, QUSD, USDT, Central One y las obligaciones en Coronas. Los saldos calculados no se presentan como confirmados si faltan saldos iniciales o una conciliación."));
  const warning=node("div","owner-finance-notice","Este libro es independiente de la cartera de Coronas de los clientes. No compra, retira ni transfiere dinero. Solo guarda movimientos que el administrador registra y saldos observados.");
  panelRoot.append(warning);
+
+ const queueSection=node("section","owner-finance-section owner-finance-queue");
+ const queueToolbar=node("div","owner-finance-queue-toolbar");
+ const queueHeading=node("div");
+ queueHeading.append(node("h3","","Pagos externos · revisión contable"));
+ queueHeading.append(node("p","subtle","Consulta de solo lectura para pagos recibidos por saldo móvil y Transfermóvil. No confirma pagos, no contabiliza movimientos y no envía pedidos."));
+ const queueRefresh=button("Actualizar cola","secondary",()=>loadOwnerFinancialQueue({reset:true}));
+ queueRefresh.id="ownerFinanceQueueRefresh";
+ queueToolbar.append(queueHeading,queueRefresh);
+ queueSection.append(queueToolbar);
+
+ const queueKpis=node("div","owner-finance-queue-kpis");
+ [
+  ["eligible_payment","Elegibles para revisión"],
+  ["manual_review","Revisión manual"],
+  ["delivery_ready","Entrega completada"],
+  ["delivery_pending","Entrega pendiente"]
+ ].forEach(([key,label])=>{
+  const card=node("article","owner-finance-queue-kpi");
+  card.append(node("span","",label));
+  const value=node("strong","","—");
+  value.dataset.queueCount=key;
+  card.append(value);
+  queueKpis.append(card);
+ });
+ queueSection.append(queueKpis);
+ const queueStatus=node("p","owner-finance-queue-status","La cola se carga al abrir este apartado.");
+ queueStatus.id="ownerFinanceQueueStatus";
+ queueSection.append(queueStatus);
+ const queueList=node("div","owner-finance-queue-list");
+ queueList.id="ownerFinanceQueueList";
+ queueList.append(node("p","empty-note","Pulsa «Actualizar cola» para consultar los registros."));
+ queueSection.append(queueList);
+ const queuePagination=node("div","owner-finance-queue-pagination");
+ const queuePrevious=button("← Anterior","secondary",()=>loadOwnerFinancialQueue({offset:Math.max(0,ownerFinanceQueueOffset-OWNER_FINANCE_QUEUE_PAGE_SIZE)}));
+ queuePrevious.id="ownerFinanceQueuePrevious";
+ queuePrevious.disabled=true;
+ const queuePageLabel=node("span","owner-finance-queue-page-label","Página 1");
+ queuePageLabel.id="ownerFinanceQueuePageLabel";
+ const queueNext=button("Siguiente →","secondary",()=>loadOwnerFinancialQueue({offset:ownerFinanceQueueOffset+OWNER_FINANCE_QUEUE_PAGE_SIZE}));
+ queueNext.id="ownerFinanceQueueNext";
+ queueNext.disabled=true;
+ queuePagination.append(queuePrevious,queuePageLabel,queueNext);
+ queueSection.append(queuePagination);
+ panelRoot.append(queueSection);
  const top=node("div","owner-finance-section");
  top.append(node("div","owner-finance-section-heading","Cuentas y saldos"));
  top.append(node("div","owner-finance-account-grid","Cargando cuentas…"));
@@ -468,6 +516,125 @@ function renderHistory(rows,entries){
   container.append(card);
  });
 }
+function ownerFinanceQueueReason(reason){
+ const labels={
+  invalid_order_reference:"Referencia de pedido no válida.",
+  payment_not_confirmed:"El pago todavía no figura confirmado.",
+  multiple_payment_evidence_links:"El pedido tiene más de una referencia de pago; requiere revisión.",
+  enzona_requires_independent_credit_confirmation:"EnZona necesita una confirmación independiente del abono.",
+  payment_source_not_automatically_supported:"Este método no está habilitado para conciliación automática.",
+  not_a_direct_external_payment:"El pedido no corresponde a un pago externo directo.",
+  payment_was_not_confirmed_by_automatic_source:"El pago fue confirmado manualmente.",
+  stored_payment_proof_missing:"Falta el comprobante almacenado.",
+  player_validation_missing_or_stale:"Falta la validación vigente del identificador del jugador.",
+  customer_reported_amount_requires_manual_review:"El importe declarado requiere revisión manual.",
+  canonical_payment_event_missing:"No se encontró el aviso bancario/móvil asociado.",
+  ete_event_reference_mismatch:"La referencia del aviso ETECSA no coincide.",
+  ete_event_not_matched_to_this_order:"El aviso ETECSA no está vinculado de forma exacta a este pedido.",
+  ete_event_source_or_currency_invalid:"El origen o la moneda del aviso no son válidos.",
+  ete_sender_phone_no_longer_matches_order:"El remitente del aviso ETECSA no coincide con el pedido.",
+  transfer_event_reference_mismatch:"La referencia de Transfermóvil no coincide.",
+  transfer_submethod_mismatch:"El submétodo de pago no es Transfermóvil.",
+  transfer_event_not_matched_to_this_order:"El aviso de Transfermóvil no está vinculado exactamente al pedido.",
+  transfer_event_source_or_currency_invalid:"El origen o la moneda del aviso no son válidos.",
+  transfer_operational_match_markers_missing:"Faltan marcas de verificación de la notificación de Transfermóvil.",
+  transfer_transaction_reference_no_longer_matches_order:"La referencia bancaria no coincide con la del pedido.",
+  transfer_sender_phone_no_longer_matches_order:"El remitente de Transfermóvil no coincide con el pedido.",
+  payment_event_amount_invalid:"El importe del aviso no es válido.",
+  payment_amount_no_longer_matches_order:"El importe del aviso no coincide con el pedido.",
+  payment_operation_timestamp_untrusted:"La fecha de operación del aviso no es fiable.",
+  order_not_completed:"El pedido aún no está completado.",
+  central_one_not_completed:"Central One aún no confirma la entrega.",
+  central_one_reference_missing:"Falta la referencia de entrega del proveedor."
+ };
+ return labels[String(reason||"")]||"La evidencia necesita una comprobación manual antes de contabilizarse.";
+}
+
+function renderOwnerFinancialQueue(page){
+ const list=$("ownerFinanceQueueList");
+ if(!list)return;
+ list.replaceChildren();
+ const counts=page?.counts||{};
+ document.querySelectorAll("[data-queue-count]").forEach(value=>{
+  const key=value.dataset.queueCount;
+  text(value,Number.isSafeInteger(counts[key])?String(counts[key]):"0");
+ });
+ const items=Array.isArray(page?.items)?page.items:[];
+ if(!items.length){
+  list.append(node("p","empty-note","No hay registros en esta página."));
+ }else{
+  items.forEach(item=>{
+   const card=node("article","owner-finance-queue-card");
+   const top=node("div","owner-finance-queue-card-top");
+   top.append(node("strong","",item.order_reference||"Pedido sin referencia"));
+   const source=node("span","owner-finance-queue-source",item.payment_source==="ete_cubacel"?"Saldo móvil":"Transfermóvil");
+   top.append(source);
+   card.append(top);
+   const amount=node("div","owner-finance-queue-amount",formatDecimalExact(item.amount)+" "+String(item.asset_code||""));
+   card.append(amount);
+   const date=item.payment_occurred_at?new Date(item.payment_occurred_at):null;
+   const dateLabel=date&&Number.isFinite(date.getTime())
+    ?date.toLocaleString("es-CU",{dateStyle:"medium",timeStyle:"short"})
+    :"Fecha no disponible";
+   card.append(node("small","owner-finance-queue-meta",String(item.payment_method||"Método no indicado")+" · "+dateLabel));
+   const badges=node("div","owner-finance-queue-badges");
+   const paymentReady=item.payment_status==="ready_for_accounting_review";
+   badges.append(node("span","owner-finance-queue-badge "+(paymentReady?"is-ready":"is-review"),paymentReady?"Pago elegible para revisión":"Requiere revisión manual"));
+   const deliveryReady=item.delivery_status==="ready_for_accounting_review";
+   badges.append(node("span","owner-finance-queue-badge "+(deliveryReady?"is-ready":"is-pending"),deliveryReady?"Entrega completada":"Entrega pendiente"));
+   card.append(badges);
+   if(!paymentReady)card.append(node("p","owner-finance-queue-reason",ownerFinanceQueueReason(item.payment_reason)));
+   else card.append(node("p","owner-finance-queue-reason","La evidencia del pago cumple los controles automáticos; todavía requiere revisión contable."));
+   if(!deliveryReady&&item.delivery_reason)card.append(node("p","owner-finance-queue-reason",ownerFinanceQueueReason(item.delivery_reason)));
+   list.append(card);
+  });
+ }
+ const start=items.length?ownerFinanceQueueOffset+1:ownerFinanceQueueOffset;
+ const end=ownerFinanceQueueOffset+items.length;
+ text($("ownerFinanceQueuePageLabel"),items.length?"Registros "+start+"–"+end:"Sin registros");
+ const previous=$("ownerFinanceQueuePrevious");
+ const next=$("ownerFinanceQueueNext");
+ if(previous)previous.disabled=ownerFinanceQueueOffset<=0;
+ if(next)next.disabled=!page?.has_more;
+ ownerFinanceQueueHasMore=page?.has_more===true;
+ text($("ownerFinanceQueueStatus"),"Mostrando "+items.length+" registro(s) en esta página. La cola es informativa y no modifica pedidos, pagos ni saldos.");
+}
+
+async function loadOwnerFinancialQueue(options={}){
+ if(!adminReady()){
+  text($("ownerFinanceQueueStatus"),"Inicia sesión con una cuenta administradora para consultar la cola.");
+  return;
+ }
+ if(options.reset===true)ownerFinanceQueueOffset=0;
+ if(Number.isSafeInteger(options.offset)&&options.offset>=0)ownerFinanceQueueOffset=options.offset;
+ const refresh=$("ownerFinanceQueueRefresh");
+ const previous=$("ownerFinanceQueuePrevious");
+ const next=$("ownerFinanceQueueNext");
+ if(refresh)refresh.disabled=true;
+ if(previous)previous.disabled=true;
+ if(next)next.disabled=true;
+ text($("ownerFinanceQueueStatus"),"Consultando la cola privada de pagos…");
+ const list=$("ownerFinanceQueueList");
+ if(list)list.replaceChildren(node("p","empty-note","Cargando registros…"));
+ try{
+  const {data,error}=await db.functions.invoke("owner-finance-queue",{
+   body:{limit:OWNER_FINANCE_QUEUE_PAGE_SIZE,offset:ownerFinanceQueueOffset}
+  });
+  if(error)throw error;
+  const page=data?.data;
+  if(!data?.ok||!page||!Array.isArray(page.items))throw new Error("invalid_queue_response");
+  renderOwnerFinancialQueue(page);
+ }catch(_error){
+  if(list)list.replaceChildren(node("p","empty-note","No se pudo consultar la cola privada. Comprueba tu sesión administrativa e inténtalo de nuevo."));
+  text($("ownerFinanceQueueStatus"),"La cola no está disponible en este momento. No se ha modificado ningún pedido ni movimiento.");
+  document.querySelectorAll("[data-queue-count]").forEach(value=>text(value,"—"));
+  if(previous)previous.disabled=ownerFinanceQueueOffset<=0;
+  if(next)next.disabled=true;
+ }finally{
+  if(refresh)refresh.disabled=false;
+ }
+}
+
 async function loadOwnerFinancialLedger(){
  if(!adminReady()){
   status("ownerFinanceMovementMessage","Inicia sesión con una cuenta administradora para usar el libro.","error");
@@ -496,7 +663,9 @@ async function loadOwnerFinancialLedger(){
  }catch(error){
   if(accountTarget)accountTarget.replaceChildren(node("p","empty-note","No se pudo cargar el libro: "+(error.message||"error de conexión")));
  }
+ await loadOwnerFinancialQueue();
 }
 window.initOwnerFinancialLedgerPanel=initOwnerFinancialLedgerPanel;
 window.loadOwnerFinancialLedger=loadOwnerFinancialLedger;
+window.loadOwnerFinancialQueue=loadOwnerFinancialQueue;
 })();
