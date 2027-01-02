@@ -44,9 +44,9 @@ test("la transferencia interna exige dos cuentas de la misma unidad e importes i
   assert.equal(typeof utils.buildEntryPlan, "function");
   const result = utils.buildEntryPlan({
     type: "transfer",
-    sourceAccount: { id: "cash-a", asset_code: "CUP", account_kind: "cash" },
+    sourceAccount: { id: "cash-a", asset_code: "CUP", account_kind: "11111111-1111-4111-8111-111111111111" },
     sourceAmount: "1200",
-    destinationAccount: { id: "cash-b", asset_code: "CUP", account_kind: "cash" },
+    destinationAccount: { id: "cash-b", asset_code: "CUP", account_kind: "11111111-1111-4111-8111-111111111111" },
     destinationAmount: "1200"
   });
   assert.equal(result.error, null);
@@ -67,7 +67,7 @@ test("la transferencia interna exige dos cuentas de la misma unidad e importes i
 test("una conversión admite cantidades distintas solo cuando las unidades difieren", () => {
   const result = utils.buildEntryPlan({
     type: "conversion",
-    sourceAccount: { id: "cash", asset_code: "CUP" },
+    sourceAccount: { id: "11111111-1111-4111-8111-111111111111", asset_code: "CUP" },
     sourceAmount: "1200",
     destinationAccount: { id: "qv", asset_code: "QUSD" },
     destinationAmount: "1"
@@ -88,13 +88,13 @@ test("la venta de saldo móvil y los movimientos de Coronas conservan unidades y
     type: "mobile_resale",
     sourceAccount: { id: "mobile", asset_code: "MOBILE", account_kind: "mobile_credit" },
     sourceAmount: "120",
-    destinationAccount: { id: "cup", asset_code: "CUP", account_kind: "cash" },
+    destinationAccount: { id: "cup", asset_code: "CUP", account_kind: "11111111-1111-4111-8111-111111111111" },
     destinationAmount: "700"
   });
   assert.equal(resale.error, null);
   const liability = utils.buildEntryPlan({
     type: "customer_liability",
-    sourceAccount: { id: "cup", asset_code: "CUP", account_kind: "cash" },
+    sourceAccount: { id: "cup", asset_code: "CUP", account_kind: "11111111-1111-4111-8111-111111111111" },
     sourceAmount: "1200",
     destinationAccount: { id: "coronas", asset_code: "CORONA", account_kind: "customer_liability" },
     destinationAmount: "1"
@@ -107,7 +107,7 @@ test("la venta de saldo móvil y los movimientos de Coronas conservan unidades y
 test("el saldo inicial puede documentarse en cero sin inventar un saldo", () => {
   const opening = utils.buildEntryPlan({
     type: "opening_balance",
-    destinationAccount: { id: "cash", asset_code: "CUP" },
+    destinationAccount: { id: "11111111-1111-4111-8111-111111111111", asset_code: "CUP" },
     destinationAmount: "0"
   });
   assert.equal(opening.error, null);
@@ -304,12 +304,12 @@ test("el constructor crea un asiento multimoneda equilibrado en USDT funcional",
     },
     lines: [
       {
-        account_id: "cup-cash", asset_code: "CUP", side: "debit", amount: "1200.00",
+        account_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", asset_code: "CUP", side: "debit", amount: "1200.00",
         fx_rate_to_usdt: "0.000833333333", rate_source: "actual_transaction",
         rate_quality: "confirmed", rate_observed_at: "2027-01-02T12:00:00.000Z",
       },
       {
-        account_id: "advance-cup", asset_code: "CUP", side: "credit", amount: "1200",
+        account_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", asset_code: "CUP", side: "credit", amount: "1200",
         fx_rate_to_usdt: "0.000833333333", rate_source: "actual_transaction",
         rate_quality: "confirmed", rate_observed_at: "2027-01-02T12:00:00.000Z",
       },
@@ -333,22 +333,22 @@ test("el constructor permite venta y coste de proveedor en el mismo asiento equi
     },
     lines: [
       {
-        account_id: "advance-cup", asset_code: "CUP", side: "debit", amount: "1200",
+        account_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", asset_code: "CUP", side: "debit", amount: "1200",
         fx_rate_to_usdt: "0.000833333333", rate_source: "actual_transaction",
         rate_quality: "confirmed", rate_observed_at: observed,
       },
       {
-        account_id: "sales", asset_code: "USDT", side: "credit", amount: "1",
+        account_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", asset_code: "USDT", side: "credit", amount: "1",
         fx_rate_to_usdt: "1", rate_source: "base_currency",
         rate_quality: "confirmed", rate_observed_at: observed,
       },
       {
-        account_id: "cogs", asset_code: "USDT", side: "debit", amount: "0.40",
+        account_id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", asset_code: "USDT", side: "debit", amount: "0.40",
         fx_rate_to_usdt: "1", rate_source: "base_currency",
         rate_quality: "confirmed", rate_observed_at: observed,
       },
       {
-        account_id: "provider-prepaid", asset_code: "USDT", side: "credit", amount: "0.40",
+        account_id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", asset_code: "USDT", side: "credit", amount: "0.40",
         fx_rate_to_usdt: "1", rate_source: "base_currency",
         rate_quality: "confirmed", rate_observed_at: observed,
       },
@@ -370,12 +370,12 @@ test("el constructor bloquea asientos desbalanceados antes de llamar a Supabase"
     },
     lines: [
       {
-        account_id: "cash", asset_code: "CUP", side: "debit", amount: "1200",
+        account_id: "11111111-1111-4111-8111-111111111111", asset_code: "CUP", side: "debit", amount: "1200",
         fx_rate_to_usdt: "0.001", rate_source: "actual_transaction",
         rate_quality: "confirmed", rate_observed_at: "2027-01-02T12:00:00.000Z",
       },
       {
-        account_id: "advance", asset_code: "CUP", side: "credit", amount: "1000",
+        account_id: "22222222-2222-4222-8222-222222222222", asset_code: "CUP", side: "credit", amount: "1000",
         fx_rate_to_usdt: "0.001", rate_source: "actual_transaction",
         rate_quality: "confirmed", rate_observed_at: "2027-01-02T12:00:00.000Z",
       },
@@ -398,12 +398,12 @@ test("el constructor fija USDT a uno y respeta la paridad contractual de Corona"
     },
     lines: [
       {
-        account_id: "cash", asset_code: asset, side: "debit", amount: "1",
+        account_id: "11111111-1111-4111-8111-111111111111", asset_code: asset, side: "debit", amount: "1",
         fx_rate_to_usdt: rate, rate_source: source, rate_quality: "confirmed",
         rate_observed_at: observed,
       },
       {
-        account_id: "offset", asset_code: asset, side: "credit", amount: "1",
+        account_id: "33333333-3333-4333-8333-333333333333", asset_code: asset, side: "credit", amount: "1",
         fx_rate_to_usdt: rate, rate_source: source, rate_quality: "confirmed",
         rate_observed_at: observed,
       },
@@ -423,19 +423,19 @@ test("el constructor conserva tasas estimadas y bloquea tasas observadas despué
     idempotency_key: "test-journal-v2-quality",
   };
   const line = {
-    account_id: "cash", asset_code: "CUP", side: "debit", amount: "1200",
+    account_id: "11111111-1111-4111-8111-111111111111", asset_code: "CUP", side: "debit", amount: "1200",
     fx_rate_to_usdt: "0.001", rate_source: "estimated", rate_quality: "estimated",
     rate_observed_at: "2027-01-02T12:00:00.000Z",
   };
   const result = journalV2.buildJournalPayload({
     header,
-    lines: [line, { ...line, account_id: "advance", side: "credit" }],
+    lines: [line, { ...line, account_id: "22222222-2222-4222-8222-222222222222", side: "credit" }],
   });
   assert.equal(result.error, null);
   assert.equal(result.payload.lines[0].rate_quality, "estimated");
   const stale = journalV2.buildJournalPayload({
     header: { ...header, idempotency_key: "test-journal-v2-future-rate" },
-    lines: [line, { ...line, account_id: "advance", side: "credit", rate_observed_at: "2027-01-02T12:06:00.000Z" }],
+    lines: [line, { ...line, account_id: "22222222-2222-4222-8222-222222222222", side: "credit", rate_observed_at: "2027-01-02T12:06:00.000Z" }],
   });
   assert.equal(stale.payload, null);
   assert.ok(stale.error);
@@ -449,13 +449,13 @@ test("el constructor rechaza cuentas repetidas, importes ambiguos y calidad de t
     idempotency_key: "test-journal-v2-invalid",
   };
   const line = {
-    account_id: "same-account", asset_code: "CUP", side: "debit", amount: "1",
+    account_id: "44444444-4444-4444-8444-444444444444", asset_code: "CUP", side: "debit", amount: "1",
     fx_rate_to_usdt: "1", rate_source: "actual_transaction", rate_quality: "confirmed",
     rate_observed_at: "2027-01-02T12:00:00.000Z",
   };
   assert.ok(journalV2.buildJournalPayload({header, lines:[line,{...line,side:"credit"}]}).error);
-  assert.ok(journalV2.buildJournalPayload({header, lines:[line,{...line,account_id:"other",side:"credit",amount:"1,00"}]}).error);
-  assert.ok(journalV2.buildJournalPayload({header, lines:[line,{...line,account_id:"other",side:"credit",rate_source:"estimated"}]}).error);
+  assert.ok(journalV2.buildJournalPayload({header, lines:[line,{...line,account_id:"55555555-5555-4555-8555-555555555555",side:"credit",amount:"1,00"}]}).error);
+  assert.ok(journalV2.buildJournalPayload({header, lines:[line,{...line,account_id:"55555555-5555-4555-8555-555555555555",side:"credit",rate_source:"estimated"}]}).error);
 });
 
 test("el constructor genera identidad determinista por fuente, referencia y fase", () => {
@@ -491,11 +491,11 @@ test("la recarga CUP aprobada registra activo, obligación Corona, bono y difere
       reviewed_at: "2027-01-02T10:10:00.000Z",
     },
     accounts: {
-      assetAccounts: { CUP: "cup-bank" },
-      coronaLiabilityAccountId: "corona-liability",
-      promotionExpenseAccountId: "promo-expense",
-      conversionGainAccountId: "fx-gain",
-      conversionLossAccountId: "fx-loss",
+      assetAccounts: { CUP: "66666666-6666-4666-8666-666666666666" },
+      coronaLiabilityAccountId: "77777777-7777-4777-8777-777777777777",
+      promotionExpenseAccountId: "88888888-8888-4888-8888-888888888888",
+      conversionGainAccountId: "99999999-9999-4999-8999-999999999999",
+      conversionLossAccountId: "abababab-abab-4bab-8bab-abababababab",
     },
   });
   assert.equal(result.error, null);
@@ -509,8 +509,8 @@ test("la recarga CUP aprobada registra activo, obligación Corona, bono y difere
   assert.equal(result.payload.lines[1].asset_code, "CORONA");
   assert.equal(result.payload.lines[1].side, "credit");
   assert.equal(result.payload.lines[1].amount, "0.7828");
-  assert.ok(result.payload.lines.some(line => line.account_id === "promo-expense" && line.side === "debit" && line.amount === "0.0228"));
-  assert.ok(result.payload.lines.some(line => line.account_id === "fx-gain" && line.side === "credit" && line.amount === "0.00923077"));
+  assert.ok(result.payload.lines.some(line => line.account_id === "88888888-8888-4888-8888-888888888888" && line.side === "debit" && line.amount === "0.0228"));
+  assert.ok(result.payload.lines.some(line => line.account_id === "99999999-9999-4999-8999-999999999999" && line.side === "credit" && line.amount === "0.00923077"));
   assert.equal(result.payload.metadata.time_basis, "deposit_approval_observed_at");
   assert.equal("user_id" in result.payload.metadata, false);
 });
@@ -530,9 +530,9 @@ test("la recarga de saldo móvil aprobada usa unidades MOBILE y no se confunde c
       reviewed_at: "2027-01-02T10:02:00.000Z",
     },
     accounts: {
-      assetAccounts: { MOBILE: "mobile-credit" },
-      coronaLiabilityAccountId: "corona-liability",
-      promotionExpenseAccountId: "promo-expense",
+      assetAccounts: { MOBILE: "acacacac-acac-4cac-8cac-acacacacacac" },
+      coronaLiabilityAccountId: "77777777-7777-4777-8777-777777777777",
+      promotionExpenseAccountId: "88888888-8888-4888-8888-888888888888",
     },
   });
   assert.equal(result.error, null);
@@ -541,7 +541,7 @@ test("la recarga de saldo móvil aprobada usa unidades MOBILE y no se confunde c
   assert.equal(result.payload.lines[0].asset_code, "MOBILE");
   assert.equal(result.payload.lines[0].fx_rate_to_usdt, "0.008333333333");
   assert.equal(result.payload.lines[1].amount, "1.03");
-  assert.equal(result.payload.lines[2].account_id, "promo-expense");
+  assert.equal(result.payload.lines[2].account_id, "88888888-8888-4888-8888-888888888888");
 });
 
 test("la recarga USDT usa tasa base uno y separa el bono de bienvenida del efectivo", () => {
@@ -559,9 +559,9 @@ test("la recarga USDT usa tasa base uno y separa el bono de bienvenida del efect
       reviewed_at: "2027-01-02T10:02:00.000Z",
     },
     accounts: {
-      assetAccounts: { USDT: "external-usdt" },
-      coronaLiabilityAccountId: "corona-liability",
-      promotionExpenseAccountId: "promo-expense",
+      assetAccounts: { USDT: "adadadad-adad-4dad-8dad-adadadadadad" },
+      coronaLiabilityAccountId: "77777777-7777-4777-8777-777777777777",
+      promotionExpenseAccountId: "88888888-8888-4888-8888-888888888888",
     },
   });
   assert.equal(result.error, null);
@@ -587,13 +587,71 @@ test("la recarga Corona se bloquea si no está aprobada, faltan fechas, tasa o c
     reviewed_at: "2027-01-02T10:02:00.000Z",
   };
   const accounts = {
-    assetAccounts: { CUP: "cup-bank" },
-    coronaLiabilityAccountId: "corona-liability",
-    promotionExpenseAccountId: "promo-expense",
+    assetAccounts: { CUP: "66666666-6666-4666-8666-666666666666" },
+    coronaLiabilityAccountId: "77777777-7777-4777-8777-777777777777",
+    promotionExpenseAccountId: "88888888-8888-4888-8888-888888888888",
   };
   assert.ok(journalV2.buildCoronaDepositPayload({deposit:{...base,status:"payment_review"},accounts}).error);
   assert.ok(journalV2.buildCoronaDepositPayload({deposit:{...base,reviewed_at:null},accounts}).error);
   assert.ok(journalV2.buildCoronaDepositPayload({deposit:{...base,exchange_rate:"0"},accounts}).error);
   assert.ok(journalV2.buildCoronaDepositPayload({deposit:base,accounts:{...accounts,coronaLiabilityAccountId:""}}).error);
   assert.ok(journalV2.buildCoronaDepositPayload({deposit:{...base,currency:"MOBILE"},accounts}).error);
+});
+
+
+test("el constructor rechaza UUID de cuenta inválido y notas demasiado largas", () => {
+  const observed = "2027-01-02T12:00:00.000Z";
+  const line = {
+    account_id: "11111111-1111-4111-8111-111111111111",
+    asset_code: "USDT",
+    side: "debit",
+    amount: "1",
+    fx_rate_to_usdt: "1",
+    rate_source: "base_currency",
+    rate_quality: "confirmed",
+    rate_observed_at: observed,
+  };
+  const header = {
+    transaction_type: "adjustment",
+    description: "Prueba UUID",
+    occurred_at: observed,
+    idempotency_key: "test-journal-v2-uuid",
+  };
+  assert.match(
+    journalV2.buildJournalPayload({header,lines:[{...line,account_id:"not-a-uuid"},{...line,account_id:"22222222-2222-4222-8222-222222222222",side:"credit"}]}).error,
+    /UUID válido/,
+  );
+  assert.match(
+    journalV2.buildJournalPayload({header,lines:[{...line,memo:"x".repeat(241)},{...line,account_id:"22222222-2222-4222-8222-222222222222",side:"credit"}]}).error,
+    /240 caracteres/,
+  );
+});
+
+test("la plantilla de recarga Corona registra el bono como gasto y no como efectivo cobrado", () => {
+  const result = journalV2.buildCoronaDepositPayload({
+    deposit: {
+      id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+      status: "approved",
+      payment_method: "USDT",
+      currency: "USDT",
+      amount: "1",
+      exchange_rate: "1",
+      credited_amount: "1",
+      welcome_bonus_amount: "0.03",
+      created_at: "2027-01-02T10:00:00.000Z",
+      reviewed_at: "2027-01-02T10:02:00.000Z",
+    },
+    accounts: {
+      assetAccounts: { USDT: "adadadad-adad-4dad-8dad-adadadadadad" },
+      coronaLiabilityAccountId: "77777777-7777-4777-8777-777777777777",
+      promotionExpenseAccountId: "88888888-8888-4888-8888-888888888888",
+    },
+  });
+  assert.equal(result.error, null);
+  assert.equal(result.debit_usdt, "1.03");
+  assert.equal(result.credit_usdt, "1.03");
+  const bonusLine = result.payload.lines.find(line => line.account_id === "88888888-8888-4888-8888-888888888888");
+  assert.equal(bonusLine.side, "debit");
+  assert.equal(bonusLine.amount, "0.03");
+  assert.equal(result.payload.lines.find(line => line.account_id === "adadadad-adad-4dad-8dad-adadadadadad").amount, "1");
 });
