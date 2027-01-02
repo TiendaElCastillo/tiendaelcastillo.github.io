@@ -904,6 +904,7 @@ test("no se reconoce venta si falta el anticipo o la entrega aún no terminó", 
     ...fixture,
     advanceJournalTransaction:{},
     accounts:{
+      coronaLiabilityAccount: financeAccountRef("45454545-4545-4454-8454-454545454545","CORONA","liability"),
       customerAdvanceUsdtAccount: financeAccountRef("56565656-5656-4565-8565-565656565656","USDT","liability"),
       salesRevenueAccount: financeAccountRef("89898989-8989-4898-8898-898989898989","USDT","revenue"),
     },
@@ -1242,4 +1243,47 @@ test("las plantillas verifican unidad, clase y estado de las cuentas antes de pr
     },
   };
   assert.match(journalV2.buildCoronaDepositPayload(coronaDeposit).error,/clasificación/);
+});
+
+
+test("venta y reembolso bloquean anticipos sin partidas completas, con importe distinto o revertidos", () => {
+  const fixture = walletOrderFixture({
+    order:{
+      status:"completed",
+      central_one_status:"completed",
+      central_one_order_id:"67676767-6767-4676-8676-676767676767",
+      central_one_checked_at:"2027-01-02T10:05:00.000Z",
+    },
+  });
+  const coronaAccount = financeAccountRef("45454545-4545-4454-8454-454545454545","CORONA","liability");
+  const advanceAccount = financeAccountRef("56565656-5656-4565-8565-565656565656","USDT","liability");
+  const accounts = {
+    coronaLiabilityAccount:coronaAccount,
+    customerAdvanceUsdtAccount:advanceAccount,
+    salesRevenueAccount:financeAccountRef("89898989-8989-4898-8898-898989898989","USDT","revenue"),
+  };
+  const posted = postedWalletAdvanceFixture(fixture,coronaAccount.account_id,advanceAccount.account_id);
+  const saleInput = {
+    ...fixture,
+    ...posted,
+    accounts,
+  };
+  assert.match(journalV2.buildWalletOrderSaleRecognitionPayload({
+    ...saleInput,
+    advanceJournalEntries:undefined,
+  }).error,/exactamente las dos partidas/);
+  assert.match(journalV2.buildWalletOrderSaleRecognitionPayload({
+    ...saleInput,
+    advanceJournalEntries:posted.advanceJournalEntries.map((line,index) =>
+      index === 0 ? {...line,native_amount:"0.99"} : line
+    ),
+  }).error,/no coincide exactamente/);
+  assert.match(journalV2.buildWalletOrderSaleRecognitionPayload({
+    ...saleInput,
+    advanceReversalTransactions:[{reversal_of:posted.advanceJournalTransaction.id}],
+  }).error,/ya fue revertido/);
+  assert.equal(journalV2.buildWalletOrderSaleRecognitionPayload({
+    ...saleInput,
+    advanceJournalEntries:posted.advanceJournalEntries,
+  }).error,null);
 });
