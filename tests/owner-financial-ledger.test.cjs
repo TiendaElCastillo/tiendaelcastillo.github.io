@@ -1051,6 +1051,12 @@ test("la devolución a Coronas requiere fallo final, reembolso del proveedor y a
   const result = journalV2.buildWalletOrderRefundPayload({
     ...fixture,
     refundTransaction,
+    advanceJournalTransaction:{
+      transaction_type:"customer_advance",
+      ledger_version:2,
+      external_source:"wallet_transactions",
+      external_reference:fixture.walletTransaction.id,
+    },
     saleJournalTransactions:[],
     accounts:{
       customerAdvanceUsdtAccount: financeAccountRef("56565656-5656-4565-8565-565656565656","USDT","liability"),
