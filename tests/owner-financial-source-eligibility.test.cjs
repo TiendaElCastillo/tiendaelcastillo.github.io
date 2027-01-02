@@ -20,6 +20,7 @@ function eteOrder(overrides = {}) {
     payment_source: "direct",
     payment_method: "Saldo móvil",
     payment_sender_phone: "55555555",
+    payment_reported_amount: null,
     price: "1200.00",
     payment_confirmation_source: "ete_cubacel",
     payment_confirmation_event_id: eteEventId,
@@ -49,6 +50,8 @@ function transferOrder(overrides = {}) {
     payment_source: "direct",
     payment_method: "Transferencia CUP",
     payment_sender_phone: "55555555",
+    payment_reference: "ABCD12345678",
+    payment_reported_amount: null,
     price: "1200.00",
     payment_confirmation_source: "transfermovil",
     payment_confirmation_transfer_event_id: transferEventId,
@@ -123,6 +126,8 @@ test("Transfermóvil exige referencia y marcadores del match PAGOxMOVIL aprobado
   assert.equal(evaluateDirectPayment(transferOrder(), transferEvidence({ bank_credit_event_ref: null })).eligible, false);
   assert.equal(evaluateDirectPayment(transferOrder(), transferEvidence({ transaction_reference: null })).eligible, false);
   assert.equal(evaluateDirectPayment(transferOrder(), transferEvidence({ amount: "1000" })).reason, "payment_amount_no_longer_matches_order");
+  assert.equal(evaluateDirectPayment(transferOrder({ payment_reference: "OTHER-REF" }), transferEvidence()).reason, "transfer_transaction_reference_no_longer_matches_order");
+  assert.equal(evaluateDirectPayment(transferOrder({ payment_reported_amount: "1000" }), transferEvidence()).reason, "customer_reported_amount_requires_manual_review");
   assert.equal(evaluateDirectPayment(transferOrder(), transferEvidence({ sender_phone: "55555556" })).reason, "transfer_sender_phone_no_longer_matches_order");
   assert.equal(
     evaluateDirectPayment(transferOrder({ payment_sender_phone: null }), transferEvidence({ sender_phone: null })).eligible,
