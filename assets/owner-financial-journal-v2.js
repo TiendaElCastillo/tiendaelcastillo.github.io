@@ -123,6 +123,7 @@
     const assetAccountId = String((accounts.assetAccounts || {})[currency] || "").trim();
     const liabilityAccountId = String(accounts.coronaLiabilityAccountId || "").trim();
     const promotionAccountId = String(accounts.promotionExpenseAccountId || "").trim();
+    const conversionClearingAccountId = String(accounts.conversionClearingAccountId || "").trim();
     if (!assetAccountId || !liabilityAccountId) return fail("Faltan las cuentas del activo recibido o del pasivo de Coronas.");
     if (bonusAmount > 0n && !promotionAccountId) return fail("Falta la cuenta de gasto promocional para contabilizar el bono.");
 
@@ -143,7 +144,6 @@
     const lines = [
       {
         account_id: assetAccountId,
-        asset_code: currency,
         side: "debit",
         amount: formatFixed(nativeAmount, AMOUNT_SCALE),
         fx_rate_to_usdt: rate,
@@ -154,7 +154,6 @@
       },
       {
         account_id: liabilityAccountId,
-        asset_code: "CORONA",
         side: "credit",
         amount: formatFixed(creditedAmount + bonusAmount, AMOUNT_SCALE),
         fx_rate_to_usdt: "1",
@@ -168,7 +167,6 @@
     if (bonusAmount > 0n) {
       lines.push({
         account_id: promotionAccountId,
-        asset_code: "USDT",
         side: "debit",
         amount: formatFixed(bonusAmount, AMOUNT_SCALE),
         fx_rate_to_usdt: "1",
@@ -181,33 +179,17 @@
 
     const nativeFunctional = multiplyToFunctional(nativeAmount, rateUnits);
     const conversionDifference = nativeFunctional - creditedAmount;
-    if (conversionDifference > 0n) {
-      const gainAccountId = String(accounts.conversionGainAccountId || "").trim();
-      if (!gainAccountId) return fail("Falta la cuenta de diferencia positiva de conversión.");
+    if (conversionDifference !== 0n) {
+      if (!conversionClearingAccountId) return fail("Falta la cuenta puente para diferencias de conversión pendientes de conciliar.");
       lines.push({
-        account_id: gainAccountId,
-        asset_code: "USDT",
-        side: "credit",
-        amount: formatFixed(conversionDifference, FUNCTIONAL_SCALE),
+        account_id: conversionClearingAccountId,
+        side: conversionDifference > 0n ? "credit" : "debit",
+        amount: formatFixed(conversionDifference > 0n ? conversionDifference : -conversionDifference, FUNCTIONAL_SCALE),
         fx_rate_to_usdt: "1",
         rate_source: "base_currency",
         rate_quality: "confirmed",
         rate_observed_at: occurredAt,
-        memo: "Diferencia entre el equivalente de la entrada original y el crédito base de Coronas.",
-      });
-    } else if (conversionDifference < 0n) {
-      const lossAccountId = String(accounts.conversionLossAccountId || "").trim();
-      if (!lossAccountId) return fail("Falta la cuenta de diferencia negativa de conversión.");
-      lines.push({
-        account_id: lossAccountId,
-        asset_code: "USDT",
-        side: "debit",
-        amount: formatFixed(-conversionDifference, FUNCTIONAL_SCALE),
-        fx_rate_to_usdt: "1",
-        rate_source: "base_currency",
-        rate_quality: "confirmed",
-        rate_observed_at: occurredAt,
-        memo: "Diferencia entre el equivalente de la entrada original y el crédito base de Coronas.",
+        memo: "Residuo entre el activo recibido y el crédito Corona redondeado; pendiente de conciliación, no se reconoce como beneficio.",
       });
     }
 
