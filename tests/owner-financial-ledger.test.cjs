@@ -1539,7 +1539,7 @@ test("la presentación de saldos v2 bloquea valoraciones incompletas y diferenci
     all_v2_rates_confirmed: true,
   });
   assert.equal(legacyHistory.functionalAmount, null);
-  assert.match(legacyHistory.functionalStatus, /histórico v1/i);
+  assert.match(legacyHistory.functionalStatus, /historial v1/i);
 
   const estimatedRate = utils.buildBalanceDisplay({
     account_class: "revenue",
