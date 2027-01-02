@@ -630,7 +630,7 @@ test("la recarga Corona se bloquea si no está aprobada, faltan fechas, tasa o c
   assert.ok(journalV2.buildCoronaDepositPayload({deposit:{...base,currency:"MOBILE",user_id:walletTransaction.user_id},walletTransaction,accounts}).error);
   assert.match(
     journalV2.buildCoronaDepositPayload({
-      deposit:{...base,exchange_rate:"1300",credited_amount:"0.76",user_id:walletTransaction.user_id},
+      deposit:{...base,exchange_rate:"1300",credited_amount:"0.76",welcome_bonus_amount:"0.0228",user_id:walletTransaction.user_id},
       walletTransaction:{...walletTransaction,amount:"0.7828"},
       accounts,
     }).error,
