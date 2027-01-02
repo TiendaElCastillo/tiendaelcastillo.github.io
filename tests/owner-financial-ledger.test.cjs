@@ -155,7 +155,7 @@ test("el módulo se carga antes del organizador del panel y nunca se incluye en 
 });
 
 test("la caché PWA incluye el nuevo script y renueva el shell", () => {
-  assert.match(sw, /shell-v267/);
+  assert.match(sw, /shell-v268/);
   assert.match(sw, /owner-financial-ledger\.js/);
   assert.match(sw, /admin-panel\.js\?v=35/);
   assert.match(sw, /admin-panel\.css\?v=39/);
