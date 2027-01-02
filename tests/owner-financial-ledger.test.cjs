@@ -1138,7 +1138,7 @@ test("las plantillas verifican unidad, clase y estado de las cuentas antes de pr
       amount:"1",
       exchange_rate:"1",
       credited_amount:"1",
-      welcome_bonus_amount:"0",
+      welcome_bonus_amount:"0.03",
       created_at:"2027-01-02T10:00:00.000Z",
       reviewed_at:"2027-01-02T10:02:00.000Z",
     },
