@@ -725,7 +725,7 @@ test("la plantilla Corona exige el movimiento real de cartera exacto y del mismo
     amount: "5",
     exchange_rate: "1",
     credited_amount: "5",
-    welcome_bonus_amount: "0",
+    welcome_bonus_amount: "0.03",
     created_at: "2027-01-02T10:00:00.000Z",
     reviewed_at: "2027-01-02T10:02:00.000Z",
   };
@@ -1050,7 +1050,7 @@ test("la devolución a Coronas requiere fallo final, reembolso del proveedor y a
   assert.equal(result.payload.lines[1].rate_source,"contractual_parity");
   assert.equal(result.payload.metadata.provider_refund_confirmed,true);
   assert.equal(result.payload.metadata.provider_refund_value_not_represented,true);
-  assert.match(result.payload.idempotency_key,/wallet_refund:abababab-abab-4bab-8bab-abababababab:customer_advance_reversal$/);
+  assert.match(result.payload.idempotency_key,/wallet_refund:abababab-abab-4bab-8bab-abababababab:advance_refund$/);
 });
 
 test("el reembolso bloquea falta de devolución del proveedor, importe incorrecto o venta ya reconocida", () => {
@@ -1147,7 +1147,7 @@ test("las plantillas verifican unidad, clase y estado de las cuentas antes de pr
       user_id:"abababab-abab-4bab-8bab-abababababab",
       kind:"deposit",
       currency:"USD",
-      amount:"1",
+      amount:"1.03",
     },
     accounts:{
       assetAccounts:{USDT:financeAccountRef("adadadad-adad-4dad-8dad-adadadadadad","USDT","asset")},
