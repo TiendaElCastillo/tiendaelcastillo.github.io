@@ -11,6 +11,7 @@ const read = (relative) => {
 };
 const financeScript = read("assets/owner-financial-ledger.js");
 const migration = read("supabase/migrations/20270101210000_owner_financial_ledger.sql");
+const indexMigration = read("supabase/migrations/20270102022500_owner_financial_fk_indexes.sql");
 const adminScript = read("assets/admin-panel.js");
 const html = read("index.html");
 const sw = read("sw.js");
@@ -150,6 +151,14 @@ test("los movimientos contabilizados son append-only y se corrigen con reversió
   assert.match(migration, /reversal_of/i);
   assert.match(migration, /owner_financial_post_transaction/i);
   assert.match(migration, /idempotency_key/i);
+});
+
+test("las cuatro claves foráneas nuevas del libro tienen índices dedicados", () => {
+  assert.match(indexMigration, /owner_financial_accounts_created_by_idx/);
+  assert.match(indexMigration, /owner_financial_accounts_updated_by_idx/);
+  assert.match(indexMigration, /owner_financial_transactions_created_by_idx/);
+  assert.match(indexMigration, /owner_financial_snapshots_created_by_idx/);
+  assert.doesNotMatch(indexMigration, /public\\.(?!owner_financial_)/);
 });
 
 test("el panel financiero no consulta ni ejecuta operaciones monetarias de proveedores", () => {
