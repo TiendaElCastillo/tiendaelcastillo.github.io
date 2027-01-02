@@ -601,6 +601,14 @@ test("la recarga Corona se bloquea si no está aprobada, faltan fechas, tasa o c
   assert.ok(journalV2.buildCoronaDepositPayload({deposit:{...base,exchange_rate:"0"},accounts}).error);
   assert.ok(journalV2.buildCoronaDepositPayload({deposit:base,accounts:{...accounts,coronaLiabilityAccountId:""}}).error);
   assert.ok(journalV2.buildCoronaDepositPayload({deposit:{...base,currency:"MOBILE"},accounts}).error);
+  assert.match(
+    journalV2.buildCoronaDepositPayload({
+      deposit:{...base,exchange_rate:"1300",credited_amount:"0.76"},
+      accounts,
+    }).error,
+    /cuenta puente/,
+    "La diferencia de valoración debe ir a clearing, no a beneficio automático",
+  );
 });
 
 
