@@ -82,6 +82,161 @@
     return rateUnits > 0n ? rateUnits : null;
   }
 
+  function validateWalletPurchaseEvidence(order, walletTransaction) {
+    if (!order || !walletTransaction) return "Falta el pedido o el movimiento original de cartera.";
+    const orderId = String(order.id || "").trim();
+    const userId = String(order.user_id || "").trim();
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    if (!uuid.test(orderId) || !uuid.test(userId)) return "El pedido o propietario no tiene un identificador válido.";
+    if (walletTransaction.order_id !== orderId ||
+        walletTransaction.user_id !== userId ||
+        walletTransaction.kind !== "purchase" ||
+        walletTransaction.currency !== "USD") {
+      return "El débito de cartera no coincide con el pedido, cliente o tipo de movimiento.";
+    }
+    const walletAmount = parseFixed(walletTransaction.amount, AMOUNT_SCALE, 16);
+    const orderPrice = parseFixed(order.price, AMOUNT_SCALE, 16);
+    if (walletAmount === null || orderPrice === null || walletAmount <= 0n || walletAmount !== orderPrice) {
+      return "El importe debitado de la cartera no coincide exactamente con orders.price.";
+    }
+    if (!isNonEmptyTimestamp(walletTransaction.created_at)) {
+      return "Falta la fecha del débito original de cartera.";
+    }
+    if (order.payment_source !== "wallet" ||
+        order.payment_method !== "Saldo de Tienda El Castillo" ||
+        order.payment_confirmed_by !== userId ||
+        !isNonEmptyTimestamp(order.payment_confirmed_at) ||
+        !isNonEmptyTimestamp(order.paid_at)) {
+      return "El pedido no conserva la confirmación original de una compra con cartera.";
+    }
+    if (order.wallet_refund_amount === null || order.wallet_refund_amount === undefined ||
+        !parseFixed(order.wallet_refund_amount, AMOUNT_SCALE, 16) ||
+        parseFixed(order.wallet_refund_amount, AMOUNT_SCALE, 16) !== orderPrice) {
+      return "La instantánea de valor de devolución no coincide con el débito original de cartera.";
+    }
+    if (walletTransaction.refund_exists === true) {
+      return "El pedido ya tiene una devolución en cartera y no debe crear un nuevo anticipo.";
+    }
+    return null;
+  }
+
+  function buildWalletOrderAdvancePayload(input) {
+    const data = input || {};
+    const order = data.order || {};
+    const purchase = data.walletTransaction || {};
+    const accounts = data.accounts || {};
+    const fail = (error) => ({payload:null,error,debit_usdt:null,credit_usdt:null});
+
+    const evidenceError = validateWalletPurchaseEvidence(order,purchase);
+    if (evidenceError) return fail(evidenceError);
+    if (order.status !== "processing") return fail("Solo se reclasifica como anticipo un pedido pagado en procesamiento.");
+    if (["completed","failed","cancelled","rejected"].includes(order.central_one_status)) {
+      return fail("El estado final del proveedor no admite crear un anticipo pendiente.");
+    }
+    const coronaAccount = String(accounts.coronaLiabilityAccountId || "").trim();
+    const advanceAccount = String(accounts.customerAdvanceUsdtAccountId || "").trim();
+    if (!coronaAccount || !advanceAccount) return fail("Faltan las cuentas de obligación Corona o anticipo USDT.");
+
+    const amount = formatFixed(parseFixed(purchase.amount,AMOUNT_SCALE,16),AMOUNT_SCALE);
+    const occurredAt = normalizeTimestamp(purchase.created_at);
+    const key = stableSourceKey("wallet_purchase",purchase.id || order.id,"customer_advance");
+    if (!key) return fail("No se pudo crear la clave idempotente del anticipo.");
+
+    return buildJournalPayload({
+      header:{
+        transaction_type:"customer_advance",
+        description:"Compra con Coronas: reclasificación del saldo consumido a anticipo del pedido",
+        occurred_at:occurredAt,
+        external_source:"wallet_transactions",
+        external_reference:String(purchase.id || order.id),
+        idempotency_key:key,
+        metadata:{
+          order_reference:String(order.order_code || order.id),
+          phase:"wallet_debit_to_pending_order_advance",
+          cogs_status:"not_available_until_provider_charge_is_verified",
+        },
+      },
+      lines:[
+        {
+          account_id:coronaAccount,asset_code:"CORONA",side:"debit",amount,
+          fx_rate_to_usdt:"1",rate_source:"contractual_parity",rate_quality:"confirmed",
+          rate_observed_at:occurredAt,
+          memo:"Reduce la obligación de Coronas gastadas por el cliente.",
+        },
+        {
+          account_id:advanceAccount,asset_code:"USDT",side:"credit",amount,
+          fx_rate_to_usdt:"1",rate_source:"base_currency",rate_quality:"confirmed",
+          rate_observed_at:occurredAt,
+          memo:"Crea el anticipo del pedido que aún no se ha entregado.",
+        },
+      ],
+    });
+  }
+
+  function buildWalletOrderSaleRecognitionPayload(input) {
+    const data = input || {};
+    const order = data.order || {};
+    const purchase = data.walletTransaction || {};
+    const accounts = data.accounts || {};
+    const fail = (error) => ({payload:null,error,debit_usdt:null,credit_usdt:null});
+
+    const evidenceError = validateWalletPurchaseEvidence(order,purchase);
+    if (evidenceError) return fail(evidenceError);
+    if (order.status !== "completed" || order.central_one_status !== "completed") {
+      return fail("La venta solo se reconoce cuando pedido y Central One están ambos completados.");
+    }
+    const providerReference = order.central_one_order_id || order.central_one_reference_code || order.central_one_request_id;
+    if (!isNonEmpty(providerReference) || !isNonEmptyTimestamp(order.central_one_checked_at)) {
+      return fail("Falta la referencia del proveedor o la hora observada de entrega.");
+    }
+    const advanceAccount = String(accounts.customerAdvanceUsdtAccountId || "").trim();
+    const revenueAccount = String(accounts.salesRevenueAccountId || "").trim();
+    if (!advanceAccount || !revenueAccount) return fail("Faltan las cuentas de anticipo USDT o ingresos por ventas.");
+
+    const amount = formatFixed(parseFixed(purchase.amount,AMOUNT_SCALE,16),AMOUNT_SCALE);
+    const occurredAt = normalizeTimestamp(order.central_one_checked_at);
+    const orderReference = String(order.id);
+    const key = stableSourceKey("central_one",orderReference,"delivery_completed");
+    if (!key) return fail("No se pudo crear la clave idempotente del reconocimiento de venta.");
+
+    return buildJournalPayload({
+      header:{
+        transaction_type:"sale_recognition",
+        description:"Venta reconocida tras entrega confirmada por Central One",
+        occurred_at:occurredAt,
+        external_source:"central_one_order",
+        external_reference:String(providerReference),
+        idempotency_key:key,
+        metadata:{
+          order_reference:String(order.order_code || order.id),
+          payment_source:"wallet",
+          delivery_time_basis:"central_one_completion_observed_at",
+          cogs_status:"unconfirmed_provider_cost_not_included",
+          provider_reference:String(providerReference),
+        },
+      },
+      lines:[
+        {
+          account_id:advanceAccount,asset_code:"USDT",side:"debit",amount,
+          fx_rate_to_usdt:"1",rate_source:"base_currency",rate_quality:"confirmed",
+          rate_observed_at:occurredAt,
+          memo:"Liquida el anticipo generado cuando se consumió la cartera.",
+        },
+        {
+          account_id:revenueAccount,asset_code:"USDT",side:"credit",amount,
+          fx_rate_to_usdt:"1",rate_source:"base_currency",rate_quality:"confirmed",
+          rate_observed_at:occurredAt,
+          memo:"Venta reconocida al observar la entrega completada.",
+        },
+      ],
+    });
+  }
+
+  function isNonEmptyTimestamp(value) {
+    return typeof value === "string" && value.trim().length > 0 &&
+      Number.isFinite(Date.parse(value));
+  }
+
   function buildCoronaDepositPayload(input) {
     const data = input || {};
     const deposit = data.deposit || {};
@@ -379,5 +534,7 @@
     buildJournalPayload,
     reciprocalRateToScale,
     buildCoronaDepositPayload,
+    buildWalletOrderAdvancePayload,
+    buildWalletOrderSaleRecognitionPayload,
   };
 })();
