@@ -11,7 +11,7 @@ const isTimestamp = (value) => isNonEmpty(value) && Number.isFinite(Date.parse(v
 const normalizeDecimal = (value) => {
   if (value === null || value === undefined || value === "") return null;
   const raw = String(value).trim();
-  if (!/^(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$/.test(raw)) return null;
+  if (!/^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/.test(raw)) return null;
   const [integer, fraction = ""] = raw.split(".");
   const cleanFraction = fraction.replace(/0+$/, "");
   return cleanFraction ? `${integer}.${cleanFraction}` : integer;
