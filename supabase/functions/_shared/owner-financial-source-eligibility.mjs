@@ -215,3 +215,78 @@ export function evaluateOrderLifecycle(order, paymentEvidence) {
     delivery: evaluateOrderDelivery(order),
   };
 }
+
+export function buildOwnerFinanceDirectPaymentQueue(input = {}) {
+  const orders = Array.isArray(input.orders) ? input.orders : [];
+  const eteEvents = Array.isArray(input.eteEvents) ? input.eteEvents : [];
+  const transferEvents = Array.isArray(input.transferEvents) ? input.transferEvents : [];
+  const requestedLimit = Number.isInteger(input.limit) ? input.limit : 100;
+  const limit = Math.min(200,Math.max(1,requestedLimit));
+
+  const eligibleOrders = orders.filter((order) =>
+    order && ["ete_cubacel","transfermovil"].includes(order.payment_confirmation_source)
+  );
+  const rows = eligibleOrders.map((order) => {
+    const source = order.payment_confirmation_source;
+    const eventId = source === "ete_cubacel"
+      ? order.payment_confirmation_event_id
+      : order.payment_confirmation_transfer_event_id;
+    const events = source === "ete_cubacel" ? eteEvents : transferEvents;
+    const matches = isNonEmpty(eventId) ? events.filter((event) => event && event.id === eventId) : [];
+    const duplicate = matches.length > 1;
+    const evidence = matches.length === 1 ? matches[0] : null;
+    const payment = duplicate
+      ? blocked("duplicate_canonical_event_reference")
+      : evaluateDirectPayment(order,evidence);
+    const delivery = evaluateOrderDelivery(order);
+    const nativeAsset = source === "ete_cubacel" ? "MOBILE" : "CUP";
+    const displayAmount = evidence && isPositiveAmount(evidence.amount)
+      ? String(evidence.amount)
+      : normalizeDecimal(order.price);
+    const occurredAt = evidence && isTimestamp(evidence.posted_at)
+      ? evidence.posted_at
+      : (isTimestamp(order.payment_confirmed_at) ? order.payment_confirmed_at : null);
+
+    return {
+      order_id:order.id,
+      order_reference:isNonEmpty(order.order_code) ? order.order_code : order.id,
+      payment_source:source,
+      payment_method:order.payment_method,
+      asset_code:nativeAsset,
+      amount:displayAmount,
+      payment_event_id:isUuid(eventId) ? eventId : null,
+      event_status:evidence && isNonEmpty(evidence.status) ? evidence.status : "missing",
+      payment_occurred_at:occurredAt,
+      payment_received_at:evidence && isTimestamp(evidence.received_at) ? evidence.received_at : null,
+      payment_status:payment.eligible ? "ready_for_accounting_review" : "manual_review",
+      payment_reason:payment.eligible ? null : payment.reason,
+      delivery_status:delivery.eligible ? "ready_for_accounting_review" : "not_ready",
+      delivery_reason:delivery.eligible ? null : delivery.reason,
+      provider_reference:delivery.eligible ? delivery.posting.provider_reference : null,
+      proof_present:isNonEmpty(order.proof_path),
+      player_validated:order.player_id_validated === true && isTimestamp(order.player_id_validated_at),
+      review_phase:delivery.eligible
+        ? "delivery_ready"
+        : (payment.eligible ? "payment_ready_delivery_pending" : "manual_review"),
+    };
+  });
+
+  rows.sort((left,right) => {
+    const leftTime = left.payment_occurred_at ? Date.parse(left.payment_occurred_at) : 0;
+    const rightTime = right.payment_occurred_at ? Date.parse(right.payment_occurred_at) : 0;
+    return rightTime-leftTime || left.order_reference.localeCompare(right.order_reference);
+  });
+
+  const items = rows.slice(0,limit);
+  return {
+    items,
+    total:rows.length,
+    truncated:rows.length>limit,
+    counts:{
+      eligible_payment:rows.filter((row) => row.payment_status==="ready_for_accounting_review").length,
+      manual_review:rows.filter((row) => row.payment_status==="manual_review").length,
+      delivery_ready:rows.filter((row) => row.delivery_status==="ready_for_accounting_review").length,
+      delivery_pending:rows.filter((row) => row.delivery_status!=="ready_for_accounting_review").length,
+    },
+  };
+}
