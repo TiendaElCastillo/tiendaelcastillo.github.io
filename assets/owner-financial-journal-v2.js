@@ -246,12 +246,17 @@
     const rateUnits = parseFixed(fx.rate_to_usdt,RATE_SCALE,12);
     const rateSource = String(fx.rate_source || "");
     const rateQuality = String(fx.rate_quality || "");
+    const rateProofReference = String(fx.proof_reference || "").trim();
     const rateObservedAt = normalizeTimestamp(fx.rate_observed_at);
     if (rateUnits === null || rateUnits <= 0n ||
         !RATE_SOURCES.has(rateSource) || rateSource === "base_currency" ||
         rateSource === "contractual_parity" ||
         !RATE_QUALITIES.has(rateQuality) || !rateObservedAt) {
       return fail("Falta una tasa histórica válida y su calidad/fuente explícita.");
+    }
+    if (rateQuality === "confirmed" &&
+        (rateProofReference.length < 4 || rateProofReference.length > 120)) {
+      return fail("Una tasa confirmada necesita una referencia de evidencia de conversión.");
     }
     if (rateSource === "estimated" && rateQuality !== "estimated") {
       return fail("Una tasa estimada debe mantener calidad estimated.");
@@ -285,6 +290,7 @@
           rate_quality:rateQuality,
           rate_source:rateSource,
           rate_observed_at:rateObservedAt,
+          ...(rateProofReference ? {rate_proof_reference:rateProofReference} : {}),
           phase:"direct_payment_to_pending_order_advance",
         },
       },
