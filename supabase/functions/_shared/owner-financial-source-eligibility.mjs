@@ -117,7 +117,7 @@ export function evaluateDirectPayment(order, evidence) {
       return blocked("transfer_event_reference_mismatch");
     }
     if (order.payment_method !== "Transferencia CUP" ||
-        (order.payment_submethod && order.payment_submethod !== "transfermovil")) {
+        order.payment_submethod !== "transfermovil") {
       return blocked("transfer_submethod_mismatch");
     }
     if (evidence.status !== "matched" || expectedOrderId !== order.id) {
