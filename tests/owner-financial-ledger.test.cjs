@@ -890,3 +890,111 @@ test("la reclasificación Corona bloquea importes, propietarios, reembolsos y pa
     ...fixture,order:{...fixture.order,payment_source:"direct"},accounts,
   }).error,/compra con cartera/);
 });
+
+
+function directPaymentCandidateFixture(asset = "MOBILE",sourceSystem = "ete_cubacel") {
+  const orderId = "91919191-9191-4919-8919-919191919191";
+  const sourceId = asset === "MOBILE"
+    ? "92929292-9292-4929-8929-929292929292"
+    : "93939393-9393-4939-8939-939393939393";
+  const occurredAt = "2027-01-02T10:00:00.000Z";
+  return {
+    order: {
+      id: orderId,
+      order_code: "TC-DIRECT-01",
+      status: "processing",
+      payment_source: "direct",
+      payment_confirmed_by: null,
+      payment_confirmed_at: occurredAt,
+      price: "1200",
+    },
+    paymentCandidate: {
+      eligible: true,
+      status: "ready_for_accounting_review",
+      posting: {
+        source_system: sourceSystem,
+        source_table: asset === "MOBILE" ? "private.ete_cubacel_events" : "private.transfer_cup_events",
+        source_id: sourceId,
+        posting_type: "payment_received",
+        order_id: orderId,
+        amount: "1200.00",
+        currency: "CUP",
+        asset_code: asset,
+        occurred_at: occurredAt,
+        evidence_quality: asset === "MOBILE" ? "ete_exact_inbound_sms_order_match" : "pago_x_movil_operational_match_owner_approved",
+        verification_policy: asset === "MOBILE" ? "exact_sender_phone_amount_and_unique_order_match" : "exact_recipient_amount_reference_and_unique_order_with_periodic_audit",
+      },
+    },
+    fxEvidence: {
+      asset_code: asset,
+      rate_to_usdt: asset === "MOBILE" ? "0.001" : "0.000833333333",
+      rate_source: "owner_observed",
+      rate_quality: "confirmed",
+      rate_observed_at: occurredAt,
+    },
+    accounts: {
+      assetAccounts: {
+        MOBILE: "aaaaaaa1-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
+        CUP: "aaaaaaa2-aaaa-4aaa-8aaa-aaaaaaaaaaa2",
+      },
+      customerAdvanceAccounts: {
+        MOBILE: "bbbbbbb1-bbbb-4bbb-8bbb-bbbbbbbbbbb1",
+        CUP: "bbbbbbb2-bbbb-4bbb-8bbb-bbbbbbbbbbb2",
+      },
+    },
+  };
+}
+
+test("ETECSA y Transfermóvil crean anticipos usando el activo nativo correcto", () => {
+  const mobile = directPaymentCandidateFixture("MOBILE","ete_cubacel");
+  const mobileResult = journalV2.buildDirectPaymentAdvancePayload(mobile);
+  assert.equal(mobileResult.error, null);
+  assert.equal(mobileResult.debit_usdt, "1.2");
+  assert.equal(mobileResult.credit_usdt, "1.2");
+  assert.equal(mobileResult.payload.lines[0].account_id,mobile.accounts.assetAccounts.MOBILE);
+  assert.equal(mobileResult.payload.lines[1].account_id,mobile.accounts.customerAdvanceAccounts.MOBILE);
+  assert.equal(mobileResult.payload.lines[0].rate_quality,"confirmed");
+  assert.equal(mobileResult.payload.metadata.phase,"direct_payment_to_pending_order_advance");
+
+  const cup = directPaymentCandidateFixture("CUP","transfermovil");
+  const cupResult = journalV2.buildDirectPaymentAdvancePayload(cup);
+  assert.equal(cupResult.error, null);
+  assert.equal(cupResult.debit_usdt,"1");
+  assert.equal(cupResult.credit_usdt,"1");
+  assert.equal(cupResult.payload.lines[0].account_id,cup.accounts.assetAccounts.CUP);
+  assert.equal(cupResult.payload.lines[1].account_id,cup.accounts.customerAdvanceAccounts.CUP);
+  assert.match(cupResult.payload.idempotency_key,/transfermovil:93939393-9393-4939-8939-939393939393:payment_received$/);
+});
+
+test("el anticipo directo bloquea tasas faltantes, antiguas o de otra unidad", () => {
+  const base = directPaymentCandidateFixture("CUP","transfermovil");
+  assert.match(journalV2.buildDirectPaymentAdvancePayload({...base,fxEvidence:null}).error,/tasa histórica/);
+  assert.match(journalV2.buildDirectPaymentAdvancePayload({
+    ...base,
+    fxEvidence:{...base.fxEvidence,rate_observed_at:"2027-01-02T10:06:00.000Z"},
+  }).error,/después del pago/);
+  assert.match(journalV2.buildDirectPaymentAdvancePayload({
+    ...base,
+    fxEvidence:{...base.fxEvidence,asset_code:"MOBILE"},
+  }).error,/no corresponde a la unidad/);
+  assert.match(journalV2.buildDirectPaymentAdvancePayload({
+    ...base,
+    fxEvidence:{...base.fxEvidence,rate_source:"estimated",rate_quality:"confirmed"},
+  }).error,/calidad estimated/);
+});
+
+test("el anticipo directo no acepta un candidato manual o un pedido distinto", () => {
+  const base = directPaymentCandidateFixture("MOBILE","ete_cubacel");
+  assert.match(journalV2.buildDirectPaymentAdvancePayload({
+    ...base,
+    paymentCandidate:{...base.paymentCandidate,eligible:false},
+  }).error,/no ha superado la conciliación/);
+  assert.match(journalV2.buildDirectPaymentAdvancePayload({
+    ...base,
+    paymentCandidate:{...base.paymentCandidate,posting:{...base.paymentCandidate.posting,order_id:"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"}},
+  }).error,/confirmación automática directa/);
+  assert.match(journalV2.buildDirectPaymentAdvancePayload({
+    ...base,
+    order:{...base.order,payment_confirmed_by:"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"},
+  }).error,/confirmación automática directa/);
+});
