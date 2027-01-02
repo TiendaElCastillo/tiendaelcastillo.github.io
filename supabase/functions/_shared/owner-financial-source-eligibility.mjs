@@ -7,6 +7,21 @@
 const isNonEmpty = (value) => typeof value === "string" && value.trim().length > 0;
 const isUuid = (value) => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 const isTimestamp = (value) => isNonEmpty(value) && Number.isFinite(Date.parse(value));
+
+const normalizeDecimal = (value) => {
+  if (value === null || value === undefined || value === "") return null;
+  const raw = String(value).trim();
+  if (!/^(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$/.test(raw)) return null;
+  const [integer, fraction = ""] = raw.split(".");
+  const cleanFraction = fraction.replace(/0+$/, "");
+  return cleanFraction ? `${integer}.${cleanFraction}` : integer;
+};
+const decimalsEqual = (left, right) => {
+  const a = normalizeDecimal(left);
+  const b = normalizeDecimal(right);
+  return a !== null && b !== null && a === b;
+};
+
 const isPositiveAmount = (value) => {
   if (value === null || value === undefined || value === "") return false;
   const normalized = String(value).trim();
@@ -51,6 +66,10 @@ export function evaluateDirectPayment(order, evidence) {
   if (source !== "ete_cubacel" && source !== "transfermovil") {
     return blocked("payment_source_not_automatically_supported");
   }
+  if (order.payment_source !== "direct") return blocked("not_a_direct_external_payment");
+  if (order.payment_confirmed_by !== null && order.payment_confirmed_by !== undefined) {
+    return blocked("payment_was_not_confirmed_by_automatic_source");
+  }
   if (!evidence || !isUuid(evidence.id)) return blocked("canonical_payment_event_missing");
 
   let sourceTable;
@@ -71,7 +90,8 @@ export function evaluateDirectPayment(order, evidence) {
     if (evidence.status !== "matched" || expectedOrderId !== order.id) {
       return blocked("ete_event_not_matched_to_this_order");
     }
-    if (evidence.sender !== "ETECSA" || evidence.currency !== "CUP") {
+    if (evidence.sender !== "ETECSA" || evidence.currency !== "CUP" ||
+        order.payment_method !== "Saldo móvil") {
       return blocked("ete_event_source_or_currency_invalid");
     }
   } else {
@@ -83,7 +103,8 @@ export function evaluateDirectPayment(order, evidence) {
     if (!isNonEmpty(paymentEventLink) || paymentEventLink !== evidence.id) {
       return blocked("transfer_event_reference_mismatch");
     }
-    if (order.payment_submethod && order.payment_submethod !== "transfermovil") {
+    if (order.payment_method !== "Transferencia CUP" ||
+        (order.payment_submethod && order.payment_submethod !== "transfermovil")) {
       return blocked("transfer_submethod_mismatch");
     }
     if (evidence.status !== "matched" || expectedOrderId !== order.id) {
@@ -101,8 +122,12 @@ export function evaluateDirectPayment(order, evidence) {
   }
 
   if (!isPositiveAmount(evidence.amount)) return blocked("payment_event_amount_invalid");
+  if (!decimalsEqual(evidence.amount, order.price)) return blocked("payment_amount_no_longer_matches_order");
   // Never substitute received_at for the original operation timestamp: SMS can arrive late.
-  if (!isTimestamp(evidence.posted_at)) return blocked("payment_operation_timestamp_untrusted");
+  if (!isTimestamp(evidence.posted_at) || !isTimestamp(evidence.received_at) ||
+      Date.parse(evidence.posted_at) > Date.parse(evidence.received_at)) {
+    return blocked("payment_operation_timestamp_untrusted");
+  }
 
   return ready({
     source_system: sourceSystem,
