@@ -1,4 +1,4 @@
-CREATE OR REPLACE FUNCTION public.owner_finance_direct_payment_queue_sources_v1(
+CREATE OR REPLACE FUNCTION private.owner_finance_direct_payment_queue_sources_v1_impl(
   p_admin_id uuid,
   p_limit integer DEFAULT 100,
   p_offset integer DEFAULT 0
@@ -218,6 +218,32 @@ BEGIN
     'has_more', v_has_more
   );
 END
+$function$;
+
+-- The sensitive implementation lives in the non-exposed private schema.
+-- service_role may resolve and execute this one function but has no direct
+-- SELECT privilege on either source inbox.
+GRANT USAGE ON SCHEMA private TO service_role;
+REVOKE ALL ON FUNCTION private.owner_finance_direct_payment_queue_sources_v1_impl(uuid, integer, integer)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION private.owner_finance_direct_payment_queue_sources_v1_impl(uuid, integer, integer)
+  TO service_role;
+
+-- PostgREST exposes only this SECURITY INVOKER wrapper in public. It has no
+-- extra privileges; its caller must already be service_role and the private
+-- implementation rechecks the service JWT and current admin profile.
+CREATE OR REPLACE FUNCTION public.owner_finance_direct_payment_queue_sources_v1(
+  p_admin_id uuid,
+  p_limit integer DEFAULT 100,
+  p_offset integer DEFAULT 0
+)
+RETURNS jsonb
+LANGUAGE sql
+STABLE
+SECURITY INVOKER
+SET search_path = ''
+AS $function$
+  SELECT private.owner_finance_direct_payment_queue_sources_v1_impl($1, $2, $3);
 $function$;
 
 REVOKE ALL ON FUNCTION public.owner_finance_direct_payment_queue_sources_v1(uuid, integer, integer)
