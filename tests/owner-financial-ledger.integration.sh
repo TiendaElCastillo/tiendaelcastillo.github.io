@@ -11,8 +11,10 @@ export PGHOST PGPORT PGUSER PGPASSWORD PGDATABASE
 TEST_DATABASE="owner_financial_ledger_test"
 MIGRATION="supabase/migrations/20270101210000_owner_financial_ledger.sql"
 INDEX_MIGRATION="supabase/migrations/20270102022500_owner_financial_fk_indexes.sql"
+JOURNAL_MIGRATION="supabase/migrations/20270102032222_financial_journal_v2.sql"
 test -f "$MIGRATION"
 test -f "$INDEX_MIGRATION"
+test -f "$JOURNAL_MIGRATION"
 
 export PGDATABASE=postgres
 dropdb --if-exists "$TEST_DATABASE" >/dev/null 2>&1 || true
@@ -75,6 +77,7 @@ SQL
 echo "==> Aplicar las migraciones reales del libro financiero"
 psql -v ON_ERROR_STOP=1 -f "$MIGRATION"
 psql -v ON_ERROR_STOP=1 -f "$INDEX_MIGRATION"
+psql -v ON_ERROR_STOP=1 -f "$JOURNAL_MIGRATION"
 
 echo "==> Verificar privilegios y aislamiento antes de contabilizar"
 psql -v ON_ERROR_STOP=1 <<'SQL'
@@ -116,6 +119,29 @@ BEGIN
      OR NOT has_function_privilege('authenticated','public.owner_financial_reverse_transaction(uuid,text)','EXECUTE') THEN
     RAISE EXCEPTION 'authenticated admin role must call owner ledger RPCs';
   END IF;
+  IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid='public.owner_financial_journal_entries'::regclass) THEN
+    RAISE EXCEPTION 'RLS must be enabled on v2 journal entries';
+  END IF;
+  IF has_table_privilege('anon','public.owner_financial_journal_entries','SELECT')
+     OR has_table_privilege('anon','public.owner_financial_account_balances_v2','SELECT') THEN
+    RAISE EXCEPTION 'anon must not read v2 journal tables or balances';
+  END IF;
+  IF has_table_privilege('authenticated','public.owner_financial_journal_entries','INSERT')
+     OR has_table_privilege('authenticated','public.owner_financial_journal_entries','UPDATE')
+     OR has_table_privilege('authenticated','public.owner_financial_journal_entries','DELETE') THEN
+    RAISE EXCEPTION 'authenticated must not write v2 journal lines directly';
+  END IF;
+  IF has_function_privilege('anon','public.owner_financial_post_journal_v2(jsonb)','EXECUTE')
+     OR has_function_privilege('anon','public.owner_financial_reverse_journal_v2(uuid,text)','EXECUTE')
+     OR has_function_privilege('anon','private.owner_financial_post_journal_v2(jsonb)','EXECUTE')
+     OR has_function_privilege('anon','private.owner_financial_reverse_journal_v2(uuid,text)','EXECUTE') THEN
+    RAISE EXCEPTION 'anon must not call v2 journal RPCs';
+  END IF;
+  IF NOT has_function_privilege('authenticated','public.owner_financial_post_journal_v2(jsonb)','EXECUTE')
+     OR NOT has_function_privilege('authenticated','public.owner_financial_reverse_journal_v2(uuid,text)','EXECUTE') THEN
+    RAISE EXCEPTION 'authenticated admins must call v2 journal RPCs';
+  END IF;
+
   IF (SELECT count(*) FROM pg_indexes WHERE schemaname='public' AND indexname IN (
     'owner_financial_accounts_created_by_idx',
     'owner_financial_accounts_updated_by_idx',
@@ -183,6 +209,22 @@ BEGIN
     RAISE EXCEPTION 'An identical idempotent request must return the same transaction';
   END IF;
 
+  BEGIN
+    PERFORM public.owner_financial_post_journal_v2(
+      jsonb_build_object(
+        'transaction_type','payment_received',
+        'description','Intento de cliente sobre diario v2',
+        'idempotency_key','test-customer-v2-denied',
+        'lines',jsonb_build_array()
+      )
+    );
+  EXCEPTION WHEN insufficient_privilege THEN
+    v_denied := true;
+  END;
+  IF NOT v_denied THEN
+    RAISE EXCEPTION 'A customer was not denied the v2 journal RPC';
+  END IF;
+  v_denied := false;
   BEGIN
     PERFORM public.owner_financial_post_transaction(
       v_payload || jsonb_build_object('description','Contenido diferente')
@@ -281,6 +323,189 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'Zero opening balance must still be recorded as initialized';
   END IF;
+  -- A direct CUP receipt is booked as an asset plus a customer advance, not sales.
+  v_payload := jsonb_build_object(
+    'transaction_type','payment_received',
+    'description','Cobro directo de pedido como anticipo',
+    'occurred_at',now(),
+    'external_source','ete_cubacel',
+    'external_reference','synthetic-event-payment-001',
+    'idempotency_key','test-v2-payment-received-001',
+    'lines',jsonb_build_array(
+      jsonb_build_object(
+        'account_id',v_cup,'side','debit','amount','1200',
+        'fx_rate_to_usdt','0.000833333333','rate_source','actual_transaction',
+        'rate_quality','confirmed','rate_observed_at',now()
+      ),
+      jsonb_build_object(
+        'account_id',(SELECT id FROM public.owner_financial_accounts WHERE code='customer_advance_cup'),
+        'side','credit','amount','1200',
+        'fx_rate_to_usdt','0.000833333333','rate_source','actual_transaction',
+        'rate_quality','confirmed','rate_observed_at',now()
+      )
+    )
+  );
+  v_tx := public.owner_financial_post_journal_v2(v_payload);
+  v_same := public.owner_financial_post_journal_v2(v_payload);
+  IF v_tx <> v_same THEN
+    RAISE EXCEPTION 'Identical v2 retry must return the original journal header';
+  END IF;
+
+  BEGIN
+    PERFORM public.owner_financial_post_journal_v2(
+      v_payload || jsonb_build_object('description','Payload distinto con la misma clave')
+    );
+    RAISE EXCEPTION 'A changed payload reused the same v2 idempotency key';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM = 'A changed payload reused the same v2 idempotency key' THEN
+      RAISE;
+    END IF;
+  END;
+
+  -- Recognize the sale only on delivery and record provider COGS in the same balanced journal.
+  v_payload := jsonb_build_object(
+    'transaction_type','sale_recognition',
+    'description','Entrega completada: venta y coste proveedor',
+    'occurred_at',now(),
+    'external_source','central_one',
+    'external_reference','synthetic-order-delivered-001',
+    'idempotency_key','test-v2-sale-cogs-001',
+    'lines',jsonb_build_array(
+      jsonb_build_object(
+        'account_id',(SELECT id FROM public.owner_financial_accounts WHERE code='customer_advance_cup'),
+        'side','debit','amount','1200',
+        'fx_rate_to_usdt','0.000833333333','rate_source','actual_transaction',
+        'rate_quality','confirmed','rate_observed_at',now()
+      ),
+      jsonb_build_object(
+        'account_id',(SELECT id FROM public.owner_financial_accounts WHERE code='sales_revenue_usdt'),
+        'side','credit','amount','1',
+        'fx_rate_to_usdt','1','rate_source','base_currency',
+        'rate_quality','confirmed','rate_observed_at',now()
+      ),
+      jsonb_build_object(
+        'account_id',(SELECT id FROM public.owner_financial_accounts WHERE code='provider_cogs_usdt'),
+        'side','debit','amount','0.40',
+        'fx_rate_to_usdt','1','rate_source','base_currency',
+        'rate_quality','confirmed','rate_observed_at',now()
+      ),
+      jsonb_build_object(
+        'account_id',(SELECT id FROM public.owner_financial_accounts WHERE code='central_one_prepaid'),
+        'side','credit','amount','0.40',
+        'fx_rate_to_usdt','1','rate_source','base_currency',
+        'rate_quality','confirmed','rate_observed_at',now()
+      )
+    )
+  );
+  v_conversion := public.owner_financial_post_journal_v2(v_payload);
+  IF (SELECT count(*) FROM public.owner_financial_journal_entries WHERE transaction_id=v_conversion) <> 4 THEN
+    RAISE EXCEPTION 'V2 journal must persist four sale/COGS lines';
+  END IF;
+
+  -- Unbalanced journals and unsupported rate claims must fail before committing a header.
+  v_duplicate_rejected := false;
+  BEGIN
+    PERFORM public.owner_financial_post_journal_v2(
+      jsonb_build_object(
+        'transaction_type','payment_received',
+        'description','Asiento desbalanceado de prueba',
+        'idempotency_key','test-v2-unbalanced-001',
+        'lines',jsonb_build_array(
+          jsonb_build_object(
+            'account_id',v_cup,'side','debit','amount','1200',
+            'fx_rate_to_usdt','0.000833333333','rate_source','actual_transaction',
+            'rate_quality','confirmed','rate_observed_at',now()
+          ),
+          jsonb_build_object(
+            'account_id',(SELECT id FROM public.owner_financial_accounts WHERE code='customer_advance_cup'),
+            'side','credit','amount','1000',
+            'fx_rate_to_usdt','0.000833333333','rate_source','actual_transaction',
+            'rate_quality','confirmed','rate_observed_at',now()
+          )
+        )
+      )
+    );
+  EXCEPTION WHEN OTHERS THEN
+    v_duplicate_rejected := true;
+  END;
+  IF NOT v_duplicate_rejected OR EXISTS (
+    SELECT 1 FROM public.owner_financial_transactions WHERE idempotency_key='test-v2-unbalanced-001'
+  ) THEN
+    RAISE EXCEPTION 'Unbalanced v2 journal must leave no transaction header';
+  END IF;
+
+  v_duplicate_rejected := false;
+  BEGIN
+    PERFORM public.owner_financial_post_journal_v2(
+      jsonb_build_object(
+        'transaction_type','p2p_purchase',
+        'description','Tasa USDT falsa',
+        'idempotency_key','test-v2-invalid-usdt-rate',
+        'lines',jsonb_build_array(
+          jsonb_build_object(
+            'account_id',v_qusd,'side','debit','amount','1',
+            'fx_rate_to_usdt','1','rate_source','market_quote',
+            'rate_quality','confirmed','rate_observed_at',now()
+          ),
+          jsonb_build_object(
+            'account_id',(SELECT id FROM public.owner_financial_accounts WHERE code='customer_advance_usdt'),
+            'side','credit','amount','1',
+            'fx_rate_to_usdt','1.05','rate_source','owner_observed',
+            'rate_quality','confirmed','rate_observed_at',now()
+          )
+        )
+      )
+    );
+  EXCEPTION WHEN OTHERS THEN
+    v_duplicate_rejected := true;
+  END;
+  IF NOT v_duplicate_rejected THEN
+    RAISE EXCEPTION 'USDT functional rate must remain exactly 1';
+  END IF;
+
+  -- Currency liabilities are distinct from the pre-existing Corona balance obligation.
+  IF NOT EXISTS (
+    SELECT 1 FROM public.owner_financial_accounts
+    WHERE code='customer_advance_mobile'
+      AND asset_code='MOBILE'
+      AND account_class='liability'
+      AND normal_side='credit'
+  ) THEN
+    RAISE EXCEPTION 'A Cubacel customer advance liability account must exist';
+  END IF;
+
+  -- The v2 reversal copies and inverts all native and functional lines.
+  v_reversal := public.owner_financial_reverse_journal_v2(v_tx,'Reversión sintética del pago de prueba');
+  IF v_reversal IS NULL OR
+     public.owner_financial_reverse_journal_v2(v_tx,'Mismo motivo') <> v_reversal THEN
+    RAISE EXCEPTION 'V2 reversal must be idempotent';
+  END IF;
+  SELECT count(*) INTO v_reversal_entries
+  FROM public.owner_financial_journal_entries
+  WHERE transaction_id=v_reversal;
+  IF v_reversal_entries <> 2 THEN
+    RAISE EXCEPTION 'V2 reversal must copy and invert every journal line';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1
+    FROM public.owner_financial_journal_entries original
+    JOIN public.owner_financial_journal_entries reversed
+      ON reversed.transaction_id=v_reversal
+     AND reversed.account_id=original.account_id
+     AND reversed.native_amount=original.native_amount
+     AND reversed.fx_rate_to_usdt=original.fx_rate_to_usdt
+     AND reversed.side<>original.side
+    WHERE original.transaction_id=v_tx
+  ) THEN
+    RAISE EXCEPTION 'V2 reversal must preserve the original rates and inverse sides';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM public.owner_financial_transactions t
+    WHERE t.id IN (v_tx,v_conversion,v_reversal) AND t.ledger_version <> 2
+  ) THEN
+    RAISE EXCEPTION 'V2 journal transactions must be tagged ledger_version=2';
+  END IF;
 END
 $behavior$;
 RESET ROLE;
@@ -305,6 +530,14 @@ BEGIN
   IF v_count <> 0 THEN
     RAISE EXCEPTION 'A customer can read owner transaction entries';
   END IF;
+  SELECT count(*) INTO v_count FROM public.owner_financial_journal_entries;
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'A customer can read v2 owner journal entries';
+  END IF;
+  SELECT count(*) INTO v_count FROM public.owner_financial_account_balances_v2;
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'A customer can read v2 owner financial balances';
+  END IF;
   BEGIN
     PERFORM public.owner_financial_post_transaction(
       jsonb_build_object(
@@ -326,5 +559,5 @@ END
 $customer$;
 RESET ROLE;
 
-SELECT 'PASS: owner financial ledger schema, security, exact amounts and reversible posting' AS integration_test;
+SELECT 'PASS: owner financial ledger v1/v2 schema, RLS, balanced multiactive journals, idempotency and reversals' AS integration_test;
 SQL
