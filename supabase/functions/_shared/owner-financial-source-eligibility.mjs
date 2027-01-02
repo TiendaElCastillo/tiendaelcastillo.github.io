@@ -140,7 +140,12 @@ export function evaluateDirectPayment(order, evidence) {
     currency: "CUP",
     occurred_at: evidence.posted_at,
     confirmed_at: order.payment_confirmed_at,
-    evidence_quality: source === "transfermovil" ? "bank_credit_independently_verified" : "matched_inbound_ete_sms",
+    evidence_quality: source === "transfermovil"
+      ? "pago_x_movil_operational_match_owner_approved"
+      : "ete_exact_inbound_sms_order_match",
+    verification_policy: source === "transfermovil"
+      ? "exact_recipient_amount_reference_and_unique_order_with_periodic_audit"
+      : "exact_sender_phone_amount_and_unique_order_match",
   });
 }
 
