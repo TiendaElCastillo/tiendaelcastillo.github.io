@@ -121,6 +121,11 @@ test("Transfermóvil exige referencia y marcadores del match PAGOxMOVIL aprobado
   assert.equal(accepted.eligible, true);
   assert.equal(accepted.posting.evidence_quality, "pago_x_movil_operational_match_owner_approved");
   assert.equal(accepted.posting.verification_policy, "exact_recipient_amount_reference_and_unique_order_with_periodic_audit");
+  assert.equal(
+    evaluateDirectPayment(transferOrder({ payment_reference: "abcd 1234 5678" }), transferEvidence()).eligible,
+    true,
+    "Debe normalizar mayúsculas y espacios de la referencia bancaria del pedido",
+  );
   assert.equal(evaluateDirectPayment(transferOrder(), transferEvidence({ credit_verified_at: null })).reason, "transfer_operational_match_markers_missing");
   assert.equal(evaluateDirectPayment(transferOrder(), transferEvidence({ bank_credit_event_ref: "OTHER-REF" })).reason, "transfer_operational_match_markers_missing");
   assert.equal(evaluateDirectPayment(transferOrder(), transferEvidence({ bank_credit_event_ref: null })).eligible, false);
