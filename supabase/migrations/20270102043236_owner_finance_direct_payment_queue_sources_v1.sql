@@ -1,3 +1,7 @@
+CREATE SCHEMA IF NOT EXISTS owner_finance_private AUTHORIZATION postgres;
+REVOKE ALL ON SCHEMA owner_finance_private FROM PUBLIC, anon, authenticated, service_role;
+GRANT USAGE ON SCHEMA owner_finance_private TO service_role;
+
 CREATE OR REPLACE FUNCTION owner_finance_private.owner_finance_direct_payment_queue_sources_v1_impl(
   p_admin_id uuid,
   p_limit integer DEFAULT 100,
@@ -220,12 +224,6 @@ BEGIN
 END
 $function$;
 
--- The sensitive implementation lives in a dedicated, non-exposed schema.
--- service_role may resolve and execute this one function but has no direct
--- SELECT privilege on either source inbox.
-CREATE SCHEMA IF NOT EXISTS owner_finance_private AUTHORIZATION postgres;
-REVOKE ALL ON SCHEMA owner_finance_private FROM PUBLIC, anon, authenticated, service_role;
-GRANT USAGE ON SCHEMA owner_finance_private TO service_role;
 REVOKE ALL ON FUNCTION owner_finance_private.owner_finance_direct_payment_queue_sources_v1_impl(uuid, integer, integer)
   FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION owner_finance_private.owner_finance_direct_payment_queue_sources_v1_impl(uuid, integer, integer)
