@@ -16,6 +16,10 @@ function eteOrder(overrides = {}) {
     id: orderId,
     status: "processing",
     payment_confirmed_at: completedAt,
+    payment_confirmed_by: null,
+    payment_source: "direct",
+    payment_method: "Saldo móvil",
+    price: "1200.00",
     payment_confirmation_source: "ete_cubacel",
     payment_confirmation_event_id: eteEventId,
     ...overrides,
@@ -40,6 +44,10 @@ function transferOrder(overrides = {}) {
     id: orderId,
     status: "processing",
     payment_confirmed_at: completedAt,
+    payment_confirmed_by: null,
+    payment_source: "direct",
+    payment_method: "Transferencia CUP",
+    price: "1200.00",
     payment_confirmation_source: "transfermovil",
     payment_confirmation_transfer_event_id: transferEventId,
     payment_submethod: "transfermovil",
@@ -81,6 +89,9 @@ test("ETECSA no admite evento diferente, no conciliado, conflictivo ni de otro p
   assert.equal(evaluateDirectPayment(eteOrder(), eteEvidence({ status: "pending" })).eligible, false);
   assert.equal(evaluateDirectPayment(eteOrder(), eteEvidence({ status: "conflict" })).eligible, false);
   assert.equal(evaluateDirectPayment(eteOrder(), eteEvidence({ matched_order_id: transferEventId })).eligible, false);
+  assert.equal(evaluateDirectPayment(eteOrder(), eteEvidence({ amount: "1199.99" })).reason, "payment_amount_no_longer_matches_order");
+  assert.equal(evaluateDirectPayment(eteOrder({ payment_source: "wallet" }), eteEvidence()).reason, "not_a_direct_external_payment");
+  assert.equal(evaluateDirectPayment(eteOrder({ payment_confirmed_by: "admin-user" }), eteEvidence()).reason, "payment_was_not_confirmed_by_automatic_source");
 });
 
 test("no usa received_at como sustituto de posted_at en SMS tardíos", () => {
@@ -96,6 +107,8 @@ test("Transfermóvil exige referencia y confirmación independiente del abono", 
   assert.equal(evaluateDirectPayment(transferOrder(), transferEvidence({ credit_verified_at: null })).reason, "transfer_credit_not_independently_verified");
   assert.equal(evaluateDirectPayment(transferOrder(), transferEvidence({ bank_credit_event_ref: null })).eligible, false);
   assert.equal(evaluateDirectPayment(transferOrder(), transferEvidence({ transaction_reference: null })).eligible, false);
+  assert.equal(evaluateDirectPayment(transferOrder(), transferEvidence({ amount: "1000" })).reason, "payment_amount_no_longer_matches_order");
+  assert.equal(evaluateDirectPayment(transferOrder({ payment_method: "Saldo móvil" }), transferEvidence()).reason, "transfer_submethod_mismatch");
 });
 
 test("Transfermóvil rechaza submétodo distinto, referencia cruzada y evento ambiguo", () => {
