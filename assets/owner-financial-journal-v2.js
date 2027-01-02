@@ -108,6 +108,21 @@
         !isNonEmptyTimestamp(order.payment_confirmed_at)) {
       return fail("La unidad o fecha del pago directo no es válida.");
     }
+    const expectedSource = posting.asset_code === "MOBILE" ? "ete_cubacel" : "transfermovil";
+    const expectedTable = posting.asset_code === "MOBILE"
+      ? "private.ete_cubacel_events"
+      : "private.transfer_cup_events";
+    const expectedMethod = posting.asset_code === "MOBILE" ? "Saldo móvil" : "Transferencia CUP";
+    if (posting.source_system !== expectedSource ||
+        posting.source_table !== expectedTable ||
+        order.payment_confirmation_source !== expectedSource ||
+        order.payment_method !== expectedMethod ||
+        (posting.asset_code === "CUP" && order.payment_submethod !== "transfermovil")) {
+      return fail("El origen, submétodo y activo nativo del pago no son coherentes.");
+    }
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(posting.source_id || ""))) {
+      return fail("El identificador del evento de pago no es válido.");
+    }
     const amount = parseFixed(posting.amount,AMOUNT_SCALE,16);
     const orderAmount = parseFixed(order.price,AMOUNT_SCALE,16);
     if (amount === null || amount <= 0n || orderAmount === null || amount !== orderAmount) {
