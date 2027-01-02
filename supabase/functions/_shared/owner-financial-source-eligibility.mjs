@@ -161,6 +161,7 @@ export function evaluateDirectPayment(order, evidence) {
     idempotency_key: `owner-finance:v1:${sourceSystem}:${sourceId}:payment_received`,
     amount: String(evidence.amount),
     currency: "CUP",
+    asset_code: source === "ete_cubacel" ? "MOBILE" : "CUP",
     occurred_at: evidence.posted_at,
     confirmed_at: order.payment_confirmed_at,
     evidence_quality: source === "transfermovil"
