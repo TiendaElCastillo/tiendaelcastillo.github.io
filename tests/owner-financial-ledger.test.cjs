@@ -943,6 +943,7 @@ function directPaymentCandidateFixture(asset = "MOBILE",sourceSystem = "ete_cuba
       rate_to_usdt: asset === "MOBILE" ? "0.001" : "0.000833333333",
       rate_source: "owner_observed",
       rate_quality: "confirmed",
+      proof_reference: "synthetic-exchange-transaction-001",
       rate_observed_at: occurredAt,
     },
     accounts: {
@@ -994,6 +995,17 @@ test("el anticipo directo bloquea tasas faltantes, antiguas o de otra unidad", (
     ...base,
     fxEvidence:{...base.fxEvidence,rate_source:"estimated",rate_quality:"confirmed"},
   }).error,/calidad estimated/);
+  assert.match(journalV2.buildDirectPaymentAdvancePayload({
+    ...base,
+    fxEvidence:{...base.fxEvidence,proof_reference:""},
+  }).error,/referencia de evidencia/);
+  const partialRate = journalV2.buildDirectPaymentAdvancePayload({
+    ...base,
+    fxEvidence:{...base.fxEvidence,rate_quality:"partial",proof_reference:""},
+  });
+  assert.equal(partialRate.error,null);
+  assert.equal(partialRate.payload.lines[0].rate_quality,"partial");
+  assert.equal(partialRate.payload.metadata.rate_proof_reference,undefined);
 });
 
 test("el anticipo directo no acepta un candidato manual o un pedido distinto", () => {
