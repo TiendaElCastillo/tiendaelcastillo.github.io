@@ -798,7 +798,7 @@ test("la compra con Coronas reclasifica la obligación a anticipo pendiente, sin
   const result = journalV2.buildWalletOrderAdvancePayload({
     ...fixture,
     accounts: {
-      coronaLiabilityAccountId: "45454545-4545-4454-8454-454545454545",
+      coronaLiabilityAccount: financeAccountRef("45454545-4545-4454-8454-454545454545","CORONA","liability"),
       customerAdvanceUsdtAccount: financeAccountRef("56565656-5656-4565-8565-565656565656","USDT","liability"),
     },
   });
@@ -1093,4 +1093,67 @@ test("el reembolso bloquea falta de devolución del proveedor, importe incorrect
   assert.match(journalV2.buildWalletOrderRefundPayload({
     ...base,saleJournalTransactions:undefined,
   }).error,/descartar una venta/);
+});
+
+
+test("las plantillas verifican unidad, clase y estado de las cuentas antes de preparar asientos", () => {
+  const direct = directPaymentCandidateFixture("MOBILE","ete_cubacel");
+  assert.match(journalV2.buildDirectPaymentAdvancePayload({
+    ...direct,
+    accounts:{
+      ...direct.accounts,
+      assetAccounts:{
+        ...direct.accounts.assetAccounts,
+        MOBILE:financeAccountRef("aaaaaaa1-aaaa-4aaa-8aaa-aaaaaaaaaaa1","CUP","asset"),
+      },
+    },
+  }).error,/unidad MOBILE/);
+  assert.match(journalV2.buildDirectPaymentAdvancePayload({
+    ...direct,
+    accounts:{
+      ...direct.accounts,
+      customerAdvanceAccounts:{
+        ...direct.accounts.customerAdvanceAccounts,
+        MOBILE:financeAccountRef("bbbbbbb1-bbbb-4bbb-8bbb-bbbbbbbbbbb1","MOBILE","asset"),
+      },
+    },
+  }).error,/clasificación/);
+
+  const wallet = walletOrderFixture();
+  assert.match(journalV2.buildWalletOrderAdvancePayload({
+    ...wallet,
+    accounts:{
+      coronaLiabilityAccount:financeAccountRef("45454545-4545-4454-8454-454545454545","CUP","liability"),
+      customerAdvanceUsdtAccount:financeAccountRef("56565656-5656-4565-8565-565656565656","USDT","liability"),
+    },
+  }).error,/unidad CORONA/);
+
+  const coronaDeposit = {
+    deposit:{
+      id:"eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+      user_id:"abababab-abab-4bab-8bab-abababababab",
+      status:"approved",
+      payment_method:"USDT",
+      currency:"USDT",
+      amount:"1",
+      exchange_rate:"1",
+      credited_amount:"1",
+      welcome_bonus_amount:"0",
+      created_at:"2027-01-02T10:00:00.000Z",
+      reviewed_at:"2027-01-02T10:02:00.000Z",
+    },
+    walletTransaction:{
+      deposit_id:"eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+      user_id:"abababab-abab-4bab-8bab-abababababab",
+      kind:"deposit",
+      currency:"USD",
+      amount:"1",
+    },
+    accounts:{
+      assetAccounts:{USDT:financeAccountRef("adadadad-adad-4dad-8dad-adadadadadad","USDT","asset")},
+      coronaLiabilityAccount:financeAccountRef("77777777-7777-4777-8777-777777777777","CORONA","liability"),
+      promotionExpenseAccount:financeAccountRef("88888888-8888-4888-8888-888888888888","USDT","revenue"),
+    },
+  };
+  assert.match(journalV2.buildCoronaDepositPayload(coronaDeposit).error,/clasificación/);
 });
