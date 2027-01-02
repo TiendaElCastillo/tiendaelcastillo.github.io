@@ -124,10 +124,13 @@ REVOKE ALL ON TABLE public.owner_financial_transactions FROM PUBLIC, anon, authe
 REVOKE ALL ON TABLE public.owner_financial_entries FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON TABLE public.owner_financial_balance_snapshots FROM PUBLIC, anon, authenticated;
 
-GRANT SELECT, INSERT, UPDATE ON TABLE public.owner_financial_accounts TO authenticated;
+GRANT SELECT ON TABLE public.owner_financial_accounts TO authenticated;
+GRANT INSERT (code,name,asset_code,account_kind,display_order,notes) ON TABLE public.owner_financial_accounts TO authenticated;
+GRANT UPDATE (name,is_active,display_order,notes) ON TABLE public.owner_financial_accounts TO authenticated;
 GRANT SELECT ON TABLE public.owner_financial_transactions TO authenticated;
 GRANT SELECT ON TABLE public.owner_financial_entries TO authenticated;
-GRANT SELECT, INSERT ON TABLE public.owner_financial_balance_snapshots TO authenticated;
+GRANT SELECT ON TABLE public.owner_financial_balance_snapshots TO authenticated;
+GRANT INSERT (account_id,observed_amount,source,confidence,source_reference,notes,captured_at) ON TABLE public.owner_financial_balance_snapshots TO authenticated;
 GRANT ALL ON TABLE public.owner_financial_accounts TO service_role;
 GRANT ALL ON TABLE public.owner_financial_transactions TO service_role;
 GRANT ALL ON TABLE public.owner_financial_entries TO service_role;

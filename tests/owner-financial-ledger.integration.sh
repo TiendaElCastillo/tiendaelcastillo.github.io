@@ -98,6 +98,11 @@ BEGIN
   IF has_table_privilege('authenticated','public.owner_financial_accounts','DELETE') THEN
     RAISE EXCEPTION 'Accounts must not be deleted by authenticated users';
   END IF;
+  IF has_column_privilege('authenticated','public.owner_financial_accounts','asset_code','UPDATE')
+     OR has_column_privilege('authenticated','public.owner_financial_accounts','account_kind','UPDATE')
+     OR has_column_privilege('authenticated','public.owner_financial_accounts','opening_balance_recorded_at','UPDATE') THEN
+    RAISE EXCEPTION 'Account currency, type and opening date must not be directly editable';
+  END IF;
   IF has_function_privilege('anon','public.owner_financial_post_transaction(jsonb)','EXECUTE')
      OR has_function_privilege('anon','public.owner_financial_reverse_transaction(uuid,text)','EXECUTE') THEN
     RAISE EXCEPTION 'anon must not call owner ledger RPCs';
@@ -225,8 +230,8 @@ BEGIN
     'description','Devolución y reducción de obligación Coronas',
     'idempotency_key','test-customer-refund',
     'entries',jsonb_build_array(
-      jsonb_build_object('account_id',v_cup,'direction','out','amount','1200'),
-      jsonb_build_object('account_id',v_coronas,'direction','out','amount','1')
+      jsonb_build_object('account_id',v_coronas,'direction','out','amount','1'),
+      jsonb_build_object('account_id',v_cup,'direction','out','amount','1200')
     )
   );
   PERFORM public.owner_financial_post_transaction(v_payload);

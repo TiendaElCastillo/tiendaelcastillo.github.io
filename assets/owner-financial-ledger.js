@@ -272,8 +272,12 @@ function updateMovementForm(){
  $("ownerFinanceAdjustmentDirection")?.closest(".owner-finance-field")?.classList.toggle("hidden",type!=="adjustment");
  const sourceLabel=$("ownerFinanceSourceAmount")?.closest("label")?.querySelector("span");
  const destLabel=$("ownerFinanceDestinationAmount")?.closest("label")?.querySelector("span");
- if(sourceLabel)sourceLabel.textContent="Importe de salida";
- if(destLabel)destLabel.textContent="Importe de entrada";
+ const sourceTitle=sourceWrap?.querySelector("strong");
+ const destTitle=destWrap?.querySelector("strong");
+ if(sourceLabel)sourceLabel.textContent=type==="refund"?"Coronas a devolver":type==="customer_liability"?"Importe recibido": "Importe de salida";
+ if(destLabel)destLabel.textContent=type==="refund"?"Importe del reembolso":type==="customer_liability"?"Coronas acreditadas":"Importe de entrada";
+ if(sourceTitle)sourceTitle.textContent=type==="refund"?"Obligación de Coronas":type==="customer_liability"?"Cuenta que recibió el dinero":type==="mobile_resale"?"Saldo Cubacel vendido":"Cuenta de origen / salida";
+ if(destTitle)destTitle.textContent=type==="refund"?"Cuenta que paga la devolución":type==="customer_liability"?"Obligación de Coronas":type==="mobile_resale"?"CUP recibido":"Cuenta de destino / entrada";
  if(one&&type==="adjustment"){
   if(sourceWrap)sourceWrap.classList.remove("hidden");
   if(destWrap)destWrap.classList.add("hidden");
@@ -390,7 +394,7 @@ function renderBalances(rows){
   card.append(node("div","owner-finance-balance",formatDecimalExact(row.calculated_balance)+" "+row.asset_code));
   let quality="Saldo calculado";
   if(!row.opening_balance_recorded_at)quality="Falta registrar el saldo inicial";
-  else if(!row.latest_observed_balance&&row.latest_observed_balance!=="0")quality="Sin saldo externo observado";
+  else if(row.latest_observed_balance===null||row.latest_observed_balance===undefined)quality="Sin saldo externo observado";
   else if(row.latest_snapshot_confidence==="partial")quality="Observación parcial";
   else if(row.latest_snapshot_confidence==="estimated")quality="Observación estimada";
   else if(row.latest_snapshot_confidence==="manual")quality="Observación manual";
