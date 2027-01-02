@@ -11,7 +11,7 @@ export PGHOST PGPORT PGUSER PGPASSWORD PGDATABASE
 TEST_DATABASE="owner_financial_ledger_test"
 MIGRATION="supabase/migrations/20270101210000_owner_financial_ledger.sql"
 INDEX_MIGRATION="supabase/migrations/20270102022500_owner_financial_fk_indexes.sql"
-JOURNAL_MIGRATION="supabase/migrations/20270102032222_financial_journal_v2.sql"
+JOURNAL_MIGRATION="supabase/migrations/20270102033039_financial_journal_v2.sql"
 test -f "$MIGRATION"
 test -f "$INDEX_MIGRATION"
 test -f "$JOURNAL_MIGRATION"
