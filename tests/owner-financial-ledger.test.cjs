@@ -653,6 +653,14 @@ test("la recarga Corona se bloquea si no está aprobada, faltan fechas, tasa o c
   assert.ok(journalV2.buildCoronaDepositPayload({deposit:{...base,exchange_rate:"0",user_id:walletTransaction.user_id},walletTransaction,accounts}).error);
   assert.ok(journalV2.buildCoronaDepositPayload({deposit:{...base,user_id:walletTransaction.user_id},walletTransaction,accounts:{...accounts,coronaLiabilityAccount:null}}).error);
   assert.ok(journalV2.buildCoronaDepositPayload({deposit:{...base,currency:"MOBILE",user_id:walletTransaction.user_id},walletTransaction,accounts}).error);
+  assert.match(journalV2.buildCoronaDepositPayload({
+    deposit:{...base,user_id:walletTransaction.user_id,reviewed_by:null},
+    walletTransaction,accounts,
+  }).error,/administrador/);
+  assert.match(journalV2.buildCoronaDepositPayload({
+    deposit:{...base,user_id:walletTransaction.user_id},
+    walletTransaction:{...walletTransaction,id:null},accounts,
+  }).error,/ID o fecha de creación/);
   assert.match(
     journalV2.buildCoronaDepositPayload({
       deposit:{...base,exchange_rate:"1300",credited_amount:"0.76",welcome_bonus_amount:"0.0228",user_id:walletTransaction.user_id},
@@ -746,6 +754,7 @@ test("la plantilla Corona exige el movimiento real de cartera exacto y del mismo
     welcome_bonus_amount: "0",
     created_at: "2027-01-02T10:00:00.000Z",
     reviewed_at: "2027-01-02T10:02:00.000Z",
+    reviewed_by: "abababab-abab-4bab-8bab-abababababab",
   };
   const accounts = {
     assetAccounts: { USDT: financeAccountRef("adadadad-adad-4dad-8dad-adadadadadad","USDT","asset") },
