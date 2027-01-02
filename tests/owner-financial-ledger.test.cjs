@@ -1513,3 +1513,75 @@ test("la venta directa conserva valor parcial y bloquea pagos alterados o reembo
     ...fixture,fxEvidence:{...fixture.fxEvidence,proof_reference:""},
   }).error,/referencia de evidencia/);
 });
+
+
+test("la presentación de saldos v2 bloquea valoraciones incompletas y diferencia balance de resultados", () => {
+  assert.equal(typeof utils.buildBalanceDisplay, "function");
+  const missingOpening = utils.buildBalanceDisplay({
+    account_class: "asset",
+    calculated_native_balance: "1200",
+    calculated_functional_balance_usdt: "1",
+    functional_balance_complete: false,
+    functional_balance_status: "incomplete_missing_opening_balance",
+    has_unvalued_v1_history: false,
+    all_v2_rates_confirmed: true,
+  });
+  assert.equal(missingOpening.functionalAmount, null);
+  assert.match(missingOpening.functionalStatus, /saldo inicial/i);
+
+  const legacyHistory = utils.buildBalanceDisplay({
+    account_class: "asset",
+    calculated_native_balance: "1200",
+    calculated_functional_balance_usdt: "1",
+    functional_balance_complete: false,
+    functional_balance_status: "incomplete_v1_unvalued_history",
+    has_unvalued_v1_history: true,
+    all_v2_rates_confirmed: true,
+  });
+  assert.equal(legacyHistory.functionalAmount, null);
+  assert.match(legacyHistory.functionalStatus, /histórico v1/i);
+
+  const estimatedRate = utils.buildBalanceDisplay({
+    account_class: "revenue",
+    calculated_native_balance: "1",
+    calculated_functional_balance_usdt: "1",
+    functional_balance_complete: null,
+    functional_balance_status: "partial_or_estimated_rate",
+    has_unvalued_v1_history: false,
+    all_v2_rates_confirmed: false,
+  });
+  assert.equal(estimatedRate.functionalAmount, null);
+  assert.match(estimatedRate.functionalStatus, /tasa.*estimada|parcial/i);
+
+  const completeAsset = utils.buildBalanceDisplay({
+    account_class: "asset",
+    calculated_native_balance: "1200",
+    calculated_functional_balance_usdt: "1",
+    functional_balance_complete: true,
+    functional_balance_status: "confirmed_v2_history_only",
+    has_unvalued_v1_history: false,
+    all_v2_rates_confirmed: true,
+  });
+  assert.equal(completeAsset.functionalAmount, "1");
+  assert.match(completeAsset.functionalStatus, /completa/i);
+
+  const confirmedRevenue = utils.buildBalanceDisplay({
+    account_class: "revenue",
+    calculated_native_balance: "1",
+    calculated_functional_balance_usdt: "1",
+    functional_balance_complete: null,
+    functional_balance_status: "confirmed_v2_history_only",
+    has_unvalued_v1_history: false,
+    all_v2_rates_confirmed: true,
+  });
+  assert.equal(confirmedRevenue.functionalAmount, "1");
+  assert.match(confirmedRevenue.functionalLabel, /acumulado.*v2/i);
+});
+
+test("el panel lee el balance v2 y renderiza las líneas v2 sin perder el historial legacy", () => {
+  assert.match(financeScript, /owner_financial_account_balances_v2/);
+  assert.match(financeScript, /owner_financial_journal_entries/);
+  assert.match(financeScript, /ledger_version/);
+  assert.match(financeScript, /owner_financial_reverse_journal_v2/);
+  assert.match(financeScript, /owner_financial_reverse_transaction/);
+});
