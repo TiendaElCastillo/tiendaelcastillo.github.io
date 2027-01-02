@@ -1320,3 +1320,189 @@ test("venta y reembolso bloquean anticipos sin partidas completas, con importe d
     advanceJournalEntries:posted.advanceJournalEntries,
   }).error,null);
 });
+
+
+function postedDirectAdvanceFixture(fixture) {
+  const posting = fixture.paymentCandidate.posting;
+  const fx = fixture.fxEvidence;
+  const order = fixture.order;
+  const amount = posting.amount;
+  const rate = fx.rate_to_usdt;
+  const amountUnits = journalV2.parseFixed(amount,8,16);
+  const rateUnits = journalV2.parseFixed(rate,12,12);
+  const functional = journalV2.formatFixed(journalV2.multiplyToFunctional(amountUnits,rateUnits),8);
+  const assetAccountId = fixture.accounts.assetAccounts[posting.asset_code].account_id;
+  const advanceAccountId = fixture.accounts.customerAdvanceAccounts[posting.asset_code].account_id;
+  const transactionId = "abababab-abab-4bab-8bab-abababababab";
+  return {
+    advanceJournalTransaction:{
+      id:transactionId,
+      transaction_type:"payment_received",
+      ledger_version:2,
+      external_source:posting.source_system,
+      external_reference:posting.source_id,
+      metadata:{
+        order_reference:String(order.order_code || order.id),
+        phase:"direct_payment_to_pending_order_advance",
+      },
+    },
+    advanceJournalEntries:[
+      {
+        id:"b1b1b1b1-b1b1-41b1-81b1-b1b1b1b1b1b1",
+        transaction_id:transactionId,
+        account_id:assetAccountId,
+        asset_code:posting.asset_code,
+        side:"debit",
+        native_amount:amount,
+        fx_rate_to_usdt:rate,
+        functional_amount_usdt:functional,
+        rate_source:fx.rate_source,
+        rate_quality:fx.rate_quality,
+        rate_observed_at:fx.rate_observed_at,
+      },
+      {
+        id:"b2b2b2b2-b2b2-42b2-82b2-b2b2b2b2b2b2",
+        transaction_id:transactionId,
+        account_id:advanceAccountId,
+        asset_code:posting.asset_code,
+        side:"credit",
+        native_amount:amount,
+        fx_rate_to_usdt:rate,
+        functional_amount_usdt:functional,
+        rate_source:fx.rate_source,
+        rate_quality:fx.rate_quality,
+        rate_observed_at:fx.rate_observed_at,
+      },
+    ],
+    advanceReversalTransactions:[],
+  };
+}
+
+function directDeliveredFixture(asset = "MOBILE",source = "ete_cubacel") {
+  const fixture = directPaymentCandidateFixture(asset,source);
+  fixture.order.status = "completed";
+  fixture.order.central_one_status = "completed";
+  fixture.order.central_one_order_id = "67676767-6767-4676-8676-676767676767";
+  fixture.order.central_one_reference_code = "CO-DIRECT-001";
+  fixture.order.central_one_checked_at = "2027-01-02T10:05:00.000Z";
+  const postedAdvance = postedDirectAdvanceFixture(fixture);
+  return {
+    ...fixture,
+    ...postedAdvance,
+    accounts:{
+      ...fixture.accounts,
+      salesRevenueAccount:financeAccountRef(
+        "89898989-8989-4898-8898-898989898989","USDT","revenue"
+      ),
+    },
+  };
+}
+
+test("la venta ETECSA y Transfermóvil reutiliza el anticipo nativo y reconoce el ingreso funcional al entregar", () => {
+  for (const [asset,source,expectedFunctional] of [
+    ["MOBILE","ete_cubacel","1.2"],
+    ["CUP","transfermovil","1"],
+  ]) {
+    const fixture = directDeliveredFixture(asset,source);
+    const result = journalV2.buildDirectPaymentSaleRecognitionPayload(fixture);
+    assert.equal(result.error,null,source + ": " + result.error);
+    assert.equal(result.debit_usdt,expectedFunctional);
+    assert.equal(result.credit_usdt,expectedFunctional);
+    assert.equal(result.payload.transaction_type,"sale_recognition");
+    assert.equal(result.payload.external_source,"central_one_order");
+    assert.equal(result.payload.metadata.payment_source,"direct");
+    assert.equal(result.payload.metadata.original_payment_source,source);
+    assert.equal(result.payload.metadata.cogs_status,"unconfirmed_provider_cost_not_included");
+    assert.equal(result.payload.lines[0].asset_code,asset);
+    assert.equal(result.payload.lines[0].side,"debit");
+    assert.equal(result.payload.lines[0].rate_source,"owner_observed");
+    assert.equal(result.payload.lines[0].rate_quality,"confirmed");
+    assert.equal(result.payload.lines[1].asset_code,"USDT");
+    assert.equal(result.payload.lines[1].amount,expectedFunctional);
+    assert.equal(result.payload.lines[1].side,"credit");
+    assert.equal(result.payload.lines[1].rate_source,"base_currency");
+    assert.equal(result.payload.occurred_at,"2027-01-02T10:05:00.000Z");
+    assert.match(result.payload.idempotency_key,/central_one:91919191-9191-4919-8919-919191919191:delivery_completed$/);
+  }
+});
+
+test("la venta directa requiere entrega completa, evento original, captura y validación del jugador", () => {
+  const fixture = directDeliveredFixture("MOBILE","ete_cubacel");
+  assert.match(journalV2.buildDirectPaymentSaleRecognitionPayload({
+    ...fixture,order:{...fixture.order,status:"processing"},
+  }).error,/ambos completados/);
+  assert.match(journalV2.buildDirectPaymentSaleRecognitionPayload({
+    ...fixture,order:{...fixture.order,central_one_status:"processing"},
+  }).error,/ambos completados/);
+  assert.match(journalV2.buildDirectPaymentSaleRecognitionPayload({
+    ...fixture,order:{...fixture.order,proof_path:null},
+  }).error,/comprobante/);
+  assert.match(journalV2.buildDirectPaymentSaleRecognitionPayload({
+    ...fixture,order:{...fixture.order,player_id_validated:false},
+  }).error,/validación vigente/);
+  assert.match(journalV2.buildDirectPaymentSaleRecognitionPayload({
+    ...fixture,paymentCandidate:{...fixture.paymentCandidate,eligible:false},
+  }).error,/conciliación exacta/);
+  assert.match(journalV2.buildDirectPaymentSaleRecognitionPayload({
+    ...fixture,paymentCandidate:{...fixture.paymentCandidate,posting:{...fixture.paymentCandidate.posting,source_id:"invalid"}},
+  }).error,/identificador válido/);
+  assert.match(journalV2.buildDirectPaymentSaleRecognitionPayload({
+    ...fixture,order:{...fixture.order,central_one_checked_at:null},
+  }).error,/hora observada/);
+});
+
+test("la venta directa requiere las mismas partidas, tasa y calidad del anticipo original", () => {
+  const fixture = directDeliveredFixture("MOBILE","ete_cubacel");
+  assert.match(journalV2.buildDirectPaymentSaleRecognitionPayload({
+    ...fixture,advanceJournalEntries:undefined,
+  }).error,/exactamente las dos partidas/);
+  assert.match(journalV2.buildDirectPaymentSaleRecognitionPayload({
+    ...fixture,
+    advanceJournalEntries:fixture.advanceJournalEntries.map((line,index) =>
+      index === 0 ? {...line,native_amount:"1199"} : line
+    ),
+  }).error,/no conserva el importe/);
+  assert.match(journalV2.buildDirectPaymentSaleRecognitionPayload({
+    ...fixture,
+    advanceJournalEntries:fixture.advanceJournalEntries.map(line => ({
+      ...line,fx_rate_to_usdt:"0.002",
+    })),
+  }).error,/no conserva el importe/);
+  assert.match(journalV2.buildDirectPaymentSaleRecognitionPayload({
+    ...fixture,advanceReversalTransactions:[{
+      reversal_of:fixture.advanceJournalTransaction.id,
+    }],
+  }).error,/ya fue revertido/);
+  assert.match(journalV2.buildDirectPaymentSaleRecognitionPayload({
+    ...fixture,advanceJournalTransaction:{},
+  }).error,/no coincide con el evento/);
+  assert.equal(journalV2.buildDirectPaymentSaleRecognitionPayload({
+    ...fixture,advanceJournalEntries:fixture.advanceJournalEntries,
+  }).error,null);
+});
+
+test("la venta directa conserva valor parcial y bloquea pagos alterados o reembolsados", () => {
+  const fixture = directDeliveredFixture("CUP","transfermovil");
+  const partial = journalV2.buildDirectPaymentSaleRecognitionPayload({
+    ...fixture,
+    fxEvidence:{...fixture.fxEvidence,rate_quality:"partial",proof_reference:""},
+    advanceJournalEntries:fixture.advanceJournalEntries.map(line => ({
+      ...line,rate_quality:"partial",
+    })),
+  });
+  assert.equal(partial.error,null);
+  assert.equal(partial.payload.lines[0].rate_quality,"partial");
+  assert.equal(partial.payload.lines[1].rate_quality,"partial");
+  assert.match(journalV2.buildDirectPaymentSaleRecognitionPayload({
+    ...fixture,order:{...fixture.order,payment_source:"wallet"},
+  }).error,/evidencia/);
+  assert.match(journalV2.buildDirectPaymentSaleRecognitionPayload({
+    ...fixture,order:{
+      ...fixture.order,
+      central_one_response:{external_payment_refund_review:{required:true}},
+    },
+  }).error,/devolución o revisión de reembolso/);
+  assert.match(journalV2.buildDirectPaymentSaleRecognitionPayload({
+    ...fixture,fxEvidence:{...fixture.fxEvidence,proof_reference:""},
+  }).error,/referencia de evidencia/);
+});
