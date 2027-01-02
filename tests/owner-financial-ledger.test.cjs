@@ -762,6 +762,51 @@ test("la plantilla Corona exige el movimiento real de cartera exacto y del mismo
 });
 
 
+function postedWalletAdvanceFixture(fixture, coronaAccountId, advanceAccountId) {
+  const transactionId = "78787878-7878-4878-8878-787878787878";
+  const transaction = {
+    id: transactionId,
+    transaction_type: "customer_advance",
+    ledger_version: 2,
+    external_source: "wallet_transactions",
+    external_reference: fixture.walletTransaction.id,
+    metadata: {
+      order_reference: String(fixture.order.order_code || fixture.order.id),
+    },
+  };
+  const entries = [
+    {
+      id: "81818181-8181-4818-8818-818181818181",
+      transaction_id: transactionId,
+      account_id: coronaAccountId,
+      asset_code: "CORONA",
+      side: "debit",
+      native_amount: fixture.walletTransaction.amount,
+      fx_rate_to_usdt: "1",
+      functional_amount_usdt: fixture.walletTransaction.amount,
+      rate_source: "contractual_parity",
+      rate_quality: "confirmed",
+    },
+    {
+      id: "82828282-8282-4828-8828-828282828282",
+      transaction_id: transactionId,
+      account_id: advanceAccountId,
+      asset_code: "USDT",
+      side: "credit",
+      native_amount: fixture.walletTransaction.amount,
+      fx_rate_to_usdt: "1",
+      functional_amount_usdt: fixture.walletTransaction.amount,
+      rate_source: "base_currency",
+      rate_quality: "confirmed",
+    },
+  ];
+  return {
+    advanceJournalTransaction: transaction,
+    advanceJournalEntries: entries,
+    advanceReversalTransactions: [],
+  };
+}
+
 function walletOrderFixture(overrides = {}) {
   const userId = "12121212-1212-4212-8212-121212121212";
   const orderId = "23232323-2323-4232-8232-232323232323";
@@ -830,17 +875,15 @@ test("la venta de una compra con Coronas requiere el anticipo contabilizado y la
       central_one_checked_at: "2027-01-02T10:05:00.000Z",
     },
   });
+  const coronaAccount = financeAccountRef("45454545-4545-4454-8454-454545454545","CORONA","liability");
+  const advanceAccount = financeAccountRef("56565656-5656-4565-8565-565656565656","USDT","liability");
+  const postedAdvance = postedWalletAdvanceFixture(fixture,coronaAccount.account_id,advanceAccount.account_id);
   const result = journalV2.buildWalletOrderSaleRecognitionPayload({
     ...fixture,
-    advanceJournalTransaction: {
-      id: "78787878-7878-4878-8878-787878787878",
-      transaction_type: "customer_advance",
-      ledger_version: 2,
-      external_source: "wallet_transactions",
-      external_reference: fixture.walletTransaction.id,
-    },
+    ...postedAdvance,
     accounts: {
-      customerAdvanceUsdtAccount: financeAccountRef("56565656-5656-4565-8565-565656565656","USDT","liability"),
+      coronaLiabilityAccount: coronaAccount,
+      customerAdvanceUsdtAccount: advanceAccount,
       salesRevenueAccount: financeAccountRef("89898989-8989-4898-8898-898989898989","USDT","revenue"),
     },
   });
@@ -1048,19 +1091,17 @@ test("la devolución a Coronas requiere fallo final, reembolso del proveedor y a
     amount:"1.00",
     created_at:"2027-01-02T10:07:00.000Z",
   };
+  const coronaAccount = financeAccountRef("45454545-4545-4454-8454-454545454545","CORONA","liability");
+  const advanceAccount = financeAccountRef("56565656-5656-4565-8565-565656565656","USDT","liability");
+  const postedAdvance = postedWalletAdvanceFixture(fixture,coronaAccount.account_id,advanceAccount.account_id);
   const result = journalV2.buildWalletOrderRefundPayload({
     ...fixture,
     refundTransaction,
-    advanceJournalTransaction:{
-      transaction_type:"customer_advance",
-      ledger_version:2,
-      external_source:"wallet_transactions",
-      external_reference:fixture.walletTransaction.id,
-    },
+    ...postedAdvance,
     saleJournalTransactions:[],
     accounts:{
-      customerAdvanceUsdtAccount: financeAccountRef("56565656-5656-4565-8565-565656565656","USDT","liability"),
-      coronaLiabilityAccount: financeAccountRef("45454545-4545-4454-8454-454545454545","CORONA","liability"),
+      customerAdvanceUsdtAccount: advanceAccount,
+      coronaLiabilityAccount: coronaAccount,
     },
   });
   assert.equal(result.error,null);
@@ -1098,15 +1139,15 @@ test("el reembolso bloquea falta de devolución del proveedor, importe incorrect
     customerAdvanceUsdtAccount: financeAccountRef("56565656-5656-4565-8565-565656565656","USDT","liability"),
     coronaLiabilityAccount: financeAccountRef("45454545-4545-4454-8454-454545454545","CORONA","liability"),
   };
+  const postedAdvance = postedWalletAdvanceFixture(
+    fixture,
+    accounts.coronaLiabilityAccount.account_id,
+    accounts.customerAdvanceUsdtAccount.account_id,
+  );
   const base={
     ...fixture,
     refundTransaction,
-    advanceJournalTransaction:{
-      transaction_type:"customer_advance",
-      ledger_version:2,
-      external_source:"wallet_transactions",
-      external_reference:fixture.walletTransaction.id,
-    },
+    ...postedAdvance,
     saleJournalTransactions:[],
     accounts,
   };
@@ -1131,7 +1172,7 @@ test("el reembolso bloquea falta de devolución del proveedor, importe incorrect
   }).error,null,"Una venta de otro pedido no debe bloquear este reembolso");
   assert.match(journalV2.buildWalletOrderRefundPayload({
     ...base,advanceJournalTransaction:{},
-  }).error,/anticipo original/);
+  }).error,/no coincide con esta orden/);
   assert.match(journalV2.buildWalletOrderRefundPayload({
     ...base,refundTransaction:{...refundTransaction,kind:"adjustment"},
   }).error,/tipo de movimiento/);
