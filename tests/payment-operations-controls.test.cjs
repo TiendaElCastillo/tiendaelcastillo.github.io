@@ -92,9 +92,9 @@ test("Admin > Pagos permite consultar eventos y pausar o reanudar el despacho", 
 });
 
 test("la caché PWA incluye la versión nueva del panel administrativo", () => {
-  assert.match(html, /admin-panel\.js\?v=34/);
-  assert.match(sw, /shell-v266/);
-  assert.match(sw, /admin-panel\.js\?v=34/);
+  assert.match(html, /admin-panel\.js\?v=35/);
+  assert.match(sw, /shell-v269/);
+  assert.match(sw, /admin-panel\.js\?v=35/);
 });
 
 test("el cron valida su token con service_role porque la RPC está cerrada a anon/authenticated", () => {
