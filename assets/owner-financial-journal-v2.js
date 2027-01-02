@@ -1,0 +1,211 @@
+(function () {
+  "use strict";
+
+  const ASSETS = new Set(["CUP", "MOBILE", "QUSD", "USDT", "CORONA"]);
+  const RATE_SOURCES = new Set([
+    "base_currency",
+    "contractual_parity",
+    "actual_transaction",
+    "provider_api",
+    "owner_observed",
+    "market_quote",
+    "estimated",
+  ]);
+  const RATE_QUALITIES = new Set(["confirmed", "partial", "estimated"]);
+  const AMOUNT_SCALE = 8;
+  const RATE_SCALE = 12;
+  const FUNCTIONAL_SCALE = 8;
+  const AMOUNT_FACTOR = 10n ** BigInt(AMOUNT_SCALE);
+  const RATE_FACTOR = 10n ** BigInt(RATE_SCALE);
+  const PRODUCT_DIVISOR = 10n ** BigInt(AMOUNT_SCALE + RATE_SCALE - FUNCTIONAL_SCALE);
+
+  function parseFixed(value, scale, maxIntegerDigits) {
+    if (value === null || value === undefined) return null;
+    const raw = String(value).trim();
+    const match = /^(0|[1-9][0-9]*)(?:\.([0-9]+))?$/.exec(raw);
+    if (!match) return null;
+    const integer = match[1];
+    const fraction = match[2] || "";
+    if (integer.length > maxIntegerDigits || fraction.length > scale) return null;
+    const padded = fraction.padEnd(scale, "0");
+    const digits = (integer + padded).replace(/^0+(?=[0-9])/, "");
+    try {
+      return BigInt(digits || "0");
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function formatFixed(value, scale) {
+    const negative = value < 0n;
+    const absolute = negative ? -value : value;
+    const factor = 10n ** BigInt(scale);
+    const integer = (absolute / factor).toString();
+    const fraction = (absolute % factor).toString().padStart(scale, "0").replace(/0+$/, "");
+    return (negative ? "-" : "") + integer + (fraction ? "." + fraction : "");
+  }
+
+  function multiplyToFunctional(amount, rate) {
+    // PostgreSQL numeric round() uses ties away from zero; all journal inputs are positive.
+    const product = amount * rate;
+    let rounded = product / PRODUCT_DIVISOR;
+    const remainder = product % PRODUCT_DIVISOR;
+    if (remainder * 2n >= PRODUCT_DIVISOR) rounded += 1n;
+    return rounded;
+  }
+
+  function normalizeTimestamp(value) {
+    if (typeof value !== "string" || !value.trim()) return null;
+    const parsed = Date.parse(value);
+    if (!Number.isFinite(parsed)) return null;
+    return new Date(parsed).toISOString();
+  }
+
+  function stableSourceKey(source, reference, phase) {
+    const sourceValue = String(source || "").trim().toLowerCase();
+    const referenceValue = String(reference || "").trim();
+    const phaseValue = String(phase || "").trim().toLowerCase();
+    if (!/^[a-z0-9_-]{2,40}$/.test(sourceValue)) return null;
+    if (!/^[A-Za-z0-9:_-]{3,48}$/.test(referenceValue)) return null;
+    if (!/^[a-z0-9_-]{3,24}$/.test(phaseValue)) return null;
+    const key = `owner-finance:v2:${sourceValue}:${referenceValue}:${phaseValue}`;
+    return key.length <= 120 ? key : null;
+  }
+
+  function buildJournalPayload(input) {
+    const data = input || {};
+    const header = data.header || {};
+    const rows = data.lines;
+    const fail = (error) => ({
+      payload: null,
+      error,
+      debit_usdt: null,
+      credit_usdt: null,
+    });
+
+    if (!Array.isArray(rows) || rows.length < 2 || rows.length > 32) {
+      return fail("El asiento necesita entre dos y 32 líneas.");
+    }
+
+    const transactionType = String(header.transaction_type || "").trim();
+    const description = String(header.description || "").trim();
+    const occurredAt = normalizeTimestamp(header.occurred_at);
+    const externalSource = header.external_source ? String(header.external_source).trim() : null;
+    const externalReference = header.external_reference ? String(header.external_reference).trim() : null;
+    const idempotencyKey = String(header.idempotency_key || "").trim();
+    const metadata = header.metadata === undefined ? {} : header.metadata;
+
+    if (!transactionType || transactionType.length > 40) return fail("Falta el tipo de asiento.");
+    if (description.length < 3 || description.length > 240) return fail("La descripción debe tener entre 3 y 240 caracteres.");
+    if (!occurredAt) return fail("La fecha del asiento no es válida.");
+    if (idempotencyKey.length < 8 || idempotencyKey.length > 120) return fail("La clave de idempotencia no es válida.");
+    if (externalSource && externalSource.length > 80) return fail("El origen externo es demasiado largo.");
+    if (externalReference && externalReference.length > 120) return fail("La referencia externa es demasiado larga.");
+    if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return fail("Los metadatos deben ser un objeto.");
+
+    const accountIds = new Set();
+    const normalizedLines = [];
+    let debitTotal = 0n;
+    let creditTotal = 0n;
+
+    for (const [index, row] of rows.entries()) {
+      if (!row || typeof row !== "object" || Array.isArray(row)) {
+        return fail(`La línea ${index + 1} no es válida.`);
+      }
+      const accountId = String(row.account_id || "").trim();
+      if (!accountId) return fail(`Falta la cuenta de la línea ${index + 1}.`);
+      if (accountIds.has(accountId)) return fail("Una cuenta solo puede aparecer una vez por asiento.");
+      accountIds.add(accountId);
+
+      const asset = String(row.asset_code || "").toUpperCase();
+      if (!ASSETS.has(asset)) return fail(`Unidad no admitida en la línea ${index + 1}.`);
+      const side = String(row.side || "").toLowerCase();
+      if (side !== "debit" && side !== "credit") return fail(`Débito o crédito inválido en la línea ${index + 1}.`);
+
+      const amountUnits = parseFixed(row.amount, AMOUNT_SCALE, 16);
+      if (amountUnits === null || (amountUnits === 0n && transactionType !== "opening_balance")) {
+        return fail(`Importe nativo no válido en la línea ${index + 1}.`);
+      }
+      const rateUnits = parseFixed(row.fx_rate_to_usdt, RATE_SCALE, 12);
+      if (rateUnits === null || rateUnits <= 0n) return fail(`Tasa a USDT no válida en la línea ${index + 1}.`);
+
+      const rateSource = String(row.rate_source || "");
+      const rateQuality = String(row.rate_quality || "");
+      if (!RATE_SOURCES.has(rateSource)) return fail(`Fuente de tasa no admitida en la línea ${index + 1}.`);
+      if (!RATE_QUALITIES.has(rateQuality)) return fail(`Calidad de tasa no admitida en la línea ${index + 1}.`);
+      if (rateSource === "estimated" && rateQuality !== "estimated") {
+        return fail("Una tasa estimada debe conservar calidad estimated.");
+      }
+      if (asset === "USDT" && (rateUnits !== RATE_FACTOR || rateSource !== "base_currency")) {
+        return fail("USDT debe valorarse exactamente a 1 con fuente base_currency.");
+      }
+      if (asset === "CORONA" && (rateUnits !== RATE_FACTOR || rateSource !== "contractual_parity")) {
+        return fail("Corona debe conservar la paridad contractual 1:1.");
+      }
+      if (rateSource === "base_currency" && asset !== "USDT") {
+        return fail("base_currency solo puede utilizarse para USDT.");
+      }
+      if (rateSource === "contractual_parity" && asset !== "CORONA") {
+        return fail("contractual_parity solo puede utilizarse para Corona.");
+      }
+
+      const rateObservedAt = normalizeTimestamp(row.rate_observed_at);
+      if (!rateObservedAt) return fail(`Falta la fecha de observación de la tasa en la línea ${index + 1}.`);
+      if (Date.parse(rateObservedAt) > Date.parse(occurredAt) + 5 * 60 * 1000) {
+        return fail("Una tasa no puede observarse después del hecho contable.");
+      }
+
+      const functionalUnits = multiplyToFunctional(amountUnits, rateUnits);
+      if (amountUnits > 0n && functionalUnits === 0n) {
+        return fail("Una línea no puede redondearse a cero USDT funcional.");
+      }
+      if (side === "debit") debitTotal += functionalUnits;
+      else creditTotal += functionalUnits;
+
+      normalizedLines.push({
+        account_id: accountId,
+        side,
+        amount: formatFixed(amountUnits, AMOUNT_SCALE),
+        fx_rate_to_usdt: formatFixed(rateUnits, RATE_SCALE),
+        rate_source: rateSource,
+        rate_quality: rateQuality,
+        rate_observed_at: rateObservedAt,
+        ...(row.memo ? { memo: String(row.memo).slice(0, 240) } : {}),
+      });
+    }
+
+    if (debitTotal !== creditTotal) {
+      return {
+        payload: null,
+        error: "El asiento no cuadra en USDT funcional.",
+        debit_usdt: formatFixed(debitTotal, FUNCTIONAL_SCALE),
+        credit_usdt: formatFixed(creditTotal, FUNCTIONAL_SCALE),
+      };
+    }
+
+    const payload = {
+      transaction_type: transactionType,
+      description,
+      occurred_at: occurredAt,
+      external_source: externalSource,
+      external_reference: externalReference,
+      idempotency_key: idempotencyKey,
+      lines: normalizedLines,
+      metadata,
+    };
+    return {
+      payload,
+      error: null,
+      debit_usdt: formatFixed(debitTotal, FUNCTIONAL_SCALE),
+      credit_usdt: formatFixed(creditTotal, FUNCTIONAL_SCALE),
+    };
+  }
+
+  window.castleOwnerFinancialJournalV2 = {
+    parseFixed,
+    formatFixed,
+    multiplyToFunctional,
+    stableSourceKey,
+    buildJournalPayload,
+  };
+})();
