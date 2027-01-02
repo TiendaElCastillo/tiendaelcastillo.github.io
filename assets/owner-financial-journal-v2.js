@@ -82,13 +82,19 @@
     return rateUnits > 0n ? rateUnits : null;
   }
 
-  function validateWalletPurchaseEvidence(order, walletTransaction) {
+  function validateWalletPurchaseEvidence(order, walletTransaction, refundTransactions) {
     if (!order || !walletTransaction) return "Falta el pedido o el movimiento original de cartera.";
+    if (!Array.isArray(refundTransactions)) return "Debe comprobarse la ausencia de reembolsos del pedido antes de contabilizar.";
+    if (refundTransactions.some((row) => row && row.kind === "refund" && row.order_id === order.id &&
+        row.user_id === order.user_id && row.currency === "USD")) {
+      return "El pedido tiene un reembolso registrado y no debe generar un nuevo anticipo.";
+    }
     const orderId = String(order.id || "").trim();
     const userId = String(order.user_id || "").trim();
     const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
     if (!uuid.test(orderId) || !uuid.test(userId)) return "El pedido o propietario no tiene un identificador válido.";
-    if (walletTransaction.order_id !== orderId ||
+    if (!uuid.test(String(walletTransaction.id || "")) ||
+        walletTransaction.order_id !== orderId ||
         walletTransaction.user_id !== userId ||
         walletTransaction.kind !== "purchase" ||
         walletTransaction.currency !== "USD") {
@@ -114,9 +120,6 @@
         parseFixed(order.wallet_refund_amount, AMOUNT_SCALE, 16) !== orderPrice) {
       return "La instantánea de valor de devolución no coincide con el débito original de cartera.";
     }
-    if (walletTransaction.refund_exists === true) {
-      return "El pedido ya tiene una devolución en cartera y no debe crear un nuevo anticipo.";
-    }
     return null;
   }
 
@@ -124,10 +127,11 @@
     const data = input || {};
     const order = data.order || {};
     const purchase = data.walletTransaction || {};
+    const refundTransactions = data.refundTransactions;
     const accounts = data.accounts || {};
     const fail = (error) => ({payload:null,error,debit_usdt:null,credit_usdt:null});
 
-    const evidenceError = validateWalletPurchaseEvidence(order,purchase);
+    const evidenceError = validateWalletPurchaseEvidence(order,purchase,refundTransactions);
     if (evidenceError) return fail(evidenceError);
     if (order.status !== "processing") return fail("Solo se reclasifica como anticipo un pedido pagado en procesamiento.");
     if (["completed","failed","cancelled","rejected"].includes(order.central_one_status)) {
@@ -177,11 +181,19 @@
     const data = input || {};
     const order = data.order || {};
     const purchase = data.walletTransaction || {};
+    const refundTransactions = data.refundTransactions;
+    const advanceJournalTransaction = data.advanceJournalTransaction || {};
     const accounts = data.accounts || {};
     const fail = (error) => ({payload:null,error,debit_usdt:null,credit_usdt:null});
 
-    const evidenceError = validateWalletPurchaseEvidence(order,purchase);
+    const evidenceError = validateWalletPurchaseEvidence(order,purchase,refundTransactions);
     if (evidenceError) return fail(evidenceError);
+    if (advanceJournalTransaction.transaction_type !== "customer_advance" ||
+        advanceJournalTransaction.ledger_version !== 2 ||
+        advanceJournalTransaction.external_source !== "wallet_transactions" ||
+        advanceJournalTransaction.external_reference !== purchase.id) {
+      return fail("El anticipo original de la cartera no consta en el diario v2.");
+    }
     if (order.status !== "completed" || order.central_one_status !== "completed") {
       return fail("La venta solo se reconoce cuando pedido y Central One están ambos completados.");
     }
