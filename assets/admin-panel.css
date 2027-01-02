@@ -906,3 +906,38 @@
  #admin .owner-finance-legs{grid-template-columns:1fr}
  #admin .owner-finance-button{width:100%}
 }
+
+
+/* Read-only owner financial payment review queue */
+#admin .owner-finance-queue{border-color:#d9e4f2;background:#fbfdff}
+#admin .owner-finance-queue-toolbar{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
+#admin .owner-finance-queue-toolbar h3{margin:0 0 6px}
+#admin .owner-finance-queue-toolbar .subtle{margin:0;max-width:680px;font-size:12px;line-height:1.5}
+#admin .owner-finance-queue-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:14px 0}
+#admin .owner-finance-queue-kpi{display:grid;gap:6px;padding:11px;border:1px solid #e4eaf2;border-radius:12px;background:#fff}
+#admin .owner-finance-queue-kpi span{color:#687b93;font-size:10px;line-height:1.35}
+#admin .owner-finance-queue-kpi strong{color:#17365c;font-size:21px;font-variant-numeric:tabular-nums}
+#admin .owner-finance-queue-status{margin:8px 0 12px;color:#687b93;font-size:11px;line-height:1.45}
+#admin .owner-finance-queue-list{display:grid;gap:9px}
+#admin .owner-finance-queue-card{min-width:0;padding:13px;border:1px solid #e1e8f1;border-radius:13px;background:#fff}
+#admin .owner-finance-queue-card-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+#admin .owner-finance-queue-card-top strong{color:#1b385c;font-size:13px;overflow-wrap:anywhere}
+#admin .owner-finance-queue-source{flex:0 0 auto;padding:4px 7px;border-radius:8px;background:#eef3fa;color:#405a79;font-size:10px;font-weight:800}
+#admin .owner-finance-queue-amount{margin:9px 0 3px;color:#102a4d;font-size:18px;font-weight:900;font-variant-numeric:tabular-nums}
+#admin .owner-finance-queue-meta{display:block;color:#718198;font-size:10px;line-height:1.5}
+#admin .owner-finance-queue-badges{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+#admin .owner-finance-queue-badge{display:inline-flex;padding:5px 8px;border-radius:8px;font-size:10px;font-weight:800;line-height:1.3}
+#admin .owner-finance-queue-badge.is-ready{background:#e9f7ef;color:#176a3b}
+#admin .owner-finance-queue-badge.is-review{background:#fff4e7;color:#8b4f0e}
+#admin .owner-finance-queue-badge.is-pending{background:#edf2f8;color:#52677f}
+#admin .owner-finance-queue-reason{margin:8px 0 0;color:#647791;font-size:11px;line-height:1.45}
+#admin .owner-finance-queue-pagination{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:13px}
+#admin .owner-finance-queue-page-label{min-width:110px;color:#62768f;font-size:11px;text-align:center}
+@media(max-width:640px){
+ #admin .owner-finance-queue-toolbar{flex-direction:column}
+ #admin .owner-finance-queue-toolbar>button{width:100%}
+ #admin .owner-finance-queue-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #admin .owner-finance-queue-kpi strong{font-size:19px}
+ #admin .owner-finance-queue-pagination{gap:7px}
+ #admin .owner-finance-queue-pagination .owner-finance-button{width:auto;min-width:96px;padding:9px 10px}
+}
