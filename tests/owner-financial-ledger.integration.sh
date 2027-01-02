@@ -273,8 +273,10 @@ BEGIN
 END
 $behavior$;
 RESET ROLE;
+SQL
 
 echo "==> Comprobar que una cuenta cliente no puede leer ni escribir el libro"
+psql -v ON_ERROR_STOP=1 <<'SQL'
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',false);
 DO $customer$
