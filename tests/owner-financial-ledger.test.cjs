@@ -301,6 +301,7 @@ test("el constructor crea un asiento multimoneda equilibrado en USDT funcional",
       external_source: "ete_cubacel",
       external_reference: "synthetic-event-001",
       idempotency_key: "test-journal-v2-balanced",
+      user_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
     },
     lines: [
       {
@@ -395,6 +396,7 @@ test("el constructor fija USDT a uno y respeta la paridad contractual de Corona"
       description: "Prueba tasa de referencia",
       occurred_at: observed,
       idempotency_key: "test-rate-" + asset + "-" + rate.replace(".", "_"),
+      user_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
     },
     lines: [
       {
@@ -489,7 +491,9 @@ test("la recarga CUP aprobada registra activo, obligación Corona, bono y difere
       welcome_bonus_amount: "0.0228",
       created_at: "2027-01-02T10:00:00.000Z",
       reviewed_at: "2027-01-02T10:10:00.000Z",
+      user_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
     },
+    walletTransaction: { deposit_id: "11111111-1111-4111-8111-111111111111", user_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", kind: "deposit", currency: "USD", amount: "0.7828" },
     accounts: {
       assetAccounts: { CUP: "66666666-6666-4666-8666-666666666666" },
       coronaLiabilityAccountId: "77777777-7777-4777-8777-777777777777",
@@ -591,19 +595,27 @@ test("la recarga Corona se bloquea si no está aprobada, faltan fechas, tasa o c
     created_at: "2027-01-02T10:00:00.000Z",
     reviewed_at: "2027-01-02T10:02:00.000Z",
   };
+  const walletTransaction = {
+    deposit_id: base.id,
+    user_id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+    kind: "deposit",
+    currency: "USD",
+    amount: "1",
+  };
   const accounts = {
     assetAccounts: { CUP: "66666666-6666-4666-8666-666666666666" },
     coronaLiabilityAccountId: "77777777-7777-4777-8777-777777777777",
     promotionExpenseAccountId: "88888888-8888-4888-8888-888888888888",
   };
-  assert.ok(journalV2.buildCoronaDepositPayload({deposit:{...base,status:"payment_review"},accounts}).error);
-  assert.ok(journalV2.buildCoronaDepositPayload({deposit:{...base,reviewed_at:null},accounts}).error);
-  assert.ok(journalV2.buildCoronaDepositPayload({deposit:{...base,exchange_rate:"0"},accounts}).error);
-  assert.ok(journalV2.buildCoronaDepositPayload({deposit:base,accounts:{...accounts,coronaLiabilityAccountId:""}}).error);
-  assert.ok(journalV2.buildCoronaDepositPayload({deposit:{...base,currency:"MOBILE"},accounts}).error);
+  assert.ok(journalV2.buildCoronaDepositPayload({deposit:{...base,status:"payment_review",user_id:walletTransaction.user_id},walletTransaction,accounts}).error);
+  assert.ok(journalV2.buildCoronaDepositPayload({deposit:{...base,reviewed_at:null,user_id:walletTransaction.user_id},walletTransaction,accounts}).error);
+  assert.ok(journalV2.buildCoronaDepositPayload({deposit:{...base,exchange_rate:"0",user_id:walletTransaction.user_id},walletTransaction,accounts}).error);
+  assert.ok(journalV2.buildCoronaDepositPayload({deposit:{...base,user_id:walletTransaction.user_id},walletTransaction,accounts:{...accounts,coronaLiabilityAccountId:""}}).error);
+  assert.ok(journalV2.buildCoronaDepositPayload({deposit:{...base,currency:"MOBILE",user_id:walletTransaction.user_id},walletTransaction,accounts}).error);
   assert.match(
     journalV2.buildCoronaDepositPayload({
-      deposit:{...base,exchange_rate:"1300",credited_amount:"0.76"},
+      deposit:{...base,exchange_rate:"1300",credited_amount:"0.76",user_id:walletTransaction.user_id},
+      walletTransaction:{...walletTransaction,amount:"0.7828"},
       accounts,
     }).error,
     /cuenta puente/,
@@ -667,4 +679,45 @@ test("la plantilla de recarga Corona registra el bono como gasto y no como efect
   assert.equal(bonusLine.side, "debit");
   assert.equal(bonusLine.amount, "0.03");
   assert.equal(result.payload.lines.find(line => line.account_id === "adadadad-adad-4dad-8dad-adadadadadad").amount, "1");
+});
+
+test("la plantilla Corona exige el movimiento real de cartera exacto y del mismo propietario", () => {
+  const deposit = {
+    id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+    user_id: "abababab-abab-4bab-8bab-abababababab",
+    status: "approved",
+    payment_method: "USDT",
+    currency: "USDT",
+    amount: "5",
+    exchange_rate: "1",
+    credited_amount: "5",
+    welcome_bonus_amount: "0",
+    created_at: "2027-01-02T10:00:00.000Z",
+    reviewed_at: "2027-01-02T10:02:00.000Z",
+  };
+  const accounts = {
+    assetAccounts: { USDT: "adadadad-adad-4dad-8dad-adadadadadad" },
+    coronaLiabilityAccountId: "77777777-7777-4777-8777-777777777777",
+    promotionExpenseAccountId: "88888888-8888-4888-8888-888888888888",
+  };
+  const tx = {
+    deposit_id: deposit.id,
+    user_id: deposit.user_id,
+    kind: "deposit",
+    currency: "USD",
+    amount: "5",
+  };
+  assert.equal(journalV2.buildCoronaDepositPayload({deposit,walletTransaction:tx,accounts}).error, null);
+  assert.match(
+    journalV2.buildCoronaDepositPayload({deposit,walletTransaction:{...tx,amount:"4.99"},accounts}).error,
+    /cartera no coincide/,
+  );
+  assert.match(
+    journalV2.buildCoronaDepositPayload({deposit,walletTransaction:{...tx,user_id:"cdcdcdcd-cdcd-4dcd-8dcd-cdcdcdcdcdcd"},accounts}).error,
+    /mismo cliente/,
+  );
+  assert.match(
+    journalV2.buildCoronaDepositPayload({deposit,walletTransaction:{...tx,deposit_id:"dededede-dede-4ede-8ede-dededededede"},accounts}).error,
+    /cartera no coincide/,
+  );
 });
