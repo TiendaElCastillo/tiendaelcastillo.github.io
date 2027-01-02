@@ -76,6 +76,10 @@ export function evaluateDirectPayment(order, evidence) {
   if (order.payment_confirmed_by !== null && order.payment_confirmed_by !== undefined) {
     return blocked("payment_was_not_confirmed_by_automatic_source");
   }
+  if (!isNonEmpty(order.proof_path)) return blocked("stored_payment_proof_missing");
+  if (order.player_id_validated !== true || !isTimestamp(order.player_id_validated_at)) {
+    return blocked("player_validation_missing_or_stale");
+  }
   if (order.payment_reported_amount !== null && order.payment_reported_amount !== undefined) {
     return blocked("customer_reported_amount_requires_manual_review");
   }
