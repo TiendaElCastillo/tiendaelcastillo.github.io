@@ -10,6 +10,7 @@ const read = (relative) => {
   return fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
 };
 const financeScript = read("assets/owner-financial-ledger.js");
+const journalV2Script = read("assets/owner-financial-journal-v2.js");
 const migration = read("supabase/migrations/20270101210000_owner_financial_ledger.sql");
 const indexMigration = read("supabase/migrations/20270102022500_owner_financial_fk_indexes.sql");
 const journalMigration = read("supabase/migrations/20270102032222_financial_journal_v2.sql");
@@ -20,6 +21,9 @@ const workflow = read(".github/workflows/checkout-reliability.yml");
 const sandbox = { window: {} };
 if (financeScript) vm.runInNewContext(financeScript, sandbox, { filename: "owner-financial-ledger.js" });
 const utils = sandbox.window.castleOwnerFinanceUtils || {};
+const journalSandbox = { window: {} };
+if (journalV2Script) vm.runInNewContext(journalV2Script, journalSandbox, { filename: "owner-financial-journal-v2.js" });
+const journalV2 = journalSandbox.window.castleOwnerFinancialJournalV2 || {};
 
 test("la entrada decimal acepta coma o punto sin convertir importes a Number", () => {
   assert.equal(typeof utils.normalizeDecimalInput, "function");
