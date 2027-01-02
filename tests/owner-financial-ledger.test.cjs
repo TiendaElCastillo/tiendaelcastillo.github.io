@@ -990,6 +990,8 @@ function directPaymentCandidateFixture(asset = "MOBILE",sourceSystem = "ete_cuba
       payment_confirmed_by: null,
       payment_confirmed_at: occurredAt,
       payment_confirmation_source: sourceSystem,
+      payment_confirmation_event_id: asset === "MOBILE" ? sourceId : null,
+      payment_confirmation_transfer_event_id: asset === "CUP" ? sourceId : null,
       payment_method: asset === "MOBILE" ? "Saldo móvil" : "Transferencia CUP",
       payment_submethod: asset === "MOBILE" ? null : "transfermovil",
       price: "1200",
