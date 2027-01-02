@@ -799,9 +799,9 @@ test("la compra con Coronas reclasifica la obligación a anticipo pendiente, sin
   assert.equal(result.payload.external_source, "wallet_transactions");
   assert.match(result.payload.idempotency_key, /wallet_purchase:34343434-3434-4343-8343-343434343434:customer_advance$/);
   assert.equal(result.payload.lines[0].side, "debit");
-  assert.equal(result.payload.lines[0].asset_code, "CORONA");
+  assert.equal(result.payload.lines[0].rate_source, "contractual_parity");
   assert.equal(result.payload.lines[1].side, "credit");
-  assert.equal(result.payload.lines[1].asset_code, "USDT");
+  assert.equal(result.payload.lines[1].rate_source, "base_currency");
   assert.equal(result.payload.metadata.cogs_status, "not_available_until_provider_charge_is_verified");
 });
 
