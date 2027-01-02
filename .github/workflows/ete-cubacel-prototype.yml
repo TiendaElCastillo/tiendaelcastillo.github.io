@@ -60,7 +60,7 @@ jobs:
         with:
           deno-version: v2.x
       - name: Comprobar tipos de las funciones Edge
-        run: deno check supabase/functions/ete-cubacel-api/index.ts supabase/functions/central-one-order/index.ts supabase/functions/central-one-sync/index.ts
+        run: deno check supabase/functions/ete-cubacel-api/index.ts supabase/functions/central-one-order/index.ts supabase/functions/central-one-sync/index.ts supabase/functions/owner-finance-queue/index.ts
 
   android-diagnostic:
     name: Compilar lector Android de diagnóstico
