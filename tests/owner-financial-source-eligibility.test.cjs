@@ -19,6 +19,7 @@ function eteOrder(overrides = {}) {
     payment_confirmed_by: null,
     payment_source: "direct",
     payment_method: "Saldo móvil",
+    payment_sender_phone: "55555555",
     price: "1200.00",
     payment_confirmation_source: "ete_cubacel",
     payment_confirmation_event_id: eteEventId,
@@ -47,6 +48,7 @@ function transferOrder(overrides = {}) {
     payment_confirmed_by: null,
     payment_source: "direct",
     payment_method: "Transferencia CUP",
+    payment_sender_phone: "55555555",
     price: "1200.00",
     payment_confirmation_source: "transfermovil",
     payment_confirmation_transfer_event_id: transferEventId,
@@ -64,7 +66,7 @@ function transferEvidence(overrides = {}) {
     currency: "CUP",
     transaction_reference: "ABCD12345678",
     credit_verified_at: completedAt,
-    bank_credit_event_ref: "bank-credit-proof-001",
+    bank_credit_event_ref: "ABCD12345678",
     posted_at: completedAt,
     received_at: "2027-01-02T10:17:00.000Z",
     sender_phone: "55555555",
@@ -90,6 +92,7 @@ test("ETECSA no admite evento diferente, no conciliado, conflictivo ni de otro p
   assert.equal(evaluateDirectPayment(eteOrder(), eteEvidence({ status: "conflict" })).eligible, false);
   assert.equal(evaluateDirectPayment(eteOrder(), eteEvidence({ matched_order_id: transferEventId })).eligible, false);
   assert.equal(evaluateDirectPayment(eteOrder(), eteEvidence({ amount: "1199.99" })).reason, "payment_amount_no_longer_matches_order");
+  assert.equal(evaluateDirectPayment(eteOrder(), eteEvidence({ sender_phone: "55555556" })).reason, "ete_sender_phone_no_longer_matches_order");
   assert.equal(evaluateDirectPayment(eteOrder({ payment_source: "wallet" }), eteEvidence()).reason, "not_a_direct_external_payment");
   assert.equal(evaluateDirectPayment(eteOrder({ payment_confirmed_by: "admin-user" }), eteEvidence()).reason, "payment_was_not_confirmed_by_automatic_source");
 });
@@ -100,15 +103,17 @@ test("no usa received_at como sustituto de posted_at en SMS tardíos", () => {
   assert.equal(result.reason, "payment_operation_timestamp_untrusted");
 });
 
-test("Transfermóvil exige referencia y confirmación independiente del abono", () => {
+test("Transfermóvil exige referencia y marcadores del match PAGOxMOVIL aprobado", () => {
   const accepted = evaluateDirectPayment(transferOrder(), transferEvidence());
   assert.equal(accepted.eligible, true);
   assert.equal(accepted.posting.evidence_quality, "pago_x_movil_operational_match_owner_approved");
   assert.equal(accepted.posting.verification_policy, "exact_recipient_amount_reference_and_unique_order_with_periodic_audit");
-  assert.equal(evaluateDirectPayment(transferOrder(), transferEvidence({ credit_verified_at: null })).reason, "transfer_credit_not_independently_verified");
+  assert.equal(evaluateDirectPayment(transferOrder(), transferEvidence({ credit_verified_at: null })).reason, "transfer_operational_match_markers_missing");
+  assert.equal(evaluateDirectPayment(transferOrder(), transferEvidence({ bank_credit_event_ref: "OTHER-REF" })).reason, "transfer_operational_match_markers_missing");
   assert.equal(evaluateDirectPayment(transferOrder(), transferEvidence({ bank_credit_event_ref: null })).eligible, false);
   assert.equal(evaluateDirectPayment(transferOrder(), transferEvidence({ transaction_reference: null })).eligible, false);
   assert.equal(evaluateDirectPayment(transferOrder(), transferEvidence({ amount: "1000" })).reason, "payment_amount_no_longer_matches_order");
+  assert.equal(evaluateDirectPayment(transferOrder(), transferEvidence({ sender_phone: "55555556" })).reason, "transfer_sender_phone_no_longer_matches_order");
   assert.equal(evaluateDirectPayment(transferOrder({ payment_method: "Saldo móvil" }), transferEvidence()).reason, "transfer_submethod_mismatch");
 });
 
