@@ -51,8 +51,10 @@ BEGIN
   FROM public.orders AS order_row
   LEFT JOIN private.ete_cubacel_events AS ete
     ON ete.id = order_row.payment_confirmation_event_id
+     AND order_row.payment_confirmation_source = 'ete_cubacel'
   LEFT JOIN private.transfer_cup_events AS transfer_event
     ON transfer_event.id = order_row.payment_confirmation_transfer_event_id
+     AND order_row.payment_confirmation_source = 'transfermovil'
   WHERE order_row.payment_confirmation_source IN ('ete_cubacel', 'transfermovil');
 
   v_has_more := v_total > (p_offset::bigint + p_limit::bigint);
@@ -69,8 +71,10 @@ BEGIN
     FROM public.orders AS order_row
     LEFT JOIN private.ete_cubacel_events AS ete
       ON ete.id = order_row.payment_confirmation_event_id
+     AND order_row.payment_confirmation_source = 'ete_cubacel'
     LEFT JOIN private.transfer_cup_events AS transfer_event
       ON transfer_event.id = order_row.payment_confirmation_transfer_event_id
+     AND order_row.payment_confirmation_source = 'transfermovil'
     WHERE order_row.payment_confirmation_source IN ('ete_cubacel', 'transfermovil')
   ),
   page AS (
@@ -129,8 +133,10 @@ BEGIN
     FROM public.orders AS order_row
     LEFT JOIN private.ete_cubacel_events AS ete
       ON ete.id = order_row.payment_confirmation_event_id
+     AND order_row.payment_confirmation_source = 'ete_cubacel'
     LEFT JOIN private.transfer_cup_events AS transfer_event
       ON transfer_event.id = order_row.payment_confirmation_transfer_event_id
+     AND order_row.payment_confirmation_source = 'transfermovil'
     WHERE order_row.payment_confirmation_source IN ('ete_cubacel', 'transfermovil')
   ),
   page AS (
@@ -175,8 +181,10 @@ BEGIN
     FROM public.orders AS order_row
     LEFT JOIN private.ete_cubacel_events AS ete
       ON ete.id = order_row.payment_confirmation_event_id
+     AND order_row.payment_confirmation_source = 'ete_cubacel'
     LEFT JOIN private.transfer_cup_events AS transfer_event
       ON transfer_event.id = order_row.payment_confirmation_transfer_event_id
+     AND order_row.payment_confirmation_source = 'transfermovil'
     WHERE order_row.payment_confirmation_source IN ('ete_cubacel', 'transfermovil')
   ),
   page AS (
