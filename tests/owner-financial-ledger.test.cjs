@@ -274,3 +274,199 @@ test("la integración PostgreSQL ejecuta también la migración y escenarios v2"
   assert.ok(integration.includes("owner_financial_reverse_journal_v2"));
   assert.ok(integration.includes("Unbalanced v2 journal"));
 });
+
+
+test("el constructor del diario v2 calcula equivalentes funcionales con BigInt y redondeo PostgreSQL", () => {
+  assert.equal(typeof journalV2.multiplyToFunctional, "function");
+  const amount = journalV2.parseFixed("1200.00", 8, 16);
+  const rate = journalV2.parseFixed("0.000833333333", 12, 12);
+  assert.equal(journalV2.formatFixed(journalV2.multiplyToFunctional(amount, rate), 8), "1");
+  const tie = journalV2.multiplyToFunctional(
+    journalV2.parseFixed("1", 8, 16),
+    journalV2.parseFixed("0.000000005", 12, 12),
+  );
+  assert.equal(journalV2.formatFixed(tie, 8), "0.00000001", "Los empates positivos se redondean alejándose de cero");
+});
+
+test("el constructor crea un asiento multimoneda equilibrado en USDT funcional", () => {
+  const result = journalV2.buildJournalPayload({
+    header: {
+      transaction_type: "payment_received",
+      description: "Pago directo convertido en anticipo",
+      occurred_at: "2027-01-02T12:00:00.000Z",
+      external_source: "ete_cubacel",
+      external_reference: "synthetic-event-001",
+      idempotency_key: "test-journal-v2-balanced",
+    },
+    lines: [
+      {
+        account_id: "cup-cash", asset_code: "CUP", side: "debit", amount: "1200.00",
+        fx_rate_to_usdt: "0.000833333333", rate_source: "actual_transaction",
+        rate_quality: "confirmed", rate_observed_at: "2027-01-02T12:00:00.000Z",
+      },
+      {
+        account_id: "advance-cup", asset_code: "CUP", side: "credit", amount: "1200",
+        fx_rate_to_usdt: "0.000833333333", rate_source: "actual_transaction",
+        rate_quality: "confirmed", rate_observed_at: "2027-01-02T12:00:00.000Z",
+      },
+    ],
+  });
+  assert.equal(result.error, null);
+  assert.equal(result.debit_usdt, "1");
+  assert.equal(result.credit_usdt, "1");
+  assert.equal(result.payload.lines.length, 2);
+  assert.equal(result.payload.lines[0].amount, "1200");
+});
+
+test("el constructor permite venta y coste de proveedor en el mismo asiento equilibrado", () => {
+  const observed = "2027-01-02T12:00:00.000Z";
+  const result = journalV2.buildJournalPayload({
+    header: {
+      transaction_type: "sale_recognition",
+      description: "Venta, liquidación de anticipo y coste de Central One",
+      occurred_at: observed,
+      idempotency_key: "test-journal-v2-sale-cogs",
+    },
+    lines: [
+      {
+        account_id: "advance-cup", asset_code: "CUP", side: "debit", amount: "1200",
+        fx_rate_to_usdt: "0.000833333333", rate_source: "actual_transaction",
+        rate_quality: "confirmed", rate_observed_at: observed,
+      },
+      {
+        account_id: "sales", asset_code: "USDT", side: "credit", amount: "1",
+        fx_rate_to_usdt: "1", rate_source: "base_currency",
+        rate_quality: "confirmed", rate_observed_at: observed,
+      },
+      {
+        account_id: "cogs", asset_code: "USDT", side: "debit", amount: "0.40",
+        fx_rate_to_usdt: "1", rate_source: "base_currency",
+        rate_quality: "confirmed", rate_observed_at: observed,
+      },
+      {
+        account_id: "provider-prepaid", asset_code: "USDT", side: "credit", amount: "0.40",
+        fx_rate_to_usdt: "1", rate_source: "base_currency",
+        rate_quality: "confirmed", rate_observed_at: observed,
+      },
+    ],
+  });
+  assert.equal(result.error, null);
+  assert.equal(result.debit_usdt, "1.4");
+  assert.equal(result.credit_usdt, "1.4");
+  assert.equal(result.payload.lines.length, 4);
+});
+
+test("el constructor bloquea asientos desbalanceados antes de llamar a Supabase", () => {
+  const result = journalV2.buildJournalPayload({
+    header: {
+      transaction_type: "payment_received",
+      description: "Asiento deliberadamente desbalanceado",
+      occurred_at: "2027-01-02T12:00:00.000Z",
+      idempotency_key: "test-journal-v2-unbalanced",
+    },
+    lines: [
+      {
+        account_id: "cash", asset_code: "CUP", side: "debit", amount: "1200",
+        fx_rate_to_usdt: "0.001", rate_source: "actual_transaction",
+        rate_quality: "confirmed", rate_observed_at: "2027-01-02T12:00:00.000Z",
+      },
+      {
+        account_id: "advance", asset_code: "CUP", side: "credit", amount: "1000",
+        fx_rate_to_usdt: "0.001", rate_source: "actual_transaction",
+        rate_quality: "confirmed", rate_observed_at: "2027-01-02T12:00:00.000Z",
+      },
+    ],
+  });
+  assert.equal(result.payload, null);
+  assert.ok(result.error);
+  assert.equal(result.debit_usdt, "1.2");
+  assert.equal(result.credit_usdt, "1");
+});
+
+test("el constructor fija USDT a uno y respeta la paridad contractual de Corona", () => {
+  const observed = "2027-01-02T12:00:00.000Z";
+  const buildPair = (asset, rate, source) => journalV2.buildJournalPayload({
+    header: {
+      transaction_type: "payment_received",
+      description: "Prueba tasa de referencia",
+      occurred_at: observed,
+      idempotency_key: "test-rate-" + asset + "-" + rate.replace(".", "_"),
+    },
+    lines: [
+      {
+        account_id: "cash", asset_code: asset, side: "debit", amount: "1",
+        fx_rate_to_usdt: rate, rate_source: source, rate_quality: "confirmed",
+        rate_observed_at: observed,
+      },
+      {
+        account_id: "offset", asset_code: asset, side: "credit", amount: "1",
+        fx_rate_to_usdt: rate, rate_source: source, rate_quality: "confirmed",
+        rate_observed_at: observed,
+      },
+    ],
+  });
+  assert.equal(buildPair("USDT", "1", "base_currency").error, null);
+  assert.equal(buildPair("USDT", "1.01", "base_currency").error, "USDT debe valorarse exactamente a 1 con fuente base_currency.");
+  assert.equal(buildPair("CORONA", "1", "contractual_parity").error, null);
+  assert.equal(buildPair("CORONA", "1.01", "contractual_parity").error, "Corona debe conservar la paridad contractual 1:1.");
+});
+
+test("el constructor conserva tasas estimadas y bloquea tasas observadas después del hecho", () => {
+  const header = {
+    transaction_type: "conversion",
+    description: "Prueba de calidad de tasa",
+    occurred_at: "2027-01-02T12:00:00.000Z",
+    idempotency_key: "test-journal-v2-quality",
+  };
+  const line = {
+    account_id: "cash", asset_code: "CUP", side: "debit", amount: "1200",
+    fx_rate_to_usdt: "0.001", rate_source: "estimated", rate_quality: "estimated",
+    rate_observed_at: "2027-01-02T12:00:00.000Z",
+  };
+  const result = journalV2.buildJournalPayload({
+    header,
+    lines: [line, { ...line, account_id: "advance", side: "credit" }],
+  });
+  assert.equal(result.error, null);
+  assert.equal(result.payload.lines[0].rate_quality, "estimated");
+  const stale = journalV2.buildJournalPayload({
+    header: { ...header, idempotency_key: "test-journal-v2-future-rate" },
+    lines: [line, { ...line, account_id: "advance", side: "credit", rate_observed_at: "2027-01-02T12:06:00.000Z" }],
+  });
+  assert.equal(stale.payload, null);
+  assert.ok(stale.error);
+});
+
+test("el constructor rechaza cuentas repetidas, importes ambiguos y calidad de tasa incoherente", () => {
+  const header = {
+    transaction_type: "payment_received",
+    description: "Prueba de datos inválidos",
+    occurred_at: "2027-01-02T12:00:00.000Z",
+    idempotency_key: "test-journal-v2-invalid",
+  };
+  const line = {
+    account_id: "same-account", asset_code: "CUP", side: "debit", amount: "1",
+    fx_rate_to_usdt: "1", rate_source: "actual_transaction", rate_quality: "confirmed",
+    rate_observed_at: "2027-01-02T12:00:00.000Z",
+  };
+  assert.ok(journalV2.buildJournalPayload({header, lines:[line,{...line,side:"credit"}]}).error);
+  assert.ok(journalV2.buildJournalPayload({header, lines:[line,{...line,account_id:"other",side:"credit",amount:"1,00"}]}).error);
+  assert.ok(journalV2.buildJournalPayload({header, lines:[line,{...line,account_id:"other",side:"credit",rate_source:"estimated"}]}).error);
+});
+
+test("el constructor genera identidad determinista por fuente, referencia y fase", () => {
+  assert.equal(
+    journalV2.stableSourceKey("ete_cubacel","event-001","payment_received"),
+    "owner-finance:v2:ete_cubacel:event-001:payment_received",
+  );
+  assert.equal(
+    journalV2.stableSourceKey("central_one","order-001","delivery_completed"),
+    "owner-finance:v2:central_one:order-001:delivery_completed",
+  );
+  assert.equal(journalV2.stableSourceKey("bad source","event-001","payment_received"), null);
+});
+
+test("el constructor del diario v2 no usa aritmética monetaria de coma flotante", () => {
+  assert.match(journalV2Script, /BigInt/);
+  assert.doesNotMatch(journalV2Script, /Number\(|parseFloat\(|Math\.round/);
+});
