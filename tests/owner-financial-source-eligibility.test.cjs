@@ -84,6 +84,16 @@ test("ETECSA solo genera candidato con evento exacto matched y hora original", (
   assert.equal(result.posting.occurred_at, completedAt);
   assert.match(result.posting.idempotency_key, /ete_cubacel:.*:payment_received$/);
   assert.equal("sender_phone" in result.posting, false, "No debe copiar el teléfono del SMS");
+  assert.equal(
+    evaluateDirectPayment(eteOrder({ payment_sender_phone: "+53 55555555" }), eteEvidence()).eligible,
+    true,
+    "Debe normalizar el prefijo internacional cubano sin cambiar la identidad del remitente",
+  );
+  assert.equal(
+    evaluateDirectPayment(eteOrder(), eteEvidence({ posted_at: "2027-01-02T10:18:00.000Z" })).reason,
+    "payment_operation_timestamp_untrusted",
+    "No debe aceptar una hora de operación posterior a la recepción",
+  );
 });
 
 test("ETECSA no admite evento diferente, no conciliado, conflictivo ni de otro pedido", () => {
@@ -114,6 +124,11 @@ test("Transfermóvil exige referencia y marcadores del match PAGOxMOVIL aprobado
   assert.equal(evaluateDirectPayment(transferOrder(), transferEvidence({ transaction_reference: null })).eligible, false);
   assert.equal(evaluateDirectPayment(transferOrder(), transferEvidence({ amount: "1000" })).reason, "payment_amount_no_longer_matches_order");
   assert.equal(evaluateDirectPayment(transferOrder(), transferEvidence({ sender_phone: "55555556" })).reason, "transfer_sender_phone_no_longer_matches_order");
+  assert.equal(
+    evaluateDirectPayment(transferOrder({ payment_sender_phone: null }), transferEvidence({ sender_phone: null })).eligible,
+    true,
+    "El remitente puede faltar cuando PAGOxMOVIL no lo proporciona",
+  );
   assert.equal(evaluateDirectPayment(transferOrder({ payment_method: "Saldo móvil" }), transferEvidence()).reason, "transfer_submethod_mismatch");
 });
 
