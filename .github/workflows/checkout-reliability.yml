@@ -129,3 +129,4 @@ jobs:
           bash tests/late-payment-reconciliation.integration.sh
           bash tests/wallet-auto-reconciliation.integration.sh
           bash tests/owner-financial-ledger.integration.sh
+          bash tests/owner-financial-queue-rpc.integration.sh
