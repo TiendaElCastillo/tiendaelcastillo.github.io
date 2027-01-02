@@ -84,6 +84,8 @@ test("ETECSA solo genera candidato con evento exacto matched y hora original", (
   assert.equal(result.posting.source_table, "private.ete_cubacel_events");
   assert.equal(result.posting.posting_type, "payment_received");
   assert.equal(result.posting.amount, "1200.00");
+  assert.equal(result.posting.currency, "CUP");
+  assert.equal(result.posting.asset_code, "MOBILE", "El saldo recibido es crédito móvil, no caja CUP");
   assert.equal(result.posting.occurred_at, completedAt);
   assert.match(result.posting.idempotency_key, /ete_cubacel:.*:payment_received$/);
   assert.equal("sender_phone" in result.posting, false, "No debe copiar el teléfono del SMS");
@@ -119,7 +121,8 @@ test("no usa received_at como sustituto de posted_at en SMS tardíos", () => {
 test("Transfermóvil exige referencia y marcadores del match PAGOxMOVIL aprobado", () => {
   const accepted = evaluateDirectPayment(transferOrder(), transferEvidence());
   assert.equal(accepted.eligible, true);
-  assert.equal(accepted.posting.evidence_quality, "pago_x_movil_operational_match_owner_approved");
+  assert.equal(accepted.posting.asset_code, "CUP", "Una transferencia BANDEC aumenta el activo CUP");
+    assert.equal(accepted.posting.evidence_quality, "pago_x_movil_operational_match_owner_approved");
   assert.equal(accepted.posting.verification_policy, "exact_recipient_amount_reference_and_unique_order_with_periodic_audit");
   assert.equal(
     evaluateDirectPayment(transferOrder({ payment_reference: "abcd 1234 5678" }), transferEvidence()).eligible,
