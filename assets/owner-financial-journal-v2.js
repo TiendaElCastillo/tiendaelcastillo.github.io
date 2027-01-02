@@ -601,6 +601,14 @@
 
     const expectedWalletAmount = creditedAmount + bonusAmount;
     const walletAmount = parseFixed(walletTransaction.amount, AMOUNT_SCALE, 16);
+    const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    const reviewerId = String(deposit.reviewed_by || "").trim();
+    const walletCreatedAt = normalizeTimestamp(walletTransaction.created_at);
+    if (!uuidPattern.test(String(walletTransaction.id || "")) ||
+        !walletCreatedAt ||
+        Math.abs(Date.parse(walletCreatedAt) - Date.parse(occurredAt)) > 5 * 60 * 1000) {
+      return fail("El movimiento de cartera no conserva su ID o fecha de creación junto a la aprobación.");
+    }
     if (walletTransaction.deposit_id !== depositId ||
         walletTransaction.kind !== "deposit" ||
         walletTransaction.currency !== "USD" ||
@@ -608,9 +616,10 @@
         walletAmount !== expectedWalletAmount) {
       return fail("El movimiento USD acreditado en la cartera no coincide con la recarga aprobada.");
     }
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(deposit.user_id || "")) ||
+    if (!uuidPattern.test(String(deposit.user_id || "")) ||
+        !uuidPattern.test(reviewerId) ||
         walletTransaction.user_id !== deposit.user_id) {
-      return fail("La recarga y su movimiento de cartera no pertenecen al mismo cliente.");
+      return fail("La recarga, su movimiento y el administrador que la aprobó no conservan referencias válidas.");
     }
 
     const assetAccount = resolveJournalAccount((accounts.assetAccounts || {})[currency],currency,["asset"],"activo recibido");
