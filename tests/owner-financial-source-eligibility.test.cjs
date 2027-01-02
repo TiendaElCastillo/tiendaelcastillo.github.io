@@ -146,6 +146,7 @@ test("Transfermóvil exige referencia y marcadores del match PAGOxMOVIL aprobado
 });
 
 test("Transfermóvil rechaza submétodo distinto, referencia cruzada y evento ambiguo", () => {
+  assert.equal(evaluateDirectPayment(transferOrder({ payment_submethod: null }), transferEvidence()).reason, "transfer_submethod_mismatch");
   assert.equal(evaluateDirectPayment(transferOrder({ payment_submethod: "enzona" }), transferEvidence()).eligible, false);
   assert.equal(evaluateDirectPayment(transferOrder(), transferEvidence({ candidate_order_id: transferEventId })).eligible, false);
   assert.equal(evaluateDirectPayment(transferOrder({ payment_confirmation_event_id: eteEventId }), transferEvidence()).reason, "multiple_payment_evidence_links");
