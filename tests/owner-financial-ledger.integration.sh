@@ -10,7 +10,9 @@ export PGHOST PGPORT PGUSER PGPASSWORD PGDATABASE
 
 TEST_DATABASE="owner_financial_ledger_test"
 MIGRATION="supabase/migrations/20270101210000_owner_financial_ledger.sql"
+INDEX_MIGRATION="supabase/migrations/20270102022500_owner_financial_fk_indexes.sql"
 test -f "$MIGRATION"
+test -f "$INDEX_MIGRATION"
 
 export PGDATABASE=postgres
 dropdb --if-exists "$TEST_DATABASE" >/dev/null 2>&1 || true
@@ -70,8 +72,9 @@ INSERT INTO public.profiles(id,role) VALUES
   ('22222222-2222-4222-8222-222222222222','customer');
 SQL
 
-echo "==> Aplicar la migración real del libro financiero"
+echo "==> Aplicar las migraciones reales del libro financiero"
 psql -v ON_ERROR_STOP=1 -f "$MIGRATION"
+psql -v ON_ERROR_STOP=1 -f "$INDEX_MIGRATION"
 
 echo "==> Verificar privilegios y aislamiento antes de contabilizar"
 psql -v ON_ERROR_STOP=1 <<'SQL'
@@ -112,6 +115,14 @@ BEGIN
   IF NOT has_function_privilege('authenticated','public.owner_financial_post_transaction(jsonb)','EXECUTE')
      OR NOT has_function_privilege('authenticated','public.owner_financial_reverse_transaction(uuid,text)','EXECUTE') THEN
     RAISE EXCEPTION 'authenticated admin role must call owner ledger RPCs';
+  END IF;
+  IF (SELECT count(*) FROM pg_indexes WHERE schemaname='public' AND indexname IN (
+    'owner_financial_accounts_created_by_idx',
+    'owner_financial_accounts_updated_by_idx',
+    'owner_financial_transactions_created_by_idx',
+    'owner_financial_snapshots_created_by_idx'
+  )) <> 4 THEN
+    RAISE EXCEPTION 'All four owner ledger auth-user foreign keys must have indexes';
   END IF;
 END
 $permissions$;
