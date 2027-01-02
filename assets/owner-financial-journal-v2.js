@@ -134,6 +134,222 @@
     return null;
   }
 
+  function validatePostedDirectPaymentAdvance(order,posting,fx,transaction,entries,reversals,assetAccountId,advanceAccountId) {
+    const expectedSource = posting.asset_code === "MOBILE" ? "ete_cubacel" : "transfermovil";
+    const expectedTable = posting.asset_code === "MOBILE"
+      ? "private.ete_cubacel_events"
+      : "private.transfer_cup_events";
+    if (!transaction ||
+        transaction.transaction_type !== "payment_received" ||
+        transaction.ledger_version !== 2 ||
+        transaction.external_source !== expectedSource ||
+        transaction.external_reference !== posting.source_id ||
+        transaction.metadata?.order_reference !== String(order.order_code || order.id) ||
+        transaction.metadata?.phase !== "direct_payment_to_pending_order_advance") {
+      return "El anticipo del pago directo no coincide con el evento y pedido originales.";
+    }
+    if (posting.source_system !== expectedSource || posting.source_table !== expectedTable ||
+        posting.posting_type !== "payment_received" || posting.order_id !== order.id) {
+      return "La evidencia canónica ya no coincide con el origen de pago del pedido.";
+    }
+    if (!Array.isArray(entries) || entries.length !== 2) {
+      return "El anticipo directo no contiene exactamente las dos partidas esperadas.";
+    }
+    if (!Array.isArray(reversals)) {
+      return "Debe comprobarse que el anticipo directo no fue revertido.";
+    }
+    if (reversals.some((row) => row && row.reversal_of === transaction.id)) {
+      return "El anticipo directo original ya fue revertido.";
+    }
+
+    const amountUnits = parseFixed(posting.amount,AMOUNT_SCALE,16);
+    const rateUnits = parseFixed(fx.rate_to_usdt,RATE_SCALE,12);
+    if (amountUnits === null || amountUnits <= 0n || rateUnits === null || rateUnits <= 0n) {
+      return "El importe o la tasa originales del anticipo directo no son válidos.";
+    }
+    const functionalUnits = multiplyToFunctional(amountUnits,rateUnits);
+    if (functionalUnits <= 0n) return "El equivalente funcional del anticipo directo no es válido.";
+
+    const assetLine = entries.find((entry) =>
+      entry && entry.account_id === assetAccountId &&
+      entry.asset_code === posting.asset_code && entry.side === "debit");
+    const advanceLine = entries.find((entry) =>
+      entry && entry.account_id === advanceAccountId &&
+      entry.asset_code === posting.asset_code && entry.side === "credit");
+    if (!assetLine || !advanceLine ||
+        entries.some((entry) => !entry || entry.transaction_id !== transaction.id)) {
+      return "Las partidas del anticipo directo no corresponden al activo y al pasivo del pedido.";
+    }
+
+    for (const [entry,label,side] of [
+      [assetLine,"activo recibido","debit"],
+      [advanceLine,"anticipo del pedido","credit"],
+    ]) {
+      if (entry.side !== side ||
+          parseFixed(entry.native_amount,AMOUNT_SCALE,16) !== amountUnits ||
+          parseFixed(entry.fx_rate_to_usdt,RATE_SCALE,12) !== rateUnits ||
+          parseFixed(entry.functional_amount_usdt,FUNCTIONAL_SCALE,16) !== functionalUnits ||
+          entry.rate_source !== fx.rate_source ||
+          entry.rate_quality !== fx.rate_quality ||
+          normalizeTimestamp(entry.rate_observed_at) !== normalizeTimestamp(fx.rate_observed_at)) {
+        return `La partida de ${label} no conserva el importe, tasa y calidad del pago original.`;
+      }
+    }
+    if (assetLine.id === advanceLine.id || assetLine.account_id === advanceLine.account_id ||
+        assetLine.asset_code !== advanceLine.asset_code) {
+      return "Las partidas del anticipo directo no forman un asiento válido.";
+    }
+    return null;
+  }
+
+  function buildDirectPaymentSaleRecognitionPayload(input) {
+    const data = input || {};
+    const order = data.order || {};
+    const candidate = data.paymentCandidate || {};
+    const posting = candidate.posting || {};
+    const fx = data.fxEvidence || {};
+    const advanceJournalTransaction = data.advanceJournalTransaction || {};
+    const advanceJournalEntries = data.advanceJournalEntries;
+    const advanceReversalTransactions = data.advanceReversalTransactions;
+    const accounts = data.accounts || {};
+    const fail = (error) => ({payload:null,error,debit_usdt:null,credit_usdt:null});
+
+    if (candidate.eligible !== true || candidate.status !== "ready_for_accounting_review") {
+      return fail("El evento de pago original no conserva una conciliación exacta y elegible.");
+    }
+    if (!order.id || !isNonEmpty(order.order_code) ||
+        order.payment_source !== "direct" ||
+        order.payment_confirmed_by !== null && order.payment_confirmed_by !== undefined ||
+        !isNonEmptyTimestamp(order.payment_confirmed_at) ||
+        !isNonEmpty(order.proof_path) ||
+        order.player_id_validated !== true ||
+        !isNonEmptyTimestamp(order.player_id_validated_at)) {
+      return fail("El pedido directo no conserva comprobante, confirmación automática y validación vigente del jugador.");
+    }
+    if (order.status !== "completed" || order.central_one_status !== "completed") {
+      return fail("La venta directa solo se reconoce cuando pedido y Central One están ambos completados.");
+    }
+    if (order.central_one_response?.external_payment_refund_review?.required === true ||
+        order.central_one_response?.wallet_refund?.refunded === true) {
+      return fail("El pedido directo tiene una devolución o revisión de reembolso pendiente.");
+    }
+
+    const providerReference = order.central_one_order_id || order.central_one_reference_code || order.central_one_request_id;
+    const occurredAt = normalizeTimestamp(order.central_one_checked_at);
+    if (!isNonEmpty(providerReference) || !occurredAt) {
+      return fail("Falta la referencia del proveedor o la hora observada de entrega.");
+    }
+
+    const expectedSource = posting.asset_code === "MOBILE" ? "ete_cubacel" : "transfermovil";
+    const expectedTable = posting.asset_code === "MOBILE"
+      ? "private.ete_cubacel_events"
+      : "private.transfer_cup_events";
+    const expectedMethod = posting.asset_code === "MOBILE" ? "Saldo móvil" : "Transferencia CUP";
+    if (posting.source_system !== expectedSource ||
+        posting.source_table !== expectedTable ||
+        posting.posting_type !== "payment_received" ||
+        posting.order_id !== order.id ||
+        posting.currency !== "CUP" ||
+        !["MOBILE","CUP"].includes(posting.asset_code) ||
+        order.payment_confirmation_source !== expectedSource ||
+        order.payment_method !== expectedMethod ||
+        (posting.asset_code === "CUP" && order.payment_submethod !== "transfermovil") ||
+        !isNonEmpty(order.proof_path) ||
+        !isNonEmptyTimestamp(posting.occurred_at)) {
+      return fail("El origen, unidad y evidencia del pago directo ya no coinciden con el pedido.");
+    }
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(posting.source_id || ""))) {
+      return fail("El evento original de pago no tiene un identificador válido.");
+    }
+
+    const nativeAmount = parseFixed(posting.amount,AMOUNT_SCALE,16);
+    const orderAmount = parseFixed(order.price,AMOUNT_SCALE,16);
+    if (nativeAmount === null || nativeAmount <= 0n || orderAmount === null || nativeAmount !== orderAmount) {
+      return fail("El importe original del pago ya no coincide exactamente con el precio del pedido.");
+    }
+
+    if (fx.asset_code !== posting.asset_code) return fail("La tasa original no corresponde al activo recibido.");
+    const rateUnits = parseFixed(fx.rate_to_usdt,RATE_SCALE,12);
+    const rateSource = String(fx.rate_source || "");
+    const rateQuality = String(fx.rate_quality || "");
+    const rateProofReference = String(fx.proof_reference || "").trim();
+    const rateObservedAt = normalizeTimestamp(fx.rate_observed_at);
+    if (rateUnits === null || rateUnits <= 0n ||
+        !RATE_SOURCES.has(rateSource) || rateSource === "base_currency" ||
+        rateSource === "contractual_parity" ||
+        !RATE_QUALITIES.has(rateQuality) || !rateObservedAt) {
+      return fail("Falta una tasa histórica válida para valorar la venta directa.");
+    }
+    if (rateQuality === "confirmed" && rateProofReference.length < 4) {
+      return fail("La tasa confirmada necesita su referencia de evidencia de conversión.");
+    }
+    if (rateSource === "estimated" && rateQuality !== "estimated") {
+      return fail("La tasa estimada debe conservar calidad estimated.");
+    }
+    if (Date.parse(rateObservedAt) > Date.parse(posting.occurred_at) + 5 * 60 * 1000) {
+      return fail("La tasa histórica se observó después del pago original.");
+    }
+
+    const assetAccount = resolveJournalAccount((accounts.assetAccounts || {})[posting.asset_code],posting.asset_code,["asset"],"activo recibido");
+    const advanceAccount = resolveJournalAccount((accounts.customerAdvanceAccounts || {})[posting.asset_code],posting.asset_code,["liability"],"anticipo del pedido");
+    const revenueAccount = resolveJournalAccount(accounts.salesRevenueAccount,"USDT",["revenue"],"ingresos por ventas");
+    if (assetAccount.error) return fail(assetAccount.error);
+    if (advanceAccount.error) return fail(advanceAccount.error);
+    if (revenueAccount.error) return fail(revenueAccount.error);
+
+    const advanceError = validatePostedDirectPaymentAdvance(
+      order,posting,fx,advanceJournalTransaction,advanceJournalEntries,advanceReversalTransactions,
+      assetAccount.id,advanceAccount.id
+    );
+    if (advanceError) return fail(advanceError);
+
+    const functionalAmount = multiplyToFunctional(nativeAmount,rateUnits);
+    if (functionalAmount <= 0n) return fail("El importe funcional de la venta no es válido.");
+    const nativeAmountText = formatFixed(nativeAmount,AMOUNT_SCALE);
+    const functionalAmountText = formatFixed(functionalAmount,FUNCTIONAL_SCALE);
+    const key = stableSourceKey("central_one",String(order.id),"delivery_completed");
+    if (!key) return fail("No se pudo crear la clave idempotente de la venta directa.");
+
+    return buildJournalPayload({
+      header:{
+        transaction_type:"sale_recognition",
+        description:posting.asset_code === "MOBILE"
+          ? "Venta pagada con saldo móvil reconocida tras entrega de Central One"
+          : "Venta pagada por Transfermóvil reconocida tras entrega de Central One",
+        occurred_at:occurredAt,
+        external_source:"central_one_order",
+        external_reference:String(providerReference),
+        idempotency_key:key,
+        metadata:{
+          order_reference:String(order.order_code || order.id),
+          payment_source:"direct",
+          original_payment_source:expectedSource,
+          original_payment_event_id:posting.source_id,
+          delivery_time_basis:"central_one_completion_observed_at",
+          valuation_quality:rateQuality,
+          valuation_rate_source:rateSource,
+          valuation_rate_observed_at:rateObservedAt,
+          ...(rateProofReference ? {rate_proof_reference:rateProofReference} : {}),
+          cogs_status:"unconfirmed_provider_cost_not_included",
+        },
+      },
+      lines:[
+        {
+          account_id:advanceAccount.id,asset_code:posting.asset_code,side:"debit",amount:nativeAmountText,
+          fx_rate_to_usdt:formatFixed(rateUnits,RATE_SCALE),
+          rate_source:rateSource,rate_quality:rateQuality,rate_observed_at:rateObservedAt,
+          memo:"Liquida el anticipo del pago directo con la misma unidad y valoración histórica recibidas.",
+        },
+        {
+          account_id:revenueAccount.id,asset_code:"USDT",side:"credit",amount:functionalAmountText,
+          fx_rate_to_usdt:"1",rate_source:"base_currency",rate_quality:rateQuality,
+          rate_observed_at:occurredAt,
+          memo:"Ingreso funcional calculado usando la valoración histórica del pago; conserva su calidad original.",
+        },
+      ],
+    });
+  }
+
   function buildWalletOrderRefundPayload(input) {
     const data = input || {};
     const order = data.order || {};
@@ -883,5 +1099,6 @@
     buildWalletOrderSaleRecognitionPayload,
     buildDirectPaymentAdvancePayload,
     buildWalletOrderRefundPayload,
+    buildDirectPaymentSaleRecognitionPayload,
   };
 })();
