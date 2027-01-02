@@ -168,30 +168,35 @@ DO $permissions$
 BEGIN
   IF has_function_privilege('anon','public.owner_finance_direct_payment_queue_sources_v1(uuid,integer,integer)','EXECUTE')
      OR has_function_privilege('authenticated','public.owner_finance_direct_payment_queue_sources_v1(uuid,integer,integer)','EXECUTE')
-     OR has_function_privilege('anon','private.owner_finance_direct_payment_queue_sources_v1_impl(uuid,integer,integer)','EXECUTE')
-     OR has_function_privilege('authenticated','private.owner_finance_direct_payment_queue_sources_v1_impl(uuid,integer,integer)','EXECUTE') THEN
+     OR has_function_privilege('anon','owner_finance_private.owner_finance_direct_payment_queue_sources_v1_impl(uuid,integer,integer)','EXECUTE')
+     OR has_function_privilege('authenticated','owner_finance_private.owner_finance_direct_payment_queue_sources_v1_impl(uuid,integer,integer)','EXECUTE') THEN
     RAISE EXCEPTION 'client roles must not execute queue functions';
   END IF;
   IF NOT has_function_privilege('service_role','public.owner_finance_direct_payment_queue_sources_v1(uuid,integer,integer)','EXECUTE')
-     OR NOT has_function_privilege('service_role','private.owner_finance_direct_payment_queue_sources_v1_impl(uuid,integer,integer)','EXECUTE') THEN
+     OR NOT has_function_privilege('service_role','owner_finance_private.owner_finance_direct_payment_queue_sources_v1_impl(uuid,integer,integer)','EXECUTE') THEN
     RAISE EXCEPTION 'service_role must execute both server functions';
   END IF;
-  IF NOT has_schema_privilege('service_role','private','USAGE') THEN
-    RAISE EXCEPTION 'service_role must resolve the private implementation schema';
+  IF NOT has_schema_privilege('service_role','owner_finance_private','USAGE')
+     OR has_schema_privilege('anon','owner_finance_private','USAGE')
+     OR has_schema_privilege('authenticated','owner_finance_private','USAGE') THEN
+    RAISE EXCEPTION 'only service_role may resolve the dedicated implementation schema';
+  END IF;
+  IF has_schema_privilege('service_role','private','USAGE') THEN
+    RAISE EXCEPTION 'service_role must not receive broad usage on existing private schema';
   END IF;
   IF has_table_privilege('service_role','private.ete_cubacel_events','SELECT')
      OR has_table_privilege('service_role','private.transfer_cup_events','SELECT') THEN
     RAISE EXCEPTION 'service_role must not receive direct source table access';
   END IF;
-  IF NOT (SELECT prosecdef FROM pg_proc WHERE oid='private.owner_finance_direct_payment_queue_sources_v1_impl(uuid,integer,integer)'::regprocedure) THEN
-    RAISE EXCEPTION 'private implementation must be SECURITY DEFINER';
+  IF NOT (SELECT prosecdef FROM pg_proc WHERE oid='owner_finance_private.owner_finance_direct_payment_queue_sources_v1_impl(uuid,integer,integer)'::regprocedure) THEN
+    RAISE EXCEPTION 'isolated implementation must be SECURITY DEFINER';
   END IF;
   IF (SELECT prosecdef FROM pg_proc WHERE oid='public.owner_finance_direct_payment_queue_sources_v1(uuid,integer,integer)'::regprocedure) THEN
     RAISE EXCEPTION 'public wrapper must remain SECURITY INVOKER';
   END IF;
-  IF (SELECT proconfig FROM pg_proc WHERE oid='private.owner_finance_direct_payment_queue_sources_v1_impl(uuid,integer,integer)'::regprocedure)
+  IF (SELECT proconfig FROM pg_proc WHERE oid='owner_finance_private.owner_finance_direct_payment_queue_sources_v1_impl(uuid,integer,integer)'::regprocedure)
      IS DISTINCT FROM ARRAY['search_path=""']::text[] THEN
-    RAISE EXCEPTION 'private implementation must pin an empty search_path';
+    RAISE EXCEPTION 'isolated implementation must pin an empty search_path';
   END IF;
   IF (SELECT proconfig FROM pg_proc WHERE oid='public.owner_finance_direct_payment_queue_sources_v1(uuid,integer,integer)'::regprocedure)
      IS DISTINCT FROM ARRAY['search_path=""']::text[] THEN
