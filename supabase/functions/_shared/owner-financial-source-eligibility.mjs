@@ -12,7 +12,7 @@ const normalizeCubanPhone = (value) => {
   return digits.length === 10 && digits.startsWith("53") ? digits.slice(2) : digits;
 };
 const normalizeTransferReference = (value) =>
-  String(value ?? "").trim().replace(/[\\s]+/g, "").toUpperCase();
+  String(value ?? "").trim().replace(/[\s]+/g, "").toUpperCase();
 
 const normalizeDecimal = (value) => {
   if (value === null || value === undefined || value === "") return null;
