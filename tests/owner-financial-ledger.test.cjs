@@ -1001,3 +1001,86 @@ test("el anticipo directo no acepta un candidato manual o un pedido distinto", (
     order:{...base.order,payment_confirmed_by:"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"},
   }).error,/confirmación automática directa/);
 });
+
+
+test("la devolución a Coronas requiere fallo final, reembolso del proveedor y abono exacto de cartera", () => {
+  const fixture = walletOrderFixture({
+    order: {
+      status:"failed",
+      central_one_status:"failed",
+      central_one_order_id:"67676767-6767-4676-8676-676767676767",
+      central_one_response:{refund:{refunded:true}},
+    },
+  });
+  const refundTransaction = {
+    id:"abababab-abab-4bab-8bab-abababababab",
+    order_id:fixture.order.id,
+    user_id:fixture.order.user_id,
+    kind:"refund",
+    currency:"USD",
+    amount:"1.00",
+    created_at:"2027-01-02T10:07:00.000Z",
+  };
+  const result = journalV2.buildWalletOrderRefundPayload({
+    ...fixture,
+    refundTransaction,
+    saleJournalTransactions:[],
+    accounts:{
+      customerAdvanceUsdtAccountId:"56565656-5656-4565-8565-565656565656",
+      coronaLiabilityAccountId:"45454545-4545-4454-8454-454545454545",
+    },
+  });
+  assert.equal(result.error,null);
+  assert.equal(result.debit_usdt,"1");
+  assert.equal(result.credit_usdt,"1");
+  assert.equal(result.payload.transaction_type,"refund");
+  assert.equal(result.payload.lines[0].side,"debit");
+  assert.equal(result.payload.lines[0].rate_source,"base_currency");
+  assert.equal(result.payload.lines[1].side,"credit");
+  assert.equal(result.payload.lines[1].rate_source,"contractual_parity");
+  assert.equal(result.payload.metadata.provider_refund_confirmed,true);
+  assert.equal(result.payload.metadata.provider_refund_value_not_represented,true);
+  assert.match(result.payload.idempotency_key,/wallet_refund:abababab-abab-4bab-8bab-abababababab:customer_advance_reversal$/);
+});
+
+test("el reembolso bloquea falta de devolución del proveedor, importe incorrecto o venta ya reconocida", () => {
+  const fixture=walletOrderFixture({
+    order:{
+      status:"cancelled",
+      central_one_status:"cancelled",
+      central_one_order_id:"67676767-6767-4676-8676-676767676767",
+      central_one_response:{refund:{refunded:true}},
+    },
+  });
+  const refundTransaction={
+    id:"abababab-abab-4bab-8bab-abababababab",
+    order_id:fixture.order.id,
+    user_id:fixture.order.user_id,
+    kind:"refund",
+    currency:"USD",
+    amount:"1",
+    created_at:"2027-01-02T10:07:00.000Z",
+  };
+  const accounts={
+    customerAdvanceUsdtAccountId:"56565656-5656-4565-8565-565656565656",
+    coronaLiabilityAccountId:"45454545-4545-4454-8454-454545454545",
+  };
+  const base={...fixture,refundTransaction,saleJournalTransactions:[],accounts};
+  assert.match(journalV2.buildWalletOrderRefundPayload({
+    ...base,order:{...fixture.order,central_one_response:{refund:{refunded:false}}},
+  }).error,/no conserva una confirmación/);
+  assert.match(journalV2.buildWalletOrderRefundPayload({
+    ...base,refundTransaction:{...refundTransaction,amount:"0.99"},
+  }).error,/no coincide con el débito original/);
+  assert.match(journalV2.buildWalletOrderRefundPayload({
+    ...base,saleJournalTransactions:[{
+      transaction_type:"sale_recognition",ledger_version:2,external_source:"central_one_order",
+    }],
+  }).error,/venta reconocida/);
+  assert.match(journalV2.buildWalletOrderRefundPayload({
+    ...base,refundTransaction:{...refundTransaction,kind:"adjustment"},
+  }).error,/tipo de movimiento/);
+  assert.match(journalV2.buildWalletOrderRefundPayload({
+    ...base,saleJournalTransactions:undefined,
+  }).error,/descartar una venta/);
+});
