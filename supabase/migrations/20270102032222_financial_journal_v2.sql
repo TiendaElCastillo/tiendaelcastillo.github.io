@@ -217,6 +217,7 @@ ON CONFLICT (code) DO NOTHING;
 CREATE OR REPLACE FUNCTION private.owner_financial_assert_journal_balanced()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $function$
 DECLARE
@@ -287,6 +288,7 @@ DECLARE
   v_count integer;
   v_account_id uuid;
   v_account public.owner_financial_accounts%rowtype;
+  v_asset_code text;
   v_transaction_id uuid;
   v_existing_hash text;
   v_existing_version smallint;
@@ -396,7 +398,7 @@ BEGIN
     END IF;
     v_account_id := (v_line->>'account_id')::uuid;
 
-    IF v_line->>'side' NOT IN ('debit','credit') THEN
+    IF coalesce(v_line->>'side','') NOT IN ('debit','credit') THEN
       RAISE EXCEPTION 'La línea debe ser débito o crédito.';
     END IF;
     IF coalesce(v_line->>'amount','') !~ '^(0|[1-9][0-9]{0,15})(\.[0-9]{1,8})?$' THEN
@@ -416,13 +418,13 @@ BEGIN
     END IF;
     v_rate_source := v_line->>'rate_source';
     v_rate_quality := v_line->>'rate_quality';
-    IF v_rate_source NOT IN (
+    IF coalesce(v_rate_source,'') NOT IN (
       'base_currency','contractual_parity','actual_transaction',
       'provider_api','owner_observed','market_quote','estimated'
     ) THEN
       RAISE EXCEPTION 'La fuente de la tasa no está permitida.';
     END IF;
-    IF v_rate_quality NOT IN ('confirmed','partial','estimated') THEN
+    IF coalesce(v_rate_quality,'') NOT IN ('confirmed','partial','estimated') THEN
       RAISE EXCEPTION 'La calidad de la tasa no está permitida.';
     END IF;
     IF v_rate_source = 'estimated' AND v_rate_quality <> 'estimated' THEN
@@ -432,6 +434,9 @@ BEGIN
       RAISE EXCEPTION 'Cada línea debe conservar la fecha de observación de su tasa.';
     END IF;
     v_rate_observed_at := (v_line->>'rate_observed_at')::timestamptz;
+    IF v_rate_observed_at IS NULL THEN
+      RAISE EXCEPTION 'La fecha de observación de la tasa no puede ser nula.';
+    END IF;
     IF v_rate_observed_at > v_occurred_at + interval '5 minutes' THEN
       RAISE EXCEPTION 'La tasa no puede haberse observado después del hecho contable.';
     END IF;
@@ -509,7 +514,7 @@ BEGIN
     FROM jsonb_array_elements(v_lines)
   LOOP
     v_account_id := (v_line->>'account_id')::uuid;
-    SELECT a.asset_code INTO v_account.asset_code
+    SELECT a.asset_code INTO v_asset_code
     FROM public.owner_financial_accounts a
     WHERE a.id = v_account_id;
 
@@ -517,7 +522,7 @@ BEGIN
       transaction_id, account_id, asset_code, side, native_amount,
       fx_rate_to_usdt, rate_source, rate_quality, rate_observed_at, memo
     ) VALUES (
-      v_transaction_id, v_account_id, v_account.asset_code,
+      v_transaction_id, v_account_id, v_asset_code,
       v_line->>'side', (v_line->>'amount')::numeric(24,8),
       (v_line->>'fx_rate_to_usdt')::numeric(24,12),
       v_line->>'rate_source', v_line->>'rate_quality',
