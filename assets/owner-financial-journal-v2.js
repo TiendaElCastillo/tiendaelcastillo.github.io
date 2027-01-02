@@ -276,7 +276,9 @@
         return fail(`La línea ${index + 1} no es válida.`);
       }
       const accountId = String(row.account_id || "").trim();
-      if (!accountId) return fail(`Falta la cuenta de la línea ${index + 1}.`);
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(accountId)) {
+        return fail(`La cuenta de la línea ${index + 1} no tiene un UUID válido.`);
+      }
       if (accountIds.has(accountId)) return fail("Una cuenta solo puede aparecer una vez por asiento.");
       accountIds.add(accountId);
 
@@ -318,6 +320,10 @@
         return fail("Una tasa no puede observarse después del hecho contable.");
       }
 
+      if (row.memo !== undefined && row.memo !== null && String(row.memo).length > 240) {
+        return fail(`La nota de la línea ${index + 1} supera los 240 caracteres.`);
+      }
+
       const functionalUnits = multiplyToFunctional(amountUnits, rateUnits);
       if (amountUnits > 0n && functionalUnits === 0n) {
         return fail("Una línea no puede redondearse a cero USDT funcional.");
@@ -333,7 +339,7 @@
         rate_source: rateSource,
         rate_quality: rateQuality,
         rate_observed_at: rateObservedAt,
-        ...(row.memo ? { memo: String(row.memo).slice(0, 240) } : {}),
+        ...(row.memo ? { memo: String(row.memo) } : {}),
       });
     }
 
