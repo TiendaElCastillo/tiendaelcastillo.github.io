@@ -296,7 +296,7 @@
           memo:"Activo recibido por el método de pago directo; importe nativo del evento conciliado.",
         },
         {
-          account_id:advanceAccount.id,asset_code:posting.asset_code,side:"credit",
+          account_id:advanceAccount.id,asset_code:posting.asset_code,side:"credit",amount:nativeAmount,
           fx_rate_to_usdt:formatFixed(rateUnits,RATE_SCALE),
           rate_source:rateSource,rate_quality:rateQuality,rate_observed_at:rateObservedAt,
           memo:"Anticipo del pedido; no es ingreso hasta que se confirme la entrega.",
