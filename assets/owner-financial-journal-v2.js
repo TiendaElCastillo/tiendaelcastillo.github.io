@@ -82,6 +82,107 @@
     return rateUnits > 0n ? rateUnits : null;
   }
 
+  function buildDirectPaymentAdvancePayload(input) {
+    const data = input || {};
+    const order = data.order || {};
+    const candidate = data.paymentCandidate || {};
+    const fx = data.fxEvidence || {};
+    const accounts = data.accounts || {};
+    const fail = (error) => ({payload:null,error,debit_usdt:null,credit_usdt:null});
+
+    if (candidate.eligible !== true || candidate.status !== "ready_for_accounting_review" ||
+        !candidate.posting || candidate.posting.posting_type !== "payment_received") {
+      return fail("El evento de pago no ha superado la conciliación de origen.");
+    }
+    const posting = candidate.posting;
+    if (!order.id || posting.order_id !== order.id ||
+        order.payment_source !== "direct" ||
+        order.payment_confirmed_by !== null && order.payment_confirmed_by !== undefined ||
+        !isNonEmptyTimestamp(order.payment_confirmed_at) ||
+        order.status !== "processing") {
+      return fail("El pedido no conserva una confirmación automática directa válida.");
+    }
+    if (posting.currency !== "CUP" ||
+        !["CUP","MOBILE"].includes(posting.asset_code) ||
+        !isNonEmptyTimestamp(posting.occurred_at) ||
+        !isNonEmptyTimestamp(order.payment_confirmed_at)) {
+      return fail("La unidad o fecha del pago directo no es válida.");
+    }
+    const amount = parseFixed(posting.amount,AMOUNT_SCALE,16);
+    const orderAmount = parseFixed(order.price,AMOUNT_SCALE,16);
+    if (amount === null || amount <= 0n || orderAmount === null || amount !== orderAmount) {
+      return fail("El importe del evento ya no coincide con el precio del pedido.");
+    }
+    if (!isNonEmpty(posting.source_system) || !isNonEmpty(posting.source_id)) {
+      return fail("El evento conciliado no tiene identidad de origen estable.");
+    }
+
+    if (fx.asset_code !== posting.asset_code) {
+      return fail("La tasa histórica no corresponde a la unidad recibida.");
+    }
+    const rateUnits = parseFixed(fx.rate_to_usdt,RATE_SCALE,12);
+    const rateSource = String(fx.rate_source || "");
+    const rateQuality = String(fx.rate_quality || "");
+    const rateObservedAt = normalizeTimestamp(fx.rate_observed_at);
+    if (rateUnits === null || rateUnits <= 0n ||
+        !RATE_SOURCES.has(rateSource) || rateSource === "base_currency" ||
+        rateSource === "contractual_parity" ||
+        !RATE_QUALITIES.has(rateQuality) || !rateObservedAt) {
+      return fail("Falta una tasa histórica válida y su calidad/fuente explícita.");
+    }
+    if (rateSource === "estimated" && rateQuality !== "estimated") {
+      return fail("Una tasa estimada debe mantener calidad estimated.");
+    }
+    if (Date.parse(rateObservedAt) > Date.parse(posting.occurred_at) + 5 * 60 * 1000) {
+      return fail("La tasa no puede observarse después del pago.");
+    }
+
+    const assetAccountId = String((accounts.assetAccounts || {})[posting.asset_code] || "").trim();
+    const advanceAccountId = String((accounts.customerAdvanceAccounts || {})[posting.asset_code] || "").trim();
+    if (!assetAccountId || !advanceAccountId) {
+      return fail("Faltan las cuentas de activo y anticipo correspondientes a la unidad recibida.");
+    }
+    const key = stableSourceKey(posting.source_system,posting.source_id,"payment_received");
+    if (!key) return fail("No se pudo crear la clave idempotente del pago.");
+    const nativeAmount = formatFixed(amount,AMOUNT_SCALE);
+
+    return buildJournalPayload({
+      header:{
+        transaction_type:"payment_received",
+        description:posting.asset_code === "MOBILE"
+          ? "Pago directo recibido como saldo móvil Cubacel"
+          : "Pago directo recibido por Transferencia CUP",
+        occurred_at:normalizeTimestamp(posting.occurred_at),
+        external_source:posting.source_system,
+        external_reference:posting.source_id,
+        idempotency_key:key,
+        metadata:{
+          order_reference:String(order.order_code || order.id),
+          source_evidence_quality:String(posting.evidence_quality || "matched_payment_event"),
+          verification_policy:String(posting.verification_policy || "exact_source_event_match"),
+          rate_quality:rateQuality,
+          rate_source:rateSource,
+          rate_observed_at:rateObservedAt,
+          phase:"direct_payment_to_pending_order_advance",
+        },
+      },
+      lines:[
+        {
+          account_id:assetAccountId,asset_code:posting.asset_code,side:"debit",amount:nativeAmount,
+          fx_rate_to_usdt:formatFixed(rateUnits,RATE_SCALE),
+          rate_source:rateSource,rate_quality:rateQuality,rate_observed_at:rateObservedAt,
+          memo:"Activo recibido por el método de pago directo; importe nativo del evento conciliado.",
+        },
+        {
+          account_id:advanceAccount,asset_code:posting.asset_code,side:"credit",amount:nativeAmount,
+          fx_rate_to_usdt:formatFixed(rateUnits,RATE_SCALE),
+          rate_source:rateSource,rate_quality:rateQuality,rate_observed_at:rateObservedAt,
+          memo:"Anticipo del pedido; no es ingreso hasta que se confirme la entrega.",
+        },
+      ],
+    });
+  }
+
   function validateWalletPurchaseEvidence(order, walletTransaction, refundTransactions) {
     if (!order || !walletTransaction) return "Falta el pedido o el movimiento original de cartera.";
     if (!Array.isArray(refundTransactions)) return "Debe comprobarse la ausencia de reembolsos del pedido antes de contabilizar.";
@@ -552,5 +653,6 @@
     buildCoronaDepositPayload,
     buildWalletOrderAdvancePayload,
     buildWalletOrderSaleRecognitionPayload,
+    buildDirectPaymentAdvancePayload,
   };
 })();
