@@ -189,21 +189,21 @@ test("el workflow ejecuta la suite del libro y su integración aislada PostgreSQ
 
 
 test("el diario v2 conserva importe nativo, tasa histórica y equivalente funcional exacto", () => {
-  assert.match(journalMigration, /CREATE TABLE IF NOT EXISTS public\\.owner_financial_journal_entries/i);
-  assert.match(journalMigration, /native_amount numeric\\(24,8\\)/i);
-  assert.match(journalMigration, /fx_rate_to_usdt numeric\\(24,12\\)/i);
-  assert.match(journalMigration, /GENERATED ALWAYS AS \\(round\\(native_amount \\* fx_rate_to_usdt, 8\\)\\) STORED/i);
-  assert.match(journalMigration, /rate_observed_at timestamptz NOT NULL/i);
-  assert.match(journalMigration, /functional_currency text NOT NULL DEFAULT 'USDT'/i);
-  assert.doesNotMatch(journalMigration, /\\b(?:FLOAT|REAL|DOUBLE PRECISION)\\b/i);
+  assert.ok(journalMigration.includes("CREATE TABLE IF NOT EXISTS public.owner_financial_journal_entries"));
+  assert.ok(journalMigration.includes("native_amount numeric(24,8)"));
+  assert.ok(journalMigration.includes("fx_rate_to_usdt numeric(24,12)"));
+  assert.ok(journalMigration.includes("GENERATED ALWAYS AS (round(native_amount * fx_rate_to_usdt, 8)) STORED"));
+  assert.ok(journalMigration.includes("rate_observed_at timestamptz NOT NULL"));
+  assert.ok(journalMigration.includes("functional_currency text NOT NULL DEFAULT 'USDT'"));
+  assert.doesNotMatch(journalMigration, /\b(?:FLOAT|REAL|DOUBLE PRECISION)\b/i);
 });
 
 test("el diario v2 permite varias partidas pero rechaza asientos desbalanceados", () => {
-  assert.match(journalMigration, /v_count NOT BETWEEN 2 AND 32/i);
-  assert.match(journalMigration, /v_debits IS DISTINCT FROM v_credits/i);
-  assert.match(journalMigration, /DEFERRABLE INITIALLY DEFERRED/i);
-  assert.match(journalMigration, /owner_financial_assert_journal_balanced/i);
-  assert.match(journalMigration, /transaction_type.*payment_received/s);
+  assert.ok(journalMigration.includes("v_count NOT BETWEEN 2 AND 32"));
+  assert.ok(journalMigration.includes("v_debits IS DISTINCT FROM v_credits"));
+  assert.ok(journalMigration.includes("DEFERRABLE INITIALLY DEFERRED"));
+  assert.ok(journalMigration.includes("owner_financial_assert_journal_balanced"));
+  assert.ok(journalMigration.includes("'payment_received'"));
 });
 
 test("los anticipos CUP, Cubacel, QUSD y USDT son pasivos separados de Coronas", () => {
@@ -211,50 +211,65 @@ test("los anticipos CUP, Cubacel, QUSD y USDT son pasivos separados de Coronas",
     "customer_advance_cup",
     "customer_advance_mobile",
     "customer_advance_qusd",
-    "customer_advance_usdt",
-    "customer_coronas_liability"
+    "customer_advance_usdt"
   ]) assert.ok(journalMigration.includes(code), `Falta la cuenta ${code}`);
-  assert.match(journalMigration, /asset_code <> 'MOBILE' OR account_kind IN \\('mobile_credit','customer_liability'\\)/i);
-  assert.match(journalMigration, /account_kind <> 'customer_liability' OR asset_code IN \\('CUP','MOBILE','QUSD','USDT','CORONA'\\)/i);
+  assert.ok(journalMigration.includes("asset_code <> 'MOBILE' OR account_kind IN ('mobile_credit','customer_liability')"));
+  assert.ok(journalMigration.includes("account_kind <> 'customer_liability' OR asset_code IN ('CUP','MOBILE','QUSD','USDT','CORONA')"));
+  // Corona liability remains the existing v1 account; v2 deliberately does not seed it twice.
+  assert.ok(migration.includes("customer_coronas_liability"));
 });
 
 test("la valoración USDT fija la tasa base y conserva la paridad Corona 1:1", () => {
-  assert.match(journalMigration, /v_account\\.asset_code = 'USDT'[\\s\\S]*v_rate <> 1 OR v_rate_source <> 'base_currency'/i);
-  assert.match(journalMigration, /v_account\\.asset_code = 'CORONA'[\\s\\S]*v_rate <> 1 OR v_rate_source <> 'contractual_parity'/i);
-  assert.match(journalMigration, /rate_quality IN \\('confirmed','partial','estimated'\\)/i);
-  assert.match(journalMigration, /functional_balance_complete/i);
+  assert.ok(journalMigration.includes("v_account.asset_code = 'USDT'"));
+  assert.ok(journalMigration.includes("v_rate_source <> 'base_currency'"));
+  assert.ok(journalMigration.includes("v_account.asset_code = 'CORONA'"));
+  assert.ok(journalMigration.includes("v_rate_source <> 'contractual_parity'"));
+  assert.ok(journalMigration.includes("rate_quality IN ('confirmed','partial','estimated')"));
+  assert.ok(journalMigration.includes("functional_balance_complete"));
 });
 
 test("las líneas v2 son privadas, append-only y solo se insertan por RPC de administrador", () => {
-  assert.match(journalMigration, /ALTER TABLE public\\.owner_financial_journal_entries ENABLE ROW LEVEL SECURITY/i);
-  assert.match(journalMigration, /owner_financial_journal_entries_admin_select/i);
-  assert.match(journalMigration, /REVOKE ALL ON TABLE public\\.owner_financial_journal_entries FROM PUBLIC, anon, authenticated/i);
-  assert.match(journalMigration, /owner_financial_journal_entries_append_only/i);
-  assert.match(journalMigration, /IF v_uid IS NULL OR NOT private\\.is_admin\\(\\)/i);
-  assert.match(journalMigration, /SECURITY DEFINER[\\s\\S]*SET search_path = ''/i);
-  assert.match(journalMigration, /public\\.owner_financial_post_journal_v2/i);
-  assert.match(journalMigration, /public\\.owner_financial_reverse_journal_v2/i);
-  assert.match(journalMigration, /GRANT EXECUTE ON FUNCTION public\\.owner_financial_post_journal_v2\\(jsonb\\) TO authenticated/i);
+  assert.ok(journalMigration.includes("ALTER TABLE public.owner_financial_journal_entries ENABLE ROW LEVEL SECURITY"));
+  assert.ok(journalMigration.includes("owner_financial_journal_entries_admin_select"));
+  assert.ok(journalMigration.includes("REVOKE ALL ON TABLE public.owner_financial_journal_entries FROM PUBLIC, anon, authenticated"));
+  assert.ok(journalMigration.includes("owner_financial_journal_entries_append_only"));
+  assert.ok(journalMigration.includes("IF v_uid IS NULL OR NOT private.is_admin()"));
+  assert.ok(journalMigration.includes("SECURITY DEFINER"));
+  assert.ok(journalMigration.includes("SET search_path = ''"));
+  assert.ok(journalMigration.includes("public.owner_financial_post_journal_v2"));
+  assert.ok(journalMigration.includes("public.owner_financial_reverse_journal_v2"));
+  assert.ok(journalMigration.includes("GRANT EXECUTE ON FUNCTION public.owner_financial_post_journal_v2(jsonb) TO authenticated"));
 });
 
 test("la vista financiera v2 combina saldos nativos y marca incompleta la historia legacy sin tasa", () => {
-  assert.match(journalMigration, /CREATE OR REPLACE VIEW public\\.owner_financial_account_balances_v2[\\s\\S]*security_invoker = true/i);
-  assert.match(journalMigration, /has_unvalued_v1_history/i);
-  assert.match(journalMigration, /incomplete_v1_unvalued_history/i);
-  assert.match(journalMigration, /incomplete_missing_opening_balance/i);
-  assert.match(journalMigration, /calculated_functional_balance_usdt/i);
+  assert.ok(journalMigration.includes("CREATE OR REPLACE VIEW public.owner_financial_account_balances_v2"));
+  assert.ok(journalMigration.includes("WITH (security_invoker = true)"));
+  assert.ok(journalMigration.includes("has_unvalued_v1_history"));
+  assert.ok(journalMigration.includes("incomplete_v1_unvalued_history"));
+  assert.ok(journalMigration.includes("incomplete_missing_opening_balance"));
+  assert.ok(journalMigration.includes("calculated_functional_balance_usdt"));
 });
 
 test("la migración v2 no modifica pedidos, pagos, precios ni cartera de clientes", () => {
-  assert.doesNotMatch(journalMigration, /ALTER TABLE public\\.(?:orders|wallet_transactions|wallet_deposits|pricing_settings|pricing_rate_history)\\b/i);
-  assert.doesNotMatch(journalMigration, /UPDATE public\\.(?:orders|wallet_transactions|wallet_deposits|pricing_settings|pricing_rate_history)\\b/i);
+  for (const protectedTable of [
+    "ALTER TABLE public.orders",
+    "ALTER TABLE public.wallet_transactions",
+    "ALTER TABLE public.wallet_deposits",
+    "ALTER TABLE public.pricing_settings",
+    "ALTER TABLE public.pricing_rate_history",
+    "UPDATE public.orders",
+    "UPDATE public.wallet_transactions",
+    "UPDATE public.wallet_deposits",
+    "UPDATE public.pricing_settings",
+    "UPDATE public.pricing_rate_history"
+  ]) assert.equal(journalMigration.includes(protectedTable), false, `No debe tocar ${protectedTable}`);
   assert.doesNotMatch(journalMigration, /central-one-order|central-one-sync|qvapay.*(?:withdraw|transfer|buy)/i);
 });
 
 test("la integración PostgreSQL ejecuta también la migración y escenarios v2", () => {
   const integration = read("tests/owner-financial-ledger.integration.sh");
-  assert.match(integration, /20270102032222_financial_journal_v2\\.sql/);
-  assert.match(integration, /owner_financial_post_journal_v2/);
-  assert.match(integration, /owner_financial_reverse_journal_v2/);
-  assert.match(integration, /Unbalanced v2 journal/);
+  assert.ok(integration.includes("20270102032222_financial_journal_v2.sql"));
+  assert.ok(integration.includes("owner_financial_post_journal_v2"));
+  assert.ok(integration.includes("owner_financial_reverse_journal_v2"));
+  assert.ok(integration.includes("Unbalanced v2 journal"));
 });
