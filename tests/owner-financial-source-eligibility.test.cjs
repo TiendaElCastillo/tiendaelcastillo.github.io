@@ -103,7 +103,8 @@ test("no usa received_at como sustituto de posted_at en SMS tardíos", () => {
 test("Transfermóvil exige referencia y confirmación independiente del abono", () => {
   const accepted = evaluateDirectPayment(transferOrder(), transferEvidence());
   assert.equal(accepted.eligible, true);
-  assert.equal(accepted.posting.evidence_quality, "bank_credit_independently_verified");
+  assert.equal(accepted.posting.evidence_quality, "pago_x_movil_operational_match_owner_approved");
+  assert.equal(accepted.posting.verification_policy, "exact_recipient_amount_reference_and_unique_order_with_periodic_audit");
   assert.equal(evaluateDirectPayment(transferOrder(), transferEvidence({ credit_verified_at: null })).reason, "transfer_credit_not_independently_verified");
   assert.equal(evaluateDirectPayment(transferOrder(), transferEvidence({ bank_credit_event_ref: null })).eligible, false);
   assert.equal(evaluateDirectPayment(transferOrder(), transferEvidence({ transaction_reference: null })).eligible, false);
