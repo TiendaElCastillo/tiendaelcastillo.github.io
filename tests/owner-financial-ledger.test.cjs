@@ -1092,7 +1092,18 @@ test("el reembolso bloquea falta de devolución del proveedor, importe incorrect
     customerAdvanceUsdtAccount: financeAccountRef("56565656-5656-4565-8565-565656565656","USDT","liability"),
     coronaLiabilityAccount: financeAccountRef("45454545-4545-4454-8454-454545454545","CORONA","liability"),
   };
-  const base={...fixture,refundTransaction,saleJournalTransactions:[],accounts};
+  const base={
+    ...fixture,
+    refundTransaction,
+    advanceJournalTransaction:{
+      transaction_type:"customer_advance",
+      ledger_version:2,
+      external_source:"wallet_transactions",
+      external_reference:fixture.walletTransaction.id,
+    },
+    saleJournalTransactions:[],
+    accounts,
+  };
   assert.match(journalV2.buildWalletOrderRefundPayload({
     ...base,order:{...fixture.order,central_one_response:{refund:{refunded:false}}},
   }).error,/no conserva una confirmación/);
@@ -1102,8 +1113,19 @@ test("el reembolso bloquea falta de devolución del proveedor, importe incorrect
   assert.match(journalV2.buildWalletOrderRefundPayload({
     ...base,saleJournalTransactions:[{
       transaction_type:"sale_recognition",ledger_version:2,external_source:"central_one_order",
+      external_reference:fixture.order.central_one_order_id,
     }],
   }).error,/venta reconocida/);
+  assert.equal(journalV2.buildWalletOrderRefundPayload({
+    ...base,
+    saleJournalTransactions:[{
+      transaction_type:"sale_recognition",ledger_version:2,external_source:"central_one_order",
+      external_reference:"99999999-9999-4999-8999-999999999999",
+    }],
+  }).error,null,"Una venta de otro pedido no debe bloquear este reembolso");
+  assert.match(journalV2.buildWalletOrderRefundPayload({
+    ...base,advanceJournalTransaction:{},
+  }).error,/anticipo original/);
   assert.match(journalV2.buildWalletOrderRefundPayload({
     ...base,refundTransaction:{...refundTransaction,kind:"adjustment"},
   }).error,/tipo de movimiento/);
