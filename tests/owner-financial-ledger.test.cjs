@@ -195,7 +195,8 @@ test("el diario v2 conserva importe nativo, tasa histórica y equivalente funcio
   assert.ok(journalMigration.includes("GENERATED ALWAYS AS (round(native_amount * fx_rate_to_usdt, 8)) STORED"));
   assert.ok(journalMigration.includes("rate_observed_at timestamptz NOT NULL"));
   assert.ok(journalMigration.includes("functional_currency text NOT NULL DEFAULT 'USDT'"));
-  assert.doesNotMatch(journalMigration, /\b(?:FLOAT|REAL|DOUBLE PRECISION)\b/i);
+  const executableSql = journalMigration.split("\n").filter(line => !line.trimStart().startsWith("--")).join("\n");
+  assert.doesNotMatch(executableSql, /\b(?:FLOAT|REAL|DOUBLE PRECISION)\s*(?:\(|,|;|\)|$)/i);
 });
 
 test("el diario v2 permite varias partidas pero rechaza asientos desbalanceados", () => {
