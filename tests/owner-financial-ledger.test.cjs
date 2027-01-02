@@ -745,3 +745,148 @@ test("la plantilla Corona exige el movimiento real de cartera exacto y del mismo
     /cartera no coincide/,
   );
 });
+
+
+function walletOrderFixture(overrides = {}) {
+  const userId = "12121212-1212-4212-8212-121212121212";
+  const orderId = "23232323-2323-4232-8232-232323232323";
+  const purchaseId = "34343434-3434-4343-8343-343434343434";
+  const paidAt = "2027-01-02T10:01:00.000Z";
+  return {
+    order: {
+      id: orderId,
+      user_id: userId,
+      order_code: "TC-TEST-01",
+      status: "processing",
+      central_one_status: "processing",
+      payment_source: "wallet",
+      payment_method: "Saldo de Tienda El Castillo",
+      payment_confirmed_by: userId,
+      payment_confirmed_at: paidAt,
+      paid_at: paidAt,
+      price: "1.00",
+      wallet_refund_amount: "1.00",
+      created_at: paidAt,
+      ...overrides.order,
+    },
+    walletTransaction: {
+      id: purchaseId,
+      order_id: orderId,
+      user_id: userId,
+      kind: "purchase",
+      currency: "USD",
+      amount: "1.00",
+      created_at: paidAt,
+      ...overrides.walletTransaction,
+    },
+    refundTransactions: overrides.refundTransactions ?? [],
+  };
+}
+
+test("la compra con Coronas reclasifica la obligación a anticipo pendiente, sin reconocer venta", () => {
+  const fixture = walletOrderFixture();
+  const result = journalV2.buildWalletOrderAdvancePayload({
+    ...fixture,
+    accounts: {
+      coronaLiabilityAccountId: "45454545-4545-4454-8454-454545454545",
+      customerAdvanceUsdtAccountId: "56565656-5656-4565-8565-565656565656",
+    },
+  });
+  assert.equal(result.error, null);
+  assert.equal(result.debit_usdt, "1");
+  assert.equal(result.credit_usdt, "1");
+  assert.equal(result.payload.transaction_type, "customer_advance");
+  assert.equal(result.payload.external_source, "wallet_transactions");
+  assert.match(result.payload.idempotency_key, /wallet_purchase:34343434-3434-4343-8343-343434343434:customer_advance$/);
+  assert.equal(result.payload.lines[0].side, "debit");
+  assert.equal(result.payload.lines[0].asset_code, "CORONA");
+  assert.equal(result.payload.lines[1].side, "credit");
+  assert.equal(result.payload.lines[1].asset_code, "USDT");
+  assert.equal(result.payload.metadata.cogs_status, "not_available_until_provider_charge_is_verified");
+});
+
+test("la venta de una compra con Coronas requiere el anticipo contabilizado y la entrega completa", () => {
+  const fixture = walletOrderFixture({
+    order: {
+      status: "completed",
+      central_one_status: "completed",
+      central_one_order_id: "67676767-6767-4676-8676-676767676767",
+      central_one_reference_code: "CO-TEST-001",
+      central_one_checked_at: "2027-01-02T10:05:00.000Z",
+    },
+  });
+  const result = journalV2.buildWalletOrderSaleRecognitionPayload({
+    ...fixture,
+    advanceJournalTransaction: {
+      id: "78787878-7878-4878-8878-787878787878",
+      transaction_type: "customer_advance",
+      ledger_version: 2,
+      external_source: "wallet_transactions",
+      external_reference: fixture.walletTransaction.id,
+    },
+    accounts: {
+      customerAdvanceUsdtAccountId: "56565656-5656-4565-8565-565656565656",
+      salesRevenueAccountId: "89898989-8989-4898-8898-898989898989",
+    },
+  });
+  assert.equal(result.error, null);
+  assert.equal(result.debit_usdt, "1");
+  assert.equal(result.credit_usdt, "1");
+  assert.equal(result.payload.transaction_type, "sale_recognition");
+  assert.match(result.payload.idempotency_key, /central_one:23232323-2323-4232-8232-232323232323:delivery_completed$/);
+  assert.equal(result.payload.occurred_at, "2027-01-02T10:05:00.000Z");
+  assert.equal(result.payload.metadata.cogs_status, "unconfirmed_provider_cost_not_included");
+  assert.equal(result.payload.lines[0].side, "debit");
+  assert.equal(result.payload.lines[1].side, "credit");
+});
+
+test("no se reconoce venta si falta el anticipo o la entrega aún no terminó", () => {
+  const fixture = walletOrderFixture({order:{status:"completed",central_one_status:"completed",central_one_reference_code:"CO-001",central_one_checked_at:"2027-01-02T10:05:00.000Z"}});
+  const missingAdvance = journalV2.buildWalletOrderSaleRecognitionPayload({
+    ...fixture,
+    advanceJournalTransaction:{},
+    accounts:{
+      customerAdvanceUsdtAccountId:"56565656-5656-4565-8565-565656565656",
+      salesRevenueAccountId:"89898989-8989-4898-8898-898989898989",
+    },
+  });
+  assert.match(missingAdvance.error,/anticipo original/);
+  const processing = walletOrderFixture({order:{central_one_status:"processing"}});
+  const notDelivered = journalV2.buildWalletOrderSaleRecognitionPayload({
+    ...processing,
+    advanceJournalTransaction:{
+      transaction_type:"customer_advance",ledger_version:2,
+      external_source:"wallet_transactions",external_reference:processing.walletTransaction.id,
+    },
+    accounts:{
+      customerAdvanceUsdtAccountId:"56565656-5656-4565-8565-565656565656",
+      salesRevenueAccountId:"89898989-8989-4898-8898-898989898989",
+    },
+  });
+  assert.match(notDelivered.error,/ambos completados/);
+});
+
+test("la reclasificación Corona bloquea importes, propietarios, reembolsos y pagos no-wallet", () => {
+  const fixture = walletOrderFixture();
+  const accounts = {
+    coronaLiabilityAccountId:"45454545-4545-4454-8454-454545454545",
+    customerAdvanceUsdtAccountId:"56565656-5656-4565-8565-565656565656",
+  };
+  assert.match(journalV2.buildWalletOrderAdvancePayload({
+    ...fixture,walletTransaction:{...fixture.walletTransaction,amount:"0.99"},accounts,
+  }).error,/no coincide exactamente/);
+  assert.match(journalV2.buildWalletOrderAdvancePayload({
+    ...fixture,walletTransaction:{...fixture.walletTransaction,user_id:"abababab-abab-4bab-8bab-abababababab"},accounts,
+  }).error,/no coincide con el pedido/);
+  assert.match(journalV2.buildWalletOrderAdvancePayload({
+    ...fixture,refundTransactions:[{
+      order_id:fixture.order.id,user_id:fixture.order.user_id,kind:"refund",currency:"USD",amount:"1",
+    }],accounts,
+  }).error,/reembolso registrado/);
+  assert.match(journalV2.buildWalletOrderAdvancePayload({
+    ...fixture,refundTransactions:undefined,accounts,
+  }).error,/ausencia de reembolsos/);
+  assert.match(journalV2.buildWalletOrderAdvancePayload({
+    ...fixture,order:{...fixture.order,payment_source:"direct"},accounts,
+  }).error,/compra con cartera/);
+});
