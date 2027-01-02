@@ -672,6 +672,7 @@ test("la plantilla de recarga Corona registra el bono como gasto y no como efect
   const result = journalV2.buildCoronaDepositPayload({
     deposit: {
       id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+      user_id: "abababab-abab-4bab-8bab-abababababab",
       status: "approved",
       payment_method: "USDT",
       currency: "USDT",
@@ -681,6 +682,13 @@ test("la plantilla de recarga Corona registra el bono como gasto y no como efect
       welcome_bonus_amount: "0.03",
       created_at: "2027-01-02T10:00:00.000Z",
       reviewed_at: "2027-01-02T10:02:00.000Z",
+    },
+    walletTransaction: {
+      deposit_id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+      user_id: "abababab-abab-4bab-8bab-abababababab",
+      kind: "deposit",
+      currency: "USD",
+      amount: "1.03",
     },
     accounts: {
       assetAccounts: { USDT: "adadadad-adad-4dad-8dad-adadadadadad" },
