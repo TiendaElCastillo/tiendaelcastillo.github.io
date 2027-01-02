@@ -544,8 +544,10 @@ function ownerFinanceQueueReason(reason){
   payment_amount_no_longer_matches_order:"El importe del aviso no coincide con el pedido.",
   payment_operation_timestamp_untrusted:"La fecha de operación del aviso no es fiable.",
   order_not_completed:"El pedido aún no está completado.",
-  central_one_not_completed:"Central One aún no confirma la entrega.",
-  central_one_reference_missing:"Falta la referencia de entrega del proveedor."
+  provider_delivery_not_completed:"El pedido o la entrega de Central One todavía no está completado.",
+  provider_completion_reference_missing:"Falta una referencia verificable de la entrega.",
+  provider_completion_confirmation_time_missing:"Falta la hora en que se comprobó la entrega.",
+  invalid_order_reference:"La referencia interna del pedido no es válida."
  };
  return labels[String(reason||"")]||"La evidencia necesita una comprobación manual antes de contabilizarse.";
 }
