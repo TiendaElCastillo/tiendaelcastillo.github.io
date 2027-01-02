@@ -491,7 +491,7 @@ test("la recarga CUP aprobada registra activo, obligación Corona, bono y difere
       welcome_bonus_amount: "0.0228",
       created_at: "2027-01-02T10:00:00.000Z",
       reviewed_at: "2027-01-02T10:10:00.000Z",
-      user_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      user_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
     },
     walletTransaction: { deposit_id: "11111111-1111-4111-8111-111111111111", user_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", kind: "deposit", currency: "USD", amount: "0.7828" },
     accounts: {
@@ -525,6 +525,7 @@ test("la recarga de saldo móvil aprobada usa unidades MOBILE y no se confunde c
     deposit: {
       id: "22222222-2222-4222-8222-222222222222",
       status: "approved",
+      user_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
       payment_method: "Saldo móvil",
       currency: "MOBILE",
       amount: "120",
@@ -533,6 +534,13 @@ test("la recarga de saldo móvil aprobada usa unidades MOBILE y no se confunde c
       welcome_bonus_amount: "0.03",
       created_at: "2027-01-02T10:00:00.000Z",
       reviewed_at: "2027-01-02T10:02:00.000Z",
+    },
+    walletTransaction: {
+      deposit_id: "22222222-2222-4222-8222-222222222222",
+      user_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      kind: "deposit",
+      currency: "USD",
+      amount: "1.03",
     },
     accounts: {
       assetAccounts: { MOBILE: "acacacac-acac-4cac-8cac-acacacacacac" },
@@ -555,6 +563,7 @@ test("la recarga USDT usa tasa base uno y separa el bono de bienvenida del efect
     deposit: {
       id: "33333333-3333-4333-8333-333333333333",
       status: "approved",
+      user_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
       payment_method: "USDT",
       currency: "USDT",
       amount: "10.1234",
@@ -563,6 +572,13 @@ test("la recarga USDT usa tasa base uno y separa el bono de bienvenida del efect
       welcome_bonus_amount: "0.3037",
       created_at: "2027-01-02T10:00:00.000Z",
       reviewed_at: "2027-01-02T10:02:00.000Z",
+    },
+    walletTransaction: {
+      deposit_id: "33333333-3333-4333-8333-333333333333",
+      user_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      kind: "deposit",
+      currency: "USD",
+      amount: "10.4271",
     },
     accounts: {
       assetAccounts: { USDT: "adadadad-adad-4dad-8dad-adadadadadad" },
