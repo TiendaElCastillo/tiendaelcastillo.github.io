@@ -474,3 +474,126 @@ test("el constructor del diario v2 no usa aritmética monetaria de coma flotante
   assert.match(journalV2Script, /BigInt/);
   assert.doesNotMatch(journalV2Script, /Number\(|parseFloat\(|Math\.round/);
 });
+
+
+test("la recarga CUP aprobada registra activo, obligación Corona, bono y diferencia de conversión", () => {
+  const result = journalV2.buildCoronaDepositPayload({
+    deposit: {
+      id: "11111111-1111-4111-8111-111111111111",
+      status: "approved",
+      payment_method: "Transferencia CUP",
+      currency: "CUP",
+      amount: "1000",
+      exchange_rate: "1300",
+      credited_amount: "0.76",
+      welcome_bonus_amount: "0.0228",
+      created_at: "2027-01-02T10:00:00.000Z",
+      reviewed_at: "2027-01-02T10:10:00.000Z",
+    },
+    accounts: {
+      assetAccounts: { CUP: "cup-bank" },
+      coronaLiabilityAccountId: "corona-liability",
+      promotionExpenseAccountId: "promo-expense",
+      conversionGainAccountId: "fx-gain",
+      conversionLossAccountId: "fx-loss",
+    },
+  });
+  assert.equal(result.error, null);
+  assert.equal(result.debit_usdt, result.credit_usdt);
+  assert.equal(result.debit_usdt, "0.79203077");
+  assert.equal(result.payload.transaction_type, "corona_deposit");
+  assert.equal(result.payload.external_source, "wallet_deposits");
+  assert.match(result.payload.idempotency_key, /wallet_deposit:11111111-1111-4111-8111-111111111111:corona_deposit$/);
+  assert.equal(result.payload.lines[0].asset_code, "CUP");
+  assert.equal(result.payload.lines[0].side, "debit");
+  assert.equal(result.payload.lines[1].asset_code, "CORONA");
+  assert.equal(result.payload.lines[1].side, "credit");
+  assert.equal(result.payload.lines[1].amount, "0.7828");
+  assert.ok(result.payload.lines.some(line => line.account_id === "promo-expense" && line.side === "debit" && line.amount === "0.0228"));
+  assert.ok(result.payload.lines.some(line => line.account_id === "fx-gain" && line.side === "credit" && line.amount === "0.00923077"));
+  assert.equal(result.payload.metadata.time_basis, "deposit_approval_observed_at");
+  assert.equal("user_id" in result.payload.metadata, false);
+});
+
+test("la recarga de saldo móvil aprobada usa unidades MOBILE y no se confunde con CUP", () => {
+  const result = journalV2.buildCoronaDepositPayload({
+    deposit: {
+      id: "22222222-2222-4222-8222-222222222222",
+      status: "approved",
+      payment_method: "Saldo móvil",
+      currency: "MOBILE",
+      amount: "120",
+      exchange_rate: "120",
+      credited_amount: "1",
+      welcome_bonus_amount: "0.03",
+      created_at: "2027-01-02T10:00:00.000Z",
+      reviewed_at: "2027-01-02T10:02:00.000Z",
+    },
+    accounts: {
+      assetAccounts: { MOBILE: "mobile-credit" },
+      coronaLiabilityAccountId: "corona-liability",
+      promotionExpenseAccountId: "promo-expense",
+    },
+  });
+  assert.equal(result.error, null);
+  assert.equal(result.debit_usdt, "1.03");
+  assert.equal(result.credit_usdt, "1.03");
+  assert.equal(result.payload.lines[0].asset_code, "MOBILE");
+  assert.equal(result.payload.lines[0].fx_rate_to_usdt, "0.008333333333");
+  assert.equal(result.payload.lines[1].amount, "1.03");
+  assert.equal(result.payload.lines[2].account_id, "promo-expense");
+});
+
+test("la recarga USDT usa tasa base uno y separa el bono de bienvenida del efectivo", () => {
+  const result = journalV2.buildCoronaDepositPayload({
+    deposit: {
+      id: "33333333-3333-4333-8333-333333333333",
+      status: "approved",
+      payment_method: "USDT",
+      currency: "USDT",
+      amount: "10.1234",
+      exchange_rate: "1",
+      credited_amount: "10.1234",
+      welcome_bonus_amount: "0.3037",
+      created_at: "2027-01-02T10:00:00.000Z",
+      reviewed_at: "2027-01-02T10:02:00.000Z",
+    },
+    accounts: {
+      assetAccounts: { USDT: "external-usdt" },
+      coronaLiabilityAccountId: "corona-liability",
+      promotionExpenseAccountId: "promo-expense",
+    },
+  });
+  assert.equal(result.error, null);
+  assert.equal(result.debit_usdt, "10.4271");
+  assert.equal(result.credit_usdt, "10.4271");
+  assert.equal(result.payload.lines[0].rate_source, "base_currency");
+  assert.equal(result.payload.lines[0].fx_rate_to_usdt, "1");
+  assert.equal(result.payload.lines[1].amount, "10.4271");
+  assert.equal(result.payload.lines[2].amount, "0.3037");
+});
+
+test("la recarga Corona se bloquea si no está aprobada, faltan fechas, tasa o cuentas", () => {
+  const base = {
+    id: "44444444-4444-4444-8444-444444444444",
+    status: "approved",
+    payment_method: "Transferencia CUP",
+    currency: "CUP",
+    amount: "1200",
+    exchange_rate: "1200",
+    credited_amount: "1",
+    welcome_bonus_amount: "0",
+    created_at: "2027-01-02T10:00:00.000Z",
+    reviewed_at: "2027-01-02T10:02:00.000Z",
+  };
+  const accounts = {
+    assetAccounts: { CUP: "cup-bank" },
+    coronaLiabilityAccountId: "corona-liability",
+    promotionExpenseAccountId: "promo-expense",
+  };
+  assert.ok(journalV2.buildCoronaDepositPayload({deposit:{...base,status:"payment_review"},accounts}).error);
+  assert.ok(journalV2.buildCoronaDepositPayload({deposit:{...base,reviewed_at:null},accounts}).error);
+  assert.ok(journalV2.buildCoronaDepositPayload({deposit:{...base,exchange_rate:"0"},accounts}).error);
+  assert.ok(journalV2.buildCoronaDepositPayload({deposit:base,accounts:{...accounts,coronaLiabilityAccountId:""}}).error);
+  assert.ok(journalV2.buildCoronaDepositPayload({deposit:{...base,currency:"MOBILE"},accounts}).error);
+});
