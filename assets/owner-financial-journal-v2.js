@@ -147,7 +147,7 @@
     const fail = (error) => ({payload:null,error,debit_usdt:null,credit_usdt:null});
 
     // Validate the original purchase without treating the expected refund row as a conflict.
-    const purchaseError = validateWalletPurchaseEvidence(order,purchase,[]);
+    const purchaseError = validateWalletPurchaseEvidence(order,purchase,[],true);
     if (purchaseError) return fail(purchaseError);
 
     const terminalStatuses = ["failed","cancelled","rejected"];
@@ -381,14 +381,14 @@
     });
   }
 
-  function validateWalletPurchaseEvidence(order, walletTransaction, refundTransactions) {
+  function validateWalletPurchaseEvidence(order, walletTransaction, refundTransactions, allowExistingWalletRefund = false) {
     if (!order || !walletTransaction) return "Falta el pedido o el movimiento original de cartera.";
     if (!Array.isArray(refundTransactions)) return "Debe comprobarse la ausencia de reembolsos del pedido antes de contabilizar.";
     if (refundTransactions.some((row) => row && row.kind === "refund" && row.order_id === order.id &&
         row.user_id === order.user_id && row.currency === "USD")) {
       return "El pedido tiene un reembolso registrado y no debe generar un nuevo anticipo.";
     }
-    if (order.central_one_response?.wallet_refund?.refunded === true) {
+    if (!allowExistingWalletRefund && order.central_one_response?.wallet_refund?.refunded === true) {
       return "El pedido ya registra una devolución confirmada a la cartera.";
     }
     const orderId = String(order.id || "").trim();
