@@ -72,6 +72,169 @@
     return key.length <= 120 ? key : null;
   }
 
+  function reciprocalRateToScale(exchangeRate) {
+    const sourceUnits = parseFixed(exchangeRate, RATE_SCALE, 12);
+    if (sourceUnits === null || sourceUnits <= 0n) return null;
+    const numerator = RATE_FACTOR * RATE_FACTOR;
+    let rateUnits = numerator / sourceUnits;
+    const remainder = numerator % sourceUnits;
+    if (remainder * 2n >= sourceUnits) rateUnits += 1n;
+    return rateUnits > 0n ? rateUnits : null;
+  }
+
+  function buildCoronaDepositPayload(input) {
+    const data = input || {};
+    const deposit = data.deposit || {};
+    const accounts = data.accounts || {};
+    const fail = (error) => ({
+      payload: null,
+      error,
+      debit_usdt: null,
+      credit_usdt: null,
+    });
+
+    const depositId = String(deposit.id || "").trim();
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(depositId)) {
+      return fail("La recarga no tiene un identificador válido.");
+    }
+    if (deposit.status !== "approved") return fail("Solo se puede preparar el asiento de una recarga aprobada.");
+
+    const methodCurrency = {
+      "Transferencia CUP": "CUP",
+      "Saldo móvil": "MOBILE",
+      "USDT": "USDT",
+    };
+    const currency = String(deposit.currency || "").toUpperCase();
+    if (!methodCurrency[deposit.payment_method] || methodCurrency[deposit.payment_method] !== currency) {
+      return fail("El método de recarga y la moneda original no coinciden.");
+    }
+
+    const occurredAt = normalizeTimestamp(deposit.reviewed_at);
+    const rateObservedAt = normalizeTimestamp(deposit.created_at);
+    if (!occurredAt || !rateObservedAt) return fail("Faltan las fechas verificables de creación y aprobación de la recarga.");
+
+    const nativeAmount = parseFixed(deposit.amount, AMOUNT_SCALE, 16);
+    const creditedAmount = parseFixed(deposit.credited_amount, AMOUNT_SCALE, 16);
+    const bonusAmount = parseFixed(deposit.welcome_bonus_amount === null || deposit.welcome_bonus_amount === undefined ? "0" : deposit.welcome_bonus_amount, AMOUNT_SCALE, 16);
+    if (nativeAmount === null || nativeAmount <= 0n) return fail("El importe recibido no es válido.");
+    if (creditedAmount === null || creditedAmount <= 0n) return fail("El crédito base de Coronas no es válido.");
+    if (bonusAmount === null || bonusAmount < 0n) return fail("El bono de bienvenida no es válido.");
+
+    const assetAccountId = String((accounts.assetAccounts || {})[currency] || "").trim();
+    const liabilityAccountId = String(accounts.coronaLiabilityAccountId || "").trim();
+    const promotionAccountId = String(accounts.promotionExpenseAccountId || "").trim();
+    if (!assetAccountId || !liabilityAccountId) return fail("Faltan las cuentas del activo recibido o del pasivo de Coronas.");
+    if (bonusAmount > 0n && !promotionAccountId) return fail("Falta la cuenta de gasto promocional para contabilizar el bono.");
+
+    let rateUnits;
+    let rateSource;
+    if (currency === "USDT") {
+      const exchangeRate = parseFixed(deposit.exchange_rate, RATE_SCALE, 12);
+      if (exchangeRate !== RATE_FACTOR) return fail("La recarga USDT debe conservar una tasa de 1:1.");
+      rateUnits = RATE_FACTOR;
+      rateSource = "base_currency";
+    } else {
+      rateUnits = reciprocalRateToScale(deposit.exchange_rate);
+      if (rateUnits === null) return fail("La tasa de recarga CUP/MOBILE no es válida.");
+      rateSource = "owner_observed";
+    }
+
+    const rate = formatFixed(rateUnits, RATE_SCALE);
+    const lines = [
+      {
+        account_id: assetAccountId,
+        asset_code: currency,
+        side: "debit",
+        amount: formatFixed(nativeAmount, AMOUNT_SCALE),
+        fx_rate_to_usdt: rate,
+        rate_source: rateSource,
+        rate_quality: "confirmed",
+        rate_observed_at: rateObservedAt,
+        memo: "Activo recibido en la recarga; importe nativo de wallet_deposits.",
+      },
+      {
+        account_id: liabilityAccountId,
+        asset_code: "CORONA",
+        side: "credit",
+        amount: formatFixed(creditedAmount + bonusAmount, AMOUNT_SCALE),
+        fx_rate_to_usdt: "1",
+        rate_source: "contractual_parity",
+        rate_quality: "confirmed",
+        rate_observed_at: occurredAt,
+        memo: "Crédito base más bono aprobado; obligación total con el cliente.",
+      },
+    ];
+
+    if (bonusAmount > 0n) {
+      lines.push({
+        account_id: promotionAccountId,
+        asset_code: "USDT",
+        side: "debit",
+        amount: formatFixed(bonusAmount, AMOUNT_SCALE),
+        fx_rate_to_usdt: "1",
+        rate_source: "base_currency",
+        rate_quality: "confirmed",
+        rate_observed_at: occurredAt,
+        memo: "Bono de bienvenida; no es efectivo recibido.",
+      });
+    }
+
+    const nativeFunctional = multiplyToFunctional(nativeAmount, rateUnits);
+    const conversionDifference = nativeFunctional - creditedAmount;
+    if (conversionDifference > 0n) {
+      const gainAccountId = String(accounts.conversionGainAccountId || "").trim();
+      if (!gainAccountId) return fail("Falta la cuenta de diferencia positiva de conversión.");
+      lines.push({
+        account_id: gainAccountId,
+        asset_code: "USDT",
+        side: "credit",
+        amount: formatFixed(conversionDifference, FUNCTIONAL_SCALE),
+        fx_rate_to_usdt: "1",
+        rate_source: "base_currency",
+        rate_quality: "confirmed",
+        rate_observed_at: occurredAt,
+        memo: "Diferencia entre el equivalente de la entrada original y el crédito base de Coronas.",
+      });
+    } else if (conversionDifference < 0n) {
+      const lossAccountId = String(accounts.conversionLossAccountId || "").trim();
+      if (!lossAccountId) return fail("Falta la cuenta de diferencia negativa de conversión.");
+      lines.push({
+        account_id: lossAccountId,
+        asset_code: "USDT",
+        side: "debit",
+        amount: formatFixed(-conversionDifference, FUNCTIONAL_SCALE),
+        fx_rate_to_usdt: "1",
+        rate_source: "base_currency",
+        rate_quality: "confirmed",
+        rate_observed_at: occurredAt,
+        memo: "Diferencia entre el equivalente de la entrada original y el crédito base de Coronas.",
+      });
+    }
+
+    const key = stableSourceKey("wallet_deposit", depositId, "corona_deposit");
+    if (!key) return fail("No se pudo crear la clave idempotente de la recarga.");
+
+    return buildJournalPayload({
+      header: {
+        transaction_type: "corona_deposit",
+        description: "Recarga de Coronas aprobada",
+        occurred_at: occurredAt,
+        external_source: "wallet_deposits",
+        external_reference: depositId,
+        idempotency_key: key,
+        metadata: {
+          source_currency: currency,
+          payment_method: deposit.payment_method,
+          time_basis: "deposit_approval_observed_at",
+          credited_amount_corona: formatFixed(creditedAmount, AMOUNT_SCALE),
+          welcome_bonus_amount_corona: formatFixed(bonusAmount, AMOUNT_SCALE),
+          exchange_rate_snapshot: String(deposit.exchange_rate),
+        },
+      },
+      lines,
+    });
+  }
+
   function buildJournalPayload(input) {
     const data = input || {};
     const header = data.header || {};
@@ -207,5 +370,7 @@
     multiplyToFunctional,
     stableSourceKey,
     buildJournalPayload,
+    reciprocalRateToScale,
+    buildCoronaDepositPayload,
   };
 })();
