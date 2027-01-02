@@ -20,6 +20,16 @@ const sw = read("sw.js");
 const workflow = read(".github/workflows/checkout-reliability.yml");
 const sandbox = { window: {} };
 if (financeScript) vm.runInNewContext(financeScript, sandbox, { filename: "owner-financial-ledger.js" });
+function financeAccountRef(id, asset_code, account_class) {
+  return {
+    account_id:id,
+    asset_code,
+    account_class,
+    is_active:true,
+    is_posting_enabled:true,
+  };
+}
+
 const utils = sandbox.window.castleOwnerFinanceUtils || {};
 const journalSandbox = { window: {} };
 if (journalV2Script) vm.runInNewContext(journalV2Script, journalSandbox, { filename: "owner-financial-journal-v2.js" });
@@ -495,10 +505,10 @@ test("la recarga CUP aprobada registra activo, obligación Corona, bono y difere
     },
     walletTransaction: { deposit_id: "11111111-1111-4111-8111-111111111111", user_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", kind: "deposit", currency: "USD", amount: "0.7828" },
     accounts: {
-      assetAccounts: { CUP: "66666666-6666-4666-8666-666666666666" },
-      coronaLiabilityAccountId: "77777777-7777-4777-8777-777777777777",
-      promotionExpenseAccountId: "88888888-8888-4888-8888-888888888888",
-      conversionClearingAccountId: "99999999-9999-4999-8999-999999999999",
+      assetAccounts: { CUP: financeAccountRef("66666666-6666-4666-8666-666666666666","CUP","asset") },
+      coronaLiabilityAccount: financeAccountRef("77777777-7777-4777-8777-777777777777","CORONA","liability"),
+      promotionExpenseAccount: financeAccountRef("88888888-8888-4888-8888-888888888888","USDT","expense"),
+      conversionClearingAccount: financeAccountRef("99999999-9999-4999-8999-999999999999","USDT","clearing"),
     },
   });
   assert.equal(result.error, null);
@@ -543,9 +553,9 @@ test("la recarga de saldo móvil aprobada usa unidades MOBILE y no se confunde c
       amount: "1.03",
     },
     accounts: {
-      assetAccounts: { MOBILE: "acacacac-acac-4cac-8cac-acacacacacac" },
-      coronaLiabilityAccountId: "77777777-7777-4777-8777-777777777777",
-      promotionExpenseAccountId: "88888888-8888-4888-8888-888888888888",
+      assetAccounts: { MOBILE: financeAccountRef("acacacac-acac-4cac-8cac-acacacacacac","MOBILE","asset") },
+      coronaLiabilityAccount: financeAccountRef("77777777-7777-4777-8777-777777777777","CORONA","liability"),
+      promotionExpenseAccount: financeAccountRef("88888888-8888-4888-8888-888888888888","USDT","expense"),
     },
   });
   assert.equal(result.error, null);
@@ -581,10 +591,10 @@ test("la recarga USDT usa tasa base uno y separa el bono de bienvenida del efect
       amount: "10.4271",
     },
     accounts: {
-      assetAccounts: { USDT: "adadadad-adad-4dad-8dad-adadadadadad" },
-      coronaLiabilityAccountId: "77777777-7777-4777-8777-777777777777",
-      promotionExpenseAccountId: "88888888-8888-4888-8888-888888888888",
-      conversionClearingAccountId: "99999999-9999-4999-8999-999999999999",
+      assetAccounts: { USDT: financeAccountRef("adadadad-adad-4dad-8dad-adadadadadad","USDT","asset") },
+      coronaLiabilityAccount: financeAccountRef("77777777-7777-4777-8777-777777777777","CORONA","liability"),
+      promotionExpenseAccount: financeAccountRef("88888888-8888-4888-8888-888888888888","USDT","expense"),
+      conversionClearingAccount: financeAccountRef("99999999-9999-4999-8999-999999999999","USDT","clearing"),
     },
   });
   assert.equal(result.error, null);
@@ -619,14 +629,14 @@ test("la recarga Corona se bloquea si no está aprobada, faltan fechas, tasa o c
     amount: "1",
   };
   const accounts = {
-    assetAccounts: { CUP: "66666666-6666-4666-8666-666666666666" },
-    coronaLiabilityAccountId: "77777777-7777-4777-8777-777777777777",
-    promotionExpenseAccountId: "88888888-8888-4888-8888-888888888888",
+    assetAccounts: { CUP: financeAccountRef("66666666-6666-4666-8666-666666666666","CUP","asset") },
+    coronaLiabilityAccount: financeAccountRef("77777777-7777-4777-8777-777777777777","CORONA","liability"),
+    promotionExpenseAccount: financeAccountRef("88888888-8888-4888-8888-888888888888","USDT","expense"),
   };
   assert.ok(journalV2.buildCoronaDepositPayload({deposit:{...base,status:"payment_review",user_id:walletTransaction.user_id},walletTransaction,accounts}).error);
   assert.ok(journalV2.buildCoronaDepositPayload({deposit:{...base,reviewed_at:null,user_id:walletTransaction.user_id},walletTransaction,accounts}).error);
   assert.ok(journalV2.buildCoronaDepositPayload({deposit:{...base,exchange_rate:"0",user_id:walletTransaction.user_id},walletTransaction,accounts}).error);
-  assert.ok(journalV2.buildCoronaDepositPayload({deposit:{...base,user_id:walletTransaction.user_id},walletTransaction,accounts:{...accounts,coronaLiabilityAccountId:""}}).error);
+  assert.ok(journalV2.buildCoronaDepositPayload({deposit:{...base,user_id:walletTransaction.user_id},walletTransaction,accounts:{...accounts,coronaLiabilityAccount:null}}).error);
   assert.ok(journalV2.buildCoronaDepositPayload({deposit:{...base,currency:"MOBILE",user_id:walletTransaction.user_id},walletTransaction,accounts}).error);
   assert.match(
     journalV2.buildCoronaDepositPayload({
@@ -691,9 +701,9 @@ test("la plantilla de recarga Corona registra el bono como gasto y no como efect
       amount: "1.03",
     },
     accounts: {
-      assetAccounts: { USDT: "adadadad-adad-4dad-8dad-adadadadadad" },
-      coronaLiabilityAccountId: "77777777-7777-4777-8777-777777777777",
-      promotionExpenseAccountId: "88888888-8888-4888-8888-888888888888",
+      assetAccounts: { USDT: financeAccountRef("adadadad-adad-4dad-8dad-adadadadadad","USDT","asset") },
+      coronaLiabilityAccount: financeAccountRef("77777777-7777-4777-8777-777777777777","CORONA","liability"),
+      promotionExpenseAccount: financeAccountRef("88888888-8888-4888-8888-888888888888","USDT","expense"),
     },
   });
   assert.equal(result.error, null);
@@ -720,9 +730,9 @@ test("la plantilla Corona exige el movimiento real de cartera exacto y del mismo
     reviewed_at: "2027-01-02T10:02:00.000Z",
   };
   const accounts = {
-    assetAccounts: { USDT: "adadadad-adad-4dad-8dad-adadadadadad" },
-    coronaLiabilityAccountId: "77777777-7777-4777-8777-777777777777",
-    promotionExpenseAccountId: "88888888-8888-4888-8888-888888888888",
+    assetAccounts: { USDT: financeAccountRef("adadadad-adad-4dad-8dad-adadadadadad","USDT","asset") },
+    coronaLiabilityAccount: financeAccountRef("77777777-7777-4777-8777-777777777777","CORONA","liability"),
+    promotionExpenseAccount: financeAccountRef("88888888-8888-4888-8888-888888888888","USDT","expense"),
   };
   const tx = {
     deposit_id: deposit.id,
@@ -789,7 +799,7 @@ test("la compra con Coronas reclasifica la obligación a anticipo pendiente, sin
     ...fixture,
     accounts: {
       coronaLiabilityAccountId: "45454545-4545-4454-8454-454545454545",
-      customerAdvanceUsdtAccountId: "56565656-5656-4565-8565-565656565656",
+      customerAdvanceUsdtAccount: financeAccountRef("56565656-5656-4565-8565-565656565656","USDT","liability"),
     },
   });
   assert.equal(result.error, null);
@@ -825,8 +835,8 @@ test("la venta de una compra con Coronas requiere el anticipo contabilizado y la
       external_reference: fixture.walletTransaction.id,
     },
     accounts: {
-      customerAdvanceUsdtAccountId: "56565656-5656-4565-8565-565656565656",
-      salesRevenueAccountId: "89898989-8989-4898-8898-898989898989",
+      customerAdvanceUsdtAccount: financeAccountRef("56565656-5656-4565-8565-565656565656","USDT","liability"),
+      salesRevenueAccount: financeAccountRef("89898989-8989-4898-8898-898989898989","USDT","revenue"),
     },
   });
   assert.equal(result.error, null);
@@ -846,8 +856,8 @@ test("no se reconoce venta si falta el anticipo o la entrega aún no terminó", 
     ...fixture,
     advanceJournalTransaction:{},
     accounts:{
-      customerAdvanceUsdtAccountId:"56565656-5656-4565-8565-565656565656",
-      salesRevenueAccountId:"89898989-8989-4898-8898-898989898989",
+      customerAdvanceUsdtAccount: financeAccountRef("56565656-5656-4565-8565-565656565656","USDT","liability"),
+      salesRevenueAccount: financeAccountRef("89898989-8989-4898-8898-898989898989","USDT","revenue"),
     },
   });
   assert.match(missingAdvance.error,/anticipo original/);
@@ -859,8 +869,8 @@ test("no se reconoce venta si falta el anticipo o la entrega aún no terminó", 
       external_source:"wallet_transactions",external_reference:processing.walletTransaction.id,
     },
     accounts:{
-      customerAdvanceUsdtAccountId:"56565656-5656-4565-8565-565656565656",
-      salesRevenueAccountId:"89898989-8989-4898-8898-898989898989",
+      customerAdvanceUsdtAccount: financeAccountRef("56565656-5656-4565-8565-565656565656","USDT","liability"),
+      salesRevenueAccount: financeAccountRef("89898989-8989-4898-8898-898989898989","USDT","revenue"),
     },
   });
   assert.match(notDelivered.error,/ambos completados/);
@@ -869,8 +879,8 @@ test("no se reconoce venta si falta el anticipo o la entrega aún no terminó", 
 test("la reclasificación Corona bloquea importes, propietarios, reembolsos y pagos no-wallet", () => {
   const fixture = walletOrderFixture();
   const accounts = {
-    coronaLiabilityAccountId:"45454545-4545-4454-8454-454545454545",
-    customerAdvanceUsdtAccountId:"56565656-5656-4565-8565-565656565656",
+    coronaLiabilityAccount: financeAccountRef("45454545-4545-4454-8454-454545454545","CORONA","liability"),
+    customerAdvanceUsdtAccount: financeAccountRef("56565656-5656-4565-8565-565656565656","USDT","liability"),
   };
   assert.match(journalV2.buildWalletOrderAdvancePayload({
     ...fixture,walletTransaction:{...fixture.walletTransaction,amount:"0.99"},accounts,
@@ -937,12 +947,12 @@ function directPaymentCandidateFixture(asset = "MOBILE",sourceSystem = "ete_cuba
     },
     accounts: {
       assetAccounts: {
-        MOBILE: "aaaaaaa1-aaaa-4aaa-8aaa-aaaaaaaaaaa1",
-        CUP: "aaaaaaa2-aaaa-4aaa-8aaa-aaaaaaaaaaa2",
+        MOBILE: financeAccountRef("aaaaaaa1-aaaa-4aaa-8aaa-aaaaaaaaaaa1","MOBILE","asset"),
+        CUP: financeAccountRef("aaaaaaa2-aaaa-4aaa-8aaa-aaaaaaaaaaa2","CUP","asset"),
       },
       customerAdvanceAccounts: {
-        MOBILE: "bbbbbbb1-bbbb-4bbb-8bbb-bbbbbbbbbbb1",
-        CUP: "bbbbbbb2-bbbb-4bbb-8bbb-bbbbbbbbbbb2",
+        MOBILE: financeAccountRef("bbbbbbb1-bbbb-4bbb-8bbb-bbbbbbbbbbb1","MOBILE","liability"),
+        CUP: financeAccountRef("bbbbbbb2-bbbb-4bbb-8bbb-bbbbbbbbbbb2","CUP","liability"),
       },
     },
   };
@@ -954,8 +964,8 @@ test("ETECSA y Transfermóvil crean anticipos usando el activo nativo correcto",
   assert.equal(mobileResult.error, null);
   assert.equal(mobileResult.debit_usdt, "1.2");
   assert.equal(mobileResult.credit_usdt, "1.2");
-  assert.equal(mobileResult.payload.lines[0].account_id,mobile.accounts.assetAccounts.MOBILE);
-  assert.equal(mobileResult.payload.lines[1].account_id,mobile.accounts.customerAdvanceAccounts.MOBILE);
+  assert.equal(mobileResult.payload.lines[0].account_id,mobile.accounts.assetAccounts.MOBILE.account_id);
+  assert.equal(mobileResult.payload.lines[1].account_id,mobile.accounts.customerAdvanceAccounts.MOBILE.account_id);
   assert.equal(mobileResult.payload.lines[0].rate_quality,"confirmed");
   assert.equal(mobileResult.payload.metadata.phase,"direct_payment_to_pending_order_advance");
 
@@ -964,8 +974,8 @@ test("ETECSA y Transfermóvil crean anticipos usando el activo nativo correcto",
   assert.equal(cupResult.error, null);
   assert.equal(cupResult.debit_usdt,"1");
   assert.equal(cupResult.credit_usdt,"1");
-  assert.equal(cupResult.payload.lines[0].account_id,cup.accounts.assetAccounts.CUP);
-  assert.equal(cupResult.payload.lines[1].account_id,cup.accounts.customerAdvanceAccounts.CUP);
+  assert.equal(cupResult.payload.lines[0].account_id,cup.accounts.assetAccounts.CUP.account_id);
+  assert.equal(cupResult.payload.lines[1].account_id,cup.accounts.customerAdvanceAccounts.CUP.account_id);
   assert.match(cupResult.payload.idempotency_key,/transfermovil:93939393-9393-4939-8939-939393939393:payment_received$/);
 });
 
@@ -1026,8 +1036,8 @@ test("la devolución a Coronas requiere fallo final, reembolso del proveedor y a
     refundTransaction,
     saleJournalTransactions:[],
     accounts:{
-      customerAdvanceUsdtAccountId:"56565656-5656-4565-8565-565656565656",
-      coronaLiabilityAccountId:"45454545-4545-4454-8454-454545454545",
+      customerAdvanceUsdtAccount: financeAccountRef("56565656-5656-4565-8565-565656565656","USDT","liability"),
+      coronaLiabilityAccount: financeAccountRef("45454545-4545-4454-8454-454545454545","CORONA","liability"),
     },
   });
   assert.equal(result.error,null);
@@ -1062,8 +1072,8 @@ test("el reembolso bloquea falta de devolución del proveedor, importe incorrect
     created_at:"2027-01-02T10:07:00.000Z",
   };
   const accounts={
-    customerAdvanceUsdtAccountId:"56565656-5656-4565-8565-565656565656",
-    coronaLiabilityAccountId:"45454545-4545-4454-8454-454545454545",
+    customerAdvanceUsdtAccount: financeAccountRef("56565656-5656-4565-8565-565656565656","USDT","liability"),
+    coronaLiabilityAccount: financeAccountRef("45454545-4545-4454-8454-454545454545","CORONA","liability"),
   };
   const base={...fixture,refundTransaction,saleJournalTransactions:[],accounts};
   assert.match(journalV2.buildWalletOrderRefundPayload({
