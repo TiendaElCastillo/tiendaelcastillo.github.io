@@ -739,7 +739,7 @@ test("la plantilla Corona exige el movimiento real de cartera exacto y del mismo
     user_id: deposit.user_id,
     kind: "deposit",
     currency: "USD",
-    amount: "5",
+    amount: "5.03",
   };
   assert.equal(journalV2.buildCoronaDepositPayload({deposit,walletTransaction:tx,accounts}).error, null);
   assert.match(
