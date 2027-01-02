@@ -1,0 +1,483 @@
+(function(){
+"use strict";
+const $ = (id) => document.getElementById(id);
+const text = (node,value) => { if(node) node.textContent = value == null ? "" : String(value); };
+const adminReady = () => typeof currentProfile !== "undefined" && currentProfile?.role === "admin" && typeof currentUser !== "undefined" && Boolean(currentUser) && typeof db !== "undefined" && Boolean(db);
+
+function normalizeDecimalInput(value){
+ const raw=String(value??"").trim().replace(/\s+/g,"");
+ if(!raw || /[eE+-]/.test(raw))return null;
+ if(raw.includes(",") && raw.includes("."))return null;
+ const normalized=raw.replace(",",".");
+ if(!/^(?:0|[1-9][0-9]{0,15})(?:\.[0-9]{1,8})?$/.test(normalized))return null;
+ const parts=normalized.split(".");
+ const integer=parts[0].replace(/^0+(?=\d)/,"");
+ return integer+(parts.length>1?"."+parts[1]:"");
+}
+function formatDecimalExact(value){
+ const raw=String(value??"").trim();
+ if(!/^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/.test(raw))return "—";
+ const negative=raw.startsWith("-");
+ const unsigned=negative?raw.slice(1):raw;
+ const parts=unsigned.split(".");
+ const integer=parts[0].replace(/\B(?=(\d{3})+(?!\d))/g,".");
+ const fraction=(parts[1]||"").replace(/0+$/,"");
+ return (negative?"-":"")+integer+(fraction?","+fraction:"");
+}
+function buildEntryPlan(input){
+ const value=input||{};
+ const type=String(value.type||"");
+ const source=value.sourceAccount||null;
+ const destination=value.destinationAccount||null;
+ const sourceAmount=normalizeDecimalInput(value.sourceAmount);
+ const destinationAmount=normalizeDecimalInput(value.destinationAmount);
+ const fail=(error)=>({entries:[],error});
+ const make=(account,direction,amount)=>({
+  account_id:String(account.id),
+  direction,
+  amount,
+  asset_code:String(account.asset_code)
+ });
+ if(type==="opening_balance"||type==="income"){
+  if(!destination||!destinationAmount)return fail("Selecciona la cuenta y el importe de entrada.");
+  return {entries:[make(destination,"in",destinationAmount)],error:null};
+ }
+ if(type==="expense"||type==="fee"){
+  if(!source||!sourceAmount)return fail("Selecciona la cuenta y el importe de salida.");
+  return {entries:[make(source,"out",sourceAmount)],error:null};
+ }
+ if(type==="adjustment"){
+  const account=value.adjustmentDirection==="out"?source:destination;
+  const amount=value.adjustmentDirection==="out"?sourceAmount:destinationAmount;
+  if(!account||!amount)return fail("Selecciona la cuenta y el importe del ajuste.");
+  return {entries:[make(account,value.adjustmentDirection==="out"?"out":"in",amount)],error:null};
+ }
+ if(!source||!destination||!sourceAmount||!destinationAmount)return fail("Selecciona ambas cuentas e importes.");
+ if(source.id===destination.id)return fail("Elige dos cuentas diferentes.");
+ if(["transfer","provider_topup"].includes(type)){
+  if(source.asset_code!==destination.asset_code)return fail("Una transferencia interna debe conservar la misma unidad.");
+  if(sourceAmount!==destinationAmount)return fail("Una transferencia interna debe conservar el mismo importe.");
+  return {entries:[make(source,"out",sourceAmount),make(destination,"in",destinationAmount)],error:null};
+ }
+ if(type==="conversion"){
+  if(source.asset_code===destination.asset_code)return fail("Una conversión debe cambiar de unidad.");
+  return {entries:[make(source,"out",sourceAmount),make(destination,"in",destinationAmount)],error:null};
+ }
+ if(type==="mobile_resale"){
+  if(source.asset_code!=="MOBILE"||destination.asset_code!=="CUP")return fail("La venta de saldo móvil debe convertir Cubacel en CUP.");
+  return {entries:[make(source,"out",sourceAmount),make(destination,"in",destinationAmount)],error:null};
+ }
+ if(type==="customer_liability"){
+  if(source.account_kind==="customer_liability"||destination.account_kind!=="customer_liability")return fail("Selecciona primero la cuenta que recibe el dinero y como destino la obligación de Coronas.");
+  return {entries:[make(source,"in",sourceAmount),make(destination,"in",destinationAmount)],error:null};
+ }
+ if(type==="refund"){
+  if(source.account_kind!=="customer_liability"||destination.account_kind==="customer_liability")return fail("Selecciona la obligación de Coronas y la cuenta desde la que sale la devolución.");
+  return {entries:[make(source,"out",sourceAmount),make(destination,"out",destinationAmount)],error:null};
+ }
+ return fail("El tipo de movimiento no está admitido.");
+}
+
+window.castleOwnerFinanceUtils={normalizeDecimalInput,formatDecimalExact,buildEntryPlan};
+
+let panelRoot=null;
+let accounts=[];
+let latestBalances=[];
+let recentTransactions=[];
+
+function node(tag,className,label){
+ const element=document.createElement(tag);
+ if(className)element.className=className;
+ if(label!==undefined)element.textContent=label;
+ return element;
+}
+function field(labelText,input,id){
+ const wrapper=node("label","owner-finance-field");
+ wrapper.append(node("span","",labelText));
+ if(id)input.id=id;
+ wrapper.append(input);
+ return wrapper;
+}
+function input(type,id,placeholder,value){
+ const n=node("input");
+ n.type=type;n.id=id;
+ if(placeholder)n.placeholder=placeholder;
+ if(value!==undefined)n.value=value;
+ return n;
+}
+function select(id,options){
+ const n=node("select");n.id=id;
+ for(const item of options){
+  const option=node("option","",item.label);
+  option.value=item.value;n.append(option);
+ }
+ return n;
+}
+function button(label,kind,handler){
+ const n=node("button","owner-finance-button "+(kind||"secondary"),label);
+ n.type="button";n.addEventListener("click",handler);return n;
+}
+function status(id,message,kind){
+ const n=$(id);if(!n)return;
+ n.className="owner-finance-message"+(kind?" is-"+kind:"");
+ text(n,message);
+}
+function amountInput(id){
+ const n=input("text",id,"Ej. 1200,50");
+ n.inputMode="decimal";n.autocomplete="off";n.spellcheck=false;
+ return n;
+}
+function accountOptionLabel(a){
+ return a.name+" · "+a.asset_code+" · "+(a.is_active?"activa":"inactiva");
+}
+function addAccountOptions(target,includeInactive){
+ if(!target)return;
+ target.replaceChildren();
+ const empty=node("option","","Selecciona una cuenta…");
+ empty.value="";target.append(empty);
+ accounts.filter(a=>includeInactive||a.is_active).forEach(a=>{
+  const option=node("option","",accountOptionLabel(a));option.value=a.account_id||a.id;target.append(option);
+ });
+}
+function getAccount(id){return accounts.find(a=>String(a.account_id||a.id)===String(id))||null;}
+function localDateTimeValue(){
+ const date=new Date();
+ const local=new Date(date.getTime()-date.getTimezoneOffset()*60000);
+ return local.toISOString().slice(0,16);
+}
+function initOwnerFinancialLedgerPanel(admin){
+ if(!admin||admin.querySelector('[data-admin-section="finance"]'))return;
+ panelRoot=node("section","panel admin-section-panel owner-finance-panel");
+ panelRoot.dataset.adminSection="finance";
+ panelRoot.append(node("div","admin-kicker","CONTROL INTERNO DEL NEGOCIO"));
+ panelRoot.append(node("h2","","Libro financiero del propietario"));
+ panelRoot.append(node("p","subtle","Registra por separado CUP, Cubacel, QUSD, USDT, Central One y las obligaciones en Coronas. Los saldos calculados no se presentan como confirmados si faltan saldos iniciales o una conciliación."));
+ const warning=node("div","owner-finance-notice","Este libro es independiente de la cartera de Coronas de los clientes. No compra, retira ni transfiere dinero. Solo guarda movimientos que el administrador registra y saldos observados.");
+ panelRoot.append(warning);
+ const top=node("div","owner-finance-section");
+ top.append(node("div","owner-finance-section-heading","Cuentas y saldos"));
+ top.append(node("div","owner-finance-account-grid","Cargando cuentas…"));
+ top.querySelector(".owner-finance-account-grid").id="ownerFinanceAccounts";
+ panelRoot.append(top);
+
+ const accountSection=node("section","owner-finance-section");
+ accountSection.append(node("h3","","Añadir cuenta"));
+ accountSection.append(node("p","subtle","Crea cuentas distintas cuando necesites separar bancos, wallets o fuentes."));
+ const accountForm=node("form","owner-finance-form");
+ accountForm.id="ownerFinanceAccountForm";
+ const accountName=input("text","ownerFinanceAccountName","Ej. Banco adicional");
+ accountName.required=true;accountName.maxLength=100;
+ const accountCode=input("text","ownerFinanceAccountCode","Código interno");
+ accountCode.required=true;accountCode.maxLength=64;
+ const accountAsset=select("ownerFinanceAccountAsset",[
+  {value:"CUP",label:"CUP bancario"},{value:"MOBILE",label:"Saldo móvil Cubacel"},{value:"QUSD",label:"QUSD QvaPay"},{value:"USDT",label:"USDT"},{value:"CORONA",label:"Coronas (obligación)"}
+ ]);
+ const accountKind=select("ownerFinanceAccountKind",[
+  {value:"cash",label:"Efectivo / cuenta CUP"},{value:"mobile_credit",label:"Crédito móvil"},{value:"payment_wallet",label:"Wallet de pago"},{value:"prepaid_balance",label:"Prepago de proveedor"},{value:"customer_liability",label:"Obligación con clientes"},{value:"other",label:"Otra cuenta"}
+ ]);
+ accountForm.append(field("Nombre",accountName),field("Código",accountCode),field("Unidad",accountAsset),field("Tipo",accountKind));
+ const accountButton=node("button","owner-finance-button primary","Crear cuenta");accountButton.type="submit";
+ accountForm.append(accountButton,node("p","owner-finance-message",""));accountForm.lastChild.id="ownerFinanceAccountMessage";
+ accountSection.append(accountForm);panelRoot.append(accountSection);
+
+ const movementSection=node("section","owner-finance-section");
+ movementSection.append(node("h3","","Registrar movimiento"));
+ movementSection.append(node("p","subtle","Cada operación queda fechada y no se edita ni borra. Para corregirla se crea una reversión con motivo."));
+ const movementForm=node("form","owner-finance-form");
+ movementForm.id="ownerFinanceMovementForm";
+ const type=select("ownerFinanceType",[
+  {value:"opening_balance",label:"Saldo inicial"},{value:"income",label:"Entrada de dinero"},{value:"expense",label:"Gasto"},{value:"fee",label:"Comisión"},{value:"transfer",label:"Transferencia entre cuentas propias"},{value:"conversion",label:"Conversión / compra entre unidades"},{value:"provider_topup",label:"Enviar saldo a Central One"},{value:"mobile_resale",label:"Venta de saldo móvil"},{value:"customer_liability",label:"Obligación por Coronas de clientes"},{value:"refund",label:"Devolución de Coronas"},{value:"adjustment",label:"Ajuste documentado"}
+ ]);
+ const description=input("text","ownerFinanceDescription","Ej. Compra P2P de QUSD");
+ description.required=true;description.maxLength=240;
+ const occurred=input("datetime-local","ownerFinanceOccurredAt","",localDateTimeValue());occurred.required=true;
+ movementForm.append(field("Tipo de operación",type),field("Descripción",description),field("Fecha y hora",occurred));
+ const legs=node("div","owner-finance-legs");
+ const sourceWrap=node("div","owner-finance-leg");
+ sourceWrap.append(node("strong","","Cuenta de origen / salida"));
+ const sourceAccount=select("ownerFinanceSourceAccount",[]);sourceWrap.append(field("Cuenta",sourceAccount));
+ const sourceAmount=amountInput("ownerFinanceSourceAmount");sourceWrap.append(field("Importe de salida",sourceAmount));
+ const destinationWrap=node("div","owner-finance-leg");
+ destinationWrap.append(node("strong","","Cuenta de destino / entrada"));
+ const destinationAccount=select("ownerFinanceDestinationAccount",[]);destinationWrap.append(field("Cuenta",destinationAccount));
+ const destinationAmount=amountInput("ownerFinanceDestinationAmount");destinationWrap.append(field("Importe de entrada",destinationAmount));
+ legs.append(sourceWrap,destinationWrap);movementForm.append(legs);
+ const adjustmentDirection=select("ownerFinanceAdjustmentDirection",[{value:"in",label:"Aumentar cuenta"},{value:"out",label:"Reducir cuenta"}]);
+ movementForm.append(field("Dirección del ajuste (solo ajustes)",adjustmentDirection));
+ const extSource=input("text","ownerFinanceExternalSource","Ej. QvaPay, Transfermóvil, ETECSA");
+ const extRef=input("text","ownerFinanceExternalReference","Referencia visible, sin claves ni códigos OTP");
+ extSource.maxLength=80;extRef.maxLength=120;
+ movementForm.append(field("Origen o método (opcional)",extSource),field("Referencia externa (opcional)",extRef));
+ const movementStatus=node("p","owner-finance-message","");movementStatus.id="ownerFinanceMovementMessage";
+ const movementButton=node("button","owner-finance-button primary","Guardar movimiento");movementButton.type="submit";
+ movementForm.append(movementButton,movementStatus);
+ movementSection.append(movementForm);panelRoot.append(movementSection);
+
+ const snapshotSection=node("section","owner-finance-section");
+ snapshotSection.append(node("h3","","Anotar saldo observado"));
+ snapshotSection.append(node("p","subtle","Usa el saldo que ves en el banco, lector o proveedor. Registra si es completo, parcial o estimado."));
+ const snapshotForm=node("form","owner-finance-form");
+ snapshotForm.id="ownerFinanceSnapshotForm";
+ const snapshotAccount=select("ownerFinanceSnapshotAccount",[]);
+ const snapshotAmount=amountInput("ownerFinanceSnapshotAmount");
+ snapshotAmount.required=true;
+ const snapshotSource=select("ownerFinanceSnapshotSource",[
+  {value:"owner_manual",label:"Registro manual"},{value:"provider_api",label:"API de proveedor"},{value:"bank_reader",label:"Lector bancario"},{value:"phone_reader",label:"Lector telefónico"},{value:"external_statement",label:"Extracto externo"}
+ ]);
+ const snapshotConfidence=select("ownerFinanceSnapshotConfidence",[
+  {value:"manual",label:"Manual"},{value:"confirmed",label:"Confirmado"},{value:"partial",label:"Parcial"},{value:"estimated",label:"Estimado"}
+ ]);
+ const snapshotReference=input("text","ownerFinanceSnapshotReference","Referencia (opcional)");
+ const snapshotNotes=input("text","ownerFinanceSnapshotNotes","Notas sobre cobertura o limitaciones");
+ snapshotReference.maxLength=120;snapshotNotes.maxLength=500;
+ snapshotForm.append(field("Cuenta",snapshotAccount),field("Saldo observado",snapshotAmount),field("Fuente",snapshotSource),field("Calidad",snapshotConfidence),field("Referencia",snapshotReference),field("Notas",snapshotNotes));
+ const snapshotStatus=node("p","owner-finance-message","");snapshotStatus.id="ownerFinanceSnapshotMessage";
+ const snapshotButton=node("button","owner-finance-button primary","Guardar observación");snapshotButton.type="submit";
+ snapshotForm.append(snapshotButton,snapshotStatus);
+ snapshotSection.append(snapshotForm);panelRoot.append(snapshotSection);
+
+ const historySection=node("section","owner-finance-section");
+ historySection.append(node("h3","","Movimientos recientes"));
+ const history=node("div","owner-finance-history","Cargando historial…");history.id="ownerFinanceHistory";
+ historySection.append(history);panelRoot.append(historySection);
+ admin.append(panelRoot);
+
+ accountName.addEventListener("input",()=>{
+  if(!accountCode.dataset.userEdited)accountCode.value=slug(accountName.value);
+ });
+ accountCode.addEventListener("input",()=>accountCode.dataset.userEdited="1");
+ type.addEventListener("change",updateMovementForm);
+ movementForm.addEventListener("submit",submitMovement);
+ accountForm.addEventListener("submit",submitAccount);
+ snapshotForm.addEventListener("submit",submitSnapshot);
+ updateMovementForm();
+}
+
+function slug(value){
+ return String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"").slice(0,64);
+}
+function updateMovementForm(){
+ const type=$("ownerFinanceType")?.value;
+ const sourceWrap=$("ownerFinanceSourceAccount")?.closest(".owner-finance-leg");
+ const destWrap=$("ownerFinanceDestinationAccount")?.closest(".owner-finance-leg");
+ const sourceAmount=$("ownerFinanceSourceAmount")?.closest(".owner-finance-field");
+ const destAmount=$("ownerFinanceDestinationAmount")?.closest(".owner-finance-field");
+ const singleOut=["expense","fee"].includes(type);
+ const singleIn=["opening_balance","income"].includes(type);
+ const one=singleOut||singleIn||type==="adjustment";
+ if(sourceWrap)sourceWrap.classList.toggle("hidden",singleIn);
+ if(destWrap)destWrap.classList.toggle("hidden",singleOut);
+ if(sourceAmount)sourceAmount.classList.toggle("hidden",singleIn);
+ if(destAmount)destAmount.classList.toggle("hidden",singleOut);
+ $("ownerFinanceAdjustmentDirection")?.closest(".owner-finance-field")?.classList.toggle("hidden",type!=="adjustment");
+ const sourceLabel=$("ownerFinanceSourceAmount")?.closest("label")?.querySelector("span");
+ const destLabel=$("ownerFinanceDestinationAmount")?.closest("label")?.querySelector("span");
+ if(sourceLabel)sourceLabel.textContent="Importe de salida";
+ if(destLabel)destLabel.textContent="Importe de entrada";
+ if(one&&type==="adjustment"){
+  if(sourceWrap)sourceWrap.classList.remove("hidden");
+  if(destWrap)destWrap.classList.add("hidden");
+  if(sourceAmount)sourceAmount.classList.remove("hidden");
+  if(destAmount)destAmount.classList.add("hidden");
+ }
+ $("ownerFinanceSourceAccount")?.closest(".owner-finance-field")?.classList.toggle("hidden",singleIn);
+ $("ownerFinanceDestinationAccount")?.closest(".owner-finance-field")?.classList.toggle("hidden",singleOut);
+}
+
+async function submitAccount(event){
+ event.preventDefault();
+ if(!adminReady())return status("ownerFinanceAccountMessage","La sesión administrativa no está disponible.","error");
+ const name=$("ownerFinanceAccountName").value.trim();
+ const code=slug($("ownerFinanceAccountCode").value);
+ if(name.length<2||code.length<2)return status("ownerFinanceAccountMessage","Completa el nombre y un código válido.","error");
+ const account={
+  name,code,asset_code:$("ownerFinanceAccountAsset").value,
+  account_kind:$("ownerFinanceAccountKind").value,
+  display_order:100,is_active:true,notes:null
+ };
+ const button=$("ownerFinanceAccountForm").querySelector('button[type="submit"]');
+ button.disabled=true;
+ try{
+  const {error}=await db.from("owner_financial_accounts").insert(account);
+  if(error)throw error;
+  $("ownerFinanceAccountForm").reset();
+  $("ownerFinanceAccountCode").dataset.userEdited="";
+  status("ownerFinanceAccountMessage","Cuenta creada.","success");
+  await loadOwnerFinancialLedger();
+ }catch(error){
+  status("ownerFinanceAccountMessage",error.message||"No se pudo crear la cuenta.","error");
+ }finally{button.disabled=false;}
+}
+async function submitMovement(event){
+ event.preventDefault();
+ if(!adminReady())return status("ownerFinanceMovementMessage","La sesión administrativa no está disponible.","error");
+ const type=$("ownerFinanceType").value;
+ const source=getAccount($("ownerFinanceSourceAccount").value);
+ const destination=getAccount($("ownerFinanceDestinationAccount").value);
+ const plan=buildEntryPlan({
+  type,sourceAccount:source,destinationAccount:destination,
+  sourceAmount:$("ownerFinanceSourceAmount").value,
+  destinationAmount:$("ownerFinanceDestinationAmount").value,
+  adjustmentDirection:$("ownerFinanceAdjustmentDirection").value
+ });
+ if(plan.error)return status("ownerFinanceMovementMessage",plan.error,"error");
+ const dateValue=$("ownerFinanceOccurredAt").value;
+ const occurredAt=new Date(dateValue);
+ if(!dateValue||!Number.isFinite(occurredAt.getTime()))return status("ownerFinanceMovementMessage","Indica una fecha y hora válidas.","error");
+ const payload={
+  transaction_type:type,
+  description:$("ownerFinanceDescription").value.trim(),
+  occurred_at:occurredAt.toISOString(),
+  external_source:$("ownerFinanceExternalSource").value.trim()||null,
+  external_reference:$("ownerFinanceExternalReference").value.trim()||null,
+  idempotency_key:randomId(),
+  entries:plan.entries
+ };
+ const button=$("ownerFinanceMovementForm").querySelector('button[type="submit"]');
+ button.disabled=true;
+ try{
+  const {data,error}=await db.rpc("owner_financial_post_transaction",{p_payload:payload});
+  if(error)throw error;
+  status("ownerFinanceMovementMessage","Movimiento guardado. Referencia interna: "+String(data||"—"),"success");
+  $("ownerFinanceMovementForm").reset();
+  $("ownerFinanceOccurredAt").value=localDateTimeValue();
+  updateMovementForm();
+  await loadOwnerFinancialLedger();
+ }catch(error){
+  status("ownerFinanceMovementMessage",error.message||"No se pudo guardar el movimiento.","error");
+ }finally{button.disabled=false;}
+}
+async function submitSnapshot(event){
+ event.preventDefault();
+ if(!adminReady())return status("ownerFinanceSnapshotMessage","La sesión administrativa no está disponible.","error");
+ const account=getAccount($("ownerFinanceSnapshotAccount").value);
+ const amount=normalizeDecimalInput($("ownerFinanceSnapshotAmount").value);
+ if(!account||!amount)return status("ownerFinanceSnapshotMessage","Selecciona una cuenta y escribe un saldo válido.","error");
+ const button=$("ownerFinanceSnapshotForm").querySelector('button[type="submit"]');
+ button.disabled=true;
+ try{
+  const {error}=await db.from("owner_financial_balance_snapshots").insert({
+   account_id:account.account_id||account.id,observed_amount:amount,
+   source:$("ownerFinanceSnapshotSource").value,
+   confidence:$("ownerFinanceSnapshotConfidence").value,
+   source_reference:$("ownerFinanceSnapshotReference").value.trim()||null,
+   notes:$("ownerFinanceSnapshotNotes").value.trim()||null,
+   captured_at:new Date().toISOString()
+  });
+  if(error)throw error;
+  status("ownerFinanceSnapshotMessage","Saldo observado guardado; no modifica el saldo calculado.","success");
+  $("ownerFinanceSnapshotForm").reset();
+  await loadOwnerFinancialLedger();
+ }catch(error){
+  status("ownerFinanceSnapshotMessage",error.message||"No se pudo guardar el saldo observado.","error");
+ }finally{button.disabled=false;}
+}
+function randomId(){
+ if(globalThis.crypto?.randomUUID)return globalThis.crypto.randomUUID();
+ return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{
+  const r=Math.random()*16|0;return(c==="x"?r:(r&3|8)).toString(16);
+ });
+}
+function renderBalances(rows){
+ const container=$("ownerFinanceAccounts");if(!container)return;
+ container.replaceChildren();
+ if(!rows.length){container.append(node("p","empty-note","No hay cuentas registradas."));return;}
+ rows.forEach(row=>{
+  const card=node("article","owner-finance-account-card");
+  const head=node("div","owner-finance-account-head");
+  head.append(node("strong","",row.name),node("span","owner-finance-unit",row.asset_code));
+  card.append(head);
+  card.append(node("div","owner-finance-balance",formatDecimalExact(row.calculated_balance)+" "+row.asset_code));
+  let quality="Saldo calculado";
+  if(!row.opening_balance_recorded_at)quality="Falta registrar el saldo inicial";
+  else if(!row.latest_observed_balance&&row.latest_observed_balance!=="0")quality="Sin saldo externo observado";
+  else if(row.latest_snapshot_confidence==="partial")quality="Observación parcial";
+  else if(row.latest_snapshot_confidence==="estimated")quality="Observación estimada";
+  else if(row.latest_snapshot_confidence==="manual")quality="Observación manual";
+  else if(row.latest_snapshot_confidence==="confirmed")quality="Observación confirmada";
+  card.append(node("small","owner-finance-quality",quality));
+  if(row.latest_observed_balance!==null&&row.latest_observed_balance!==undefined){
+   card.append(node("small","owner-finance-observed","Observado: "+formatDecimalExact(row.latest_observed_balance)+" "+row.asset_code));
+   if(row.reconciliation_difference!==null&&row.reconciliation_difference!==undefined){
+    const match=node("small","owner-finance-difference","Diferencia: "+formatDecimalExact(row.reconciliation_difference)+" "+row.asset_code);
+    if(row.reconciliation_difference!=="0")match.classList.add("is-warning");
+    card.append(match);
+   }
+  }
+  if(!row.is_active)card.classList.add("is-inactive");
+  container.append(card);
+ });
+}
+function renderHistory(rows,entries){
+ const container=$("ownerFinanceHistory");if(!container)return;
+ container.replaceChildren();
+ if(!rows.length){container.append(node("p","empty-note","Todavía no hay movimientos en el libro."));return;}
+ rows.forEach(tx=>{
+  const card=node("article","owner-finance-history-card");
+  const title=node("div","owner-finance-history-title");
+  title.append(node("strong","",tx.description));
+  title.append(node("span","",tx.transaction_type));
+  card.append(title);
+  const date=new Date(tx.occurred_at).toLocaleString("es-CU",{dateStyle:"medium",timeStyle:"short"});
+  card.append(node("small","owner-finance-quality",date+" · "+tx.id));
+  const txEntries=entries.filter(entry=>entry.transaction_id===tx.id);
+  txEntries.forEach(entry=>{
+   const account=getAccount(entry.account_id);
+   const label=(account?.name||"Cuenta")+": "+(entry.direction==="in"?"+":"−")+formatDecimalExact(entry.amount)+" "+entry.asset_code;
+   card.append(node("div","owner-finance-entry",label));
+  });
+  if(tx.external_source||tx.external_reference){
+   card.append(node("small","owner-finance-quality",[tx.external_source,tx.external_reference].filter(Boolean).join(" · ")));
+  }
+  if(tx.reversal_of)card.append(node("small","owner-finance-reversed","Reversión de "+tx.reversal_of));
+  else if(tx.transaction_type!=="reversal"){
+   const reverse=button("Revertir","danger",async()=>{
+    if(!adminReady())return;
+    const reason=window.prompt("Motivo de la reversión (mínimo 5 caracteres):");
+    if(!reason||reason.trim().length<5)return;
+    if(!window.confirm("Se creará un movimiento contrario. El original se conservará."))return;
+    reverse.disabled=true;
+    try{
+     const {error}=await db.rpc("owner_financial_reverse_transaction",{p_transaction_id:tx.id,p_reason:reason.trim()});
+     if(error)throw error;
+     await loadOwnerFinancialLedger();
+    }catch(error){window.alert(error.message||"No se pudo revertir.");}
+    finally{reverse.disabled=false;}
+   });
+   card.append(reverse);
+  }
+  container.append(card);
+ });
+}
+async function loadOwnerFinancialLedger(){
+ if(!adminReady()){
+  status("ownerFinanceMovementMessage","Inicia sesión con una cuenta administradora para usar el libro.","error");
+  return;
+ }
+ const accountTarget=$("ownerFinanceAccounts");
+ if(accountTarget)accountTarget.replaceChildren(node("p","empty-note","Actualizando saldos…"));
+ try{
+  const [balanceResult,accountResult,transactionResult]=await Promise.all([
+   db.from("owner_financial_account_balances").select("*").order("display_order"),
+   db.from("owner_financial_accounts").select("id,code,name,asset_code,account_kind,is_active,is_system,display_order").order("display_order"),
+   db.from("owner_financial_transactions").select("id,transaction_type,occurred_at,description,external_source,external_reference,reversal_of,created_at").order("occurred_at",{ascending:false}).limit(40)
+  ]);
+  for(const result of [balanceResult,accountResult,transactionResult])if(result.error)throw result.error;
+  latestBalances=balanceResult.data||[];
+  accounts=accountResult.data||[];
+  recentTransactions=transactionResult.data||[];
+  renderBalances(latestBalances);
+  ["ownerFinanceSourceAccount","ownerFinanceDestinationAccount","ownerFinanceSnapshotAccount"].forEach(id=>addAccountOptions($(id),false));
+  if(recentTransactions.length){
+   const ids=recentTransactions.map(row=>row.id);
+   const entryResult=await db.from("owner_financial_entries").select("transaction_id,account_id,direction,amount,asset_code,note").in("transaction_id",ids);
+   if(entryResult.error)throw entryResult.error;
+   renderHistory(recentTransactions,entryResult.data||[]);
+  }else renderHistory([],[]);
+ }catch(error){
+  if(accountTarget)accountTarget.replaceChildren(node("p","empty-note","No se pudo cargar el libro: "+(error.message||"error de conexión")));
+ }
+}
+window.initOwnerFinancialLedgerPanel=initOwnerFinancialLedgerPanel;
+window.loadOwnerFinancialLedger=loadOwnerFinancialLedger;
+})();

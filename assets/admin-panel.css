@@ -859,3 +859,50 @@
 .admin-order-method-filters .admin-order-filter.active{background:#e8f0ff;border-color:#b9d0ff;color:#1e5bc5}
 .admin-payment-filter-count{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:20px;background:rgba(20,45,90,.08);margin-left:4px;font-size:10px}
 .admin-order-method-filters .admin-order-filter.active .admin-payment-filter-count{background:#fff}
+
+
+/* Libro financiero del propietario: tarjetas y formularios compactos para móvil. */
+#admin .owner-finance-panel{display:flex;flex-direction:column;gap:16px}
+#admin .owner-finance-panel>h2{margin:0;color:#142b4c}
+#admin .owner-finance-notice{padding:12px 14px;border:1px solid #d8e4f2;border-radius:13px;background:#f5f8fd;color:#334966;font-size:12px;line-height:1.55}
+#admin .owner-finance-section{padding:15px;border:1px solid #e4eaf2;border-radius:16px;background:#fff}
+#admin .owner-finance-section h3{margin:0 0 7px;color:#17345b;font-size:16px}
+#admin .owner-finance-section>.subtle{margin:0 0 13px;font-size:12px;line-height:1.5}
+#admin .owner-finance-section-heading{margin-bottom:12px;color:#17345b;font-size:16px;font-weight:850}
+#admin .owner-finance-account-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#admin .owner-finance-account-card{min-width:0;padding:13px;border:1px solid #e3eaf4;border-radius:13px;background:#f9fbfe}
+#admin .owner-finance-account-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+#admin .owner-finance-account-head strong{font-size:12px;line-height:1.35;color:#284363}
+#admin .owner-finance-unit{flex:0 0 auto;padding:4px 7px;border-radius:8px;background:#e9f0fa;color:#234a79;font-size:10px;font-weight:850}
+#admin .owner-finance-balance{margin:10px 0 4px;color:#102a4d;font-size:19px;font-weight:900;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#admin .owner-finance-quality,#admin .owner-finance-observed,#admin .owner-finance-difference{display:block;margin-top:5px;color:#6a7c93;font-size:10px;line-height:1.4}
+#admin .owner-finance-difference.is-warning{color:#a45615;font-weight:850}
+#admin .owner-finance-account-card.is-inactive{opacity:.58}
+#admin .owner-finance-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#admin .owner-finance-field{display:flex;min-width:0;flex-direction:column;gap:6px;color:#354b67;font-size:11px;font-weight:750}
+#admin .owner-finance-field input,#admin .owner-finance-field select{width:100%;min-width:0;min-height:43px;padding:10px 11px;border:1px solid #d8e1ed;border-radius:10px;background:#fff;color:#152c49;font:inherit;font-size:13px}
+#admin .owner-finance-field input:focus,#admin .owner-finance-field select:focus{outline:2px solid rgba(49,108,192,.24);border-color:#5686cb}
+#admin .owner-finance-legs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;grid-column:1/-1}
+#admin .owner-finance-leg{display:grid;align-content:start;gap:10px;padding:12px;border:1px solid #e4eaf2;border-radius:12px;background:#f8fafd}
+#admin .owner-finance-leg>strong{font-size:12px;color:#26466d}
+#admin .owner-finance-button{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:10px 14px;border:1px solid #cfd9e7;border-radius:10px;background:#fff;color:#244568;font-size:12px;font-weight:850;cursor:pointer}
+#admin .owner-finance-button.primary{border-color:#1d58a6;background:#1d58a6;color:#fff}
+#admin .owner-finance-button.danger{margin-top:10px;border-color:#edc9c9;background:#fff7f7;color:#a42f2f}
+#admin .owner-finance-button:disabled{opacity:.55;cursor:wait}
+#admin .owner-finance-message{grid-column:1/-1;margin:0;color:#667a94;font-size:11px;line-height:1.45}
+#admin .owner-finance-message.is-error{color:#b42318}
+#admin .owner-finance-message.is-success{color:#167044}
+#admin .owner-finance-history{display:grid;gap:10px}
+#admin .owner-finance-history-card{padding:13px;border:1px solid #e4eaf2;border-radius:12px;background:#fbfcfe}
+#admin .owner-finance-history-title{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+#admin .owner-finance-history-title strong{color:#1d3859;font-size:13px}
+#admin .owner-finance-history-title span{color:#60738d;font-size:10px;text-align:right}
+#admin .owner-finance-entry{margin-top:6px;color:#304b6b;font-size:12px;font-variant-numeric:tabular-nums}
+#admin .owner-finance-reversed{display:block;margin-top:8px;color:#8b4a20;font-size:10px}
+@media(max-width:620px){
+ #admin .owner-finance-section{padding:12px}
+ #admin .owner-finance-account-grid{grid-template-columns:1fr}
+ #admin .owner-finance-form{grid-template-columns:1fr}
+ #admin .owner-finance-legs{grid-template-columns:1fr}
+ #admin .owner-finance-button{width:100%}
+}
