@@ -2,14 +2,14 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
 const text = (node,value) => { if(node) node.textContent = value == null ? "" : String(value); };
-const adminReady = () => typeof currentProfile !== "undefined" && currentProfile?.role === "admin" && typeof currentUser !== "undefined" && Boolean(currentUser) && typeof db !== "undefined" && Boolean(db);
+const adminReady = () => { if(typeof currentProfile === "undefined" || currentProfile?.role !== "admin")return false; return typeof currentUser !== "undefined" && Boolean(currentUser) && typeof db !== "undefined" && Boolean(db); };
 
 function normalizeDecimalInput(value){
  const raw=String(value??"").trim().replace(/\s+/g,"");
  if(!raw || /[eE+-]/.test(raw))return null;
  if(raw.includes(",") && raw.includes("."))return null;
  const normalized=raw.replace(",",".");
- if(!/^(?:0|[1-9][0-9]{0,15})(?:\.[0-9]{1,8})?$/.test(normalized))return null;
+ if(!/^[0-9]{1,16}(?:\.[0-9]{1,8})?$/.test(normalized))return null;
  const parts=normalized.split(".");
  const integer=parts[0].replace(/^0+(?=\d)/,"");
  return integer+(parts.length>1?"."+parts[1]:"");
@@ -47,8 +47,8 @@ function buildEntryPlan(input){
   return {entries:[make(source,"out",sourceAmount)],error:null};
  }
  if(type==="adjustment"){
-  const account=value.adjustmentDirection==="out"?source:destination;
-  const amount=value.adjustmentDirection==="out"?sourceAmount:destinationAmount;
+  const account=source;
+  const amount=sourceAmount;
   if(!account||!amount)return fail("Selecciona la cuenta y el importe del ajuste.");
   return {entries:[make(account,value.adjustmentDirection==="out"?"out":"in",amount)],error:null};
  }
@@ -204,7 +204,7 @@ function initOwnerFinancialLedgerPanel(admin){
  legs.append(sourceWrap,destinationWrap);movementForm.append(legs);
  const adjustmentDirection=select("ownerFinanceAdjustmentDirection",[{value:"in",label:"Aumentar cuenta"},{value:"out",label:"Reducir cuenta"}]);
  movementForm.append(field("Dirección del ajuste (solo ajustes)",adjustmentDirection));
- const extSource=input("text","ownerFinanceExternalSource","Ej. QvaPay, Transfermóvil, ETECSA");
+ const extSource=input("text","ownerFinanceExternalSource","Ej. proveedor o método de pago");
  const extRef=input("text","ownerFinanceExternalReference","Referencia visible, sin claves ni códigos OTP");
  extSource.maxLength=80;extRef.maxLength=120;
  movementForm.append(field("Origen o método (opcional)",extSource),field("Referencia externa (opcional)",extRef));

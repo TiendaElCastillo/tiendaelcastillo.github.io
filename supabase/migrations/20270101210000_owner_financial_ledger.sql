@@ -252,7 +252,7 @@ BEGIN
   v_idempotency_key := nullif(btrim(coalesce(p_payload->>'idempotency_key','')), '');
   v_entries := p_payload->'entries';
 
-  IF v_type NOT IN (
+  IF v_type IS NULL OR v_type NOT IN (
     'opening_balance','income','expense','transfer','conversion','fee',
     'provider_topup','mobile_resale','customer_liability','refund','adjustment'
   ) THEN
@@ -314,6 +314,9 @@ BEGIN
       RAISE EXCEPTION 'El importe debe ser positivo o cero, con hasta ocho decimales y sin separadores de miles.';
     END IF;
     v_amount := (v_entry->>'amount')::numeric(24,8);
+    IF v_amount = 0 AND v_type <> 'opening_balance' THEN
+      RAISE EXCEPTION 'Solo el saldo inicial puede registrarse con importe cero.';
+    END IF;
     IF v_amount < 0 THEN
       RAISE EXCEPTION 'El importe no puede ser negativo.';
     END IF;
@@ -323,9 +326,14 @@ BEGIN
 
     SELECT a.* INTO v_account
     FROM public.owner_financial_accounts a
-    WHERE a.id = v_account_id AND a.is_active = true;
+    WHERE a.id = v_account_id AND a.is_active = true
+    FOR UPDATE;
     IF NOT FOUND THEN
       RAISE EXCEPTION 'La cuenta seleccionada no existe o está desactivada.';
+    END IF;
+
+    IF v_type = 'opening_balance' AND v_account.opening_balance_recorded_at IS NOT NULL THEN
+      RAISE EXCEPTION 'Esta cuenta ya tiene un saldo inicial registrado. Corrige mediante una reversión o ajuste documentado.';
     END IF;
 
     IF v_index = 0 THEN
@@ -340,6 +348,10 @@ BEGIN
       v_second_amount := v_amount;
     END IF;
   END LOOP;
+
+  IF v_count = 2 AND (v_entries->0->>'account_id')::uuid = (v_entries->1->>'account_id')::uuid THEN
+    RAISE EXCEPTION 'Un movimiento de dos partidas necesita dos cuentas diferentes.';
+  END IF;
 
   IF v_count = 1 THEN
     IF v_type IN ('income','opening_balance') AND v_first_direction <> 'in' THEN
@@ -367,12 +379,12 @@ BEGIN
       END IF;
     ELSIF v_type = 'customer_liability' THEN
       IF v_first_direction <> 'in' OR v_second_direction <> 'in'
-         OR NOT (v_source_kind = 'customer_liability' OR v_destination_kind = 'customer_liability') THEN
+         OR v_source_kind = 'customer_liability' OR v_destination_kind <> 'customer_liability' THEN
         RAISE EXCEPTION 'La obligación de Coronas debe registrarse como entrada en la cuenta de obligación y en la cuenta que recibió el dinero.';
       END IF;
     ELSIF v_type = 'refund' THEN
       IF v_first_direction <> 'out' OR v_second_direction <> 'out'
-         OR NOT (v_source_kind = 'customer_liability' OR v_destination_kind = 'customer_liability') THEN
+         OR v_source_kind <> 'customer_liability' OR v_destination_kind = 'customer_liability' THEN
         RAISE EXCEPTION 'La devolución debe reducir la obligación y la cuenta de la que sale el reembolso.';
       END IF;
     ELSE
@@ -432,10 +444,6 @@ SECURITY INVOKER
 SET search_path = ''
 AS $function$
 BEGIN
-  IF auth.uid() IS NULL OR NOT private.is_admin() THEN
-    RAISE EXCEPTION 'Solo el administrador puede usar el libro financiero.'
-      USING ERRCODE = '42501';
-  END IF;
   RETURN private.owner_financial_post_transaction(p_payload);
 END;
 $function$;
@@ -532,10 +540,6 @@ SECURITY INVOKER
 SET search_path = ''
 AS $function$
 BEGIN
-  IF auth.uid() IS NULL OR NOT private.is_admin() THEN
-    RAISE EXCEPTION 'Solo el administrador puede revertir movimientos.'
-      USING ERRCODE = '42501';
-  END IF;
   RETURN private.owner_financial_reverse_transaction(p_transaction_id,p_reason);
 END;
 $function$;
