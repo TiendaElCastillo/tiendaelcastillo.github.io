@@ -26,7 +26,7 @@ async function readAdminId(req: Request): Promise<string> {
     throw Object.assign(new Error("service_unavailable"), { status: 503 });
   }
 
-  const token = (req.headers.get("Authorization") || "").match(/^Bearer\\s+(.+)$/i)?.[1];
+  const token = (req.headers.get("Authorization") || "").match(/^Bearer\s+(.+)$/i)?.[1];
   if (!token) throw Object.assign(new Error("authentication_required"), { status: 401 });
 
   const userResponse = await fetch(SUPABASE_URL + "/auth/v1/user", {
