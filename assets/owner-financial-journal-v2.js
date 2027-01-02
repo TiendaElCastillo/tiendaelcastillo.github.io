@@ -841,9 +841,11 @@
       return fail("El movimiento USD acreditado en la cartera no coincide con la recarga aprobada.");
     }
     if (!uuidPattern.test(String(deposit.user_id || "")) ||
-        !uuidPattern.test(reviewerId) ||
-        walletTransaction.user_id !== deposit.user_id) {
-      return fail("La recarga, su movimiento y el administrador que la aprobó no conservan referencias válidas.");
+        !uuidPattern.test(reviewerId)) {
+      return fail("La recarga o el administrador que la aprobó no conservan una referencia válida.");
+    }
+    if (walletTransaction.user_id !== deposit.user_id) {
+      return fail("La recarga y su movimiento de cartera no pertenecen al mismo cliente.");
     }
 
     const assetAccount = resolveJournalAccount((accounts.assetAccounts || {})[currency],currency,["asset"],"activo recibido");
