@@ -3,13 +3,18 @@ import { buildOwnerFinanceDirectPaymentQueue } from "./owner-financial-source-el
 const MAX_LIMIT = 200;
 const MAX_OFFSET = 10000;
 
+/** @param {unknown} value @returns {value is Record<string, unknown>} */
 function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 /**
+ * @typedef {{ ok: true; limit: number; offset: number } | { ok: false; error: string }} QueueRequestResult
+ *
  * Validate a small, read-only pagination request. Unknown parameters are rejected
  * so a browser cannot influence SQL filters or pass source identifiers.
+ * @param {unknown} [input]
+ * @returns {QueueRequestResult}
  */
 export function parseOwnerFinancialQueueRequest(input = {}) {
   if (!isRecord(input)) {
