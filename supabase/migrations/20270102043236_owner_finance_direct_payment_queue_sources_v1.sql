@@ -1,4 +1,4 @@
-CREATE OR REPLACE FUNCTION private.owner_finance_direct_payment_queue_sources_v1_impl(
+CREATE OR REPLACE FUNCTION owner_finance_private.owner_finance_direct_payment_queue_sources_v1_impl(
   p_admin_id uuid,
   p_limit integer DEFAULT 100,
   p_offset integer DEFAULT 0
@@ -220,17 +220,19 @@ BEGIN
 END
 $function$;
 
--- The sensitive implementation lives in the non-exposed private schema.
+-- The sensitive implementation lives in a dedicated, non-exposed schema.
 -- service_role may resolve and execute this one function but has no direct
 -- SELECT privilege on either source inbox.
-GRANT USAGE ON SCHEMA private TO service_role;
-REVOKE ALL ON FUNCTION private.owner_finance_direct_payment_queue_sources_v1_impl(uuid, integer, integer)
+CREATE SCHEMA IF NOT EXISTS owner_finance_private AUTHORIZATION postgres;
+REVOKE ALL ON SCHEMA owner_finance_private FROM PUBLIC, anon, authenticated, service_role;
+GRANT USAGE ON SCHEMA owner_finance_private TO service_role;
+REVOKE ALL ON FUNCTION owner_finance_private.owner_finance_direct_payment_queue_sources_v1_impl(uuid, integer, integer)
   FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION private.owner_finance_direct_payment_queue_sources_v1_impl(uuid, integer, integer)
+GRANT EXECUTE ON FUNCTION owner_finance_private.owner_finance_direct_payment_queue_sources_v1_impl(uuid, integer, integer)
   TO service_role;
 
 -- PostgREST exposes only this SECURITY INVOKER wrapper in public. It has no
--- extra privileges; its caller must already be service_role and the private
+-- extra privileges; its caller must already be service_role and the isolated
 -- implementation rechecks the service JWT and current admin profile.
 CREATE OR REPLACE FUNCTION public.owner_finance_direct_payment_queue_sources_v1(
   p_admin_id uuid,
@@ -243,7 +245,7 @@ STABLE
 SECURITY INVOKER
 SET search_path = ''
 AS $function$
-  SELECT private.owner_finance_direct_payment_queue_sources_v1_impl($1, $2, $3);
+  SELECT owner_finance_private.owner_finance_direct_payment_queue_sources_v1_impl($1, $2, $3);
 $function$;
 
 REVOKE ALL ON FUNCTION public.owner_finance_direct_payment_queue_sources_v1(uuid, integer, integer)
