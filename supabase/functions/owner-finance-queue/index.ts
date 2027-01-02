@@ -123,7 +123,10 @@ Deno.serve(async (req: Request) => {
     const parsed = parseOwnerFinancialQueueRequest(body);
     if (!parsed.ok) return reply(400, { error: parsed.error });
 
-    const sources = await readQueueSources(adminId, parsed);
+    const sources = await readQueueSources(adminId, {
+      limit: parsed.limit,
+      offset: parsed.offset,
+    });
     const data = buildOwnerFinancialQueuePage(sources, parsed);
     return reply(200, { ok: true, data });
   } catch (error) {
