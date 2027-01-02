@@ -501,9 +501,10 @@ test("la recarga CUP aprobada registra activo, obligación Corona, bono y difere
       welcome_bonus_amount: "0.0228",
       created_at: "2027-01-02T10:00:00.000Z",
       reviewed_at: "2027-01-02T10:10:00.000Z",
+      reviewed_by: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
       user_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
     },
-    walletTransaction: { deposit_id: "11111111-1111-4111-8111-111111111111", user_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", kind: "deposit", currency: "USD", amount: "0.7828" },
+    walletTransaction: { id:"a1a1a1a1-a1a1-41a1-81a1-a1a1a1a1a1a1", deposit_id: "11111111-1111-4111-8111-111111111111", user_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", kind: "deposit", currency: "USD", amount: "0.7828", created_at:"2027-01-02T10:10:00.000Z" },
     accounts: {
       assetAccounts: { CUP: financeAccountRef("66666666-6666-4666-8666-666666666666","CUP","asset") },
       coronaLiabilityAccount: financeAccountRef("77777777-7777-4777-8777-777777777777","CORONA","liability"),
@@ -548,11 +549,13 @@ test("la recarga de saldo móvil aprobada usa unidades MOBILE y no se confunde c
       reviewed_at: "2027-01-02T10:02:00.000Z",
     },
     walletTransaction: {
+      id:"a2a2a2a2-a2a2-42a2-82a2-a2a2a2a2a2a2",
       deposit_id: "22222222-2222-4222-8222-222222222222",
       user_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
       kind: "deposit",
       currency: "USD",
       amount: "1.03",
+      created_at:"2027-01-02T10:02:00.000Z",
     },
     accounts: {
       assetAccounts: { MOBILE: financeAccountRef("acacacac-acac-4cac-8cac-acacacacacac","MOBILE","asset") },
@@ -588,11 +591,13 @@ test("la recarga USDT usa tasa base uno y separa el bono de bienvenida del efect
       reviewed_at: "2027-01-02T10:02:00.000Z",
     },
     walletTransaction: {
+      id:"a3a3a3a3-a3a3-43a3-83a3-a3a3a3a3a3a3",
       deposit_id: "33333333-3333-4333-8333-333333333333",
       user_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
       kind: "deposit",
       currency: "USD",
       amount: "10.4271",
+      created_at:"2027-01-02T10:02:00.000Z",
     },
     accounts: {
       assetAccounts: { USDT: financeAccountRef("adadadad-adad-4dad-8dad-adadadadadad","USDT","asset") },
@@ -627,11 +632,13 @@ test("la recarga Corona se bloquea si no está aprobada, faltan fechas, tasa o c
     reviewed_at: "2027-01-02T10:02:00.000Z",
   };
   const walletTransaction = {
+    id:"a6a6a6a6-a6a6-46a6-86a6-a6a6a6a6a6a6",
     deposit_id: base.id,
     user_id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
     kind: "deposit",
     currency: "USD",
     amount: "1",
+    created_at:"2027-01-02T10:02:00.000Z",
   };
   const accounts = {
     assetAccounts: { CUP: financeAccountRef("66666666-6666-4666-8666-666666666666","CUP","asset") },
@@ -699,11 +706,13 @@ test("la plantilla de recarga Corona registra el bono como gasto y no como efect
       reviewed_at: "2027-01-02T10:02:00.000Z",
     },
     walletTransaction: {
+      id:"a4a4a4a4-a4a4-44a4-84a4-a4a4a4a4a4a4",
       deposit_id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
       user_id: "abababab-abab-4bab-8bab-abababababab",
       kind: "deposit",
       currency: "USD",
       amount: "1.03",
+      created_at:"2027-01-02T10:02:00.000Z",
     },
     accounts: {
       assetAccounts: { USDT: financeAccountRef("adadadad-adad-4dad-8dad-adadadadadad","USDT","asset") },
@@ -740,11 +749,13 @@ test("la plantilla Corona exige el movimiento real de cartera exacto y del mismo
     promotionExpenseAccount: financeAccountRef("88888888-8888-4888-8888-888888888888","USDT","expense"),
   };
   const tx = {
+    id:"a5a5a5a5-a5a5-45a5-85a5-a5a5a5a5a5a5",
     deposit_id: deposit.id,
     user_id: deposit.user_id,
     kind: "deposit",
     currency: "USD",
-    amount: "5.03",
+    amount: "5",
+    created_at:"2027-01-02T10:02:00.000Z",
   };
   assert.equal(journalV2.buildCoronaDepositPayload({deposit,walletTransaction:tx,accounts}).error, null);
   assert.match(
