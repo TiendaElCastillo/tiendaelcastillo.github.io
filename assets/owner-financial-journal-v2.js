@@ -531,12 +531,18 @@
       return fail("La recarga y su movimiento de cartera no pertenecen al mismo cliente.");
     }
 
-    const assetAccountId = String((accounts.assetAccounts || {})[currency] || "").trim();
-    const liabilityAccountId = String(accounts.coronaLiabilityAccountId || "").trim();
-    const promotionAccountId = String(accounts.promotionExpenseAccountId || "").trim();
-    const conversionClearingAccountId = String(accounts.conversionClearingAccountId || "").trim();
-    if (!assetAccountId || !liabilityAccountId) return fail("Faltan las cuentas del activo recibido o del pasivo de Coronas.");
-    if (bonusAmount > 0n && !promotionAccountId) return fail("Falta la cuenta de gasto promocional para contabilizar el bono.");
+    const assetAccount = resolveJournalAccount((accounts.assetAccounts || {})[currency],currency,["asset"],"activo recibido");
+    const liabilityAccount = resolveJournalAccount(accounts.coronaLiabilityAccount,"CORONA",["liability"],"obligación de Coronas");
+    const promotionAccount = bonusAmount > 0n
+      ? resolveJournalAccount(accounts.promotionExpenseAccount,"USDT",["expense"],"gasto promocional")
+      : {id:null,error:null};
+    if (assetAccount.error) return fail(assetAccount.error);
+    if (liabilityAccount.error) return fail(liabilityAccount.error);
+    if (promotionAccount.error) return fail(promotionAccount.error);
+    const conversionClearingAccount = accounts.conversionClearingAccount
+      ? resolveJournalAccount(accounts.conversionClearingAccount,"USDT",["clearing"],"cuenta puente de conversión")
+      : {id:null,error:"Falta la cuenta puente para diferencias de conversión pendientes de conciliar."};
+
 
     let rateUnits;
     let rateSource;
@@ -554,7 +560,7 @@
     const rate = formatFixed(rateUnits, RATE_SCALE);
     const lines = [
       {
-        account_id: assetAccountId,
+        account_id: assetAccount.id,
         asset_code: currency,
         side: "debit",
         amount: formatFixed(nativeAmount, AMOUNT_SCALE),
@@ -565,7 +571,7 @@
         memo: "Activo recibido en la recarga; importe nativo de wallet_deposits.",
       },
       {
-        account_id: liabilityAccountId,
+        account_id: liabilityAccount.id,
         asset_code: "CORONA",
         side: "credit",
         amount: formatFixed(creditedAmount + bonusAmount, AMOUNT_SCALE),
@@ -579,7 +585,7 @@
 
     if (bonusAmount > 0n) {
       lines.push({
-        account_id: promotionAccountId,
+        account_id: promotionAccount.id,
         asset_code: "USDT",
         side: "debit",
         amount: formatFixed(bonusAmount, AMOUNT_SCALE),
@@ -594,9 +600,9 @@
     const nativeFunctional = multiplyToFunctional(nativeAmount, rateUnits);
     const conversionDifference = nativeFunctional - creditedAmount;
     if (conversionDifference !== 0n) {
-      if (!conversionClearingAccountId) return fail("Falta la cuenta puente para diferencias de conversión pendientes de conciliar.");
+      if (conversionClearingAccount.error) return fail(conversionClearingAccount.error);
       lines.push({
-        account_id: conversionClearingAccountId,
+        account_id: conversionClearingAccount.id,
         asset_code: "USDT",
         side: conversionDifference > 0n ? "credit" : "debit",
         amount: formatFixed(conversionDifference > 0n ? conversionDifference : -conversionDifference, FUNCTIONAL_SCALE),
