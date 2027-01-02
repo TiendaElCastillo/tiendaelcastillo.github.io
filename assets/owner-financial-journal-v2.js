@@ -244,6 +244,10 @@
     });
   }
 
+  function isNonEmpty(value) {
+    return typeof value === "string" && value.trim().length > 0;
+  }
+
   function isNonEmptyTimestamp(value) {
     return typeof value === "string" && value.trim().length > 0 &&
       Number.isFinite(Date.parse(value));
