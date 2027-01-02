@@ -21,6 +21,9 @@ function eteOrder(overrides = {}) {
     payment_method: "Saldo móvil",
     payment_sender_phone: "55555555",
     payment_reported_amount: null,
+    proof_path: "private-proof/ete/fixture.jpg",
+    player_id_validated: true,
+    player_id_validated_at: completedAt,
     price: "1200.00",
     payment_confirmation_source: "ete_cubacel",
     payment_confirmation_event_id: eteEventId,
@@ -52,6 +55,9 @@ function transferOrder(overrides = {}) {
     payment_sender_phone: "55555555",
     payment_reference: "ABCD12345678",
     payment_reported_amount: null,
+    proof_path: "private-proof/transfer/fixture.jpg",
+    player_id_validated: true,
+    player_id_validated_at: completedAt,
     price: "1200.00",
     payment_confirmation_source: "transfermovil",
     payment_confirmation_transfer_event_id: transferEventId,
@@ -110,6 +116,21 @@ test("ETECSA no admite evento diferente, no conciliado, conflictivo ni de otro p
   assert.equal(evaluateDirectPayment(eteOrder(), eteEvidence({ sender_phone: "55555556" })).reason, "ete_sender_phone_no_longer_matches_order");
   assert.equal(evaluateDirectPayment(eteOrder({ payment_source: "wallet" }), eteEvidence()).reason, "not_a_direct_external_payment");
   assert.equal(evaluateDirectPayment(eteOrder({ payment_confirmed_by: "admin-user" }), eteEvidence()).reason, "payment_was_not_confirmed_by_automatic_source");
+});
+
+test("un pago sin captura almacenada o sin validación vigente de jugador no pasa a finanzas", () => {
+  assert.equal(
+    evaluateDirectPayment(eteOrder({proof_path:null}),eteEvidence()).reason,
+    "stored_payment_proof_missing",
+  );
+  assert.equal(
+    evaluateDirectPayment(eteOrder({player_id_validated:false}),eteEvidence()).reason,
+    "player_validation_missing_or_stale",
+  );
+  assert.equal(
+    evaluateDirectPayment(transferOrder({player_id_validated_at:null}),transferEvidence()).reason,
+    "player_validation_missing_or_stale",
+  );
 });
 
 test("no usa received_at como sustituto de posted_at en SMS tardíos", () => {
