@@ -1418,11 +1418,11 @@ test("la venta ETECSA y Transfermóvil reutiliza el anticipo nativo y reconoce e
     assert.equal(result.payload.metadata.payment_source,"direct");
     assert.equal(result.payload.metadata.original_payment_source,source);
     assert.equal(result.payload.metadata.cogs_status,"unconfirmed_provider_cost_not_included");
-    assert.equal(result.payload.lines[0].asset_code,asset);
+    assert.equal(result.payload.lines[0].account_id,fixture.accounts.customerAdvanceAccounts[asset].account_id);
     assert.equal(result.payload.lines[0].side,"debit");
     assert.equal(result.payload.lines[0].rate_source,"owner_observed");
     assert.equal(result.payload.lines[0].rate_quality,"confirmed");
-    assert.equal(result.payload.lines[1].asset_code,"USDT");
+    assert.equal(result.payload.lines[1].account_id,fixture.accounts.salesRevenueAccount.account_id);
     assert.equal(result.payload.lines[1].amount,expectedFunctional);
     assert.equal(result.payload.lines[1].side,"credit");
     assert.equal(result.payload.lines[1].rate_source,"base_currency");
@@ -1449,7 +1449,9 @@ test("la venta directa requiere entrega completa, evento original, captura y val
     ...fixture,paymentCandidate:{...fixture.paymentCandidate,eligible:false},
   }).error,/conciliación exacta/);
   assert.match(journalV2.buildDirectPaymentSaleRecognitionPayload({
-    ...fixture,paymentCandidate:{...fixture.paymentCandidate,posting:{...fixture.paymentCandidate.posting,source_id:"invalid"}},
+    ...fixture,
+    order:{...fixture.order,payment_confirmation_event_id:"invalid"},
+    paymentCandidate:{...fixture.paymentCandidate,posting:{...fixture.paymentCandidate.posting,source_id:"invalid"}},
   }).error,/identificador válido/);
   assert.match(journalV2.buildDirectPaymentSaleRecognitionPayload({
     ...fixture,order:{...fixture.order,central_one_checked_at:null},
@@ -1500,7 +1502,7 @@ test("la venta directa conserva valor parcial y bloquea pagos alterados o reembo
   assert.equal(partial.payload.lines[1].rate_quality,"partial");
   assert.match(journalV2.buildDirectPaymentSaleRecognitionPayload({
     ...fixture,order:{...fixture.order,payment_source:"wallet"},
-  }).error,/evidencia/);
+  }).error,/pedido directo/);
   assert.match(journalV2.buildDirectPaymentSaleRecognitionPayload({
     ...fixture,order:{
       ...fixture.order,
