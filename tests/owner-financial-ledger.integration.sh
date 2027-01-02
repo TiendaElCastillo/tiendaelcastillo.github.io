@@ -104,7 +104,9 @@ BEGIN
     RAISE EXCEPTION 'Account currency, type and opening date must not be directly editable';
   END IF;
   IF has_function_privilege('anon','public.owner_financial_post_transaction(jsonb)','EXECUTE')
-     OR has_function_privilege('anon','public.owner_financial_reverse_transaction(uuid,text)','EXECUTE') THEN
+     OR has_function_privilege('anon','public.owner_financial_reverse_transaction(uuid,text)','EXECUTE')
+     OR has_function_privilege('anon','private.owner_financial_post_transaction(jsonb)','EXECUTE')
+     OR has_function_privilege('anon','private.owner_financial_reverse_transaction(uuid,text)','EXECUTE') THEN
     RAISE EXCEPTION 'anon must not call owner ledger RPCs';
   END IF;
   IF NOT has_function_privilege('authenticated','public.owner_financial_post_transaction(jsonb)','EXECUTE')
@@ -281,6 +283,14 @@ BEGIN
   SELECT count(*) INTO v_count FROM public.owner_financial_accounts;
   IF v_count <> 0 THEN
     RAISE EXCEPTION 'A customer can read the owner financial account list';
+  END IF;
+  SELECT count(*) INTO v_count FROM public.owner_financial_transactions;
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'A customer can read owner transactions';
+  END IF;
+  SELECT count(*) INTO v_count FROM public.owner_financial_entries;
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'A customer can read owner transaction entries';
   END IF;
   BEGIN
     PERFORM public.owner_financial_post_transaction(

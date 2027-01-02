@@ -11,6 +11,10 @@ CREATE TABLE IF NOT EXISTS public.owner_financial_accounts (
     'cash','mobile_credit','payment_wallet','prepaid_balance',
     'customer_liability','expense','income','other'
   )),
+  CHECK (asset_code <> 'MOBILE' OR account_kind = 'mobile_credit'),
+  CHECK (asset_code <> 'CORONA' OR account_kind = 'customer_liability'),
+  CHECK (account_kind <> 'customer_liability' OR asset_code = 'CORONA'),
+  CHECK (account_kind <> 'prepaid_balance' OR asset_code = 'USDT'),
   is_active boolean NOT NULL DEFAULT true,
   is_system boolean NOT NULL DEFAULT false,
   opening_balance_recorded_at timestamptz,

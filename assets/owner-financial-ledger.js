@@ -294,11 +294,10 @@ async function submitAccount(event){
  const name=$("ownerFinanceAccountName").value.trim();
  const code=slug($("ownerFinanceAccountCode").value);
  if(name.length<2||code.length<2)return status("ownerFinanceAccountMessage","Completa el nombre y un código válido.","error");
- const account={
-  name,code,asset_code:$("ownerFinanceAccountAsset").value,
-  account_kind:$("ownerFinanceAccountKind").value,
-  display_order:100,is_active:true,notes:null
- };
+ const assetCode=$("ownerFinanceAccountAsset").value;
+ const accountKind=$("ownerFinanceAccountKind").value;
+ if((assetCode==="MOBILE"&&accountKind!=="mobile_credit")||(assetCode==="CORONA"&&accountKind!=="customer_liability")||(accountKind==="customer_liability"&&assetCode!=="CORONA")||(accountKind==="prepaid_balance"&&assetCode!=="USDT"))return status("ownerFinanceAccountMessage","La unidad y el tipo de cuenta no son compatibles.","error");
+ const account={name,code,asset_code:assetCode,account_kind:accountKind,display_order:100,notes:null};
  const button=$("ownerFinanceAccountForm").querySelector('button[type="submit"]');
  button.disabled=true;
  try{
