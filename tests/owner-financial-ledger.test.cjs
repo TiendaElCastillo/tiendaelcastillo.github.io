@@ -565,6 +565,8 @@ test("la recarga de saldo móvil aprobada usa unidades MOBILE y no se confunde c
   assert.equal(result.credit_usdt, "1.03");
   assert.equal(result.payload.metadata.source_currency, "MOBILE");
   assert.equal(result.payload.lines[0].account_id, "acacacac-acac-4cac-8cac-acacacacacac");
+  assert.equal(result.payload.lines[0].rate_quality, "partial");
+  assert.equal(result.payload.metadata.valuation_basis, "customer_credit_rate_snapshot_partial_fx");
   assert.equal(result.payload.lines[0].fx_rate_to_usdt, "0.008333333333");
   assert.equal(result.payload.lines[1].amount, "1.03");
   assert.equal(result.payload.lines[2].account_id, "88888888-8888-4888-8888-888888888888");
