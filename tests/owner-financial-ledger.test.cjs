@@ -520,6 +520,8 @@ test("la recarga CUP aprobada registra activo, obligación Corona, bono y difere
   assert.equal(result.payload.metadata.source_currency, "CUP");
   assert.equal(result.payload.lines[0].account_id, "66666666-6666-4666-8666-666666666666");
   assert.equal(result.payload.lines[0].side, "debit");
+  assert.equal(result.payload.lines[0].rate_quality, "partial", "La tasa de crédito cliente no confirma FX realizable");
+  assert.equal(result.payload.metadata.valuation_basis, "customer_credit_rate_snapshot_partial_fx");
   assert.equal(result.payload.lines[1].account_id, "77777777-7777-4777-8777-777777777777");
   assert.equal(result.payload.lines[1].side, "credit");
   assert.equal(result.payload.lines[1].amount, "0.7828");
@@ -603,6 +605,7 @@ test("la recarga USDT usa tasa base uno y separa el bono de bienvenida del efect
   assert.equal(result.payload.metadata.source_currency, "USDT");
   assert.equal(result.payload.lines[0].account_id, "adadadad-adad-4dad-8dad-adadadadadad");
   assert.equal(result.payload.lines[0].rate_source, "base_currency");
+  assert.equal(result.payload.lines[0].rate_quality, "confirmed");
   assert.equal(result.payload.lines[0].fx_rate_to_usdt, "1");
   assert.equal(result.payload.lines[1].amount, "10.4271");
   assert.equal(result.payload.lines[2].amount, "0.3037");
